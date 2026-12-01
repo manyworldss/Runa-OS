@@ -15,3 +15,4 @@ Runa is the owner's research project and product. They set direction and make pr
 - No screen monitoring, keystroke logging, browser history, or tracking of other apps. Calendar and email only as sources the user connects (scoped, revocable).
 - Cloud model API allowed; show what leaves the Mac; provider must not train on user data.
 - No diagnosis or medical claims. No open chat box.
+- Not a study-buddy or writing assistant (that idea lives in the owner's separate Axiom project). Writing work counts as load Runa plans around; Runa never helps write it.
