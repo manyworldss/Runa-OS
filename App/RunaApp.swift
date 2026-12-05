@@ -1,0 +1,56 @@
+import SwiftData
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+@main
+struct RunaApp: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
+    @State private var model: RunaModel
+
+    init() {
+        let (container, syncNote) = Self.makeContainer()
+        _model = State(initialValue: RunaModel(container: container, syncNote: syncNote))
+    }
+
+    var body: some Scene {
+        #if os(macOS)
+        MenuBarExtra {
+            PanelView(model: model)
+        } label: {
+            MenuBarLabel(model: model)
+        }
+        .menuBarExtraStyle(.window)
+        #else
+        WindowGroup {
+            PhoneView(model: model)
+        }
+        #endif
+    }
+
+    /// Tries iCloud sync first (it's on automatically when the app has the iCloud
+    /// capability). If that fails, Runa still works on this device alone and says so.
+    private static func makeContainer() -> (ModelContainer, String?) {
+        do {
+            return (try ModelContainer(for: TaskEntry.self), nil)
+        } catch {
+            let localOnly = ModelConfiguration(cloudKitDatabase: .none)
+            if let container = try? ModelContainer(for: TaskEntry.self, configurations: localOnly) {
+                return (container, "iCloud sync is off on this device: \(error.localizedDescription)")
+            }
+            fatalError("Runa couldn't open its data store: \(error)")
+        }
+    }
+}
+
+#if os(macOS)
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Menu bar only on the Mac: no Dock icon, no main window.
+        NSApp.setActivationPolicy(.accessory)
+    }
+}
+#endif

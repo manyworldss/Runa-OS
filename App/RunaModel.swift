@@ -1,0 +1,236 @@
+import Foundation
+import Observation
+import RunaCore
+import SwiftData
+#if os(macOS)
+import AppKit
+#endif
+
+/// App state, shared by the Mac and iPhone app.
+///
+/// The database (synced by iCloud) is the source of truth. The Mac also exports
+/// tasks.csv and one Markdown page per day to a folder you choose, ideally your
+/// Obsidian vault's Data folder. Only the Mac writes files, so two devices never
+/// write the same file.
+@MainActor
+@Observable
+final class RunaModel {
+    private(set) var records: [TaskRecord] = []
+    private(set) var now = Date()
+    private(set) var lastError: String?
+    /// Set when iCloud sync couldn't start, so the app is working on this device only.
+    let syncNote: String?
+    /// Where the Mac exports files. Unused on iPhone.
+    private(set) var folder: URL
+
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var ticker: Timer?
+
+    private static let folderKey = "dataFolderPath"
+    private static let importedKey = "importedLegacyCSV"
+
+    init(container: ModelContainer, syncNote: String?) {
+        context = container.mainContext
+        self.syncNote = syncNote
+        if let path = UserDefaults.standard.string(forKey: Self.folderKey) {
+            folder = URL(fileURLWithPath: path, isDirectory: true)
+        } else {
+            // Application Support needs no permission prompt; folders picked in
+            // Change… are allowed automatically.
+            folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Runa", isDirectory: true)
+        }
+
+        #if os(macOS)
+        if !UserDefaults.standard.bool(forKey: Self.importedKey) {
+            // One time: bring in tasks logged with Runa v0.
+            mergeCSV(in: folder)
+            UserDefaults.standard.set(true, forKey: Self.importedKey)
+        }
+        #endif
+
+        refresh()
+        // Every 15 seconds: update the minute count and pick up changes synced
+        // from your other device.
+        ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.now = Date()
+                self?.refresh()
+            }
+        }
+    }
+
+    // MARK: Derived state
+
+    var running: TaskRecord? { records.last(where: \.isRunning) }
+    var needsRating: TaskRecord? { records.last(where: \.needsRating) }
+    var calibration: Calibration? { Calibration.summarize(records) }
+
+    var today: [TaskRecord] {
+        records.filter { Calendar.current.isDateInToday($0.start) }
+    }
+
+    /// Whole minutes the running task has been going, for the menu bar.
+    var runningMinutes: Int? {
+        guard let task = running else { return nil }
+        return max(0, Int(now.timeIntervalSince(task.start) / 60))
+    }
+
+    /// The last few task types you used, most recent first, so you rarely type one.
+    var recentCategories: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for record in records.reversed() where !record.category.isEmpty && !seen.contains(record.category) {
+            seen.insert(record.category)
+            result.append(record.category)
+            if result.count == 4 { break }
+        }
+        return result
+    }
+
+    // MARK: Actions
+
+    func start(name: String, category: String, estimateMinutes: Int, difficultyBefore: Int) {
+        refresh()
+        guard running == nil, needsRating == nil else { return }
+        let record = TaskRecord(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            category: category.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+            estimateMinutes: estimateMinutes,
+            difficultyBefore: difficultyBefore,
+            start: Date()
+        )
+        context.insert(TaskEntry(record))
+        commit()
+    }
+
+    func stop() {
+        guard var record = running, let entry = entry(for: record.id) else { return }
+        let end = Date()
+        record.end = end
+        record.actualMinutes = max(1, Int((end.timeIntervalSince(record.start) / 60).rounded()))
+        entry.update(from: record)
+        commit()
+    }
+
+    func rate(_ id: UUID, difficulty: Int, actualMinutes: Int) {
+        guard let entry = entry(for: id) else { return }
+        var record = entry.record
+        record.difficultyAfter = difficulty
+        record.actualMinutes = max(1, actualMinutes)
+        entry.update(from: record)
+        commit()
+    }
+
+    func discard(_ id: UUID) {
+        guard let entry = entry(for: id) else { return }
+        context.delete(entry)
+        commit()
+    }
+
+    /// Re-reads the database. Cheap at this size, and it's how changes synced
+    /// from the other device show up.
+    func refresh() {
+        do {
+            let fetched = try context.fetch(FetchDescriptor<TaskEntry>(sortBy: [SortDescriptor(\.start)]))
+                .map(\.record)
+            guard fetched != records else { return }
+            let previous = records
+            records = fetched
+            #if os(macOS)
+            exportChanges(from: previous, to: fetched)
+            #endif
+        } catch {
+            lastError = "Couldn't read tasks: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Storage helpers
+
+    private func entry(for id: UUID) -> TaskEntry? {
+        let target = id
+        var descriptor = FetchDescriptor<TaskEntry>(predicate: #Predicate { $0.uuid == target })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private func commit() {
+        do {
+            try context.save()
+            lastError = nil
+        } catch {
+            lastError = "Couldn't save: \(error.localizedDescription)"
+        }
+        refresh()
+    }
+
+    // MARK: Mac: export and import
+
+    #if os(macOS)
+    var csvURL: URL { folder.appendingPathComponent("tasks.csv") }
+
+    func openFolder() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
+    }
+
+    func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Use This Folder"
+        panel.message = "Choose where Runa exports your task data. Tip: the Data folder in your Runa Research vault."
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        folder = url
+        UserDefaults.standard.set(url.path, forKey: Self.folderKey)
+        // Tasks already in that folder (e.g. from v0) are added, never duplicated.
+        mergeCSV(in: url)
+        refresh()
+        export(days: records.map(\.start))
+    }
+
+    /// Adds tasks from a tasks.csv whose IDs aren't in the database yet.
+    private func mergeCSV(in folder: URL) {
+        let url = folder.appendingPathComponent("tasks.csv")
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let known = Set(((try? context.fetch(FetchDescriptor<TaskEntry>())) ?? []).map(\.uuid))
+        let incoming = TaskCSV.decode(text).filter { !known.contains($0.id) }
+        guard !incoming.isEmpty else { return }
+        for record in incoming { context.insert(TaskEntry(record)) }
+        try? context.save()
+    }
+
+    private func exportChanges(from old: [TaskRecord], to new: [TaskRecord]) {
+        let oldByID = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let newByID = Dictionary(new.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var days: [Date] = []
+        for (id, record) in newByID where oldByID[id] != record { days.append(record.start) }
+        for (id, record) in oldByID where newByID[id] == nil { days.append(record.start) }
+        export(days: days)
+    }
+
+    private func export(days: [Date]) {
+        guard !days.isEmpty else { return }
+        do {
+            let calendar = Calendar.current
+            let daysFolder = folder.appendingPathComponent("Days", isDirectory: true)
+            try FileManager.default.createDirectory(at: daysFolder, withIntermediateDirectories: true)
+            try TaskCSV.encode(records, calendar: calendar).write(to: csvURL, atomically: true, encoding: .utf8)
+
+            var written = Set<String>()
+            for day in days {
+                let key = Formats.day(day, calendar: calendar)
+                guard written.insert(key).inserted else { continue }
+                let dayRecords = records.filter { calendar.isDate($0.start, inSameDayAs: day) }
+                try DaySummary.markdown(for: day, records: dayRecords, calendar: calendar)
+                    .write(to: daysFolder.appendingPathComponent("\(key).md"), atomically: true, encoding: .utf8)
+            }
+        } catch {
+            lastError = "Couldn't export: \(error.localizedDescription)"
+        }
+    }
+    #endif
+}

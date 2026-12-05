@@ -7,10 +7,30 @@ enum Theme {
 
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .font(.system(size: Metrics.label, weight: .medium, design: .monospaced))
             .kerning(1)
             .foregroundStyle(.secondary)
     }
+}
+
+/// Sizes per platform. On iPhone, touch targets follow Apple's ~44 pt guideline;
+/// a mouse pointer can hit much smaller ones.
+enum Metrics {
+    #if os(iOS)
+    static let dot: CGFloat = 40
+    static let chipFont: CGFloat = 14
+    static let chipPadding: CGFloat = 12
+    static let title: CGFloat = 20
+    static let label: CGFloat = 11
+    static let row: CGFloat = 13
+    #else
+    static let dot: CGFloat = 20
+    static let chipFont: CGFloat = 11
+    static let chipPadding: CGFloat = 8
+    static let title: CGFloat = 16
+    static let label: CGFloat = 10
+    static let row: CGFloat = 11
+    #endif
 }
 
 /// Five dots, 1 (easy) to 5 (hard). Starts unselected on purpose: a default
@@ -19,7 +39,7 @@ struct DifficultyPicker: View {
     @Binding var value: Int?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Text("easy").font(.caption.monospaced()).foregroundStyle(.secondary)
             ForEach(1...5, id: \.self) { level in
                 Button {
@@ -29,10 +49,10 @@ struct DifficultyPicker: View {
                         Circle().fill(value == level ? Theme.accent : Color.clear)
                         Circle().strokeBorder(Theme.accent, lineWidth: 1)
                         Text("\(level)")
-                            .font(.system(size: 9, design: .monospaced))
+                            .font(.system(size: Metrics.dot * 0.45, design: .monospaced))
                             .foregroundStyle(value == level ? Color.black : Color.secondary)
                     }
-                    .frame(width: 20, height: 20)
+                    .frame(width: Metrics.dot, height: Metrics.dot)
                     .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -51,9 +71,9 @@ struct Chip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, design: .monospaced))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .font(.system(size: Metrics.chipFont, design: .monospaced))
+                .padding(.horizontal, Metrics.chipPadding)
+                .padding(.vertical, Metrics.chipPadding / 2)
                 .background(Capsule().fill(selected ? Theme.accent.opacity(0.2) : Color.clear))
                 .overlay(Capsule().strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.4), lineWidth: 1))
                 .contentShape(Capsule())

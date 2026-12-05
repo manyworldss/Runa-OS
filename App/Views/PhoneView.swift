@@ -1,0 +1,26 @@
+#if os(iOS)
+import SwiftUI
+
+/// The iPhone screen: the same one-thing-at-a-time flow as the Mac panel, sized
+/// for touch. Reading and writing go through the same synced database.
+struct PhoneView: View {
+    let model: RunaModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                TaskStateView(model: model)
+                Divider()
+                TodayView(model: model)
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: scenePhase) { _, phase in
+            // Pick up anything you did on the Mac as soon as you open the phone app.
+            if phase == .active { model.refresh() }
+        }
+    }
+}
+#endif

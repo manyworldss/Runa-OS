@@ -1,14 +1,16 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
+// RunaCore is the shared logic used by the Mac and iPhone app (in App/, built with the
+// Xcode project). Run its tests with `swift test` or ⌘U on the package in Xcode.
 let package = Package(
-    name: "Runa",
-    platforms: [.macOS(.v14)],
+    name: "RunaCore",
+    platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [
+        .library(name: "RunaCore", targets: ["RunaCore"]),
+    ],
     targets: [
-        // Pure logic with no UI: task records, CSV storage, calibration, day summaries.
         .target(name: "RunaCore"),
-        // The menu bar app.
-        .executableTarget(name: "Runa", dependencies: ["RunaCore"]),
         .testTarget(name: "RunaCoreTests", dependencies: ["RunaCore"]),
     ]
 )

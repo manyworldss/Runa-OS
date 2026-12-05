@@ -1,0 +1,64 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+/// The panel that opens from the menu bar.
+struct PanelView: View {
+    let model: RunaModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TaskStateView(model: model)
+            Divider()
+            TodayView(model: model)
+            FooterView(model: model)
+        }
+        .padding(16)
+        .frame(width: 340)
+        .onAppear { model.refresh() }
+    }
+}
+
+/// What sits in the menu bar. Idle: a quiet symbol. Running: whole minutes elapsed.
+///
+/// Minutes, not ticking seconds: change in peripheral vision pulls attention, and a
+/// counter changing every second beside everything you work on is exactly the kind
+/// of distraction Runa exists to reduce. The panel shows seconds when you look.
+struct MenuBarLabel: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let minutes = model.runningMinutes {
+            Text("● \(minutes)m").monospacedDigit()
+        } else if model.needsRating != nil {
+            Image(systemName: "checkmark.circle")
+        } else {
+            Image(systemName: "r.circle")
+        }
+    }
+}
+
+struct FooterView: View {
+    let model: RunaModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                model.openFolder()
+            } label: {
+                Text((model.folder.path as NSString).abbreviatingWithTildeInPath)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .buttonStyle(.plain)
+            .help("Open the export folder")
+
+            Spacer()
+            Button("Change…") { model.chooseFolder() }.buttonStyle(.plain)
+            Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
+        }
+        .font(.system(size: 10, design: .monospaced))
+        .foregroundStyle(.secondary)
+    }
+}
+#endif

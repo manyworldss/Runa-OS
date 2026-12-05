@@ -1,30 +1,19 @@
-import AppKit
 import RunaCore
 import SwiftUI
 
-/// The panel that opens from the menu bar. It shows exactly one thing to do:
-/// rate the task you just finished, watch the one running, or start a new one.
-struct PanelView: View {
+/// Exactly one thing to do at a time: rate the task you just finished, watch the
+/// one running, or start a new one. Shared by the Mac panel and the iPhone screen.
+struct TaskStateView: View {
     let model: RunaModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let task = model.needsRating {
-                RateView(model: model, task: task).id(task.id)
-            } else if let task = model.running {
-                RunningView(model: model, task: task)
-            } else {
-                NewTaskView(model: model)
-            }
-            Divider()
-            TodayView(model: model)
-            if let error = model.lastError {
-                Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
-            FooterView(model: model)
+        if let task = model.needsRating {
+            RateView(model: model, task: task).id(task.id)
+        } else if let task = model.running {
+            RunningView(model: model, task: task)
+        } else {
+            NewTaskView(model: model)
         }
-        .padding(16)
-        .frame(width: 340)
     }
 }
 
@@ -47,18 +36,21 @@ struct NewTaskView: View {
             Theme.label("New task")
             TextField("What are you about to do?", text: $name)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .font(.system(size: Metrics.title))
                 .focused($nameFocused)
 
             VStack(alignment: .leading, spacing: 6) {
                 Theme.label("Type")
-                HStack(spacing: 6) {
-                    ForEach(model.recentCategories, id: \.self) { recent in
-                        Chip(title: recent, selected: category == recent) { category = recent }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(model.recentCategories, id: \.self) { recent in
+                            Chip(title: recent, selected: category == recent) { category = recent }
+                        }
+                        TextField("new type", text: $category)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: Metrics.chipFont, design: .monospaced))
+                            .frame(minWidth: 90)
                     }
-                    TextField("new type", text: $category)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11, design: .monospaced))
                 }
             }
 
@@ -108,7 +100,7 @@ struct RunningView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Theme.label("Now · \(task.category)")
-            Text(task.name).font(.system(size: 16))
+            Text(task.name).font(.system(size: Metrics.title))
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let elapsed = context.date.timeIntervalSince(task.start)
@@ -154,7 +146,7 @@ struct RateView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Theme.label("Done · \(task.category)")
-            Text(task.name).font(.system(size: 16))
+            Text(task.name).font(.system(size: Metrics.title))
 
             VStack(alignment: .leading, spacing: 6) {
                 Theme.label("Actual minutes")
@@ -210,6 +202,12 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
+            if let note = model.syncNote {
+                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let error = model.lastError {
+                Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -225,7 +223,7 @@ struct TaskRow: View {
             Text(minutesText)
             Text(difficultyText).foregroundStyle(.secondary)
         }
-        .font(.system(size: 11, design: .monospaced))
+        .font(.system(size: Metrics.row, design: .monospaced))
     }
 
     private var minutesText: String {
@@ -235,29 +233,5 @@ struct TaskRow: View {
 
     private var difficultyText: String {
         "\(task.difficultyBefore)→\(task.difficultyAfter.map { String($0) } ?? "?")"
-    }
-}
-
-struct FooterView: View {
-    let model: RunaModel
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                model.openFolder()
-            } label: {
-                Text((model.folder.path as NSString).abbreviatingWithTildeInPath)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .buttonStyle(.plain)
-            .help("Open the data folder")
-
-            Spacer()
-            Button("Change…") { model.chooseFolder() }.buttonStyle(.plain)
-            Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
-        }
-        .font(.system(size: 10, design: .monospaced))
-        .foregroundStyle(.secondary)
     }
 }
