@@ -16,3 +16,4 @@ Runa is the owner's research project and product. They set direction and make pr
 - Cloud model API allowed; show what leaves the Mac; provider must not train on user data.
 - No diagnosis or medical claims. No open chat box.
 - Not a study-buddy or writing assistant (that idea lives in the owner's separate Axiom project). Writing work counts as load Runa plans around; Runa never helps write it.
+- Runa anticipates what the owner will need across their whole life, mainly from their calendar, and suggests actions. Schoolwork is load to plan around; its content belongs to Axiom.
