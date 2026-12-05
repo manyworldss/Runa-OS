@@ -23,14 +23,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// What sits in the menu bar. Idle: a quiet symbol. Running: the elapsed time,
-/// so the current task is visible at a glance without opening anything.
+/// What sits in the menu bar. Idle: a quiet symbol. Running: whole minutes elapsed.
+///
+/// Minutes, not ticking seconds: change in peripheral vision pulls attention, and a
+/// counter changing every second beside everything you work on is exactly the kind
+/// of distraction Runa exists to reduce. The panel shows seconds when you look.
 struct MenuBarLabel: View {
     let model: RunaModel
 
     var body: some View {
-        if let task = model.running {
-            Text("● ") + Text(task.start, style: .timer).monospacedDigit()
+        if let minutes = model.runningMinutes {
+            Text("● \(minutes)m").monospacedDigit()
         } else if model.needsRating != nil {
             Image(systemName: "checkmark.circle")
         } else {

@@ -15,16 +15,33 @@ final class RunaModel {
     /// If reading the CSV failed, never save: saving would overwrite your data with an empty list.
     private var loadFailed = false
 
+    /// Updated every 15 seconds; drives the minute count in the menu bar.
+    private(set) var now = Date()
+    private var ticker: Timer?
+
     private static let folderKey = "dataFolderPath"
 
     init() {
         if let path = UserDefaults.standard.string(forKey: Self.folderKey) {
             folder = URL(fileURLWithPath: path, isDirectory: true)
         } else {
-            folder = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Documents/Runa", isDirectory: true)
+            // Application Support needs no permission prompt. Documents, Desktop and
+            // iCloud Drive trigger a macOS privacy dialog that blocks the app until
+            // answered, and a menu bar app's dialog is easy to miss. Folders you pick
+            // in the Change… panel are allowed automatically.
+            folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Runa", isDirectory: true)
         }
         load()
+        ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.now = Date() }
+        }
+    }
+
+    /// Whole minutes the running task has been going, for the menu bar.
+    var runningMinutes: Int? {
+        guard let task = running else { return nil }
+        return max(0, Int(now.timeIntervalSince(task.start) / 60))
     }
 
     // MARK: Derived state

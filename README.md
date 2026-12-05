@@ -7,19 +7,19 @@ This is **Runa v0**, a task timer for collecting that data. There's no AI yet.
 ## What v0 does
 
 1. **Before a task:** name it, pick a type, estimate the minutes, and predict how hard it will be (1–5).
-2. **During:** the menu bar shows the elapsed time. The timer turns gold once you pass your estimate.
+2. **During:** the menu bar shows whole minutes elapsed (not ticking seconds, which would pull your attention). The panel shows the full timer, which turns gold once you pass your estimate.
 3. **After:** confirm the minutes (fix them if you forgot to stop), and rate how hard it actually was (1–5).
 
 Your earlier difficulty guess is hidden while you rate, so it can't anchor your answer. Once 5 tasks are rated, Runa shows how your estimates compare with reality.
 
 ## Your data
 
-Everything stays on your Mac, in a folder you choose (default `~/Documents/Runa`):
+Everything stays on your Mac, in a folder you choose (default `~/Library/Application Support/Runa`, which needs no permission prompt):
 
 - `tasks.csv` is the source of truth: one row per task.
 - `Days/YYYY-MM-DD.md` is a readable page per day, regenerated from the CSV.
 
-Point the folder at the `Data` folder of your **Runa Research** Obsidian vault (footer → **Change…**), and each day appears in Obsidian automatically. If the new folder is empty, your existing tasks are copied there.
+Point the folder at the `Data` folder of your **Runa Research** Obsidian vault (footer → **Change…**), and each day appears in Obsidian automatically. If the new folder is empty, your existing tasks are copied there. If the vault is in Documents or iCloud Drive, macOS may ask once for permission. Answer it, because Runa waits until you do.
 
 CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_before, start, end, actual_min, difficulty_after, difficulty_gap, time_ratio`. `difficulty_gap` is after minus before (negative = easier than expected). `time_ratio` is actual ÷ estimate.
 
