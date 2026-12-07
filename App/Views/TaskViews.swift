@@ -35,7 +35,7 @@ struct NewTaskView: View {
             Theme.label("New task")
             TextField("What are you about to do?", text: $name)
                 .textFieldStyle(.plain)
-                .font(.system(size: Metrics.title))
+                .font(.title3)
                 .focused($nameFocused)
 
             VStack(alignment: .leading, spacing: 6) {
@@ -47,7 +47,7 @@ struct NewTaskView: View {
                         }
                         TextField("new type", text: $category)
                             .textFieldStyle(.plain)
-                            .font(.system(size: Metrics.chipFont, design: .monospaced))
+                            .font(.system(.subheadline, design: .monospaced))
                             .frame(minWidth: 90)
                     }
                 }
@@ -100,7 +100,7 @@ struct RunningView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Theme.label("Now · \(task.category)")
-            Text(task.name).font(.system(size: Metrics.title))
+            Text(task.name).font(.title3)
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let elapsed = context.date.timeIntervalSince(task.start)
@@ -108,7 +108,7 @@ struct RunningView: View {
                 let over = elapsed > estimate
                 VStack(alignment: .leading, spacing: 8) {
                     Text(Formats.clock(elapsed))
-                        .font(.system(size: 34, weight: .light, design: .monospaced))
+                        .font(.system(.largeTitle, design: .monospaced, weight: .light))
                         .foregroundStyle(Color.primary)
                     ProgressLine(fraction: elapsed / estimate, over: over)
                     Text(over ? "Over by \(Int((elapsed - estimate) / 60) + 1) min · estimate \(task.estimateMinutes)" : "Estimate \(task.estimateMinutes) min")
@@ -146,12 +146,12 @@ struct RateView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Theme.label("Done · \(task.category)")
-            Text(task.name).font(.system(size: Metrics.title))
+            Text(task.name).font(.title3)
 
             VStack(alignment: .leading, spacing: 6) {
                 Theme.label("Actual minutes")
                 HStack(spacing: 10) {
-                    Text("\(minutes)").font(.system(size: 24, weight: .light, design: .monospaced))
+                    Text("\(minutes)").font(.system(.title, design: .monospaced, weight: .light))
                     Stepper("Actual minutes", value: $minutes, in: 1...720, step: 5).labelsHidden()
                     Text("estimated \(task.estimateMinutes)")
                         .font(.caption.monospaced())
@@ -224,7 +224,7 @@ struct TaskRow: View {
             Text(minutesText)
             Text(difficultyText).foregroundStyle(.secondary)
         }
-        .font(.system(size: Metrics.row, design: .monospaced))
+        .font(.system(.footnote, design: .monospaced))
     }
 
     private var minutesText: String {

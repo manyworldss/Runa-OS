@@ -21,7 +21,7 @@ struct PhoneView: View {
                     }
                     Button("Setup") { model.settings.onboarded = false }
                         .buttonStyle(.plain)
-                        .font(.system(size: Metrics.label, design: .monospaced))
+                        .font(.system(.caption2, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 } else {
@@ -31,6 +31,8 @@ struct PhoneView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        // Text grows with the Text Size setting, up to a point where the chip rows still fit.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: model.running?.id, initial: true) { _, _ in
             LiveTimer.sync(model.running)
         }

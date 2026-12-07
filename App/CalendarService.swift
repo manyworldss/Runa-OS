@@ -62,7 +62,9 @@ final class CalendarService {
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
-    func protect(_ interval: DateInterval) throws {
+    /// Returns the new event's identifier, so the block can be undone.
+    @discardableResult
+    func protect(_ interval: DateInterval) throws -> String? {
         guard let target = store.defaultCalendarForNewEvents else { throw CalendarError.noDefaultCalendar }
         let event = EKEvent(eventStore: store)
         event.title = "Focus · protected with Runa"
@@ -70,6 +72,13 @@ final class CalendarService {
         event.endDate = interval.end
         event.calendar = target
         try store.save(event, span: .thisEvent)
+        return event.eventIdentifier
+    }
+
+    /// Removes an event Runa added (only used to undo Block it).
+    func removeEvent(withID id: String) throws {
+        guard let event = store.event(withIdentifier: id) else { return }
+        try store.remove(event, span: .thisEvent)
     }
 
     private func loadCalendars() {

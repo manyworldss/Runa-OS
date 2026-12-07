@@ -86,6 +86,15 @@ final class EventRating {
     }
 }
 
+/// A card answer that can still be taken back.
+struct LastAnswer: Equatable {
+    let id = UUID()
+    let cardKey: String
+    let responseID: UUID
+    /// The focus block added to your calendar, if the answer was Block it.
+    let focusEventID: String?
+}
+
 /// The one card on Today: the rest of today during the day, tomorrow from the evening.
 struct DayCard {
     enum Kind: String { case today, tomorrow }
@@ -215,22 +224,50 @@ extension RunaModel {
 
     func isAnswered(_ card: DayCard) -> Bool { answeredCards.contains(card.key) }
 
-    func respond(to card: DayCard, with response: String) {
-        context.insert(CardResponse(
+    func respond(to card: DayCard, with response: String, focusEventID: String? = nil) {
+        let answer = CardResponse(
             forDay: card.forecast.day, kind: card.kind.rawValue,
             level: card.forecast.level.rawValue, ratio: card.forecast.ratio, response: response
-        ))
+        )
+        context.insert(answer)
         saveResponses()
+        offerUndo(LastAnswer(cardKey: card.key, responseID: answer.uuid, focusEventID: focusEventID))
     }
 
     /// Second step of the trust ladder: Runa suggests, you approve with one tap.
     func protectBlock(for card: DayCard) {
         guard let block = card.forecast.suggestedBlock else { return }
         do {
-            try calendarService.protect(block)
-            respond(to: card, with: "blocked")
+            let eventID = try calendarService.protect(block)
+            respond(to: card, with: "blocked", focusEventID: eventID)
         } catch {
             noteError("Couldn't add the focus block: \(error.localizedDescription)")
+        }
+    }
+
+    /// Takes back the last answer: removes the focus block from your calendar if one
+    /// was added, and forgets the answer, so the card asks again.
+    func undoLastAnswer() {
+        guard let answer = lastAnswer else { return }
+        lastAnswer = nil
+        if let eventID = answer.focusEventID {
+            do { try calendarService.removeEvent(withID: eventID) } catch {
+                noteError("Couldn't remove the focus block: \(error.localizedDescription)")
+            }
+        }
+        let id = answer.responseID
+        if let saved = try? context.fetch(FetchDescriptor<CardResponse>(predicate: #Predicate { $0.uuid == id })) {
+            saved.forEach(context.delete)
+        }
+        saveResponses()
+    }
+
+    /// Undo stays available for 8 seconds, long enough to notice a mis-tap.
+    private func offerUndo(_ answer: LastAnswer) {
+        lastAnswer = answer
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if self?.lastAnswer?.id == answer.id { self?.lastAnswer = nil }
         }
     }
 

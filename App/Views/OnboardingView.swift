@@ -49,7 +49,7 @@ private struct IntroStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Runa shows you how heavy your day really is.")
-                .font(.system(size: Metrics.title + 2))
+                .font(.title2)
             Text("It reads your calendar and shows you one card: the rest of today, or tomorrow once it's evening. It works from day one. If you want, rate how heavy an event or a day felt with one tap, and Runa learns what heavy means for you.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -72,9 +72,9 @@ private struct Fact: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label.uppercased())
-                .font(.system(size: Metrics.label, weight: .medium, design: .monospaced))
+                .font(.system(.caption2, design: .monospaced, weight: .medium))
                 .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .leading)
+                .frame(minWidth: 64, alignment: .leading)
             Text(text).font(.callout)
         }
     }
@@ -86,7 +86,7 @@ private struct CalendarStep: View {
     var body: some View {
         let service = model.calendarService
         VStack(alignment: .leading, spacing: 12) {
-            Text("Connect your calendar").font(.system(size: Metrics.title + 2))
+            Text("Connect your calendar").font(.title2)
             if service.hasAccess {
                 Text("Which calendars count toward your load? Leave off ones that aren't really yours, like holidays or a shared family calendar.")
                     .foregroundStyle(.secondary)
@@ -104,6 +104,7 @@ private struct CalendarStep: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
+                SampleCardView()
                 Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac. Doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them, or learns from them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -133,7 +134,7 @@ private struct DayStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your day").font(.system(size: Metrics.title + 2))
+            Text("Your day").font(.title2)
             Text("Runa compares what's booked with the hours you're awake. That's how it tells a light day from a heavy one.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -141,7 +142,7 @@ private struct DayStep: View {
             Stepper("Day usually ends  \(hour(settings.dayEndHour))", value: $settings.dayEndHour, in: 18...26)
             Stepper("Show tomorrow from  \(hour(settings.eveningHour))", value: $settings.eveningHour, in: 14...23)
         }
-        .font(.system(size: Metrics.title - 2))
+        .font(.body)
     }
 
     private func hour(_ value: Int) -> String {
@@ -154,7 +155,7 @@ private struct NudgeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("One quiet nudge").font(.system(size: Metrics.title + 2))
+            Text("One quiet nudge").font(.title2)
             Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) saying tomorrow's card is ready. That's it. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

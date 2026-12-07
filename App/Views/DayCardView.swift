@@ -15,7 +15,7 @@ struct DayCardView: View {
                     Text("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars.")
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
-                    Text("Connect your calendar so Runa can see what's coming.")
+                    Text("Connect your calendar so Runa can see what's coming. It reads events on this device only.")
                         .font(.callout).foregroundStyle(.secondary)
                     PillButton(title: "Connect calendar") {
                         Task { await model.calendarService.requestAccess() }
@@ -41,7 +41,7 @@ private struct CardBody: View {
                 LoadDots(level: forecast.level)
             }
             Text(headline(forecast.level))
-                .font(.system(size: Metrics.title))
+                .font(.title3)
             Text(forecast.detail(calendar: calendar) + privateNote(forecast.privateCount))
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -56,8 +56,17 @@ private struct CardBody: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if model.isAnswered(card) {
-                Text("Got it. Runa learns from every answer.")
-                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Text(model.lastAnswer?.focusEventID != nil ? "Added to your calendar." : "Got it. Runa learns from every answer.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    if model.lastAnswer?.cardKey == card.key {
+                        Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
+                            .buttonStyle(.plain)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.accent)
+                    }
+                }
             } else if forecast.suggestedBlock != nil {
                 HStack {
                     Button("Not now") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
@@ -119,7 +128,7 @@ struct PillButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: Metrics.chipFont + 1, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.black.opacity(0.85))
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
@@ -134,5 +143,31 @@ extension View {
         padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+    }
+}
+
+/// What the card looks like, shown before asking for calendar access, so people see
+/// what they get before deciding (ask at the moment of value, with the reason).
+/// Clearly marked as an example; nothing in it is real.
+struct SampleCardView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Theme.label("Example · Tomorrow · steady")
+                Spacer()
+                LoadDots(level: .steady)
+            }
+            Text("Steady. Some room, not much slack.").font(.title3)
+            Text("5h 30m booked of 15h awake (37%). Longest free stretch: 2h from 14:00. 2 back-to-back, so little time to reset.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Protect 14:00–16:00 for focused work?")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .cardFrame()
+        .opacity(0.85)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Example card: tomorrow is steady, 5 and a half hours booked, with a suggested focus block from 2 to 4 PM.")
     }
 }

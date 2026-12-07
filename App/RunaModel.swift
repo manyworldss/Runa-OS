@@ -28,6 +28,8 @@ final class RunaModel {
     var ratedDays: Set<Date> = []
     var ratedEvents: Set<String> = []
     var profile: LoadProfile = .general
+    /// The card answer you just gave, undoable for a few seconds.
+    var lastAnswer: LastAnswer?
     let calendarService = CalendarService()
     let settings = RunaSettings()
 

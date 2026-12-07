@@ -47,7 +47,7 @@ private struct Prompt: View {
                         onRate(value)
                     } label: {
                         Text("\(value)")
-                            .font(.system(size: Metrics.chipFont, design: .monospaced))
+                            .font(.system(.subheadline, design: .monospaced))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Metrics.chipPadding / 2)
                             .chromeGlass(tint: nil, fallback: .clear, outline: Color.secondary.opacity(0.4))

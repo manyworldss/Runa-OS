@@ -67,7 +67,7 @@ struct FooterView: View {
             Button("Change…") { model.chooseFolder() }.buttonStyle(.plain)
             Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
         }
-        .font(.system(size: 10, design: .monospaced))
+        .font(.system(.caption2, design: .monospaced))
         .foregroundStyle(.secondary)
     }
 }

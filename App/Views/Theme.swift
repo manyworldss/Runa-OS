@@ -9,29 +9,23 @@ enum Theme {
 
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
-            .font(.system(size: Metrics.label, weight: .medium, design: .monospaced))
+            .font(.system(.caption2, design: .monospaced, weight: .medium))
             .kerning(1)
             .foregroundStyle(.secondary)
     }
 }
 
 /// Sizes per platform. On iPhone, touch targets follow Apple's ~44 pt guideline;
-/// a mouse pointer can hit much smaller ones.
+/// a mouse pointer can hit much smaller ones. Text uses system text styles (title3,
+/// subheadline, caption2…) instead of fixed sizes, so it follows the person's
+/// Text Size setting (Dynamic Type).
 enum Metrics {
     #if os(iOS)
     static let dot: CGFloat = 40
-    static let chipFont: CGFloat = 14
     static let chipPadding: CGFloat = 12
-    static let title: CGFloat = 20
-    static let label: CGFloat = 11
-    static let row: CGFloat = 13
     #else
     static let dot: CGFloat = 20
-    static let chipFont: CGFloat = 11
     static let chipPadding: CGFloat = 8
-    static let title: CGFloat = 16
-    static let label: CGFloat = 10
-    static let row: CGFloat = 11
     #endif
 }
 
@@ -74,7 +68,7 @@ struct Chip: View {
     var body: some View {
         Button(action: { Haptic.choice.play(); action() }) {
             Text(title)
-                .font(.system(size: Metrics.chipFont, design: .monospaced))
+                .font(.system(.subheadline, design: .monospaced))
                 .padding(.horizontal, Metrics.chipPadding)
                 .padding(.vertical, Metrics.chipPadding / 2)
                 .chromeGlass(
