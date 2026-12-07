@@ -94,11 +94,21 @@ private struct CalendarStep: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(service.calendars, id: \.calendarIdentifier) { calendar in
-                            Toggle(calendar.title, isOn: binding(for: calendar.calendarIdentifier))
+                            Toggle(isOn: binding(for: calendar.calendarIdentifier)) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(calendar.title)
+                                    // Which account it's from, since several can be called "Calendar".
+                                    Text(calendar.source.title).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                 }
                 .frame(maxHeight: 220)
+                Text(Self.addAccountHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if service.wasDenied {
                 Text("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars, then come back.")
                     .foregroundStyle(.secondary)
@@ -112,6 +122,14 @@ private struct CalendarStep: View {
             }
         }
     }
+
+    /// Runa sees every account the device's Calendar app has, so a missing school or
+    /// work calendar is added there, not in Runa. It appears here as soon as it syncs.
+    #if os(iOS)
+    static let addAccountHint = "Missing a calendar, like Outlook for school or Google? Add the account in Settings → Apps → Calendar → Calendar Accounts. It shows up here once it syncs."
+    #else
+    static let addAccountHint = "Missing a calendar, like Outlook for school or Google? Add the account in System Settings → Internet Accounts. It shows up here once it syncs."
+    #endif
 
     /// No selection means "all calendars", so the first switch you turn off starts
     /// from everything on.

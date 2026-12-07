@@ -39,6 +39,7 @@ Events that look like health or personal appointments (doctor, dentist, therapy,
 ## iPhone and Mac
 
 - **iPhone alone is the full app.** The Mac is optional.
+- **Any calendar account works, not just Apple's.** Runa reads whatever the device's Calendar app has: iCloud, Outlook/Exchange, Google. To add a school Outlook calendar: iPhone Settings → Apps → Calendar → Calendar Accounts → Add Account → Microsoft Exchange (Mac: System Settings → Internet Accounts). If your school blocks that (some require the Outlook app), publish the calendar from Outlook on the web (Settings → Calendar → Shared calendars → Publish a calendar → ICS link) and add the link as a subscribed calendar. Subscribed calendars refresh more slowly, every few hours.
 - **Each device reads its own calendar** through Apple's EventKit. Your calendar accounts (iCloud, Google, Outlook) already sync between your devices, so both see the same events. Runa never uploads your calendar.
 - **What Runa syncs** through your own iCloud: your ratings, your card answers and any timed tasks. So what you rate on the phone tunes the Mac too.
 - **Turn the evening notification on for one device only**, usually the iPhone.
