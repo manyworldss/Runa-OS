@@ -133,6 +133,16 @@ While a task runs, the iPhone shows it on the Lock Screen and in the Dynamic Isl
 - **Calendar prompt never appears on the Mac:** System Settings → Privacy & Security → Calendars, turn Runa on, then reopen Runa.
 - **The menu bar icon doesn't appear:** it may be hidden behind the MacBook notch, or blocked in System Settings → Menu Bar.
 
+## Changing what syncs (read before adding or changing a @Model)
+
+Every synced type is listed in `RunaApp.syncedModels`. TestFlight builds use iCloud's **Production** schema, which only changes when you deploy, and fields there can never be removed or renamed. After adding a type or a field:
+
+1. Add the type to `RunaApp.syncedModels`.
+2. Run a debug build with the schema initializer on. On iPhone (cable connected): `xcrun devicectl device process launch --device <UDID> --terminate-existing --console com.runaOS.Runa -- -initializeCloudKitSchema YES`. It prints `Runa: CloudKit schema initialized`. (On the Mac: `defaults write com.runaOS.Runa initializeCloudKitSchema -bool YES`, then ⌘R. Mac uploads currently stall, so prefer the iPhone.)
+3. CloudKit Console → Development → **Deploy Schema Changes…** → Deploy.
+
+Skip step 3 and TestFlight builds silently stop syncing the new type.
+
 ## Tests
 
 `swift test` from the repo root, or open `Package.swift` in Xcode and press ⌘U.
