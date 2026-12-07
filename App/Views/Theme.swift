@@ -77,9 +77,11 @@ struct Chip: View {
                 .font(.system(size: Metrics.chipFont, design: .monospaced))
                 .padding(.horizontal, Metrics.chipPadding)
                 .padding(.vertical, Metrics.chipPadding / 2)
-                .background(Capsule().fill(selected ? Theme.accent.opacity(0.2) : Color.clear))
-                .overlay(Capsule().strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.4), lineWidth: 1))
-                .contentShape(Capsule())
+                .chromeGlass(
+                    tint: selected ? Theme.accent.opacity(0.35) : nil,
+                    fallback: selected ? Theme.accent.opacity(0.2) : .clear,
+                    outline: selected ? Theme.accent : Color.secondary.opacity(0.4)
+                )
         }
         .buttonStyle(.plain)
     }
@@ -119,5 +121,25 @@ struct ProgressLine: View {
             }
         }
         .frame(height: 2)
+    }
+}
+
+extension View {
+    /// Liquid Glass for controls only (buttons, chips) on iOS 26 and macOS 26; content
+    /// such as the day card and the loop field stays matte. Controls float, content
+    /// stays solid, the same split Apple uses. Older systems get the flat capsule.
+    /// Reduce Transparency is handled by the system.
+    @ViewBuilder
+    func chromeGlass(tint: Color?, fallback: Color, outline: Color? = nil) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            self
+                .glassEffect(.regular.tint(tint).interactive(), in: Capsule())
+                .contentShape(Capsule())
+        } else {
+            self
+                .background(Capsule().fill(fallback))
+                .overlay(Capsule().strokeBorder(outline ?? .clear, lineWidth: 1))
+                .contentShape(Capsule())
+        }
     }
 }

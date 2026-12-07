@@ -115,8 +115,7 @@ struct PillButton: View {
                 .foregroundStyle(Color.black.opacity(0.85))
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
-                .background(Capsule().fill(Theme.accent))
-                .contentShape(Capsule())
+                .chromeGlass(tint: Theme.accent, fallback: Theme.accent)
         }
         .buttonStyle(.plain)
     }
