@@ -76,16 +76,33 @@ extension RunaModel {
         saveTodos()
     }
 
-    /// Adds the suggested block for a to-do (or any insight with one) to your calendar.
-    func block(_ insight: Insight) {
-        guard let block = insight.block else { return }
+    /// Adds the stretch you picked to your calendar. Undoable for a few seconds, like
+    /// every change Runa makes to your calendar.
+    func block(_ insight: Insight, at slot: DateInterval) {
         do {
             let title = insight.blockTitle.map(Todo.blockTitle(for:)) ?? "Focus · protected with Runa"
-            try calendarService.protect(block, title: title)
+            let eventID = try calendarService.protect(slot, title: title)
             updateInsights()
+            let added = RecentBlock(eventID: eventID, title: title, start: slot.start)
+            recentBlock = added
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                if self?.recentBlock?.id == added.id { self?.recentBlock = nil }
+            }
         } catch {
             noteError("Couldn't add the block: \(error.localizedDescription)")
         }
+    }
+
+    func undoRecentBlock() {
+        guard let added = recentBlock else { return }
+        recentBlock = nil
+        if let eventID = added.eventID {
+            do { try calendarService.removeEvent(withID: eventID) } catch {
+                noteError("Couldn't remove the block: \(error.localizedDescription)")
+            }
+        }
+        updateInsights()
     }
 
     private func todoEntry(_ id: UUID) -> TodoEntry? {
@@ -100,4 +117,12 @@ extension RunaModel {
         loadTodos()
         updateInsights()
     }
+}
+
+/// A block you just added from an insight, undoable for 8 seconds.
+struct RecentBlock: Equatable {
+    let id = UUID()
+    let eventID: String?
+    let title: String
+    let start: Date
 }

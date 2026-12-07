@@ -20,7 +20,8 @@ struct InsightsView: View {
                         WeekBars(week: week)
                         FocusTile(week: week)
                     }
-                    InsightList(insights: model.insights, title: "Worth knowing", onBlock: model.block)
+                    BlockedNote(model: model)
+                    InsightList(insights: model.insights, title: "Worth knowing", onBlock: model.block(_:at:))
                 } else {
                     Text("Connect your calendar in Setup and Runa will look at your week.")
                         .foregroundStyle(.secondary)
@@ -190,8 +191,9 @@ private struct Reading: View {
 struct InsightList: View {
     let insights: [Insight]
     let title: String
-    /// Adds an insight's suggested block to the calendar. Rows with a block show "Block it".
-    var onBlock: (@MainActor (Insight) -> Void)?
+    /// Adds the stretch you picked to the calendar. Rows with options show them as
+    /// choices ("Tue 14:00"); with a single option, "Block it".
+    var onBlock: (@MainActor (Insight, DateInterval) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -210,10 +212,16 @@ struct InsightList: View {
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if insight.block != nil, let onBlock {
+                    if let onBlock, let only = insight.options.first, insight.options.count == 1 {
                         HStack {
                             Spacer()
-                            PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight) }
+                            PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight, only) }
+                        }
+                        .padding(.top, Space.xs)
+                    } else if let onBlock, insight.options.count > 1 {
+                        SlotChoices(options: insight.options) { slot in
+                            Haptic.success.play()
+                            onBlock(insight, slot)
                         }
                         .padding(.top, Space.xs)
                     }
@@ -222,6 +230,51 @@ struct InsightList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                 .accessibilityElement(children: .contain)
+            }
+        }
+    }
+}
+
+/// Up to three free stretches to pick from: "Tue 14:00", "Wed 09:30".
+private struct SlotChoices: View {
+    let options: [DateInterval]
+    let pick: (DateInterval) -> Void
+
+    var body: some View {
+        let calendar = Calendar.current
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.s) {
+                ForEach(options, id: \.start) { slot in
+                    Chip(title: label(slot, calendar: calendar), selected: false) { pick(slot) }
+                        .accessibilityLabel("Block \(label(slot, calendar: calendar)) to \(Formats.time(slot.end, calendar: calendar))")
+                }
+            }
+        }
+    }
+
+    private func label(_ slot: DateInterval, calendar: Calendar) -> String {
+        TodoLoad.dayText(slot.start, now: Date(), calendar: calendar).capitalizedFirst
+            + " " + Formats.time(slot.start, calendar: calendar)
+    }
+}
+
+/// "Added Focus · Essay, Tue 14:00. Undo" for a few seconds after you pick a time.
+/// Every change Runa makes to your calendar can be taken back.
+struct BlockedNote: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let added = model.recentBlock {
+            HStack {
+                Text("Added “\(added.title)”, \(TodoLoad.dayText(added.start, now: model.now, calendar: .current)) \(Formats.time(added.start, calendar: .current)).")
+                    .font(Theme.sans(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Undo") { Haptic.soft.play(); model.undoRecentBlock() }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.caption, .medium))
+                    .foregroundStyle(Theme.accent)
             }
         }
     }

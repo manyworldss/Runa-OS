@@ -360,6 +360,11 @@ final class InsightTests: XCTestCase {
         XCTAssertNotNil(suggestion?.block)
         XCTAssertEqual(suggestion?.block?.start, at(0, 8))
         XCTAssertEqual(suggestion?.blockTitle, "Essay")
+        // Choices on different days, so the decision stays with you.
+        XCTAssertEqual(suggestion?.options.count, 2)
+        if let options = suggestion?.options, options.count == 2 {
+            XCTAssertFalse(calendar.isDate(options[0].start, inSameDayAs: options[1].start))
+        }
 
         let blocked = CalendarItem(title: Todo.blockTitle(for: "Essay"), start: at(0, 8), end: at(0, 10))
         let after = Insights.find(upcoming: [blocked], past: [], now: at(0, 7), window: window,

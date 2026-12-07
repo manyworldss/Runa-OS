@@ -37,6 +37,8 @@ final class RunaModel {
     var todos: [Todo] = []
     /// How hard you've said each kind of event is (by `CalendarItem.kindKey`).
     var eventDifficulty: [String: Todo.Difficulty] = [:]
+    /// The block you just added from an insight, while it can still be undone.
+    var recentBlock: RecentBlock?
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
     let calendarService = CalendarService()

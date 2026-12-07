@@ -30,18 +30,22 @@ public struct Insight: Equatable, Sendable, Identifiable {
     public let detail: String
     /// 0–1: how much it matters. Only the top few are shown.
     public let priority: Double
-    /// A free stretch Runa suggests blocking for this, if any, and what to call it.
-    public let block: DateInterval?
+    /// Free stretches Runa suggests blocking for this, best first (up to 3, on
+    /// different days where possible), and what to call the block. You pick one:
+    /// Runa does the legwork, the decision stays yours.
+    public let options: [DateInterval]
     public let blockTitle: String?
+    /// The first suggestion, if any.
+    public var block: DateInterval? { options.first }
 
     public init(kind: Kind, day: Date?, title: String, detail: String, priority: Double,
-                block: DateInterval? = nil, blockTitle: String? = nil) {
+                options: [DateInterval] = [], blockTitle: String? = nil) {
         self.kind = kind
         self.day = day
         self.title = title
         self.detail = detail
         self.priority = priority
-        self.block = block
+        self.options = options
         self.blockTitle = blockTitle
     }
 
@@ -337,7 +341,8 @@ public enum Insights {
             break
         }
 
-        // When to do it: the first free stretch long enough, before it's due. Two at most.
+        // When to do it: free stretches long enough, before it's due, offered as up to
+        // three choices on different days (earliest first). Two to-dos at most.
         var used: [DateInterval] = []
         let booked = Set(week.itemsByDay.joined().map(\.title))
         for entry in dated where !crunched.contains(entry.todo.id) {
@@ -350,17 +355,30 @@ public enum Insights {
                 .filter { entry.dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < entry.dueDay }
                 .flatMap(\.freeBlocks)
                 .filter { slot in slot.duration >= wanted && !used.contains(where: { $0.intersects(slot) }) }
-            guard let slot = candidates.first else { continue }
-            let block = DateInterval(start: slot.start, duration: wanted)
+            var options: [DateInterval] = []
+            for slot in candidates where options.count < 3 {
+                guard !options.contains(where: { calendar.isDate($0.start, inSameDayAs: slot.start) }) else { continue }
+                options.append(DateInterval(start: slot.start, duration: wanted))
+            }
+            // Fewer than three days free: fill up with other stretches on the same days.
+            for slot in candidates where options.count < 3 && !options.contains(where: { $0.start == slot.start }) {
+                options.append(DateInterval(start: slot.start, duration: wanted))
+            }
+            options.sort { $0.start < $1.start }
+            guard let block = options.first else { continue }
             used.append(block)
-            let slotDay = calendar.startOfDay(for: slot.start)
+            let slotDay = calendar.startOfDay(for: block.start)
             let part = entry.todo.plannedMinutes > 120 ? "A first \(hours(wanted / 3600)) on it; it's about \(hours(entry.todo.plannedMinutes / 60)) in all." : "About \(hours(entry.todo.plannedMinutes / 60)), \(entry.todo.difficulty.label)."
             found.append(Insight(
                 kind: .todoBestTime, day: slotDay,
-                title: "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.time(block.start, calendar: calendar))–\(Formats.time(block.end, calendar: calendar))",
-                detail: "Your first free stretch that fits, before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar)). \(part)",
+                title: options.count == 1
+                    ? "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.time(block.start, calendar: calendar))–\(Formats.time(block.end, calendar: calendar))"
+                    : "When to do “\(entry.todo.name)”",
+                detail: (options.count == 1
+                    ? "Your only free stretch that fits before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar))."
+                    : "Free stretches that fit before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar)). Pick one and Runa adds it to your calendar.") + " \(part)",
                 priority: entry.todo.difficulty == .hard ? 0.66 : 0.6,
-                block: block,
+                options: options,
                 blockTitle: entry.todo.name
             ))
         }

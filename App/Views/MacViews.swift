@@ -14,8 +14,9 @@ struct PanelView: View {
                         LoopFieldView(model: model)
                         DayCardView(model: model)
                         CheckInView(model: model)
+                        BlockedNote(model: model)
                         if !model.insights.isEmpty {
-                            InsightList(insights: Array(model.insights.prefix(2)), title: "Worth knowing", onBlock: model.block)
+                            InsightList(insights: Array(model.insights.prefix(2)), title: "Worth knowing", onBlock: model.block(_:at:))
                         }
                         TodoListView(model: model)
                         if model.calendarService.hasAccess {

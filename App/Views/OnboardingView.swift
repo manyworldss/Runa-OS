@@ -110,6 +110,7 @@ private struct CalendarStep: View {
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                FirstLook(model: model)
             } else if service.wasDenied {
                 Text("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars, then come back.")
                     .foregroundStyle(.secondary)
@@ -119,7 +120,12 @@ private struct CalendarStep: View {
                 Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac. Doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them, or learns from them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                PillButton(title: "Connect calendar") { Task { await service.requestAccess() } }
+                PillButton(title: "Connect calendar") {
+                    Task {
+                        await service.requestAccess()
+                        model.loadAnsweredCards()  // work out the week now, for the first look
+                    }
+                }
             }
         }
     }
@@ -145,6 +151,35 @@ private struct CalendarStep: View {
                 settings.selectedCalendarIDs = selected == all ? [] : selected
             }
         )
+    }
+}
+
+/// Value before effort: as soon as the calendar is connected, show one real thing
+/// Runa already sees in the coming week, before asking for anything else.
+private struct FirstLook: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let insight = model.insights.first {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Theme.label("Already in your week")
+                Text(insight.title).font(Theme.sans(.body, .medium))
+                Text(insight.detail)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .cardFrame()
+            .padding(.top, Space.s)
+        } else if let week = model.week {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Theme.label("Your next 7 days")
+                Text("\(Insights.hours(week.upcomingHours)) booked, \(week.focusDays) of 7 days with a free hour for focus.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .cardFrame()
+            .padding(.top, Space.s)
+        }
     }
 }
 
