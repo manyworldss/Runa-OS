@@ -23,42 +23,35 @@ CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_bef
 ## Layout
 
 ```
-App/                 the Mac + iPhone app (SwiftUI, SwiftData); add to the Xcode project
+App/                 the Mac + iPhone app (SwiftUI, SwiftData), compiled by the Xcode project
 Sources/RunaCore/    shared logic, no UI: TaskRecord, CSV, Calibration, DaySummary
 Tests/RunaCoreTests/ tests for RunaCore (swift test)
-Runa/                the Xcode project, once you've created it (steps below)
+Runa/                the Xcode project (Mac + iPhone target)
 ```
 
 ## One-time Xcode setup
 
-Requires Xcode 15 or later, macOS 14+, iOS 17+, and your paid Apple Developer account (needed for iCloud sync).
+The Xcode project is already in `Runa/` (Xcode 27 format). It compiles `App/` and `Sources/RunaCore/` in place (no package link; `Package.swift` is only for `swift test`), so edits there are what the app runs. App Sandbox is off (it would block exporting to your vault), and background push is on for iPhone sync. The bundle ID is `com.runaOS.Runa`. Deployment targets are macOS 14 and iOS 17, matching `Package.swift`.
 
-1. **Create the project.** Xcode → File → New → Project → **Multiplatform** → **App** → Next.
-   - Product Name: `Runa`
-   - Team: your developer team
-   - Organization Identifier: something like `com.yourname`
-   - Storage: **SwiftData**, and tick **Host in CloudKit**
-   - Testing: None
+What's left needs your Apple account, so it happens in Xcode:
 
-   Save it in the **Runa-OS** folder (this repo). Untick "Create Git repository", since the repo already exists. Xcode creates `Runa-OS/Runa/`.
-2. **Remove the template code.** In Xcode's left sidebar, delete `RunaApp.swift`, `ContentView.swift` and `Item.swift` (choose Move to Trash).
-3. **Add Runa's code.** Drag the `App` folder from Finder into the `Runa` group in the sidebar. Choose **Reference files in place** (or "Create folders"), and make sure the **Runa** target is ticked. Don't copy the files.
-4. **Add RunaCore.** Click the blue Runa project → **Package Dependencies** tab → **+** → **Add Local…** → choose the `Runa-OS` folder (it has `Package.swift`) → Add Package → add the **RunaCore** library to the **Runa** target.
-5. **Signing & Capabilities** (Runa target):
-   - **iCloud:** CloudKit should be ticked. Under Containers, click **+** and add `iCloud.` followed by your bundle ID (e.g. `iCloud.com.yourname.Runa`). Tick it.
-   - **Background Modes:** make sure **Remote notifications** is ticked. That's how the other device hears about changes.
-   - **App Sandbox:** remove it (trash icon). Runa isn't going on the App Store, and the sandbox would block exporting to your vault.
-6. **App icon.** In the sidebar open **Assets** (Assets.xcassets), right-click **AppIcon** → Delete. Then drag `Design/AppIcon/AppIcon.appiconset` from Finder into the Assets list. It has the iPhone icon (default/dark and tinted, iOS 18+) and every Mac size.
-7. **Run on the Mac:** destination **My Mac**, press ⌘R. The circled R appears in the menu bar.
-8. **Run on the iPhone:** connect it by cable once. On the phone, turn on Settings → Privacy & Security → **Developer Mode** (it restarts). Choose the iPhone as the destination and press ⌘R. Make sure both devices use the same iCloud account.
+1. **Open** `Runa/Runa.xcodeproj`.
+2. **Signing & Capabilities** (Runa target) → **+ Capability**:
+   - **iCloud:** tick **CloudKit**. Under Containers click **+** and add `iCloud.com.runaOS.Runa`, then tick it. Container IDs are permanent, so check the spelling. Make sure the saved ID starts with `iCloud.`.
+   - **Push Notifications** (and on the Mac, **Background Modes → Remote notifications** if Xcode offers it). This is how the other device hears about changes.
+3. **Run on the Mac:** destination **My Mac**, ⌘R. Runa opens a window and shows the circled R in the menu bar.
+4. **Run on the iPhone:** connect it by cable once and turn on Settings → Privacy & Security → **Developer Mode** (it restarts). Choose the iPhone as the destination, ⌘R. Both devices must use the same iCloud account.
+
+The app icon (`Design/AppIcon/AppIcon.appiconset`) is already installed in `Runa/Runa/Assets.xcassets`.
 
 Sync can take up to a minute the first time while iCloud sets up Runa's database.
 
 ### If something goes wrong
 
-- **"iCloud sync is off on this device"** appears in the app: the iCloud container from step 5 is missing or not ticked. Runa still works on that device alone.
-- **Errors about "actor isolation" or "main actor":** in the target's Build Settings, search for **Default Actor Isolation** and set it to `nonisolated`.
-- **The menu bar icon doesn't appear:** it may be hidden behind the MacBook notch. Quit a few other menu bar apps to make room.
+- **"iCloud sync is off on this device"** appears in the app: the iCloud container from step 2 is missing or not ticked. Runa still works on that device alone.
+- **Errors about "actor isolation" or "main actor":** the project sets **Default Actor Isolation** to `nonisolated`. Xcode 27's template default (`MainActor`) conflicts with SwiftData's iCloud sync.
+- **The app freezes and Xcode highlights a line:** the debugger has paused it on an error. Copy the message, then stop with ⌘. (or quit Xcode if that doesn't work).
+- **The menu bar icon doesn't appear:** it may be hidden behind the MacBook notch, or blocked in System Settings → Menu Bar.
 
 ## Tests
 

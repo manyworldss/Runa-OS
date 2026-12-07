@@ -18,6 +18,13 @@ struct RunaApp: App {
 
     var body: some Scene {
         #if os(macOS)
+        // A normal window too, for now: macOS can hide or block menu bar icons,
+        // and then the app would be unreachable.
+        Window("Runa", id: "panel") {
+            PanelView(model: model)
+        }
+        .windowResizability(.contentSize)
+
         MenuBarExtra {
             PanelView(model: model)
         } label: {
@@ -49,8 +56,10 @@ struct RunaApp: App {
 #if os(macOS)
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Menu bar only on the Mac: no Dock icon, no main window.
-        NSApp.setActivationPolicy(.accessory)
+        // Shows in the Dock for now, so the window can always be brought back.
+        // Switch to .accessory for menu-bar-only once the menu bar icon is reliable.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
     }
 }
 #endif

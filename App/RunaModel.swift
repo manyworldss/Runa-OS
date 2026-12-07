@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import RunaCore
 import SwiftData
 #if os(macOS)
 import AppKit
@@ -23,6 +22,9 @@ final class RunaModel {
     /// Where the Mac exports files. Unused on iPhone.
     private(set) var folder: URL
 
+    /// Kept so the database stays open: a context doesn't keep its container alive,
+    /// and fetching after the container is freed stops the app.
+    @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private var ticker: Timer?
 
@@ -30,6 +32,7 @@ final class RunaModel {
     private static let importedKey = "importedLegacyCSV"
 
     init(container: ModelContainer, syncNote: String?) {
+        self.container = container
         context = container.mainContext
         self.syncNote = syncNote
         if let path = UserDefaults.standard.string(forKey: Self.folderKey) {
@@ -53,7 +56,7 @@ final class RunaModel {
         // Every 15 seconds: update the minute count and pick up changes synced
         // from your other device.
         ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.now = Date()
                 self?.refresh()
             }
