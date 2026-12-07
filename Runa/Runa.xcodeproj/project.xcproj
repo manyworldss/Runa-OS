@@ -39,7 +39,7 @@
         "AUTOMATION_APPLE_EVENTS": "NO",
         "CODE_SIGN_ENTITLEMENTS": "Runa/Runa.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "1",
+        "CURRENT_PROJECT_VERSION": "2",
         "DEVELOPMENT_TEAM": "TK3HV8PBQK",
         "ENABLE_APP_SANDBOX": "NO",
         "ENABLE_HARDENED_RUNTIME": "YES",

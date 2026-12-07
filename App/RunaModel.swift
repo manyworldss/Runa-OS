@@ -25,7 +25,10 @@ final class RunaModel {
     /// Kept so the database stays open: a context doesn't keep its container alive,
     /// and fetching after the container is freed stops the app.
     @ObservationIgnored private let container: ModelContainer
-    @ObservationIgnored private let context: ModelContext
+    /// Replaced on every refresh: a context keeps its own copy of each task and
+    /// doesn't notice changes iCloud writes from the other device. Every change is
+    /// saved immediately, so dropping the old context loses nothing.
+    @ObservationIgnored private var context: ModelContext
     @ObservationIgnored private var ticker: Timer?
 
     private static let folderKey = "dataFolderPath"
@@ -33,7 +36,7 @@ final class RunaModel {
 
     init(container: ModelContainer, syncNote: String?) {
         self.container = container
-        context = container.mainContext
+        context = ModelContext(container)
         self.syncNote = syncNote
         if let path = UserDefaults.standard.string(forKey: Self.folderKey) {
             folder = URL(fileURLWithPath: path, isDirectory: true)
@@ -134,6 +137,7 @@ final class RunaModel {
     /// Re-reads the database. Cheap at this size, and it's how changes synced
     /// from the other device show up.
     func refresh() {
+        context = ModelContext(container)
         do {
             let fetched = try context.fetch(FetchDescriptor<TaskEntry>(sortBy: [SortDescriptor(\.start)]))
                 .map(\.record)
