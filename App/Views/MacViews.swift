@@ -24,7 +24,7 @@ struct PanelView: View {
         }
         .padding(Space.l + Space.xs)
         .frame(width: 360)
-        .font(Theme.sans())
+        .runaSurface()
         .onAppear { model.refresh() }
     }
 }

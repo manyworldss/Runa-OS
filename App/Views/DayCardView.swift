@@ -115,7 +115,7 @@ struct LoadDots: View {
         HStack(spacing: 4) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
-                    .fill(index < filled ? Theme.accent : Color.secondary.opacity(0.25))
+                    .fill(index < filled ? Theme.accent : Theme.muted.opacity(0.25))
                     .frame(width: 6, height: 6)
             }
         }
@@ -131,7 +131,7 @@ struct PillButton: View {
         Button(action: action) {
             Text(title)
                 .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(Color.black.opacity(0.85))
+                .foregroundStyle(Theme.background)
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
                 .chromeGlass(tint: Theme.accent, fallback: Theme.accent)
@@ -146,8 +146,8 @@ extension View {
     func cardFrame() -> some View {
         padding(Space.l + Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.primary.opacity(0.035)))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.text.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
     }
 }
 

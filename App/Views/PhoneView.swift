@@ -32,7 +32,7 @@ struct PhoneView: View {
             .padding(.vertical, Space.l)
         }
         .scrollDismissesKeyboard(.interactively)
-        .font(Theme.sans())
+        .runaSurface()
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: model.running?.id, initial: true) { _, _ in

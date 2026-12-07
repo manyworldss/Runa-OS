@@ -23,7 +23,7 @@ struct LoopFieldView: View {
                     let points = LoopField.outline(of: loop, index: index, count: loops.count, phase: phase, height: aspect)
                     var path = Path()
                     path.addLines(points.map { CGPoint(x: $0.x * scale, y: $0.y * scale) })
-                    let color = loop.live ? Theme.accent : Color.secondary.opacity(LoopField.opacity(of: loop))
+                    let color = loop.live ? Theme.accent : Theme.muted.opacity(LoopField.opacity(of: loop))
                     canvas.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: loop.live ? 1.5 : 1, lineCap: .round, lineJoin: .round))
                 }
             }

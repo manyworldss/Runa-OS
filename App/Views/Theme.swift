@@ -7,11 +7,33 @@ enum Theme {
     /// picked. Lighter at night (#F0A08A), deeper by day (#B85A43) to keep contrast.
     static let accent = Color(light: (0.722, 0.353, 0.263), dark: (0.941, 0.627, 0.541))
 
+    // The canvas palette. Night: warm matte near-black with khaki text.
+    // Day: the sage "thermostat" look with near-black text.
+    /// #121110 at night, #E8EEE2 by day.
+    static let background = Color(light: (0.910, 0.933, 0.886), dark: (0.071, 0.067, 0.063))
+    /// #D8CCA6 at night, #1C1D1A by day.
+    static let text = Color(light: (0.110, 0.114, 0.102), dark: (0.847, 0.800, 0.651))
+    /// #8F876F at night, #5E6558 by day: labels, details, anything secondary.
+    static let muted = Color(light: (0.369, 0.396, 0.345), dark: (0.561, 0.529, 0.435))
+
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
             .font(Theme.mono(.caption2, .medium))
             .kerning(1.4)
             .foregroundStyle(.secondary)
+    }
+}
+
+extension View {
+    /// Puts a screen on Runa's own surface: the matte background edge to edge, khaki
+    /// (or near-black) text, salmon controls, Inter by default. `.secondary` text then
+    /// derives from the khaki, so the whole screen stays in one warm family.
+    func runaSurface() -> some View {
+        self
+            .font(Theme.sans())
+            .foregroundStyle(Theme.text)
+            .tint(Theme.accent)
+            .background(Theme.background.ignoresSafeArea())
     }
 }
 
@@ -47,7 +69,7 @@ struct DifficultyPicker: View {
                         Circle().strokeBorder(Theme.accent, lineWidth: 1)
                         Text("\(level)")
                             .font(.custom("MartianMono-Regular", fixedSize: Metrics.dot * 0.4))
-                            .foregroundStyle(value == level ? Color.black : Color.secondary)
+                            .foregroundStyle(value == level ? Theme.background : Theme.muted)
                     }
                     .frame(width: Metrics.dot, height: Metrics.dot)
                     .contentShape(Circle())
@@ -74,7 +96,7 @@ struct Chip: View {
                 .chromeGlass(
                     tint: selected ? Theme.accent.opacity(0.35) : nil,
                     fallback: selected ? Theme.accent.opacity(0.2) : .clear,
-                    outline: selected ? Theme.accent : Color.secondary.opacity(0.4)
+                    outline: selected ? Theme.accent : Theme.muted.opacity(0.4)
                 )
         }
         .buttonStyle(.plain)
@@ -108,7 +130,7 @@ struct ProgressLine: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                Rectangle().fill(Color.secondary.opacity(0.25)).frame(height: 1)
+                Rectangle().fill(Theme.muted.opacity(0.25)).frame(height: 1)
                 Rectangle()
                     .fill(Theme.accent)
                     .frame(width: geometry.size.width * max(0, min(fraction, 1)), height: 2)
