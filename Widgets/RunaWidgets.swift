@@ -1,140 +1,357 @@
-import ActivityKit
-import AppIntents
 import SwiftUI
 import WidgetKit
 
 @main
 struct RunaWidgets: WidgetBundle {
     var body: some Widget {
-        RunningTaskLiveActivity()
+        RunaDayWidget()
     }
 }
 
-/// The running task on the Lock Screen and in the Dynamic Island.
+/// Today (or tomorrow, from your evening hour) at a glance, outside the app.
 ///
-/// No ticking seconds here either: a bar that fills toward your estimate shows
-/// progress at a glance without a number changing every second. Past the estimate
-/// the bar simply stays full; no warning colour.
-struct RunningTaskLiveActivity: Widget {
+/// - Home Screen small: the day's level, what's booked, the next free stretch.
+/// - Home Screen medium: the same, plus the week as seven bars.
+/// - Lock Screen: one line, a two-line summary, or a ring of how full the day is.
+///
+/// The widget only displays what the app last worked out (`RunaSnapshot`); it does no
+/// maths and reads no calendar. Calm on purpose: no ticking numbers, nothing that
+/// changes more than once an hour, the accent only on a heavy day.
+struct RunaDayWidget: Widget {
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: RunningTaskAttributes.self) { context in
-            LockScreenTimer(context: context)
-                .activityBackgroundTint(Palette.background)
-                .activitySystemActionForegroundColor(Palette.text)
-        } dynamicIsland: { context in
-            DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Text("RUNA")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Palette.muted)
-                        .padding(.leading, 6)
+        StaticConfiguration(kind: RunaSnapshot.widgetKind, provider: Provider()) { entry in
+            RunaWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Your day")
+        .description("How heavy today is, and your week, from your calendar and to-dos.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
+    }
+}
+
+struct Entry: TimelineEntry {
+    let date: Date
+    let snapshot: RunaSnapshot?
+}
+
+/// Redraws on the hour (so "free from" moves along), at midnight, and at your evening
+/// hour (when it switches to tomorrow). Data changes come from the app asking for a reload.
+struct Provider: TimelineProvider {
+    func placeholder(in context: Context) -> Entry { Entry(date: Date(), snapshot: .sample) }
+
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        completion(Entry(date: Date(), snapshot: context.isPreview ? .sample : (RunaSnapshot.load() ?? .sample)))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        let snapshot = RunaSnapshot.load()
+        let calendar = Calendar.current
+        let now = Date()
+        var dates: Set<Date> = [now]
+        if let hour = calendar.dateInterval(of: .hour, for: now)?.start {
+            for offset in 1...24 { if let date = calendar.date(byAdding: .hour, value: offset, to: hour) { dates.insert(date) } }
+        }
+        let today = calendar.startOfDay(for: now)
+        let evening = snapshot?.eveningHour ?? 19
+        for offset in 0...2 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            dates.insert(day)
+            if let date = calendar.date(bySettingHour: evening, minute: 0, second: 0, of: day) { dates.insert(date) }
+        }
+        let entries = dates.filter { $0 >= now }.sorted().map { Entry(date: $0, snapshot: snapshot) }
+        completion(Timeline(entries: entries, policy: .atEnd))
+    }
+}
+
+// MARK: - Views
+
+struct RunaWidgetView: View {
+    let entry: Entry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let snapshot = entry.snapshot, let focus = snapshot.focusDay(at: entry.date) {
+                switch family {
+                case .systemMedium: MediumView(snapshot: snapshot, title: focus.title, day: focus.day, date: entry.date)
+                case .accessoryRectangular: RectangularView(snapshot: snapshot, title: focus.title, day: focus.day, date: entry.date)
+                case .accessoryCircular: CircularView(day: focus.day)
+                case .accessoryInline: Text("\(focus.title): \(focus.day.level) · \(duration(focus.day.bookedMinutes)) booked")
+                default: SmallView(snapshot: snapshot, title: focus.title, day: focus.day, date: entry.date)
                 }
-                DynamicIslandExpandedRegion(.trailing) {
-                    StopButton().padding(.trailing, 4)
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(context.attributes.name).font(.headline).lineLimit(1)
-                        EstimateBar(state: context.state)
-                        Caption(state: context.state)
-                    }
-                    .padding(.horizontal, 6)
-                }
-            } compactLeading: {
-                Circle().fill(Palette.accent).frame(width: 8, height: 8)
-            } compactTrailing: {
-                EstimateRing(state: context.state)
-            } minimal: {
-                EstimateRing(state: context.state)
+            } else {
+                EmptyStateView(family: family)
             }
-            .keylineTint(Palette.accent)
+        }
+        .containerBackground(for: .widget) {
+            if family == .systemSmall || family == .systemMedium { Palette.background } else { Color.clear }
         }
     }
 }
 
-private struct LockScreenTimer: View {
-    let context: ActivityViewContext<RunningTaskAttributes>
+/// TODAY ●●○ / Heavy / 5h 30m booked / +45m to-dos / Free 14:00–16:00
+private struct SmallView: View {
+    let snapshot: RunaSnapshot
+    let title: String
+    let day: RunaSnapshot.Day
+    let date: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("RUNA · RUNNING")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Palette.muted)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Caps(title)
                 Spacer()
-                StopButton()
+                Dots(level: day.level)
             }
-            Text(context.attributes.name)
-                .font(.system(size: 18))
-                .foregroundStyle(Palette.text)
-                .lineLimit(1)
-            EstimateBar(state: context.state)
-            Caption(state: context.state)
+            Spacer(minLength: 2)
+            Text(day.level.capitalized)
+                .font(.system(size: 28, weight: .regular))
+                .foregroundStyle(day.level == "heavy" ? Palette.accent : Palette.text)
+            Reading(text: "\(duration(day.bookedMinutes)) booked")
+            if day.todoMinutes >= 15 {
+                Reading(text: "+\(duration(day.todoMinutes)) to-dos")
+            }
+            FreeLine(snapshot: snapshot, day: day, date: date, isToday: title == "Today")
+            Stale(snapshot: snapshot, date: date)
         }
-        .padding(16)
     }
 }
 
-private struct StopButton: View {
+/// The day on the left, the week on the right, the one thing worth knowing below.
+private struct MediumView: View {
+    let snapshot: RunaSnapshot
+    let title: String
+    let day: RunaSnapshot.Day
+    let date: Date
+
     var body: some View {
-        Button(intent: StopTaskIntent()) {
-            Text("Stop")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color.black.opacity(0.85))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 7)
-                .background(Capsule().fill(Palette.accent))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Caps(title)
+                    Text(day.level.capitalized)
+                        .font(.system(size: 26))
+                        .foregroundStyle(day.level == "heavy" ? Palette.accent : Palette.text)
+                    Reading(text: "\(duration(day.bookedMinutes)) booked" + (day.todoMinutes >= 15 ? " +\(duration(day.todoMinutes))" : ""))
+                    FreeLine(snapshot: snapshot, day: day, date: date, isToday: title == "Today")
+                }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 4) {
+                    WeekBars(snapshot: snapshot, focus: day)
+                    Text(snapshot.weekLine)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            if let line = day.line ?? snapshot.topInsight {
+                Text(line)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .privacySensitive()
+            }
+            Stale(snapshot: snapshot, date: date)
         }
-        .buttonStyle(.plain)
     }
 }
 
-private struct EstimateBar: View {
-    let state: RunningTaskAttributes.ContentState
+/// TODAY · HEAVY / the one thing worth knowing / 5h booked · free 14:00
+private struct RectangularView: View {
+    let snapshot: RunaSnapshot
+    let title: String
+    let day: RunaSnapshot.Day
+    let date: Date
 
     var body: some View {
-        ProgressView(timerInterval: interval(state), countsDown: false) {
-            EmptyView()
+        VStack(alignment: .leading, spacing: 1) {
+            Text("\(title) · \(day.level)".uppercased())
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .widgetAccentable()
+            if let line = day.line {
+                Text(line).font(.system(size: 13)).lineLimit(1).privacySensitive()
+            }
+            Text(summary).font(.system(size: 13)).lineLimit(1).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var summary: String {
+        var text = "\(duration(day.bookedMinutes)) booked"
+        if let free = snapshot.nextFree(on: day, after: title == "Today" ? date : day.date) {
+            text += " · free \(time(free.start))"
+        }
+        return text
+    }
+}
+
+/// How full the day is (time required ÷ time available) as a ring, the level's
+/// first letter inside.
+private struct CircularView: View {
+    let day: RunaSnapshot.Day
+
+    var body: some View {
+        Gauge(value: Double(min(max(day.percent, 0), 100)), in: 0...100) {
+            Text("Load")
         } currentValueLabel: {
-            EmptyView()
+            Text(day.level.prefix(1).uppercased())
+                .font(.system(size: 16, weight: .medium, design: .monospaced))
         }
-        .progressViewStyle(.linear)
-        .tint(Palette.accent)
+        .gaugeStyle(.accessoryCircularCapacity)
+        .widgetAccentable()
+        .accessibilityLabel("\(day.level), \(day.percent)% of waking hours")
     }
 }
 
-private struct EstimateRing: View {
-    let state: RunningTaskAttributes.ContentState
+/// Seven thin bars, height from booked time plus to-dos; the focused day filled.
+private struct WeekBars: View {
+    let snapshot: RunaSnapshot
+    let focus: RunaSnapshot.Day
 
     var body: some View {
-        ProgressView(timerInterval: interval(state), countsDown: false) {
-            EmptyView()
-        } currentValueLabel: {
-            EmptyView()
+        let loads = snapshot.days.map { $0.bookedMinutes + $0.todoMinutes }
+        let top = max(60, loads.max() ?? 60)
+        HStack(alignment: .bottom, spacing: 5) {
+            ForEach(Array(snapshot.days.enumerated()), id: \.offset) { index, day in
+                VStack(spacing: 3) {
+                    Capsule()
+                        .fill(day == focus ? (day.level == "heavy" ? Palette.accent : Palette.text) : Color.clear)
+                        .overlay(Capsule().strokeBorder(Palette.muted, lineWidth: 1))
+                        .frame(width: 7, height: 8 + 44 * CGFloat(loads[index]) / CGFloat(top))
+                    Text(initial(day.date))
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(Palette.muted)
+                }
+            }
         }
-        .progressViewStyle(.circular)
-        .tint(Palette.accent)
+        .frame(height: 66, alignment: .bottom)
+        .accessibilityLabel("The week ahead")
+    }
+
+    private func initial(_ date: Date) -> String {
+        let calendar = Calendar.current
+        return calendar.veryShortWeekdaySymbols[calendar.component(.weekday, from: date) - 1]
     }
 }
 
-private struct Caption: View {
-    let state: RunningTaskAttributes.ContentState
+private struct FreeLine: View {
+    let snapshot: RunaSnapshot
+    let day: RunaSnapshot.Day
+    let date: Date
+    let isToday: Bool
 
     var body: some View {
-        Text("Started \(state.start.formatted(date: .omitted, time: .shortened)) · estimate \(state.estimateMinutes) min")
-            .font(.system(size: 12, design: .monospaced))
+        if let free = snapshot.nextFree(on: day, after: isToday ? date : day.date) {
+            Reading(text: "Free \(time(free.start))–\(time(free.end))")
+        } else {
+            Reading(text: "No free stretch left")
+        }
+    }
+}
+
+/// Only when the app hasn't been opened for a while: says how old the numbers are.
+private struct Stale: View {
+    let snapshot: RunaSnapshot
+    let date: Date
+
+    var body: some View {
+        if date.timeIntervalSince(snapshot.generatedAt) > 12 * 3600 {
+            Text("as of \(snapshot.generatedAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(Palette.muted)
+        }
+    }
+}
+
+private struct EmptyStateView: View {
+    let family: WidgetFamily
+
+    var body: some View {
+        if family == .accessoryInline {
+            Text("Open Runa to see your day")
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Caps("Runa")
+                Text("Open Runa to see your day.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(family == .systemSmall || family == .systemMedium ? Palette.text : Color.primary)
+            }
+        }
+    }
+}
+
+private struct Caps: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .kerning(1.2)
             .foregroundStyle(Palette.muted)
     }
 }
 
-private func interval(_ state: RunningTaskAttributes.ContentState) -> ClosedRange<Date> {
-    state.start...state.start.addingTimeInterval(TimeInterval(max(1, state.estimateMinutes) * 60))
+private struct Reading: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(Palette.muted)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
 }
 
-/// The night palette, fixed: the Lock Screen timer is always matte black.
+/// Three dots, filled to the level, as in the app.
+private struct Dots: View {
+    let level: String
+
+    var body: some View {
+        let filled = ["light": 1, "steady": 2, "heavy": 3][level] ?? 0
+        HStack(spacing: 3) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(index < filled ? Palette.accent : Palette.muted.opacity(0.3))
+                    .frame(width: 5, height: 5)
+            }
+        }
+    }
+}
+
+private func duration(_ minutes: Int) -> String {
+    let h = minutes / 60, m = minutes % 60
+    if h == 0 { return "\(m)m" }
+    return m == 0 ? "\(h)h" : "\(h)h \(m)m"
+}
+
+private func time(_ date: Date) -> String {
+    date.formatted(date: .omitted, time: .shortened)
+}
+
+/// The night palette, fixed: Runa's widgets are always matte black, like the app at night.
 private enum Palette {
     static let background = Color(red: 0.071, green: 0.067, blue: 0.063)  // #121110
-    static let text = Color(red: 0.847, green: 0.800, blue: 0.651)        // #d8cca6
-    static let muted = Color(red: 0.561, green: 0.529, blue: 0.435)       // #8f876f
+    static let text = Color(red: 0.847, green: 0.800, blue: 0.651)        // #D8CCA6
+    static let muted = Color(red: 0.561, green: 0.529, blue: 0.435)       // #8F876F
     static let accent = Color(red: 0.941, green: 0.627, blue: 0.541)      // #F0A08A
+}
+
+#Preview(as: .systemSmall) {
+    RunaDayWidget()
+} timeline: {
+    Entry(date: .now, snapshot: .sample)
+}
+
+#Preview(as: .systemMedium) {
+    RunaDayWidget()
+} timeline: {
+    Entry(date: .now, snapshot: .sample)
+}
+
+#Preview(as: .accessoryRectangular) {
+    RunaDayWidget()
+} timeline: {
+    Entry(date: .now, snapshot: .sample)
 }

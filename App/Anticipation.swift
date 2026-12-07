@@ -317,6 +317,7 @@ extension RunaModel {
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
         if found != insights { insights = found }
         planNudges(week: newWeek, upcoming: upcoming)
+        publishSnapshot(week: newWeek, upcoming: upcoming)
     }
 
     /// One notification per evening for the next 7 evenings, each carrying a short

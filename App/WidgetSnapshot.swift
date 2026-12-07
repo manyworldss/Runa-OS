@@ -1,0 +1,56 @@
+import Foundation
+#if os(iOS)
+import WidgetKit
+#endif
+
+extension RunaModel {
+    /// Saves what the widgets show and asks them to redraw, only when it changed.
+    /// Called after every insight update, so the widget is as fresh as the last time
+    /// Runa was open (the widget says when that was if it gets old).
+    func publishSnapshot(week: Insights.Week, upcoming: [CalendarItem]) {
+        #if os(iOS)
+        let calendar = Calendar.current
+        let dayInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar,
+                                        limit: 30, hidden: settings.hiddenInsights)
+        let days: [RunaSnapshot.Day] = week.days.enumerated().map { index, forecast in
+            // Today as a whole day (the week's today starts now), so the widget stays
+            // right later in the day.
+            let full = index == 0
+                ? DayForecast.make(
+                    day: forecast.day,
+                    items: calendarService.items(on: forecast.day, selected: settings.selectedCalendarIDs),
+                    records: [],
+                    dayStartHour: settings.dayStartHour,
+                    dayEndHour: settings.dayEndHour,
+                    profile: profile,
+                    todoMinutes: TodoLoad.minutes(on: forecast.day, todos: todos, now: now, calendar: calendar),
+                    calendar: calendar)
+                : forecast
+            let line = dayInsights.first { $0.day.map { calendar.isDate($0, inSameDayAs: forecast.day) } ?? false }?.title
+            return RunaSnapshot.Day(
+                date: full.day,
+                level: full.level.rawValue,
+                bookedMinutes: full.bookedMinutes,
+                todoMinutes: full.todoMinutes,
+                percent: Int((full.ratio * 100).rounded()),
+                eventCount: full.eventCount,
+                free: full.freeBlocks.map { RunaSnapshot.Interval(start: $0.start, end: $0.end) },
+                line: line
+            )
+        }
+        let weekLine = week.change.map { String(format: "%.1f× your usual week", $0) }
+            ?? "\(Insights.hours(week.upcomingHours)) booked over 7 days"
+        let snapshot = RunaSnapshot(
+            generatedAt: now,
+            eveningHour: settings.eveningHour,
+            days: days,
+            weekLine: weekLine,
+            topInsight: insights.first?.title,
+            openTodos: todos.filter { !$0.done }.count
+        )
+        if snapshot.save() {
+            WidgetCenter.shared.reloadTimelines(ofKind: RunaSnapshot.widgetKind)
+        }
+        #endif
+    }
+}
