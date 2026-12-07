@@ -1,32 +1,34 @@
 import SwiftUI
 
-/// Runa's signature: today's tasks as breathing loops of characters. Finished tasks
-/// are drawn in the text colour; the running task is the one accent-coloured loop and
-/// grows as you work. With Reduce Motion on, the loops hold still.
+/// Runa's signature: today's tasks as thin breathing loops, the same loops as the app
+/// icon. Finished tasks are drawn in the text colour; the running task is the one
+/// accent-coloured loop and grows as you work. With Reduce Motion on, they hold still.
 struct LoopFieldView: View {
     let model: RunaModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    #if os(iOS)
-    private let fontSize: CGFloat = 9
-    #else
-    private let fontSize: CGFloat = 8.5
-    #endif
+    /// Height as a fraction of width.
+    private let aspect = 0.4
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 12, paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let now = context.date
             let phase = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
-            let field = LoopField.render(LoopField.loops(for: model.today, now: now), phase: phase)
-            ZStack(alignment: .topLeading) {
-                Text(field.base.joined(separator: "\n")).foregroundStyle(.secondary)
-                Text(field.live.joined(separator: "\n")).foregroundStyle(Theme.accent)
+            let loops = LoopField.loops(for: model.today, now: now)
+            Canvas { canvas, size in
+                let scale = size.width
+                // Finished loops first, so the running one sits on top.
+                for (index, loop) in loops.enumerated().sorted(by: { !$0.element.live && $1.element.live }) {
+                    let points = LoopField.outline(of: loop, index: index, count: loops.count, phase: phase, height: aspect)
+                    var path = Path()
+                    path.addLines(points.map { CGPoint(x: $0.x * scale, y: $0.y * scale) })
+                    let color = loop.live ? Theme.accent : Color.secondary.opacity(LoopField.opacity(of: loop))
+                    canvas.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: loop.live ? 1.5 : 1, lineCap: .round, lineJoin: .round))
+                }
             }
-            .font(.system(size: fontSize, design: .monospaced))
-            .lineSpacing(0)
-            .fixedSize()
         }
-        .frame(maxWidth: .infinity)
+        .aspectRatio(1 / aspect, contentMode: .fit)
+        .clipped()
         .accessibilityElement()
         .accessibilityLabel(label)
     }

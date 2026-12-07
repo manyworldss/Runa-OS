@@ -155,15 +155,20 @@ final class ForecastTests: XCTestCase {
 }
 
 final class LoopFieldTests: XCTestCase {
-    func testRowsAreFixedWidthAndLayersNeverOverlap() {
-        let loops = [LoopField.Loop(minutes: 40, difficulty: 3), LoopField.Loop(minutes: 25, difficulty: 2, live: true)]
-        let field = LoopField.render(loops, phase: 0, columns: 56, rows: 16)
-        XCTAssertEqual(field.base.count, 16)
-        XCTAssertTrue((field.base + field.live).allSatisfy { $0.count == 56 })
-        for (b, l) in zip(field.base, field.live) {
-            for (bc, lc) in zip(b, l) where lc != " " { XCTAssertEqual(bc, " ") }
-        }
-        XCTAssertTrue(field.live.joined().contains { $0 != " " })
+    func testLoopsAreClosedAndBreathe() {
+        let loop = LoopField.Loop(minutes: 40, difficulty: 3)
+        let a = LoopField.outline(of: loop, index: 0, count: 2, phase: 0)
+        let b = LoopField.outline(of: loop, index: 0, count: 2, phase: .pi / 2)
+        XCTAssertEqual(a.first!.x, a.last!.x, accuracy: 1e-9)
+        XCTAssertEqual(a.first!.y, a.last!.y, accuracy: 1e-9)
+        let width = { (points: [(x: Double, y: Double)]) in (points.map { $0.y }.max()! - points.map { $0.y }.min()!) }
+        XCTAssertNotEqual(width(a), width(b), accuracy: 1e-6)
+    }
+
+    func testLongerTasksMakeLongerLoops() {
+        let short = LoopField.outline(of: .init(minutes: 15, difficulty: 3), index: 0, count: 1, phase: 0)
+        let long = LoopField.outline(of: .init(minutes: 90, difficulty: 3), index: 0, count: 1, phase: 0)
+        XCTAssertLessThan(long.map { $0.x }.min()!, short.map { $0.x }.min()!)
     }
 
     func testEmptyDayStillShowsOneFaintLoop() {
