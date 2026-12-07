@@ -30,6 +30,11 @@ final class RunaModel {
     var profile: LoadProfile = .general
     /// The card answer you just gave, undoable for a few seconds.
     var lastAnswer: LastAnswer?
+    /// The next 7 days at a glance, and what's worth knowing about them.
+    var week: Insights.Week?
+    var insights: [Insight] = []
+    /// What the evening notifications were last planned with, to avoid re-planning.
+    @ObservationIgnored var plannedNudges: [String] = []
     let calendarService = CalendarService()
     let settings = RunaSettings()
 

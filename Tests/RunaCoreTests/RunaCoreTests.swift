@@ -236,3 +236,63 @@ final class LoopFieldTests: XCTestCase {
         XCTAssertEqual(loops[0].minutes, 20, accuracy: 0.01)
     }
 }
+
+final class InsightTests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar
+    }
+
+    /// Day 0 is Wednesday 2026-12-09.
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 9 + day, hour: hour, minute: minute))!
+    }
+
+    private func event(_ title: String, day: Int, _ from: Int, _ to: Int) -> CalendarItem {
+        CalendarItem(title: title, start: at(day, from), end: at(day, to))
+    }
+
+    private let window = Insights.Window(dayStartHour: 8, dayEndHour: 22)
+
+    func testAHeavierWeekThanUsualIsNoticed() {
+        // Past 4 weeks: 2 hours a day, 5 days a week = 10h a week.
+        let past = (1...28).filter { $0 % 7 < 5 }.map { event("Meeting", day: -$0, 9, 11) }
+        // Next 7 days: 6 hours a day on 5 days = 30h.
+        let upcoming = (0..<5).flatMap { [event("Calls", day: $0, 9, 12), event("Calls", day: $0, 13, 16)] }
+        let insights = Insights.find(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar)
+        XCTAssertEqual(insights.first?.kind, .heavierWeek)
+        XCTAssertTrue(insights.first!.detail.contains("30h"))
+    }
+
+    func testADeadlineWithNoFreeHourBeforeItIsTheTopInsight() {
+        // Booked in 50-minute blocks with 10-minute gaps all day, then "Report due".
+        let packed = (0..<3).flatMap { day in
+            (8..<22).map { hour in CalendarItem(title: "Call", start: at(day, hour), end: at(day, hour, 50)) }
+        }
+        let due = event("Report due", day: 2, 20, 21)
+        let insights = Insights.find(upcoming: packed + [due], past: [], now: at(0, 7), window: window, calendar: calendar)
+        XCTAssertEqual(insights.first?.kind, .deadlineNoTime)
+    }
+
+    func testLongStretchWithoutABreak() {
+        let items = [event("A", day: 0, 9, 10), event("B", day: 0, 10, 11), event("C", day: 0, 11, 13)]
+        let insights = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, calendar: calendar, limit: 10)
+        XCTAssertTrue(insights.contains { $0.kind == .noBreak })
+    }
+
+    func testShortNightAndHiddenGroups() {
+        let items = [event("Shift", day: 0, 18, 23), event("Class", day: 1, 7, 9)]
+        let week = Insights.week(upcoming: items, past: [], now: at(0, 7), window: window, calendar: calendar)
+        let shown = Insights.find(in: week, upcoming: items, now: at(0, 7), calendar: calendar, limit: 10)
+        XCTAssertTrue(shown.contains { $0.kind == .shortNight })
+        let hidden = Insights.find(in: week, upcoming: items, now: at(0, 7), calendar: calendar, limit: 10, hidden: ["nights"])
+        XCTAssertFalse(hidden.contains { $0.kind == .shortNight })
+    }
+
+    func testAQuietWeekWithNoHistorySaysNothingDramatic() {
+        let insights = Insights.find(upcoming: [event("Lunch", day: 1, 12, 13)], past: [], now: at(0, 7), window: window, calendar: calendar)
+        XCTAssertTrue(insights.isEmpty)
+    }
+}

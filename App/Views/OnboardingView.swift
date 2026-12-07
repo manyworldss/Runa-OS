@@ -6,7 +6,7 @@ import SwiftUI
 struct OnboardingView: View {
     let model: RunaModel
     @State private var step = 0
-    private let lastStep = 3
+    private let lastStep = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
@@ -16,6 +16,7 @@ struct OnboardingView: View {
                 case 0: IntroStep()
                 case 1: CalendarStep(model: model)
                 case 2: DayStep(settings: model.settings)
+                case 3: WatchStep(settings: model.settings)
                 default: NudgeStep(settings: model.settings)
                 }
             }
@@ -168,16 +169,49 @@ private struct DayStep: View {
     }
 }
 
+/// What Runa looks for in the calendar. All on by default; switching one off hides it
+/// on Insights and in the evening summary. Changeable later from Setup.
+private struct WatchStep: View {
+    @Bindable var settings: RunaSettings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("What Runa watches for").font(Theme.sans(.title2))
+            Text("Runa compares the week ahead with your last four weeks of calendar. Turn off anything you don't want to hear about.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Insight.groups, id: \.id) { group in
+                Toggle(isOn: binding(for: group.id)) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(group.title)
+                        Text(group.detail).font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func binding(for id: String) -> Binding<Bool> {
+        Binding(
+            get: { !settings.hiddenInsights.contains(id) },
+            set: { isOn in
+                if isOn { settings.hiddenInsights.remove(id) } else { settings.hiddenInsights.insert(id) }
+            }
+        )
+    }
+}
+
 private struct NudgeStep: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("One quiet nudge").font(Theme.sans(.title2))
-            Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) saying tomorrow's card is ready. That's it. If you use Runa on a Mac too, turn this on for one device only.")
+            Text("One quiet summary").font(Theme.sans(.title2))
+            Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) with tomorrow in a line, like \"Tomorrow: heavy. 3h without a break from 10:00.\" At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Toggle("Evening nudge", isOn: $settings.eveningNudge)
+            Toggle("Evening summary", isOn: $settings.eveningNudge)
             Text("Nothing to log. The optional ratings are one tap, and you can skip any of them.")
                 .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)

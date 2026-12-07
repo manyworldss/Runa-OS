@@ -22,6 +22,24 @@ The first launch walks through setup: what Runa reads, which calendars count, yo
 3. **Deadlines** ("due", "exam", "submit"…) raise the level one step.
 4. **Levels.** Light below 0.40, steady from 0.40, heavy from 0.65 until Runa has learned your own thresholds. These starting values are our design choice.
 
+## Insights and the evening summary
+
+Runa compares the next 7 days with your own last 28 days of calendar, so it has a baseline from the first day without you logging anything. It looks for:
+
+- **A heavier or lighter week than usual** (1.25× your usual booked hours, or 0.7×). For someone in sales with a packed week: "This week is heavier than usual: 31h booked against your usual 22h."
+- **Deadlines** with or without a free hour before them, and the best free block to use.
+- **Heavy streaks**: three or more heavy days in a row, and the next light day to recover on. Load needs recovery time between demands, not just less of it (Meijman & Mulder, 1998).
+- **No break**: three hours or more of events with gaps of 10 minutes or less.
+- **No focus time**: no free hour in the next three days.
+- **Short nights**: a late last event followed by an early first one.
+- **The busiest day**: six or more events.
+
+**The thresholds (1.25×, three hours, ten minutes and so on) are our own choices**, not values from the papers. They are a starting point to check with testers.
+
+You can turn any of these off during setup. Insights live on their own screen (INSIGHTS at the top of Today), and the top two also appear under the day card.
+
+The evening notification carries tomorrow's summary instead of "your card is ready": the level, plus the most important thing about tomorrow. On the first evening of your week it also says how the week compares with your usual. The notifications are planned ahead from the calendar and replanned when the calendar changes. Nothing leaves the device to write them; it's all rules, no language model.
+
 ## How Runa learns from you
 
 Everything is learned from the optional one-tap ratings, kept in your own iCloud, and recomputed on the device. No model is trained anywhere.
@@ -71,6 +89,7 @@ Runa builds on published research. Where a number in Runa is our own choice rath
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47. (Load as time required ÷ time available.)
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*. (Suggest, let the person decide.)
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80. (Showing what each level is based on.)
+- Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press. (Effort–recovery: heavy stretches need recovery time.)
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*. (Switching cost.)
 - Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140. (Switching cost.)
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434. (Single-item effort rating.)

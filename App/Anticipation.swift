@@ -18,6 +18,8 @@ final class RunaSettings {
     /// Calendars that count toward your load. Empty means all of them.
     var selectedCalendarIDs: Set<String> { didSet { defaults.set(Array(selectedCalendarIDs), forKey: "calendarIDs") } }
     var eveningNudge: Bool { didSet { defaults.set(eveningNudge, forKey: "eveningNudge") } }
+    /// Insight groups switched off in Setup (see `Insight.groups`).
+    var hiddenInsights: Set<String> { didSet { defaults.set(Array(hiddenInsights), forKey: "hiddenInsights") } }
 
     init() {
         onboarded = defaults.bool(forKey: "onboarded")
@@ -26,6 +28,7 @@ final class RunaSettings {
         eveningHour = defaults.object(forKey: "eveningHour") as? Int ?? 19
         selectedCalendarIDs = Set(defaults.stringArray(forKey: "calendarIDs") ?? [])
         eveningNudge = defaults.bool(forKey: "eveningNudge")
+        hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
     }
 }
 
@@ -276,6 +279,7 @@ extension RunaModel {
         let keys = Set(responses.map { "\($0.kind)|\(Formats.day($0.forDay, calendar: .current))" })
         if keys != answeredCards { answeredCards = keys }
         loadLearning()
+        updateInsights()
     }
 
     private func saveResponses() {
@@ -284,26 +288,99 @@ extension RunaModel {
     }
 }
 
-/// A quiet daily notification at your evening hour. It only says the card is ready;
-/// the card itself is worked out when you open Runa, so it's never stale.
-enum EveningNudge {
-    static let id = "runa.evening"
+// MARK: - The week ahead and insights
 
+extension RunaModel {
+    /// Reads the next 7 days and the past 4 weeks, finds what's worth knowing, and
+    /// re-plans the evening notifications if their text changed. Runs on the 15-second tick.
+    func updateInsights() {
+        guard calendarService.hasAccess else {
+            if week != nil { week = nil; insights = [] }
+            return
+        }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard let weekEnd = calendar.date(byAdding: .day, value: 7, to: today),
+              let monthAgo = calendar.date(byAdding: .day, value: -28, to: today) else { return }
+        let selected = settings.selectedCalendarIDs
+        let upcoming = calendarService.items(from: now, to: weekEnd, selected: selected)
+        let past = calendarService.items(from: monthAgo, to: today, selected: selected)
+        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
+        let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, calendar: calendar)
+        week = newWeek
+        let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
+        if found != insights { insights = found }
+        planNudges(week: newWeek, upcoming: upcoming)
+    }
+
+    /// One notification per evening for the next 7 evenings, each carrying a short
+    /// summary of the next day, worked out now from the calendar. Re-planned whenever
+    /// the calendar changes, so they stay current as long as Runa is opened now and then.
+    /// If Runa isn't opened for a week, the notifications simply stop: calm by default.
+    private func planNudges(week: Insights.Week, upcoming: [CalendarItem]) {
+        guard settings.eveningNudge else {
+            if !plannedNudges.isEmpty { EveningNudge.cancel(); plannedNudges = [] }
+            return
+        }
+        let calendar = Calendar.current
+        var plan: [(date: Date, title: String, body: String)] = []
+        for offset in 0..<6 {
+            guard let evening = calendar.date(bySettingHour: settings.eveningHour, minute: 0, second: 0,
+                                              of: calendar.date(byAdding: .day, value: offset, to: now) ?? now),
+                  evening > now, offset + 1 < week.days.count else { continue }
+            let tomorrow = week.days[offset + 1]
+            let tomorrowInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
+                .filter { $0.day.map { calendar.isDate($0, inSameDayAs: tomorrow.day) } ?? false }
+            let title = "Tomorrow: \(tomorrow.level.rawValue)"
+            var body: String
+            if let insight = tomorrowInsights.first {
+                body = insight.title.replacingOccurrences(of: "Tomorrow: ", with: "")
+            } else if tomorrow.eventCount == 0 {
+                body = "Nothing booked. A free day."
+            } else {
+                body = tomorrow.detail(calendar: calendar).components(separatedBy: ". ").prefix(2).joined(separator: ". ")
+                if !body.hasSuffix(".") { body += "." }
+            }
+            // Sunday evening (or whatever evening starts your week): the week as a whole.
+            if offset == 0, calendar.component(.weekday, from: evening) == calendar.firstWeekday,
+               let weekly = insights.first(where: { $0.kind == .heavierWeek || $0.kind == .lighterWeek }) {
+                body = "\(weekly.title). " + body
+            }
+            plan.append((evening, title, body))
+        }
+        let signature = plan.map { "\($0.date.timeIntervalSince1970)|\($0.title)|\($0.body)" }
+        guard signature != plannedNudges else { return }
+        plannedNudges = signature
+        EveningNudge.replace(with: plan)
+    }
+}
+
+/// Evening notifications: one a day at your evening hour, carrying tomorrow's summary.
+/// The text is worked out ahead of time from your calendar, on the device.
+enum EveningNudge {
+    static let prefix = "runa.evening"
+
+    /// Asks permission. Returns whether notifications are allowed.
     static func schedule(hour: Int) async -> Bool {
         let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
-        center.removePendingNotificationRequests(withIdentifiers: [id])
-        let content = UNMutableNotificationContent()
-        content.title = "Tomorrow's ready"
-        content.body = "Runa looked at tomorrow. Check it when you get a chance."
-        var time = DateComponents()
-        time.hour = hour
-        let trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)
-        try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-        return true
+        return (try? await center.requestAuthorization(options: [.alert, .sound])) == true
+    }
+
+    static func replace(with plan: [(date: Date, title: String, body: String)]) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: (0..<8).map { "\(prefix).\($0)" } + [prefix])
+        let calendar = Calendar.current
+        for (index, item) in plan.enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = item.title
+            content.body = item.body
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: item.date)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+            center.add(UNNotificationRequest(identifier: "\(prefix).\(index)", content: content, trigger: trigger))
+        }
     }
 
     static func cancel() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: (0..<8).map { "\(prefix).\($0)" } + [prefix])
     }
 }

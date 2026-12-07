@@ -12,6 +12,9 @@ struct PanelView: View {
                 LoopFieldView(model: model)
                 CheckInView(model: model)
                 DayCardView(model: model)
+                if !model.insights.isEmpty {
+                    InsightList(insights: Array(model.insights.prefix(2)), title: "Worth knowing")
+                }
                 OptionalTimerView(model: model)
                 if !model.today.isEmpty {
                     Divider()

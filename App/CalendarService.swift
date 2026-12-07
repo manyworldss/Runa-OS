@@ -61,6 +61,21 @@ final class CalendarService {
         }
     }
 
+    /// Events between two dates (for the week ahead and the past month), from the
+    /// calendars you chose.
+    func items(from start: Date, to end: Date, selected: Set<String>) -> [CalendarItem] {
+        guard hasAccess, end > start else { return [] }
+        var chosen: [EKCalendar]?
+        if !selected.isEmpty {
+            chosen = calendars.filter { selected.contains($0.calendarIdentifier) }
+            if chosen?.isEmpty == true { return [] }
+        }
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
+        return store.events(matching: predicate).map {
+            CalendarItem(title: $0.title ?? "", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay)
+        }
+    }
+
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
     /// Returns the new event's identifier, so the block can be undone.
     @discardableResult

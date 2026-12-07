@@ -1,0 +1,323 @@
+import Foundation
+
+/// One thing worth knowing about the days ahead, with the numbers behind it.
+public struct Insight: Equatable, Sendable, Identifiable {
+    public enum Kind: String, Sendable {
+        case heavierWeek, lighterWeek, deadlineNoTime, deadlineBestTime
+        case heavyStreak, noBreak, noFocusTime, shortNight, busiestDay
+
+        /// The Setup group that switches this kind on or off.
+        public var group: String {
+            switch self {
+            case .heavierWeek, .lighterWeek: return "week"
+            case .deadlineNoTime, .deadlineBestTime: return "deadlines"
+            case .heavyStreak: return "streaks"
+            case .noBreak, .noFocusTime: return "breaks"
+            case .shortNight: return "nights"
+            case .busiestDay: return "busiest"
+            }
+        }
+    }
+
+    public let kind: Kind
+    /// The day it's about, if it's about one day.
+    public let day: Date?
+    /// One short line, the point first.
+    public let title: String
+    /// The numbers behind it, so it can be checked.
+    public let detail: String
+    /// 0–1: how much it matters. Only the top few are shown.
+    public let priority: Double
+
+    /// What people can switch off in Setup, in plain words.
+    public static let groups: [(id: String, title: String, detail: String)] = [
+        ("week", "Your week vs. your usual", "When the next 7 days are much heavier or lighter than your past month"),
+        ("deadlines", "Deadlines", "Whether there's open time before something's due"),
+        ("streaks", "Heavy stretches", "Several heavy days in a row, and when you can recover"),
+        ("breaks", "No breaks", "Hours booked straight through, or no free hour for focus"),
+        ("nights", "Short nights", "A late finish followed by an early start"),
+        ("busiest", "Busiest day", "Which day has the most going on"),
+    ]
+
+    public var id: String { "\(kind.rawValue)|\(day.map { Int($0.timeIntervalSince1970) } ?? 0)" }
+}
+
+/// Finds patterns in the calendar that a person would want to know about ahead of time.
+///
+/// Every rule is plain and testable, and every insight carries its numbers. Rules, not a
+/// language model: an insight about someone's week has to be true, and a rule can't
+/// invent a meeting. Comparisons are against the person's own past weeks, read from the
+/// same calendar, so Runa has a baseline on day one without anything logged.
+///
+/// Grounding (see README for full references):
+/// - Heavier week than your own usual: personal baselines beat general norms because
+///   people adapt to their typical load.
+/// - Heavy days in a row: recovery between demanding periods matters (effort–recovery
+///   model; Meijman & Mulder, 1998).
+/// - Long stretches with no break: switching and sustained demand build up strain
+///   (Mark, Gudith & Klocke, 2008). Breaks between meetings reduce it.
+/// - No time for focus before a deadline: the planning fallacy (Buehler, Griffin & Ross,
+///   1994); anticipating the crunch is the point of Runa.
+/// The thresholds (25% heavier, 3 hours without a break, …) are our choices.
+public enum Insights {
+    public struct Window: Sendable {
+        public var dayStartHour: Int
+        public var dayEndHour: Int
+        public init(dayStartHour: Int, dayEndHour: Int) {
+            self.dayStartHour = dayStartHour
+            self.dayEndHour = dayEndHour
+        }
+    }
+
+    /// The next 7 days at a glance, and how they compare with the person's usual week.
+    public struct Week: Sendable {
+        public let days: [DayForecast]
+        public let itemsByDay: [[CalendarItem]]
+        /// Booked hours over the next 7 days (from now).
+        public let upcomingHours: Double
+        /// Average booked hours per week over the previous 4 weeks, if there's enough history.
+        public let usualHours: Double?
+        /// Free stretches of an hour or more, one per day at most (the longest).
+        public let focusDays: Int
+
+        /// Upcoming ÷ usual, e.g. 1.3 for a week 30% heavier than usual.
+        public var change: Double? {
+            guard let usual = usualHours, usual > 0 else { return nil }
+            return upcomingHours / usual
+        }
+    }
+
+    /// - Parameters:
+    ///   - upcoming: events from now through the next 7 days.
+    ///   - past: events from the previous 28 days, for the person's usual week.
+    public static func week(
+        upcoming: [CalendarItem],
+        past: [CalendarItem],
+        now: Date,
+        window: Window,
+        profile: LoadProfile = .general,
+        calendar: Calendar
+    ) -> Week {
+        let today = calendar.startOfDay(for: now)
+        let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let byDay = days.map { day in upcoming.filter { calendar.isDate($0.start, inSameDayAs: day) && !$0.isAllDay } }
+        let forecasts = zip(days, byDay).map { day, items in
+            DayForecast.make(
+                day: day, items: items, records: [],
+                dayStartHour: window.dayStartHour, dayEndHour: window.dayEndHour,
+                notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
+                profile: profile, calendar: calendar
+            )
+        }
+        let upcomingHours = forecasts.reduce(0) { $0 + Double($1.requiredMinutes) } / 60
+        let pastHours = bookedHours(past.filter { !$0.isAllDay }, window: window, calendar: calendar) / 4
+        return Week(
+            days: forecasts,
+            itemsByDay: byDay,
+            upcomingHours: upcomingHours,
+            usualHours: pastHours >= 3 ? pastHours : nil,
+            focusDays: forecasts.filter { ($0.longestFree?.duration ?? 0) >= 3600 }.count
+        )
+    }
+
+    public static func find(
+        upcoming: [CalendarItem],
+        past: [CalendarItem],
+        now: Date,
+        window: Window,
+        profile: LoadProfile = .general,
+        calendar: Calendar,
+        limit: Int = 3
+    ) -> [Insight] {
+        let week = week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, calendar: calendar)
+        return find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: limit)
+    }
+
+    public static func find(
+        in week: Week,
+        upcoming: [CalendarItem],
+        now: Date,
+        calendar: Calendar,
+        limit: Int = 3,
+        hidden: Set<String> = []
+    ) -> [Insight] {
+        let forecasts = week.days
+        let byDay = week.itemsByDay
+        let days = forecasts.map(\.day)
+        func name(_ day: Date) -> String { dayName(day, now: now, calendar: calendar) }
+
+        var found: [Insight] = []
+
+        // 1. This week against your usual week.
+        let upcomingHours = week.upcomingHours
+        if let pastHours = week.usualHours {
+            let change = upcomingHours / pastHours
+            if change >= 1.25 {
+                found.append(Insight(
+                    kind: .heavierWeek, day: nil,
+                    title: "A heavier week than usual",
+                    detail: "\(hours(upcomingHours)) booked over the next 7 days. Your usual is about \(hours(pastHours)).",
+                    priority: min(0.9, 0.55 + (change - 1.25) * 0.5)
+                ))
+            } else if change <= 0.7 {
+                found.append(Insight(
+                    kind: .lighterWeek, day: nil,
+                    title: "A lighter week than usual",
+                    detail: "\(hours(upcomingHours)) booked over the next 7 days, against your usual \(hours(pastHours)). Room for something you've been putting off.",
+                    priority: 0.3
+                ))
+            }
+        }
+
+        // 2. Deadlines: is there time before them?
+        let deadlines = upcoming.filter { $0.looksLikeDeadline && $0.start > now }
+        for deadline in deadlines.prefix(2) {
+            let before = forecasts.filter { $0.day < calendar.startOfDay(for: deadline.start) || calendar.isDate($0.day, inSameDayAs: deadline.start) }
+            let blocks = before.compactMap(\.longestFree).filter { $0.duration >= 60 * 60 && $0.end <= deadline.start }
+            let dayText = name(calendar.startOfDay(for: deadline.start))
+            if let best = blocks.max(by: { $0.duration < $1.duration }) {
+                found.append(Insight(
+                    kind: .deadlineBestTime, day: calendar.startOfDay(for: deadline.start),
+                    title: "“\(deadline.title)” \(dayText)",
+                    detail: "Your best open time before it: \(name(calendar.startOfDay(for: best.start))) \(Formats.time(best.start, calendar: calendar))–\(Formats.time(best.end, calendar: calendar)).",
+                    priority: 0.6
+                ))
+            } else {
+                found.append(Insight(
+                    kind: .deadlineNoTime, day: calendar.startOfDay(for: deadline.start),
+                    title: "“\(deadline.title)” \(dayText), and no free hour before it",
+                    detail: "Every day until then is booked in stretches under an hour. Worth moving something or starting earlier.",
+                    priority: 0.85
+                ))
+            }
+        }
+
+        // 3. Heavy days in a row.
+        var run: [DayForecast] = []
+        var longestRun: [DayForecast] = []
+        for forecast in forecasts {
+            if forecast.level == .heavy { run.append(forecast) } else { run = [] }
+            if run.count > longestRun.count { longestRun = run }
+        }
+        if longestRun.count >= 3, let first = longestRun.first, let last = longestRun.last {
+            let after = forecasts.first { $0.day > last.day && $0.level == .light }
+            let recovery = after.map { " \(name($0.day).capitalizedFirst) looks light: a good day to recover." } ?? ""
+            found.append(Insight(
+                kind: .heavyStreak, day: first.day,
+                title: "\(longestRun.count) heavy days in a row, \(name(first.day)) to \(name(last.day))",
+                detail: "Back-to-back demanding days add up when there's no recovery between them.\(recovery)",
+                priority: 0.7
+            ))
+        }
+
+        // 4. Long stretches with no break (next 3 days).
+        for (index, items) in byDay.prefix(3).enumerated() {
+            guard let stretch = longestUnbroken(items, notBefore: index == 0 ? now : nil), stretch.duration >= 3 * 3600 else { continue }
+            found.append(Insight(
+                kind: .noBreak, day: days[index],
+                title: "\(name(days[index]).capitalizedFirst): \(hours(stretch.duration / 3600)) with no break",
+                detail: "Booked straight through \(Formats.time(stretch.start, calendar: calendar))–\(Formats.time(stretch.end, calendar: calendar)). Even 10 minutes between meetings helps.",
+                priority: index == 0 ? 0.65 : 0.55
+            ))
+            break
+        }
+
+        // 5. No hour free for focus in the next 3 days.
+        let nextThree = forecasts.prefix(3)
+        if nextThree.allSatisfy({ ($0.longestFree?.duration ?? 0) < 60 * 60 }), nextThree.contains(where: { $0.eventCount > 0 }) {
+            let open = forecasts.dropFirst(3).first { ($0.longestFree?.duration ?? 0) >= 60 * 60 }
+            let when = open.map { " The next open hour is \(name($0.day))." } ?? ""
+            found.append(Insight(
+                kind: .noFocusTime, day: nil,
+                title: "No free hour for focused work in the next 3 days",
+                detail: "Every gap is under an hour.\(when)",
+                priority: 0.6
+            ))
+        }
+
+        // 6. A short night: late finish, early start.
+        for index in 0..<(days.count - 1) {
+            guard let lastEnd = byDay[index].map(\.end).max(),
+                  let firstStart = byDay[index + 1].map(\.start).min() else { continue }
+            let gap = firstStart.timeIntervalSince(lastEnd)
+            if gap > 0, gap < 10 * 3600, calendar.component(.hour, from: lastEnd) >= 21 || calendar.isDate(lastEnd, inSameDayAs: days[index + 1]) {
+                found.append(Insight(
+                    kind: .shortNight, day: days[index],
+                    title: "Short turnaround \(name(days[index])) night",
+                    detail: "Last thing ends \(Formats.time(lastEnd, calendar: calendar)), first thing starts \(Formats.time(firstStart, calendar: calendar)) \(name(days[index + 1])).",
+                    priority: 0.5
+                ))
+                break
+            }
+        }
+
+        // 7. The busiest day this week, if it's notably busy.
+        if let busiest = forecasts.max(by: { $0.eventCount < $1.eventCount }), busiest.eventCount >= 6 {
+            found.append(Insight(
+                kind: .busiestDay, day: busiest.day,
+                title: "\(name(busiest.day).capitalizedFirst) is your busiest day this week",
+                detail: "\(busiest.eventCount) events, \(FormatsDuration.string(busiest.requiredMinutes)) booked.",
+                priority: 0.4
+            ))
+        }
+
+        return Array(found.filter { !hidden.contains($0.kind.group) }.sorted { $0.priority > $1.priority }.prefix(limit))
+    }
+
+    // MARK: Helpers
+
+    /// Booked hours inside the waking window, overlaps merged, summed over the events' days.
+    static func bookedHours(_ items: [CalendarItem], window: Window, calendar: Calendar) -> Double {
+        let grouped = Dictionary(grouping: items) { calendar.startOfDay(for: $0.start) }
+        var total = 0.0
+        for (day, dayItems) in grouped {
+            let start = calendar.date(byAdding: .hour, value: window.dayStartHour, to: day) ?? day
+            let end = calendar.date(byAdding: .hour, value: window.dayEndHour, to: day) ?? day
+            let clipped = dayItems.compactMap { item -> DateInterval? in
+                let s = max(item.start, start), e = min(item.end, end)
+                return e > s ? DateInterval(start: s, end: e) : nil
+            }
+            total += DayForecast.merged(clipped).reduce(0) { $0 + $1.duration }
+        }
+        return total / 3600
+    }
+
+    /// The longest run of events with gaps of 10 minutes or less between them.
+    static func longestUnbroken(_ items: [CalendarItem], notBefore: Date?) -> DateInterval? {
+        let intervals = items.compactMap { item -> DateInterval? in
+            let start = max(item.start, notBefore ?? item.start)
+            return item.end > start ? DateInterval(start: start, end: item.end) : nil
+        }.sorted { $0.start < $1.start }
+        var runs: [DateInterval] = []
+        for interval in intervals {
+            if let last = runs.last, interval.start.timeIntervalSince(last.end) <= 10 * 60 {
+                runs[runs.count - 1] = DateInterval(start: last.start, end: max(last.end, interval.end))
+            } else {
+                runs.append(interval)
+            }
+        }
+        return runs.max { $0.duration < $1.duration }
+    }
+
+    static func dayName(_ day: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return "today" }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(day, inSameDayAs: tomorrow) {
+            return "tomorrow"
+        }
+        let weekday = calendar.component(.weekday, from: day)
+        return calendar.weekdaySymbols[weekday - 1]
+    }
+
+    static func hours(_ value: Double) -> String {
+        let rounded = (value * 2).rounded() / 2
+        return rounded == rounded.rounded() ? "\(Int(rounded))h" : String(format: "%.1fh", rounded)
+    }
+}
+
+enum FormatsDuration {
+    static func string(_ minutes: Int) -> String { DayForecast.duration(minutes) }
+}
+
+extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
