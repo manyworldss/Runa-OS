@@ -13,7 +13,15 @@ struct RunaApp: App {
 
     init() {
         let (container, syncNote) = Self.makeContainer()
-        _model = State(initialValue: RunaModel(container: container, syncNote: syncNote))
+        let model = RunaModel(container: container, syncNote: syncNote)
+        _model = State(initialValue: model)
+        #if os(iOS)
+        // The Lock Screen's Stop button runs here, in the app.
+        StopTaskIntent.stop = {
+            model.refresh()
+            model.stop()
+        }
+        #endif
     }
 
     var body: some Scene {

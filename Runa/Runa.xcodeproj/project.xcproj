@@ -14,6 +14,7 @@
     { "kind": "folder", "path": "Runa", "target-membership": [ "Runa" ] },
     { "kind": "folder", "path": "../App", "target-membership": [ "Runa" ] },
     { "kind": "folder", "path": "../Sources/RunaCore", "target-membership": [ "Runa" ] },
+    { "kind": "folder", "path": "../Shared", "target-membership": [ "Runa" ] },
     {
       "kind": "group",
       "name": "Products",
@@ -56,6 +57,7 @@
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]": "YES",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
+        "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription": "Runa reads your calendar on this device to see what's coming, and adds a focus block only when you tap Block it.",
         "INFOPLIST_KEY_UIBackgroundModes[sdk=iphoneos*]": "remote-notification",
         "INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]": "YES",

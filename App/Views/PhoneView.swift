@@ -11,6 +11,7 @@ struct PhoneView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if model.settings.onboarded {
+                    LoopFieldView(model: model)
                     DayCardView(model: model)
                     TaskStateView(model: model)
                     Divider()
@@ -27,6 +28,9 @@ struct PhoneView: View {
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: model.running?.id, initial: true) { _, _ in
+            LiveTimer.sync(model.running)
+        }
         .onChange(of: scenePhase) { _, phase in
             // Pick up anything you did on the Mac as soon as you open the phone app.
             if phase == .active { model.refresh() }

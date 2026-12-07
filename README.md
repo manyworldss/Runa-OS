@@ -28,7 +28,9 @@ CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_bef
 
 ```
 App/                 the Mac + iPhone app (SwiftUI, SwiftData), compiled by the Xcode project
-Sources/RunaCore/    shared logic, no UI: TaskRecord, CSV, Calibration, DaySummary, Forecast
+Sources/RunaCore/    shared logic, no UI: TaskRecord, CSV, Calibration, DaySummary, Forecast, LoopField
+Shared/              code in both the app and the Lock Screen widget
+Widgets/             the Lock Screen and Dynamic Island timer (iPhone widget extension)
 Tests/RunaCoreTests/ tests for RunaCore (swift test)
 Runa/                the Xcode project (Mac + iPhone target)
 ```
@@ -53,6 +55,17 @@ Sync can take up to a minute the first time while iCloud sets up Runa's database
 ### Updating to v0.3 (calendar card)
 
 Pull the branch and press ⌘R on each device; Setup appears on first launch. The project already has the calendar permission text and, on the Mac, the Hardened Runtime calendar access, and new files in `App/` are picked up automatically.
+
+### Lock Screen timer (one-time, iPhone)
+
+While a task runs, the iPhone shows it on the Lock Screen and in the Dynamic Island, with a **Stop** button, so you don't have to open Runa to stop. You rate the task next time you open the app. The code is in `Widgets/` and `Shared/`; the extension target has to be made in Xcode:
+
+1. **File → New → Target… → iOS → Widget Extension** → Next. Product Name `RunaWidgets`. Tick **Include Live Activity**; untick Include Control and Include Configuration App Intent. Finish, and choose **Don't Activate** when asked about the scheme.
+2. In the sidebar, open the new `RunaWidgets` folder and delete every `.swift` file in it (Move to Trash). Keep `Info.plist` and `Assets.xcassets`.
+3. Drag the repo's `Widgets` folder and `Shared` folder into the sidebar. Choose **Reference files in place**, and tick only **RunaWidgets** as the target.
+4. Select the `Shared` folder → File inspector (right panel) → Target Membership: make sure **both Runa and RunaWidgets** are ticked.
+5. RunaWidgets target → General → **Minimum Deployments: iOS 17.0**.
+6. ⌘R on the iPhone, start a task, and lock the phone.
 
 ### If something goes wrong
 

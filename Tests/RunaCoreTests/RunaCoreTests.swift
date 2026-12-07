@@ -153,3 +153,31 @@ final class ForecastTests: XCTestCase {
         XCTAssertLessThan(learned.value, 2.0)
     }
 }
+
+final class LoopFieldTests: XCTestCase {
+    func testRowsAreFixedWidthAndLayersNeverOverlap() {
+        let loops = [LoopField.Loop(minutes: 40, difficulty: 3), LoopField.Loop(minutes: 25, difficulty: 2, live: true)]
+        let field = LoopField.render(loops, phase: 0, columns: 56, rows: 16)
+        XCTAssertEqual(field.base.count, 16)
+        XCTAssertTrue((field.base + field.live).allSatisfy { $0.count == 56 })
+        for (b, l) in zip(field.base, field.live) {
+            for (bc, lc) in zip(b, l) where lc != " " { XCTAssertEqual(bc, " ") }
+        }
+        XCTAssertTrue(field.live.joined().contains { $0 != " " })
+    }
+
+    func testEmptyDayStillShowsOneFaintLoop() {
+        let loops = LoopField.loops(for: [], now: Date())
+        XCTAssertEqual(loops.count, 1)
+        XCTAssertFalse(loops[0].live)
+    }
+
+    func testRunningTaskGrowsWithElapsedTime() {
+        let start = Date(timeIntervalSince1970: 0)
+        let running = TaskRecord(name: "T", category: "focus", estimateMinutes: 30, difficultyBefore: 3, start: start)
+        let loops = LoopField.loops(for: [running], now: start.addingTimeInterval(20 * 60))
+        XCTAssertEqual(loops.count, 1)
+        XCTAssertTrue(loops[0].live)
+        XCTAssertEqual(loops[0].minutes, 20, accuracy: 0.01)
+    }
+}

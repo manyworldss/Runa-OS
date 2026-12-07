@@ -89,7 +89,14 @@ final class RunaModel {
         return max(0, Int(now.timeIntervalSince(task.start) / 60))
     }
 
-    /// The last few task types you used, most recent first, so you rarely type one.
+    /// A few fixed types, so the same kind of work always gets the same label and
+    /// your data can be compared by type. Sorted by the kind of effort, not the subject:
+    /// focus (sustained thinking: studying, writing, coding), admin (email, forms,
+    /// planning), errand (out and about, chores), creative (open-ended making).
+    static let defaultCategories = ["focus", "admin", "errand", "creative"]
+
+    /// Types to offer as chips: the ones you used most recently, then the defaults,
+    /// six at most. You can still type a new one.
     var recentCategories: [String] {
         var seen = Set<String>()
         var result: [String] = []
@@ -97,6 +104,9 @@ final class RunaModel {
             seen.insert(record.category)
             result.append(record.category)
             if result.count == 4 { break }
+        }
+        for category in Self.defaultCategories where !seen.contains(category) && result.count < 6 {
+            result.append(category)
         }
         return result
     }

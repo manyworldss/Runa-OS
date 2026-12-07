@@ -9,6 +9,7 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if model.settings.onboarded {
+                LoopFieldView(model: model)
                 DayCardView(model: model)
                 TaskStateView(model: model)
                 Divider()
