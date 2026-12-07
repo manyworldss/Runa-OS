@@ -48,8 +48,9 @@ Requires Xcode 15 or later, macOS 14+, iOS 17+, and your paid Apple Developer ac
    - **iCloud:** CloudKit should be ticked. Under Containers, click **+** and add `iCloud.` followed by your bundle ID (e.g. `iCloud.com.yourname.Runa`). Tick it.
    - **Background Modes:** make sure **Remote notifications** is ticked. That's how the other device hears about changes.
    - **App Sandbox:** remove it (trash icon). Runa isn't going on the App Store, and the sandbox would block exporting to your vault.
-6. **Run on the Mac:** destination **My Mac**, press ⌘R. The circled R appears in the menu bar.
-7. **Run on the iPhone:** connect it by cable once. On the phone, turn on Settings → Privacy & Security → **Developer Mode** (it restarts). Choose the iPhone as the destination and press ⌘R. Make sure both devices use the same iCloud account.
+6. **App icon.** In the sidebar open **Assets** (Assets.xcassets), right-click **AppIcon** → Delete. Then drag `Design/AppIcon/AppIcon.appiconset` from Finder into the Assets list. It has the iPhone icon (default/dark and tinted, iOS 18+) and every Mac size.
+7. **Run on the Mac:** destination **My Mac**, press ⌘R. The circled R appears in the menu bar.
+8. **Run on the iPhone:** connect it by cable once. On the phone, turn on Settings → Privacy & Security → **Developer Mode** (it restarts). Choose the iPhone as the destination and press ⌘R. Make sure both devices use the same iCloud account.
 
 Sync can take up to a minute the first time while iCloud sets up Runa's database.
 
