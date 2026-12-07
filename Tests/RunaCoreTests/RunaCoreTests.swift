@@ -83,3 +83,73 @@ final class RunaCoreTests: XCTestCase {
         XCTAssertEqual(Formats.clock(3_725), "1:02:05")
     }
 }
+
+final class ForecastTests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func at(_ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: hour, minute: minute))!
+    }
+
+    private func item(_ title: String, _ from: Int, _ to: Int) -> CalendarItem {
+        CalendarItem(title: title, start: at(from), end: at(to))
+    }
+
+    func testLoadIsBookedTimeOverWakingTimeWithOverlapsMerged() {
+        // 9–11 and 10–12 overlap: 3 hours booked of 8–24 (16 hours).
+        let forecast = DayForecast.make(
+            day: at(0), items: [item("Class", 9, 11), item("Shift", 10, 12)], records: [],
+            dayStartHour: 8, dayEndHour: 24, calendar: calendar
+        )
+        XCTAssertEqual(forecast.requiredMinutes, 180)
+        XCTAssertEqual(forecast.availableMinutes, 960)
+        XCTAssertEqual(forecast.level, .light)
+        XCTAssertNil(forecast.suggestedBlock)
+        XCTAssertEqual(forecast.longestFree?.start, at(12))
+    }
+
+    func testHeavyDaySuggestsTheLongestFreeStretchCappedAtTwoHours() {
+        let items = [item("Work", 8, 14), item("Class", 17, 21)]
+        let forecast = DayForecast.make(
+            day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22, calendar: calendar
+        )
+        XCTAssertEqual(forecast.level, .heavy)  // 10h of 14h
+        XCTAssertEqual(forecast.suggestedBlock, DateInterval(start: at(14), end: at(16)))
+    }
+
+    func testADeadlineRaisesTheLevelAndIsNamed() {
+        let items = [item("Essay due", 23, 24), CalendarItem(title: "Latest news", start: at(9), end: at(10))]
+        let forecast = DayForecast.make(
+            day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 24, calendar: calendar
+        )
+        XCTAssertEqual(forecast.deadlines.map(\.title), ["Essay due"])
+        XCTAssertEqual(forecast.level, .steady)
+        XCTAssertTrue(forecast.detail(calendar: calendar).contains("“Essay due”"))
+    }
+
+    func testTodayOnlyCountsTheRestOfTheDay() {
+        let forecast = DayForecast.make(
+            day: at(0), items: [item("Morning class", 9, 11)], records: [],
+            dayStartHour: 8, dayEndHour: 24, notBefore: at(12), calendar: calendar
+        )
+        XCTAssertEqual(forecast.requiredMinutes, 0)
+        XCTAssertEqual(forecast.availableMinutes, 720)
+    }
+
+    func testMultiplierStartsAtTheGeneralAssumptionAndMovesTowardYourData() {
+        XCTAssertEqual(TimeMultiplier.estimate(from: []).value, 1.25, accuracy: 0.001)
+
+        let doubled = (0..<20).map { _ in
+            TaskRecord(name: "T", category: "study", estimateMinutes: 30, difficultyBefore: 3,
+                       start: at(9), end: at(10), actualMinutes: 60, difficultyAfter: 3)
+        }
+        let learned = TimeMultiplier.estimate(from: doubled)
+        XCTAssertEqual(learned.sampleSize, 20)
+        XCTAssertGreaterThan(learned.value, 1.8)
+        XCTAssertLessThan(learned.value, 2.0)
+    }
+}

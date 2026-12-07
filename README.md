@@ -2,13 +2,17 @@
 
 A Mac and iPhone app that learns your rhythm: how long your tasks really take, how hard they really are, and when you handle hard work best.
 
-This is **Runa v0.2**, a task timer for collecting that data, now on both devices with iCloud sync. There's no AI yet.
+This is **Runa v0.3**: a task timer on both devices with iCloud sync, plus one calendar card that tells you how heavy the rest of today (or, from the evening, tomorrow) looks. There's no AI yet; the card is plain rules you can read in `Sources/RunaCore/Forecast.swift`.
 
 ## What it does
 
 1. **Before a task:** name it, pick a type, estimate the minutes, and predict how hard it will be (1–5).
 2. **During:** the Mac menu bar shows whole minutes elapsed (not ticking seconds, which would pull your attention). The panel or phone screen shows the full timer; past your estimate it says how far over you are, without switching to a warning colour.
 3. **After:** confirm the minutes (fix them if you forgot to stop), and rate how hard it actually was (1–5).
+
+4. **The day card:** booked time ÷ waking hours gives light, steady or heavy (a deadline-like title such as "Essay due" raises it one step). On a steady or heavy day it offers your longest free stretch (45 min to 2 h) as a focus block. **Block it** adds the event to your calendar; **Not now** just records the answer. Every answer is saved, so after a month you can see which suggestions helped.
+
+The first launch walks through setup: what Runa reads, which calendars count, your usual day, and an optional evening notification. Reopen it with **Setup** (Mac panel footer, or the bottom of the iPhone screen).
 
 Start on one device and stop on the other. Your earlier difficulty guess is hidden while you rate, so it can't anchor your answer. Once 5 tasks are rated, Runa shows how your estimates compare with reality.
 
@@ -24,7 +28,7 @@ CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_bef
 
 ```
 App/                 the Mac + iPhone app (SwiftUI, SwiftData); add to the Xcode project
-Sources/RunaCore/    shared logic, no UI: TaskRecord, CSV, Calibration, DaySummary
+Sources/RunaCore/    shared logic, no UI: TaskRecord, CSV, Calibration, DaySummary, Forecast
 Tests/RunaCoreTests/ tests for RunaCore (swift test)
 Runa/                the Xcode project, once you've created it (steps below)
 ```
@@ -54,10 +58,20 @@ Requires Xcode 15 or later, macOS 14+, iOS 17+, and your paid Apple Developer ac
 
 Sync can take up to a minute the first time while iCloud sets up Runa's database.
 
+### Updating to v0.3 (calendar card)
+
+If you already set up v0.2, pull the branch, then:
+
+1. **New files.** Check the sidebar shows `Anticipation.swift`, `CalendarService.swift`, `Views/DayCardView.swift` and `Views/OnboardingView.swift`. If not, drag them in (Reference files in place, Runa target ticked).
+2. **Calendar permission text.** Runa target → **Info** tab → hover any row → **+** → **Privacy - Calendars Full Access Usage Description**. Value: `Runa reads your calendar on this device to see what's coming, and adds a focus block only when you tap Block it.` Without this the app crashes when it asks for access.
+3. **Mac only:** Signing & Capabilities → **Hardened Runtime** → under Resource Access tick **Calendars**. (If you don't see Hardened Runtime, skip this.)
+4. Press ⌘U to run the tests, then ⌘R on each device. Setup appears on first launch.
+
 ### If something goes wrong
 
 - **"iCloud sync is off on this device"** appears in the app: the iCloud container from step 5 is missing or not ticked. Runa still works on that device alone.
 - **Errors about "actor isolation" or "main actor":** in the target's Build Settings, search for **Default Actor Isolation** and set it to `nonisolated`.
+- **Calendar prompt never appears on the Mac:** check step 2 and 3 of the update, then System Settings → Privacy & Security → Calendars and turn Runa on.
 - **The menu bar icon doesn't appear:** it may be hidden behind the MacBook notch. Quit a few other menu bar apps to make room.
 
 ## Tests

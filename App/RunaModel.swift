@@ -23,7 +23,12 @@ final class RunaModel {
     /// Where the Mac exports files. Unused on iPhone.
     private(set) var folder: URL
 
-    @ObservationIgnored private let context: ModelContext
+    /// Cards you've already answered, as "kind|day" keys.
+    var answeredCards: Set<String> = []
+    let calendarService = CalendarService()
+    let settings = RunaSettings()
+
+    @ObservationIgnored let context: ModelContext
     @ObservationIgnored private var ticker: Timer?
 
     private static let folderKey = "dataFolderPath"
@@ -50,12 +55,14 @@ final class RunaModel {
         #endif
 
         refresh()
+        loadAnsweredCards()
         // Every 15 seconds: update the minute count and pick up changes synced
         // from your other device.
         ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.now = Date()
                 self?.refresh()
+                self?.loadAnsweredCards()
             }
         }
     }
@@ -144,6 +151,8 @@ final class RunaModel {
             lastError = "Couldn't read tasks: \(error.localizedDescription)"
         }
     }
+
+    func noteError(_ message: String) { lastError = message }
 
     // MARK: Storage helpers
 

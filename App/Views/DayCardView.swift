@@ -1,0 +1,132 @@
+import RunaCore
+import SwiftUI
+
+/// The one card on Today. During the day it covers the rest of today; from your evening
+/// hour it covers tomorrow. It suggests at most one thing, and every answer is recorded.
+struct DayCardView: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let card = model.currentCard {
+            CardBody(model: model, card: card)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Theme.label("Your day")
+                if model.calendarService.wasDenied {
+                    Text("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars.")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Text("Connect your calendar so Runa can see what's coming.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    PillButton(title: "Connect calendar") {
+                        Task { await model.calendarService.requestAccess() }
+                    }
+                }
+            }
+            .cardFrame()
+        }
+    }
+}
+
+private struct CardBody: View {
+    let model: RunaModel
+    let card: DayCard
+
+    var body: some View {
+        let forecast = card.forecast
+        let calendar = Calendar.current
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Theme.label("\(card.title) · \(forecast.level.rawValue)")
+                Spacer()
+                LoadDots(level: forecast.level)
+            }
+            Text(headline(forecast.level))
+                .font(.system(size: Metrics.title))
+            Text(forecast.detail(calendar: calendar))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let suggestion = forecast.suggestion(calendar: calendar), !model.isAnswered(card) {
+                Text(suggestion).fixedSize(horizontal: false, vertical: true)
+                Text(forecast.multiplier.note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if model.isAnswered(card) {
+                Text("Noted. Every answer teaches Runa what helps.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else if forecast.suggestedBlock != nil {
+                HStack {
+                    Button("Not now") { model.respond(to: card, with: "notNow") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                    Spacer()
+                    PillButton(title: "Block it") { model.protectBlock(for: card) }
+                }
+            } else {
+                HStack {
+                    Button("Not useful") { model.respond(to: card, with: "notUseful") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                    Spacer()
+                    PillButton(title: "Useful") { model.respond(to: card, with: "useful") }
+                }
+            }
+        }
+        .cardFrame()
+    }
+
+    /// Calm wording on purpose: the card describes the day, it doesn't sound an alarm.
+    private func headline(_ level: LoadLevel) -> String {
+        switch level {
+        case .light: return "Light. Plenty of open time."
+        case .steady: return "Steady. Some room, not much slack."
+        case .heavy: return "Heavy. Little open time."
+        }
+    }
+}
+
+/// Three dots, filled up to the day's level: readable at a glance without reading words.
+struct LoadDots: View {
+    let level: LoadLevel
+
+    var body: some View {
+        let filled = (LoadLevel.allCases.firstIndex(of: level) ?? 0) + 1
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(index < filled ? Theme.accent : Color.secondary.opacity(0.25))
+                    .frame(width: 6, height: 6)
+            }
+        }
+        .accessibilityLabel("Load: \(level.rawValue)")
+    }
+}
+
+struct PillButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: Metrics.chipFont + 1, weight: .medium))
+                .foregroundStyle(Color.black.opacity(0.85))
+                .padding(.horizontal, Metrics.chipPadding * 1.5)
+                .padding(.vertical, Metrics.chipPadding * 0.75)
+                .background(Capsule().fill(Theme.accent))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+extension View {
+    func cardFrame() -> some View {
+        padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+    }
+}

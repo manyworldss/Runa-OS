@@ -8,10 +8,15 @@ struct PanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            TaskStateView(model: model)
-            Divider()
-            TodayView(model: model)
-            FooterView(model: model)
+            if model.settings.onboarded {
+                DayCardView(model: model)
+                TaskStateView(model: model)
+                Divider()
+                TodayView(model: model)
+                FooterView(model: model)
+            } else {
+                OnboardingView(model: model)
+            }
         }
         .padding(16)
         .frame(width: 340)
@@ -54,6 +59,7 @@ struct FooterView: View {
             .help("Open the export folder")
 
             Spacer()
+            Button("Setup") { model.settings.onboarded = false }.buttonStyle(.plain)
             Button("Change…") { model.chooseFolder() }.buttonStyle(.plain)
             Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
         }

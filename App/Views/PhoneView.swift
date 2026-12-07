@@ -10,9 +10,19 @@ struct PhoneView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                TaskStateView(model: model)
-                Divider()
-                TodayView(model: model)
+                if model.settings.onboarded {
+                    DayCardView(model: model)
+                    TaskStateView(model: model)
+                    Divider()
+                    TodayView(model: model)
+                    Button("Setup") { model.settings.onboarded = false }
+                        .buttonStyle(.plain)
+                        .font(.system(size: Metrics.label, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    OnboardingView(model: model)
+                }
             }
             .padding(20)
         }
