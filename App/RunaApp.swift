@@ -1,3 +1,4 @@
+import CoreData
 import SwiftData
 import SwiftUI
 #if os(macOS)
@@ -49,12 +50,20 @@ struct RunaApp: App {
 
     /// Tries iCloud sync first (it's on automatically when the app has the iCloud
     /// capability). If that fails, Runa still works on this device alone and says so.
+    /// Everything stored and synced by iCloud. Adding a type here also needs a
+    /// CloudKit schema deploy before TestFlight (see initializeCloudKitSchemaIfAsked).
+    static let syncedModels: [any PersistentModel.Type] =
+        [TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self]
+
     private static func makeContainer() -> (ModelContainer, String?) {
+        #if DEBUG
+        initializeCloudKitSchemaIfAsked()
+        #endif
         do {
-            return (try ModelContainer(for: TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self), nil)
+            return (try ModelContainer(for: Schema(Self.syncedModels)), nil)
         } catch {
             let localOnly = ModelConfiguration(cloudKitDatabase: .none)
-            if let container = try? ModelContainer(for: TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self, configurations: localOnly) {
+            if let container = try? ModelContainer(for: Schema(Self.syncedModels), configurations: localOnly) {
                 return (container, "iCloud sync is off on this device: \(error.localizedDescription)")
             }
             fatalError("Runa couldn't open its data store: \(error)")
@@ -69,6 +78,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Switch to .accessory for menu-bar-only once the menu bar icon is reliable.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+    }
+}
+#endif
+
+#if DEBUG
+extension RunaApp {
+    /// Developer tool: creates every synced type in iCloud's Development schema, so it
+    /// can be deployed to Production (CloudKit Console → Deploy Schema Changes) before
+    /// TestFlight. Runs once when asked, from Terminal:
+    ///   defaults write com.runaOS.Runa initializeCloudKitSchema -bool YES
+    /// then launch the app. Needed after adding or changing a @Model.
+    /// Apple's pattern: "Syncing model data across a person's devices" (SwiftData docs).
+    static func initializeCloudKitSchemaIfAsked() {
+        let key = "initializeCloudKitSchema"
+        guard UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(false, forKey: key)
+        do {
+            try autoreleasepool {
+                let config = ModelConfiguration()
+                let description = NSPersistentStoreDescription(url: config.url)
+                description.cloudKitContainerOptions =
+                    NSPersistentCloudKitContainerOptions(containerIdentifier: "iCloud.com.runaOS.Runa")
+                description.shouldAddStoreAsynchronously = false
+                guard let model = NSManagedObjectModel.makeManagedObjectModel(
+                    for: Self.syncedModels) else { return }
+                let container = NSPersistentCloudKitContainer(name: "Runa", managedObjectModel: model)
+                container.persistentStoreDescriptions = [description]
+                var loadError: Error?
+                container.loadPersistentStores { _, error in loadError = error }
+                if let loadError { throw loadError }
+                try container.initializeCloudKitSchema()
+                for store in container.persistentStoreCoordinator.persistentStores {
+                    try container.persistentStoreCoordinator.remove(store)
+                }
+            }
+            NSLog("Runa: CloudKit schema initialized")
+        } catch {
+            NSLog("Runa: CloudKit schema initialization failed: %@", String(describing: error))
+        }
     }
 }
 #endif
