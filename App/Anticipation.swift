@@ -50,6 +50,42 @@ final class CardResponse {
     }
 }
 
+/// "How heavy did today feel?", answered with one tap in the evening (optional).
+/// `rating` is 1–5, or 0 if you skipped. `score` is the day's calendar score, kept
+/// so Runa can compare what the calendar said with how the day felt.
+@Model
+final class DayRating {
+    var uuid: UUID = UUID()
+    var day: Date = Date()
+    var rating: Int = 0
+    var score: Double = 0
+    var answeredAt: Date = Date()
+
+    init(day: Date, rating: Int, score: Double) {
+        self.day = day
+        self.rating = rating
+        self.score = score
+    }
+}
+
+/// "How heavy was it?" after an event (optional). `kind` is the event's title reduced
+/// to a key (`CalendarItem.kindKey`), so ratings of a weekly class add up.
+/// Private events (health, therapy) are never asked about, so never stored here.
+@Model
+final class EventRating {
+    var uuid: UUID = UUID()
+    var kind: String = ""
+    var start: Date = Date()
+    var rating: Int = 0
+    var answeredAt: Date = Date()
+
+    init(kind: String, start: Date, rating: Int) {
+        self.kind = kind
+        self.start = start
+        self.rating = rating
+    }
+}
+
 /// The one card on Today: the rest of today during the day, tomorrow from the evening.
 struct DayCard {
     enum Kind: String { case today, tomorrow }
@@ -76,9 +112,105 @@ extension RunaModel {
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
             notBefore: evening ? nil : now,
+            profile: profile,
             calendar: calendar
         )
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
+    }
+
+    // MARK: Optional one-tap ratings
+
+    private var todayItems: [CalendarItem] {
+        _ = calendarService.version
+        return calendarService.items(on: now, selected: settings.selectedCalendarIDs).filter { !$0.isAllDay }
+    }
+
+    /// The most recent event that ended in the last 3 hours and hasn't been rated or
+    /// skipped. Private events are never asked about.
+    var eventToRate: CalendarItem? {
+        guard calendarService.hasAccess else { return nil }
+        let cutoff = now.addingTimeInterval(-3 * 3600)
+        return todayItems
+            .filter { !$0.isPrivate && $0.end <= now && $0.end >= cutoff }
+            .filter { !ratedEvents.contains(Self.eventKey($0.kindKey, $0.start)) }
+            .max { $0.end < $1.end }
+    }
+
+    /// From your evening hour, until you've rated or skipped today.
+    var dayToRate: Date? {
+        guard calendarService.hasAccess else { return nil }
+        let calendar = Calendar.current
+        guard calendar.component(.hour, from: now) >= settings.eveningHour else { return nil }
+        let today = calendar.startOfDay(for: now)
+        return ratedDays.contains(today) ? nil : today
+    }
+
+    /// 0 means skipped: remembered so Runa doesn't ask again, never used for learning.
+    func rateEvent(_ item: CalendarItem, _ rating: Int) {
+        context.insert(EventRating(kind: item.kindKey, start: item.start, rating: rating))
+        saveRatings()
+    }
+
+    func rateDay(_ day: Date, _ rating: Int) {
+        // The whole day's score, not just what was left of it when you answered.
+        let forecast = DayForecast.make(
+            day: day,
+            items: calendarService.items(on: day, selected: settings.selectedCalendarIDs),
+            records: records,
+            dayStartHour: settings.dayStartHour,
+            dayEndHour: settings.dayEndHour,
+            profile: profile,
+            calendar: .current
+        )
+        context.insert(DayRating(day: day, rating: rating, score: forecast.score))
+        saveRatings()
+    }
+
+    /// Today's events as loops for the loop field: one per event, the one happening
+    /// now (or a task you're timing) in the accent colour. Events you've rated heavy
+    /// are drawn wider.
+    func todayLoops(at date: Date) -> [LoopField.Loop] {
+        var loops = todayItems.suffix(10).map { item in
+            let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
+            return LoopField.Loop(
+                minutes: item.end.timeIntervalSince(item.start) / 60,
+                difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
+                live: item.start <= date && date < item.end && running == nil
+            )
+        }
+        if let task = running {
+            loops.append(LoopField.Loop(
+                minutes: max(1, date.timeIntervalSince(task.start) / 60),
+                difficulty: task.difficultyBefore, live: true
+            ))
+        }
+        return loops.isEmpty ? [LoopField.Loop(minutes: 20, difficulty: 2)] : loops
+    }
+
+    static func eventKey(_ kind: String, _ start: Date) -> String {
+        "\(kind)|\(Int(start.timeIntervalSince1970))"
+    }
+
+    /// Re-learns your thresholds and event weights from every rating (synced across
+    /// your devices). Cheap: a few hundred numbers at most.
+    func loadLearning() {
+        let days = (try? context.fetch(FetchDescriptor<DayRating>())) ?? []
+        let events = (try? context.fetch(FetchDescriptor<EventRating>())) ?? []
+        let calendar = Calendar.current
+        let newRatedDays = Set(days.map { calendar.startOfDay(for: $0.day) })
+        let newRatedEvents = Set(events.map { Self.eventKey($0.kind, $0.start) })
+        let newProfile = LoadProfile.learn(
+            days: days.map { (score: $0.score, rating: $0.rating) },
+            events: events.map { (kind: $0.kind, rating: $0.rating) }
+        )
+        if newRatedDays != ratedDays { ratedDays = newRatedDays }
+        if newRatedEvents != ratedEvents { ratedEvents = newRatedEvents }
+        if newProfile != profile { profile = newProfile }
+    }
+
+    private func saveRatings() {
+        do { try context.save() } catch { noteError("Couldn't save your answer: \(error.localizedDescription)") }
+        loadLearning()
     }
 
     func isAnswered(_ card: DayCard) -> Bool { answeredCards.contains(card.key) }
@@ -106,6 +238,7 @@ extension RunaModel {
         let responses = (try? context.fetch(FetchDescriptor<CardResponse>())) ?? []
         let keys = Set(responses.map { "\($0.kind)|\(Formats.day($0.forDay, calendar: .current))" })
         if keys != answeredCards { answeredCards = keys }
+        loadLearning()
     }
 
     private func saveResponses() {

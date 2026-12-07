@@ -24,6 +24,10 @@ final class RunaModel {
 
     /// Cards you've already answered, as "kind|day" keys.
     var answeredCards: Set<String> = []
+    /// Days and events you've rated or skipped, and what Runa learned from the ratings.
+    var ratedDays: Set<Date> = []
+    var ratedEvents: Set<String> = []
+    var profile: LoadProfile = .general
     let calendarService = CalendarService()
     let settings = RunaSettings()
 

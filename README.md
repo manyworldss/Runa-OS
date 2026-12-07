@@ -1,34 +1,80 @@
 # Runa
 
-A Mac and iPhone app that learns your rhythm: how long your tasks really take, how hard they really are, and when you handle hard work best.
+A calm iPhone and Mac app that reads your calendar and tells you how heavy your day really is, then learns what "heavy" means for you.
 
-This is **Runa v0.3**: a task timer on both devices with iCloud sync, plus one calendar card that tells you how heavy the rest of today (or, from the evening, tomorrow) looks. There's no AI yet; the card is plain rules you can read in `Sources/RunaCore/Forecast.swift`.
+This is **Runa v0.4**. It works from day one with nothing to log. There's no AI model yet: everything is plain rules you can read in `Sources/RunaCore/` (`Forecast.swift`, `LoadProfile.swift`).
 
 ## What it does
 
-1. **Before a task:** name it, pick a type, estimate the minutes, and predict how hard it will be (1–5).
-2. **During:** the Mac menu bar shows whole minutes elapsed (not ticking seconds, which would pull your attention). The panel or phone screen shows the full timer; past your estimate it says how far over you are, without switching to a warning colour.
-3. **After:** confirm the minutes (fix them if you forgot to stop), and rate how hard it actually was (1–5).
+- **One card.** The rest of today during the day, tomorrow from your evening hour (19:00 by default). It says light, steady or heavy, how much is booked, your longest free stretch, back-to-back events, and anything that looks like a deadline.
+- **One suggestion.** On a steady or heavy day it offers your longest free stretch (45 min to 2 h) as a focus block. **Block it** adds it to your calendar; **Not now** just records the answer.
+- **Optional one-tap ratings.** After an event: "How heavy was it?" In the evening: "How heavy did today feel?" Each is 1–5 or Skip, one at a time, never asked twice.
+- **The loop field.** Today's events drawn as thin breathing loops, the same loops as the icon. The event happening now is the salmon one.
+- **One evening notification** (optional) saying tomorrow's card is ready.
+- **An optional timer** ("Time something"), with a Lock Screen and Dynamic Island timer on iPhone. Runa doesn't need it.
 
-4. **The day card:** booked time ÷ waking hours gives light, steady or heavy (a deadline-like title such as "Essay due" raises it one step). On a steady or heavy day it offers your longest free stretch (45 min to 2 h) as a focus block. **Block it** adds the event to your calendar; **Not now** just records the answer. Every answer is saved, so after a month you can see which suggestions helped.
+The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Reopen it with **Setup**.
 
-The first launch walks through setup: what Runa reads, which calendars count, your usual day, and an optional evening notification. Reopen it with **Setup** (Mac panel footer, or the bottom of the iPhone screen).
+## How Runa works out a day's load
 
-Start on one device and stop on the other. Your earlier difficulty guess is hidden while you rate, so it can't anchor your answer. Once 5 tasks are rated, Runa shows how your estimates compare with reality.
+1. **Time required ÷ time available.** Booked time inside your waking hours, divided by your waking hours, with overlapping events merged so nothing counts twice. This is the time-pressure view of workload from human factors (Hendy, Liao & Milgram, 1997). Applying it to a calendar day is our adaptation; the original model was built for operators such as air traffic controllers.
+2. **A small cost for switching.** +0.03 for each pair of back-to-back events (up to 5) and +0.02 for each free gap under 30 minutes (up to 5). Interruptions and task switching carry a real cost (Mark, Gudith & Klocke, 2008; Monsell, 2003). **The weights are ours, not from those papers**, which is why Runa tunes the thresholds per person (below).
+3. **Deadlines** ("due", "exam", "submit"…) raise the level one step.
+4. **Levels.** Light below 0.40, steady from 0.40, heavy from 0.65 until Runa has learned your own thresholds. These starting values are our design choice.
+
+## How Runa learns from you
+
+Everything is learned from the optional one-tap ratings, kept in your own iCloud, and recomputed on the device. No model is trained anywhere.
+
+- **Your thresholds.** Each rated evening pairs the day's calendar score with how heavy it felt. Runa fits a straight line through those pairs and moves the light/steady/heavy cut-offs to where your days actually change. It only does this if busier days really did feel heavier. With few ratings the general thresholds still dominate (they count as 7 days), so one odd day can't swing them. The rating is a single 1–5 item, in the style of single-item mental effort ratings (Paas, 1992).
+- **Event weights.** A kind of event you keep rating heavy (the same title each week, say "Stats lab") counts for more of your day, up to 1.3×; one you rate light counts for less, down to 0.7×. These also start neutral and move as ratings arrive.
+- **Your answers to the card** (Block it, Not now, Useful, Not useful) are saved too, to judge which suggestions help.
+
+The card always says what its level is based on ("Using general thresholds…" or "Tuned to you from 12 days you've rated"), so you can trust it as much as it deserves (Lee & See, 2004).
+
+## Private appointments
+
+Events that look like health or personal appointments (doctor, dentist, therapy, counseling, clinic…) **count as busy time**, because you can't be anywhere else then. But Runa **never names them, never asks you to rate them, and never learns from them**. The card just says "Includes 1 private appointment." Runa makes no medical claims of any kind. To leave a whole calendar out, untick it in Setup.
+
+## iPhone and Mac
+
+- **iPhone alone is the full app.** The Mac is optional.
+- **Each device reads its own calendar** through Apple's EventKit. Your calendar accounts (iCloud, Google, Outlook) already sync between your devices, so both see the same events. Runa never uploads your calendar.
+- **What Runa syncs** through your own iCloud: your ratings, your card answers and any timed tasks. So what you rate on the phone tunes the Mac too.
+- **Turn the evening notification on for one device only**, usually the iPhone.
+- **The Mac** lives in the menu bar for a glance at the card, and can export timed tasks to a folder (below).
 
 ## Your data
 
-- **Tasks live in a database synced by your iCloud account** (SwiftData with CloudKit). Nobody else can read it, including the developer.
-- **The Mac exports** `tasks.csv` and `Days/YYYY-MM-DD.md` (one readable page per day) to a folder you choose. The default is `~/Library/Application Support/Runa`. Point it at your **Runa Research** vault's `Data` folder with **Change…** in the panel footer. Only the Mac writes files, so two devices never write the same file.
-- **Tasks from Runa v0** are imported automatically on first launch from the default folder. If you'd moved them elsewhere, choose that folder with **Change…**; tasks are added by ID and never duplicated.
+- **Everything Runa stores lives in your own iCloud** (SwiftData with CloudKit). Nobody else can read it, including the developer.
+- **The Mac exports** timed tasks as `tasks.csv` and `Days/YYYY-MM-DD.md` to a folder you choose (default `~/Library/Application Support/Runa`, change it with **Change…**). Only the Mac writes files.
 
-CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_before, start, end, actual_min, difficulty_after, difficulty_gap, time_ratio`. `difficulty_gap` is after minus before (negative = easier than expected). `time_ratio` is actual ÷ estimate.
+CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_before, start, end, actual_min, difficulty_after, difficulty_gap, time_ratio`.
+
+## Research credits
+
+Runa builds on published research. Where a number in Runa is our own choice rather than from a study, the text above says so.
+
+- Adamczyk, P. D., & Bailey, B. P. (2004). If not now, when? The effects of interruption at different moments within task execution. *CHI 2004*. (Why the nudge comes in the evening, at a natural break.)
+- Amershi, S., et al. (2019). Guidelines for human-AI interaction. *CHI 2019*. (Make clear what the system can do, and how well.)
+- Ancker, J. S., et al. (2017). Effects of workload, work complexity, and repeated alerts on alert fatigue in a clinical decision support system. *BMC Medical Informatics and Decision Making, 17*, 36. (Few notifications.)
+- Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381. (The optional timer's starting assumption that tasks run long; 1.25× is our choice.)
+- Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668. (No streaks or rewards.)
+- Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47. (Load as time required ÷ time available.)
+- Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*. (Suggest, let the person decide.)
+- Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80. (Showing what each level is based on.)
+- Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*. (Switching cost.)
+- Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140. (Switching cost.)
+- Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434. (Single-item effort rating.)
+- Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297. (The trust ladder: Runa suggests, you approve.)
+- Reeves, B., & Nass, C. (1996). *The Media Equation*. Cambridge University Press. (Why Runa doesn't talk like a person.)
+- Weiser, M., & Brown, J. S. (1996). Designing calm technology. *PowerGrid Journal, 1*(1). (Calm, peripheral design.)
 
 ## Layout
 
 ```
 App/                 the Mac + iPhone app (SwiftUI, SwiftData), compiled by the Xcode project
-Sources/RunaCore/    shared logic, no UI: TaskRecord, CSV, Calibration, DaySummary, Forecast, LoopField
+Sources/RunaCore/    shared logic, no UI: Forecast, LoadProfile, LoopField, TaskRecord, CSV, Calibration, DaySummary
 Shared/              code in both the app and the Lock Screen widget
 Widgets/             the Lock Screen and Dynamic Island timer (iPhone widget extension)
 Tests/RunaCoreTests/ tests for RunaCore (swift test)
@@ -51,6 +97,10 @@ What's left needs your Apple account, so it happens in Xcode:
 The app icon (`Design/AppIcon/AppIcon.appiconset`) is already installed in `Runa/Runa/Assets.xcassets`.
 
 Sync can take up to a minute the first time while iCloud sets up Runa's database.
+
+### Before TestFlight
+
+Run the app once from Xcode on a device signed into iCloud (that creates Runa's record types in CloudKit's development environment), then in the [CloudKit Console](https://icloud.developer.apple.com) choose the `iCloud.com.runaOS.Runa` container → **Deploy Schema Changes** to production. TestFlight builds use production; without this step, testers see "iCloud sync is off" and Runa works on one device only. Repeat whenever a new kind of record is added (v0.4 added `DayRating` and `EventRating`).
 
 ### Updating to v0.3 (calendar card)
 

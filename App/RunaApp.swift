@@ -50,10 +50,10 @@ struct RunaApp: App {
     /// capability). If that fails, Runa still works on this device alone and says so.
     private static func makeContainer() -> (ModelContainer, String?) {
         do {
-            return (try ModelContainer(for: TaskEntry.self, CardResponse.self), nil)
+            return (try ModelContainer(for: TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self), nil)
         } catch {
             let localOnly = ModelConfiguration(cloudKitDatabase: .none)
-            if let container = try? ModelContainer(for: TaskEntry.self, CardResponse.self, configurations: localOnly) {
+            if let container = try? ModelContainer(for: TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self, configurations: localOnly) {
                 return (container, "iCloud sync is off on this device: \(error.localizedDescription)")
             }
             fatalError("Runa couldn't open its data store: \(error)")

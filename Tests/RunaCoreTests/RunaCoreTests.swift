@@ -140,6 +140,56 @@ final class ForecastTests: XCTestCase {
         XCTAssertEqual(forecast.availableMinutes, 720)
     }
 
+    func testPrivateEventsCountAsBusyButAreNeverNamed() {
+        let items = [item("Dentist", 9, 10), item("Therapy session", 11, 12), item("Doctor exam", 13, 14)]
+        let forecast = DayForecast.make(
+            day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 24, calendar: calendar
+        )
+        XCTAssertEqual(forecast.requiredMinutes, 180)
+        XCTAssertEqual(forecast.privateCount, 3)
+        XCTAssertTrue(forecast.deadlines.isEmpty)  // "exam" in a doctor's appointment isn't a deadline
+        XCTAssertFalse(forecast.detail(calendar: calendar).contains("Doctor"))
+        XCTAssertFalse(CalendarItem(title: "Labor history lecture", start: at(9), end: at(10)).isPrivate)
+    }
+
+    func testBackToBackEventsAddASwitchingCost() {
+        let spaced = [item("A", 9, 10), item("B", 11, 12), item("C", 13, 14)]
+        let packed = [item("A", 9, 10), item("B", 10, 11), item("C", 11, 12)]
+        let a = DayForecast.make(day: at(0), items: spaced, records: [], dayStartHour: 8, dayEndHour: 24, calendar: calendar)
+        let b = DayForecast.make(day: at(0), items: packed, records: [], dayStartHour: 8, dayEndHour: 24, calendar: calendar)
+        XCTAssertEqual(a.ratio, b.ratio, accuracy: 1e-9)
+        XCTAssertEqual(b.backToBack, 2)
+        XCTAssertGreaterThan(b.score, a.score)
+    }
+
+    func testEventsRatedHeavyCountForMore() {
+        let profile = LoadProfile.learn(days: [], events: Array(repeating: (kind: "stats lab", rating: 5), count: 6))
+        XCTAssertGreaterThan(profile.weight(for: "stats lab"), 1.2)
+        XCTAssertEqual(profile.weight(for: "lunch"), 1)
+        let plain = DayForecast.make(day: at(0), items: [item("Stats lab", 9, 12)], records: [],
+                                     dayStartHour: 8, dayEndHour: 24, calendar: calendar)
+        let weighted = DayForecast.make(day: at(0), items: [item("Stats Lab", 9, 12)], records: [],
+                                        dayStartHour: 8, dayEndHour: 24, profile: profile, calendar: calendar)
+        XCTAssertGreaterThan(weighted.requiredMinutes, plain.requiredMinutes)
+    }
+
+    func testThresholdsMoveTowardHowDaysFelt() {
+        // Someone for whom fairly light calendars already feel heavy.
+        let week: [(score: Double, rating: Int)] = [(0.10, 1), (0.18, 2), (0.26, 3), (0.34, 4), (0.42, 5)]
+        let days = Array(repeating: week, count: 4).flatMap { $0 }
+        let profile = LoadProfile.learn(days: days, events: [])
+        XCTAssertEqual(profile.ratedDays, 20)
+        XCTAssertLessThan(profile.heavyFrom, LoadProfile.generalHeavyFrom)
+        XCTAssertLessThan(profile.steadyFrom, profile.heavyFrom)
+    }
+
+    func testThresholdsStayGeneralWhenRatingsDontTrackTheCalendar() {
+        let days: [(score: Double, rating: Int)] = [(0.2, 4), (0.5, 4), (0.8, 4), (0.3, 4)]
+        let profile = LoadProfile.learn(days: days, events: [])
+        XCTAssertEqual(profile.steadyFrom, LoadProfile.generalSteadyFrom)
+        XCTAssertEqual(profile.heavyFrom, LoadProfile.generalHeavyFrom)
+    }
+
     func testMultiplierStartsAtTheGeneralAssumptionAndMovesTowardYourData() {
         XCTAssertEqual(TimeMultiplier.estimate(from: []).value, 1.25, accuracy: 0.001)
 

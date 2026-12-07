@@ -236,3 +236,33 @@ struct TaskRow: View {
         "\(task.difficultyBefore)→\(task.difficultyAfter.map { String($0) } ?? "?")"
     }
 }
+
+/// The timer, now optional. Runa works from your calendar alone; timing a task is
+/// there if you want it (with the Lock Screen timer on iPhone), tucked behind one button.
+struct OptionalTimerView: View {
+    let model: RunaModel
+    @State private var open = false
+
+    var body: some View {
+        if model.running != nil || model.needsRating != nil {
+            TaskStateView(model: model)
+        } else if open {
+            VStack(alignment: .leading, spacing: 10) {
+                NewTaskView(model: model)
+                Button("Close") { open = false }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Button {
+                open = true
+            } label: {
+                Label("Time something", systemImage: "timer")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}

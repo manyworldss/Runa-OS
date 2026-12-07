@@ -42,18 +42,18 @@ private struct CardBody: View {
             }
             Text(headline(forecast.level))
                 .font(.system(size: Metrics.title))
-            Text(forecast.detail(calendar: calendar))
+            Text(forecast.detail(calendar: calendar) + privateNote(forecast.privateCount))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let suggestion = forecast.suggestion(calendar: calendar), !model.isAnswered(card) {
                 Text(suggestion).fixedSize(horizontal: false, vertical: true)
-                Text(forecast.multiplier.note)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            Text(model.profile.note)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             if model.isAnswered(card) {
                 Text("Got it. Runa learns from every answer.")
@@ -75,6 +75,14 @@ private struct CardBody: View {
             }
         }
         .cardFrame()
+    }
+
+    private func privateNote(_ count: Int) -> String {
+        switch count {
+        case 0: return ""
+        case 1: return " Includes 1 private appointment."
+        default: return " Includes \(count) private appointments."
+        }
     }
 
     /// Calm wording on purpose: the card describes the day, it doesn't sound an alarm.

@@ -12,10 +12,13 @@ struct PhoneView: View {
             VStack(alignment: .leading, spacing: 24) {
                 if model.settings.onboarded {
                     LoopFieldView(model: model)
+                    CheckInView(model: model)
                     DayCardView(model: model)
-                    TaskStateView(model: model)
-                    Divider()
-                    TodayView(model: model)
+                    OptionalTimerView(model: model)
+                    if !model.today.isEmpty {
+                        Divider()
+                        TodayView(model: model)
+                    }
                     Button("Setup") { model.settings.onboarded = false }
                         .buttonStyle(.plain)
                         .font(.system(size: Metrics.label, design: .monospaced))

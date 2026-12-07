@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Runa's signature: today's tasks as thin breathing loops, the same loops as the app
-/// icon. Finished tasks are drawn in the text colour; the running task is the one
-/// accent-coloured loop and grows as you work. With Reduce Motion on, they hold still.
+/// Runa's signature: today's calendar as thin breathing loops, the same loops as the
+/// app icon. One loop per event (longer events, longer loops; events you've rated
+/// heavy, wider). The event happening now is the one accent-coloured loop. With Reduce
+/// Motion on, they hold still.
 struct LoopFieldView: View {
     let model: RunaModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,7 +15,7 @@ struct LoopFieldView: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let now = context.date
             let phase = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
-            let loops = LoopField.loops(for: model.today, now: now)
+            let loops = model.todayLoops(at: now)
             Canvas { canvas, size in
                 let scale = size.width
                 // Finished loops first, so the running one sits on top.
@@ -34,8 +35,6 @@ struct LoopFieldView: View {
     }
 
     private var label: String {
-        let done = model.today.filter { !$0.isRunning }.count
-        let running = model.running.map { ", and \($0.name) running" } ?? ""
-        return "Today's tasks drawn as loops: \(done) finished\(running)."
+        "Today's events drawn as loops."
     }
 }

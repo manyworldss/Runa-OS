@@ -10,10 +10,13 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 16) {
             if model.settings.onboarded {
                 LoopFieldView(model: model)
+                CheckInView(model: model)
                 DayCardView(model: model)
-                TaskStateView(model: model)
-                Divider()
-                TodayView(model: model)
+                OptionalTimerView(model: model)
+                if !model.today.isEmpty {
+                    Divider()
+                    TodayView(model: model)
+                }
                 FooterView(model: model)
             } else {
                 OnboardingView(model: model)

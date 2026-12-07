@@ -50,12 +50,13 @@ private struct IntroStep: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Runa shows you how heavy your day really is.")
                 .font(.system(size: Metrics.title + 2))
-            Text("It looks at your calendar and the tasks you time, and shows you one card: the rest of today, or tomorrow once it's evening. It suggests things. You decide. The more you answer, the better it gets.")
+            Text("It reads your calendar and shows you one card: the rest of today, or tomorrow once it's evening. It works from day one. If you want, rate how heavy an event or a day felt with one tap, and Runa learns what heavy means for you.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
                 Fact(label: "Reads", text: "your calendar, on this device")
                 Fact(label: "Writes", text: "a focus block, only when you tap Block it")
+                Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about")
                 Fact(label: "Never", text: "email, your screen, other apps")
                 Fact(label: "Leaves", text: "nothing, except iCloud sync to your own account")
             }
@@ -103,7 +104,7 @@ private struct CalendarStep: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac.")
+                Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac. Doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them, or learns from them.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 PillButton(title: "Connect calendar") { Task { await service.requestAccess() } }
@@ -154,11 +155,11 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("One quiet nudge").font(.system(size: Metrics.title + 2))
-            Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) saying tomorrow's card is ready. That's it, unless you turn more on later.")
+            Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) saying tomorrow's card is ready. That's it. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening nudge", isOn: $settings.eveningNudge)
-            Text("For the next month, just time your tasks and answer the card. That's the whole study.")
+            Text("Nothing to log. The optional ratings are one tap, and you can skip any of them.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
