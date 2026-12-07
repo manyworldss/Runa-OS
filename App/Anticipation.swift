@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import RunaCore
 import SwiftData
 import UserNotifications
 

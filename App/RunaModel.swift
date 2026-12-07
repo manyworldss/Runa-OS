@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import RunaCore
 import SwiftData
 #if os(macOS)
 import AppKit
@@ -28,14 +27,21 @@ final class RunaModel {
     let calendarService = CalendarService()
     let settings = RunaSettings()
 
-    @ObservationIgnored let context: ModelContext
+    /// Kept so the database stays open: a context doesn't keep its container alive,
+    /// and fetching after the container is freed stops the app.
+    @ObservationIgnored private let container: ModelContainer
+    /// Replaced on every refresh: a context keeps its own copy of each task and
+    /// doesn't notice changes iCloud writes from the other device. Every change is
+    /// saved immediately, so dropping the old context loses nothing.
+    @ObservationIgnored private(set) var context: ModelContext
     @ObservationIgnored private var ticker: Timer?
 
     private static let folderKey = "dataFolderPath"
     private static let importedKey = "importedLegacyCSV"
 
     init(container: ModelContainer, syncNote: String?) {
-        context = container.mainContext
+        self.container = container
+        context = ModelContext(container)
         self.syncNote = syncNote
         if let path = UserDefaults.standard.string(forKey: Self.folderKey) {
             folder = URL(fileURLWithPath: path, isDirectory: true)
@@ -59,7 +65,7 @@ final class RunaModel {
         // Every 15 seconds: update the minute count and pick up changes synced
         // from your other device.
         ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.now = Date()
                 self?.refresh()
                 self?.loadAnsweredCards()
@@ -138,6 +144,7 @@ final class RunaModel {
     /// Re-reads the database. Cheap at this size, and it's how changes synced
     /// from the other device show up.
     func refresh() {
+        context = ModelContext(container)
         do {
             let fetched = try context.fetch(FetchDescriptor<TaskEntry>(sortBy: [SortDescriptor(\.start)]))
                 .map(\.record)

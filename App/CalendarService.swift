@@ -1,7 +1,6 @@
 import EventKit
 import Foundation
 import Observation
-import RunaCore
 #if os(macOS)
 import AppKit
 #endif

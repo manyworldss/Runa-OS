@@ -1,5 +1,4 @@
 import Foundation
-import RunaCore
 import SwiftData
 
 /// The stored, iCloud-synced copy of a task.

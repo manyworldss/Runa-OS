@@ -1,4 +1,3 @@
-import RunaCore
 import SwiftUI
 
 /// The one card on Today. During the day it covers the rest of today; from your evening
