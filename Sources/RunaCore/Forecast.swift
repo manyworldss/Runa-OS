@@ -96,7 +96,8 @@ public enum LoadLevel: String, Sendable, CaseIterable {
 
 /// A day's load as time required ÷ time available: the time-pressure view of workload
 /// used in human factors (Hendy, Liao & Milgram, 1997). Here "required" is what's booked
-/// inside your waking hours, and "available" is those waking hours.
+/// inside your waking hours plus your to-dos' share of that day, and "available" is
+/// those waking hours.
 public struct DayForecast: Equatable, Sendable {
     /// Added to the score for each pair of events with no break between them (up to 5).
     /// Our weight, not a published number: switching has a real cost (Mark, Gudith &
@@ -110,6 +111,10 @@ public struct DayForecast: Equatable, Sendable {
 
     public let day: Date
     public let requiredMinutes: Int
+    /// Calendar time only (merged, inside the window), without weights or to-dos.
+    public let bookedMinutes: Int
+    /// The to-dos' share of this day, weighted by difficulty (see `TodoLoad`).
+    public let todoMinutes: Int
     public let availableMinutes: Int
     public let ratio: Double
     /// The ratio plus a small cost for switching: what levels and learning use.
@@ -121,6 +126,8 @@ public struct DayForecast: Equatable, Sendable {
     public let privateCount: Int
     public let deadlines: [CalendarItem]
     public let longestFree: DateInterval?
+    /// Every free stretch of 30 minutes or more, in order.
+    public let freeBlocks: [DateInterval]
     public let suggestedBlock: DateInterval?
     public let multiplier: TimeMultiplier
 
@@ -134,6 +141,7 @@ public struct DayForecast: Equatable, Sendable {
         dayEndHour: Int,
         notBefore: Date? = nil,
         profile: LoadProfile = .general,
+        todoMinutes: Double = 0,
         calendar: Calendar
     ) -> DayForecast {
         let midnight = calendar.startOfDay(for: day)
@@ -153,7 +161,8 @@ public struct DayForecast: Equatable, Sendable {
         let adjustment = timed.reduce(0.0) { sum, entry in
             entry.item.isPrivate ? sum : sum + (profile.weight(for: entry.item.kindKey) - 1) * entry.interval.duration
         }
-        let required = max(0, busy.reduce(0) { $0 + $1.duration } + adjustment)
+        let booked = busy.reduce(0) { $0 + $1.duration }
+        let required = max(0, booked + adjustment + max(0, todoMinutes) * 60)
         let available = windowEnd.timeIntervalSince(windowStart)
         let ratio = available > 0 ? required / available : 1
 
@@ -171,10 +180,13 @@ public struct DayForecast: Equatable, Sendable {
 
         // The longest stretch of free time between commitments.
         var longest: DateInterval?
+        var freeBlocks: [DateInterval] = []
         var cursor = windowStart
         for interval in busy + [DateInterval(start: windowEnd, duration: 0)] {
-            if interval.start > cursor, interval.start.timeIntervalSince(cursor) > (longest?.duration ?? 0) {
-                longest = DateInterval(start: cursor, end: interval.start)
+            if interval.start > cursor {
+                let gap = DateInterval(start: cursor, end: interval.start)
+                if gap.duration > (longest?.duration ?? 0) { longest = gap }
+                if gap.duration >= 30 * 60 { freeBlocks.append(gap) }
             }
             cursor = max(cursor, interval.end)
         }
@@ -191,6 +203,8 @@ public struct DayForecast: Equatable, Sendable {
         return DayForecast(
             day: midnight,
             requiredMinutes: Int(required / 60),
+            bookedMinutes: Int(booked / 60),
+            todoMinutes: Int(max(0, todoMinutes).rounded()),
             availableMinutes: Int(available / 60),
             ratio: ratio,
             score: score,
@@ -201,6 +215,7 @@ public struct DayForecast: Equatable, Sendable {
             privateCount: items.filter { !$0.isAllDay && $0.isPrivate }.count,
             deadlines: deadlines,
             longestFree: longest,
+            freeBlocks: freeBlocks,
             suggestedBlock: block,
             multiplier: TimeMultiplier.estimate(from: records)
         )
@@ -222,7 +237,12 @@ public struct DayForecast: Equatable, Sendable {
 
     public func detail(calendar: Calendar) -> String {
         let percent = Int((ratio * 100).rounded())
-        var parts = ["\(Self.duration(requiredMinutes)) booked of \(Self.duration(availableMinutes)) awake (\(percent)%)."]
+        var parts: [String]
+        if todoMinutes >= 15 {
+            parts = ["\(Self.duration(bookedMinutes)) booked, plus about \(Self.duration(todoMinutes)) of to-dos, of \(Self.duration(availableMinutes)) awake (\(percent)%)."]
+        } else {
+            parts = ["\(Self.duration(requiredMinutes)) booked of \(Self.duration(availableMinutes)) awake (\(percent)%)."]
+        }
         if let free = longestFree, free.duration >= 15 * 60 {
             parts.append("Longest free stretch: \(Self.duration(Int(free.duration / 60))) from \(Formats.time(free.start, calendar: calendar)).")
         } else {

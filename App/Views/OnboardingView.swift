@@ -51,7 +51,7 @@ private struct IntroStep: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Runa shows you how heavy your day really is.")
                 .font(Theme.sans(.title2))
-            Text("It reads your calendar and shows you one card: the rest of today, or tomorrow once it's evening. It works from day one. If you want, rate how heavy an event or a day felt with one tap, and Runa learns what heavy means for you.")
+            Text("It reads your calendar, and you add the things you need to do that aren't on it. Say how hard something is once and Runa takes your word for it. Then it looks ahead: which days are heavy, whether there's time before things are due, and when to do them.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
@@ -212,7 +212,7 @@ private struct NudgeStep: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening summary", isOn: $settings.eveningNudge)
-            Text("Nothing to log. The optional ratings are one tap, and you can skip any of them.")
+            Text("Nothing to log or check back on. In the evening Runa may ask how heavy the day felt, one tap or skip, so \"heavy\" tunes to you.")
                 .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

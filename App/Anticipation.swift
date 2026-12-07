@@ -125,27 +125,30 @@ extension RunaModel {
             dayEndHour: settings.dayEndHour,
             notBefore: evening ? nil : now,
             profile: profile,
+            todoMinutes: TodoLoad.minutes(on: day, todos: todos, now: now, calendar: calendar),
             calendar: calendar
         )
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
     }
 
-    // MARK: Optional one-tap ratings
+    // MARK: Event difficulty and the evening rating
 
     private var todayItems: [CalendarItem] {
         _ = calendarService.version
         return calendarService.items(on: now, selected: settings.selectedCalendarIDs).filter { !$0.isAllDay }
     }
 
-    /// The most recent event that ended in the last 3 hours and hasn't been rated or
-    /// skipped. Private events are never asked about.
-    var eventToRate: CalendarItem? {
-        guard calendarService.hasAccess else { return nil }
-        let cutoff = now.addingTimeInterval(-3 * 3600)
-        return todayItems
-            .filter { !$0.isPrivate && $0.end <= now && $0.end >= cutoff }
-            .filter { !ratedEvents.contains(Self.eventKey($0.kindKey, $0.start)) }
-            .max { $0.end < $1.end }
+    /// What's coming up: the rest of today, or tomorrow from your evening hour.
+    var upcomingEvents: (title: String, items: [CalendarItem]) {
+        guard calendarService.hasAccess else { return ("Coming up", []) }
+        _ = calendarService.version
+        let calendar = Calendar.current
+        if calendar.component(.hour, from: now) >= settings.eveningHour,
+           let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) {
+            let items = calendarService.items(on: tomorrow, selected: settings.selectedCalendarIDs).filter { !$0.isAllDay }
+            return ("Tomorrow", items.sorted { $0.start < $1.start })
+        }
+        return ("Rest of today", todayItems.filter { $0.end > now }.sorted { $0.start < $1.start })
     }
 
     /// From your evening hour, until you've rated or skipped today.
@@ -157,9 +160,11 @@ extension RunaModel {
         return ratedDays.contains(today) ? nil : today
     }
 
-    /// 0 means skipped: remembered so Runa doesn't ask again, never used for learning.
-    func rateEvent(_ item: CalendarItem, _ rating: Int) {
-        context.insert(EventRating(kind: item.kindKey, start: item.start, rating: rating))
+    /// Says how hard a kind of event is, ahead of time. It counts that way straight away,
+    /// for every event with the same title. nil clears it. Private events are never asked.
+    func setDifficulty(_ difficulty: Todo.Difficulty?, for item: CalendarItem) {
+        guard !item.isPrivate else { return }
+        context.insert(EventRating(kind: item.kindKey, start: item.start, rating: EventDifficulty.rating(for: difficulty)))
         saveRatings()
     }
 
@@ -172,6 +177,7 @@ extension RunaModel {
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
             profile: profile,
+            todoMinutes: TodoLoad.minutes(on: day, todos: todos, now: now, calendar: .current),
             calendar: .current
         )
         context.insert(DayRating(day: day, rating: rating, score: forecast.score))
@@ -179,22 +185,15 @@ extension RunaModel {
     }
 
     /// Today's events as loops for the loop field: one per event, the one happening
-    /// now (or a task you're timing) in the accent colour. Events you've rated heavy
-    /// are drawn wider.
+    /// now in the accent colour. Events you've said are hard are drawn wider.
     func todayLoops(at date: Date) -> [LoopField.Loop] {
         var loops = todayItems.suffix(10).map { item in
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
             return LoopField.Loop(
                 minutes: item.end.timeIntervalSince(item.start) / 60,
                 difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
-                live: item.start <= date && date < item.end && running == nil
+                live: item.start <= date && date < item.end
             )
-        }
-        if let task = running {
-            loops.append(LoopField.Loop(
-                minutes: max(1, date.timeIntervalSince(task.start) / 60),
-                difficulty: task.difficultyBefore, live: true
-            ))
         }
         return loops.isEmpty ? [LoopField.Loop(minutes: 20, difficulty: 2)] : loops
     }
@@ -207,7 +206,8 @@ extension RunaModel {
     /// your devices). Cheap: a few hundred numbers at most.
     func loadLearning() {
         let days = (try? context.fetch(FetchDescriptor<DayRating>())) ?? []
-        let events = (try? context.fetch(FetchDescriptor<EventRating>())) ?? []
+        // Oldest first, so the last thing you said about an event is the one that counts.
+        let events = (try? context.fetch(FetchDescriptor<EventRating>(sortBy: [SortDescriptor(\.answeredAt)]))) ?? []
         let calendar = Calendar.current
         let newRatedDays = Set(days.map { calendar.startOfDay(for: $0.day) })
         let newRatedEvents = Set(events.map { Self.eventKey($0.kind, $0.start) })
@@ -218,6 +218,11 @@ extension RunaModel {
         if newRatedDays != ratedDays { ratedDays = newRatedDays }
         if newRatedEvents != ratedEvents { ratedEvents = newRatedEvents }
         if newProfile != profile { profile = newProfile }
+        var stated: [String: Todo.Difficulty] = [:]
+        for event in events where !event.kind.isEmpty {
+            stated[event.kind] = EventDifficulty.difficulty(for: event.rating)
+        }
+        if stated != eventDifficulty { eventDifficulty = stated }
     }
 
     private func saveRatings() {
@@ -279,6 +284,7 @@ extension RunaModel {
         let keys = Set(responses.map { "\($0.kind)|\(Formats.day($0.forDay, calendar: .current))" })
         if keys != answeredCards { answeredCards = keys }
         loadLearning()
+        loadTodos()
         updateInsights()
     }
 
@@ -306,7 +312,7 @@ extension RunaModel {
         let upcoming = calendarService.items(from: now, to: weekEnd, selected: selected)
         let past = calendarService.items(from: monthAgo, to: today, selected: selected)
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
-        let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, calendar: calendar)
+        let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
         week = newWeek
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
         if found != insights { insights = found }

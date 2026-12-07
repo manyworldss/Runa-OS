@@ -33,6 +33,10 @@ final class RunaModel {
     /// The next 7 days at a glance, and what's worth knowing about them.
     var week: Insights.Week?
     var insights: [Insight] = []
+    /// Open to-dos, plus any finished today.
+    var todos: [Todo] = []
+    /// How hard you've said each kind of event is (by `CalendarItem.kindKey`).
+    var eventDifficulty: [String: Todo.Difficulty] = [:]
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
     let calendarService = CalendarService()

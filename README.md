@@ -2,32 +2,47 @@
 
 A calm iPhone and Mac app that reads your calendar and tells you how heavy your day really is, then learns what "heavy" means for you.
 
-This is **Runa v0.4**. It works from day one with nothing to log. There's no AI model yet: everything is plain rules you can read in `Sources/RunaCore/` (`Forecast.swift`, `LoadProfile.swift`).
+This is **Runa v0.5**. It works from day one with nothing to log. There's no AI model yet: everything is plain rules you can read in `Sources/RunaCore/` (`Forecast.swift`, `LoadProfile.swift`).
 
 ## What it does
 
 - **One card.** The rest of today during the day, tomorrow from your evening hour (19:00 by default). It says light, steady or heavy, how much is booked, your longest free stretch, back-to-back events, and anything that looks like a deadline.
 - **One suggestion.** On a steady or heavy day it offers your longest free stretch (45 min to 2 h) as a focus block. **Block it** adds it to your calendar; **Not now** just records the answer.
-- **Optional one-tap ratings.** After an event: "How heavy was it?" In the evening: "How heavy did today feel?" Each is 1–5 or Skip, one at a time, never asked twice.
+- **To-dos.** The things you need to do that aren't on the calendar. Each one gets a name, how hard (easy, medium, hard), how big (under 1h, 1–2h, half a day) and an optional due date. Runa takes your word for how hard it is and never checks back.
+- **How hard each event is, said once.** Next to each upcoming event: tap **how hard?** and pick easy, medium or hard. It counts that way straight away, for every event with that name.
+- **One optional evening question:** "How heavy did today feel?" (1–5 or Skip). It's the only thing asked after the fact, because it's how the light/steady/heavy thresholds tune to you.
 - **The loop field.** Today's events drawn as thin breathing loops, the same loops as the icon. The event happening now is the salmon one.
-- **One evening notification** (optional) saying tomorrow's card is ready.
-- **An optional timer** ("Time something"), with a Lock Screen and Dynamic Island timer on iPhone. Runa doesn't need it.
+- **One evening notification** (optional) with tomorrow's summary.
+
+The task timer from earlier versions is gone: timing tasks felt like a chore, and Runa doesn't need it. Old timed tasks stay in the database (and the Mac export) untouched.
 
 The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Reopen it with **Setup**.
 
 ## How Runa works out a day's load
 
-1. **Time required ÷ time available.** Booked time inside your waking hours, divided by your waking hours, with overlapping events merged so nothing counts twice. This is the time-pressure view of workload from human factors (Hendy, Liao & Milgram, 1997). Applying it to a calendar day is our adaptation; the original model was built for operators such as air traffic controllers.
+1. **Time required ÷ time available.** Booked time inside your waking hours plus your to-dos' share of the day (below), divided by your waking hours, with overlapping events merged so nothing counts twice. This is the time-pressure view of workload from human factors (Hendy, Liao & Milgram, 1997). Applying it to a calendar day is our adaptation; the original model was built for operators such as air traffic controllers.
 2. **A small cost for switching.** +0.03 for each pair of back-to-back events (up to 5) and +0.02 for each free gap under 30 minutes (up to 5). Interruptions and task switching carry a real cost (Mark, Gudith & Klocke, 2008; Monsell, 2003). **The weights are ours, not from those papers**, which is why Runa tunes the thresholds per person (below).
 3. **Deadlines** ("due", "exam", "submit"…) raise the level one step.
 4. **Levels.** Light below 0.40, steady from 0.40, heavy from 0.65 until Runa has learned your own thresholds. These starting values are our design choice.
+
+## To-dos
+
+The calendar shows half your load: meetings and classes, not the report that has to fit between them. To-dos are the other half.
+
+- **You say how hard; Runa believes you.** Easy counts 0.7×, medium 1×, hard 1.3× (the same range as event difficulty). People are good judges of how demanding their own work is, so there's no check-back afterwards.
+- **Size is a bucket, padded.** People reliably underestimate how long their own work will take: the planning fallacy (Buehler, Griffin & Ross, 1994). So Runa asks for a rough size instead of minutes (30 min, 90 min, 4 h) and adds 25%. **The 25% is our choice**, not a number from the paper.
+- **Spread over the days before it's due.** A to-do due Friday adds its weighted time evenly to each day from today to Thursday (all of it to today if it's due today or overdue). Undated to-dos stay on the list but count toward no day. Even spreading is a simplification: Runa doesn't know when you'll do it, only that it has to happen somewhere in those days.
+- **Two insights come from to-dos:** "Not enough free time for what's due Friday" (the to-dos due by then need more time than the free stretches of 30 minutes or more before it), and "Time for 'Essay': Tuesday 14:00–16:00", the first free stretch that fits before it's due, with **Block it** to add it to your calendar as "Focus · Essay". Once it's blocked, the suggestion goes away.
+
+Schoolwork such as an essay is load Runa plans around. Runa never helps write it.
 
 ## Insights and the evening summary
 
 Runa compares the next 7 days with your own last 28 days of calendar, so it has a baseline from the first day without you logging anything. It looks for:
 
 - **A heavier or lighter week than usual** (1.25× your usual booked hours, or 0.7×). For someone in sales with a packed week: "A heavier week than usual. 31h booked over the next 7 days. Your usual is about 22h."
-- **Deadlines** with or without a free hour before them, and the best free block to use.
+- **Your to-dos**: not enough time before they're due, or when to do them (see To-dos).
+- **Deadlines** on the calendar, with or without a free hour before them, and the best free block to use.
 - **Heavy streaks**: three or more heavy days in a row, and the next light day to recover on. Load needs recovery time between demands, not just less of it (Meijman & Mulder, 1998).
 - **No break**: three hours or more of events with gaps of 10 minutes or less.
 - **No focus time**: no free hour in the next three days.
@@ -42,10 +57,10 @@ The evening notification carries tomorrow's summary instead of "your card is rea
 
 ## How Runa learns from you
 
-Everything is learned from the optional one-tap ratings, kept in your own iCloud, and recomputed on the device. No model is trained anywhere.
+Everything is kept in your own iCloud and recomputed on the device. No model is trained anywhere.
 
 - **Your thresholds.** Each rated evening pairs the day's calendar score with how heavy it felt. Runa fits a straight line through those pairs and moves the light/steady/heavy cut-offs to where your days actually change. It only does this if busier days really did feel heavier. With few ratings the general thresholds still dominate (they count as 7 days), so one odd day can't swing them. The rating is a single 1–5 item, in the style of single-item mental effort ratings (Paas, 1992).
-- **Event weights.** A kind of event you keep rating heavy (the same title each week, say "Stats lab") counts for more of your day, up to 1.3×; one you rate light counts for less, down to 0.7×. These also start neutral and move as ratings arrive.
+- **Event difficulty is what you say, not learned.** Say "Stats lab" is hard and every Stats lab counts 1.3× of its time from then on; easy counts 0.7×. The last thing you said wins, and **Clear** puts it back to normal. No averaging or waiting: it's your life, you know. (Earlier versions asked after each event and averaged the answers; that's gone.)
 - **Your answers to the card** (Block it, Not now, Useful, Not useful) are saved too, to judge which suggestions help.
 
 The card always says what its level is based on ("Using general thresholds…" or "Tuned to you from 12 days you've rated"), so you can trust it as much as it deserves (Lee & See, 2004).
@@ -127,7 +142,7 @@ Sync can take up to a minute the first time while iCloud sets up Runa's database
 
 ### Before TestFlight
 
-Run the app once from Xcode on a device signed into iCloud (that creates Runa's record types in CloudKit's development environment), then in the [CloudKit Console](https://icloud.developer.apple.com) choose the `iCloud.com.runaOS.Runa` container → **Deploy Schema Changes** to production. TestFlight builds use production; without this step, testers see "iCloud sync is off" and Runa works on one device only. Repeat whenever a new kind of record is added (v0.4 added `DayRating` and `EventRating`).
+Run the app once from Xcode on a device signed into iCloud (that creates Runa's record types in CloudKit's development environment), then in the [CloudKit Console](https://icloud.developer.apple.com) choose the `iCloud.com.runaOS.Runa` container → **Deploy Schema Changes** to production. TestFlight builds use production; without this step, testers see "iCloud sync is off" and Runa works on one device only. Repeat whenever a new kind of record is added (v0.4 added `DayRating` and `EventRating`; **v0.5 adds `TodoEntry`**, so deploy again before the next TestFlight build or testers' to-dos won't sync).
 
 ### Updating to v0.3 (calendar card)
 

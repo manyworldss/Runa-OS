@@ -7,19 +7,17 @@ import Foundation
 ///   single-item rating of mental effort in the style of Paas, 1992). Runa compares
 ///   those ratings with each day's calendar score and moves the light / steady / heavy
 ///   cut-offs to where *your* days change, so "heavy" means heavy for you.
-/// - **Event weights.** After an event you can rate it too. A kind of event you keep
-///   rating as heavy (say, a weekly lab) counts for more of the day; one you rate as
-///   light counts for less.
+/// - **Event weights.** Tap an event and say how hard it is (easy, medium, hard). Runa
+///   takes your word: that kind of event (say, a weekly lab) counts for more of the day
+///   straight away, or less if you say it's easy. The last thing you said wins.
 ///
-/// Both start from general values and move toward yours as ratings arrive, so a few
-/// odd days can't swing them (the same shrinkage idea as `TimeMultiplier`).
+/// Thresholds start from general values and move toward yours as ratings arrive, so a
+/// few odd days can't swing them.
 public struct LoadProfile: Equatable, Sendable {
     public static let generalSteadyFrom = 0.40
     public static let generalHeavyFrom = 0.65
     /// How many days the general thresholds count as.
     public static let thresholdPriorWeight = 7.0
-    /// How many ratings the general event weight (1.0) counts as.
-    public static let eventPriorWeight = 2.0
 
     public let steadyFrom: Double
     public let heavyFrom: Double
@@ -48,7 +46,7 @@ public struct LoadProfile: Equatable, Sendable {
 
     /// - Parameters:
     ///   - days: each rated day's calendar score and how heavy it felt (1–5).
-    ///   - events: each rated event's kind and how heavy it felt (1–5).
+    ///   - events: each event difficulty you've set (1–5, 0 = cleared), oldest first.
     public static func learn(days: [(score: Double, rating: Int)], events: [(kind: String, rating: Int)]) -> LoadProfile {
         // Thresholds: fit "rating ≈ a + b × score" and find where the fitted line crosses
         // 2.5 (light → steady) and 3.5 (steady → heavy).
@@ -71,16 +69,16 @@ public struct LoadProfile: Equatable, Sendable {
             }
         }
 
-        // Event weights: average rating per kind, 3 meaning "normal", shrunk toward 1.0.
-        var grouped: [String: [Int]] = [:]
-        for event in events where (1...5).contains(event.rating) && !event.kind.isEmpty {
-            grouped[event.kind, default: []].append(event.rating)
+        // Event weights: what you last said about each kind of event, taken as given.
+        // No averaging or shrinkage: if you say the weekly lab is hard, it counts as hard
+        // from now on. 0 (cleared, or skipped) removes the weight.
+        var latest: [String: Int] = [:]
+        for event in events where !event.kind.isEmpty {
+            latest[event.kind] = event.rating
         }
         var weights: [String: Double] = [:]
-        for (kind, ratings) in grouped {
-            let count = Double(ratings.count)
-            let mean = Double(ratings.reduce(0, +)) / count
-            weights[kind] = 1 + (mean - 3) * 0.15 * count / (count + eventPriorWeight)
+        for (kind, rating) in latest where (1...5).contains(rating) {
+            weights[kind] = 1 + (Double(rating) - 3) * 0.15
         }
 
         return LoadProfile(steadyFrom: steady, heavyFrom: heavy, ratedDays: valid.count, eventWeights: weights)

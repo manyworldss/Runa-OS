@@ -6,7 +6,7 @@ Thanks for trying Runa. This takes two minutes to read.
 
 Runa reads your calendar and tells you how heavy your days are: the rest of today, tomorrow once it's evening, and how the week ahead compares with your usual one. It points out things worth knowing, like three hours of meetings without a break, or a deadline with no free time before it. Sometimes it suggests blocking a free stretch for focused work.
 
-There's nothing to log. If you want, you can rate how heavy a day or an event felt with one tap, and Runa learns what heavy means for you. Skip the ratings whenever you like.
+Add the things you need to do that aren't on your calendar, and say how hard each one is. Next to your events you can say how hard those are too. Runa takes your word for it and never checks back. In the evening it may ask how heavy the day felt; that's one tap, or skip it.
 
 ## What it reads, and what it never reads
 
@@ -30,6 +30,7 @@ I'm not collecting any data from this test. All I get is what you choose to tell
 Use your calendar the way you normally do. You don't need to change anything for Runa. Over the two weeks, notice:
 
 - Did Runa ever tell you something you didn't already know?
+- When you added a to-do, did its suggestion of when to do it make sense?
 - Was anything wrong, like calling a day light when it was really heavy?
 - Was anything annoying, or worded strangely?
 - Did you read the evening summary, or swipe it away?

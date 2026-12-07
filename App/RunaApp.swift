@@ -17,13 +17,6 @@ struct RunaApp: App {
         let (container, syncNote) = Self.makeContainer()
         let model = RunaModel(container: container, syncNote: syncNote)
         _model = State(initialValue: model)
-        #if os(iOS)
-        // The Lock Screen's Stop button runs here, in the app.
-        StopTaskIntent.stop = {
-            model.refresh()
-            model.stop()
-        }
-        #endif
     }
 
     var body: some Scene {
@@ -53,7 +46,7 @@ struct RunaApp: App {
     /// Everything stored and synced by iCloud. Adding a type here also needs a
     /// CloudKit schema deploy before TestFlight (see initializeCloudKitSchemaIfAsked).
     static let syncedModels: [any PersistentModel.Type] =
-        [TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self]
+        [TaskEntry.self, CardResponse.self, DayRating.self, EventRating.self, TodoEntry.self]
 
     private static func makeContainer() -> (ModelContainer, String?) {
         #if DEBUG

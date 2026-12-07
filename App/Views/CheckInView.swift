@@ -1,19 +1,14 @@
 import SwiftUI
 
-/// At most one optional question at a time, answered with a single tap:
-/// "How heavy was it?" after an event, or "How heavy did today feel?" in the evening.
-/// Skipping is always one tap too, and Runa never asks about the same thing twice.
+/// One optional evening question, answered with a single tap: "How heavy did today
+/// feel?" It's the only thing Runa asks after the fact, and only because it's how the
+/// light / steady / heavy thresholds tune to you. Skipping is one tap too.
+/// (Events aren't asked about afterwards: you say how hard they are ahead of time.)
 struct CheckInView: View {
     let model: RunaModel
 
     var body: some View {
-        if let event = model.eventToRate {
-            Prompt(
-                label: "Just ended",
-                question: "How heavy was “\(event.title)”?",
-                onRate: { model.rateEvent(event, $0) }
-            )
-        } else if let day = model.dayToRate {
+        if let day = model.dayToRate {
             Prompt(
                 label: "Today",
                 question: "How heavy did today feel?",

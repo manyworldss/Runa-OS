@@ -5,6 +5,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
     public enum Kind: String, Sendable {
         case heavierWeek, lighterWeek, deadlineNoTime, deadlineBestTime
         case heavyStreak, noBreak, noFocusTime, shortNight, busiestDay
+        case todoCrunch, todoBestTime
 
         /// The Setup group that switches this kind on or off.
         public var group: String {
@@ -15,6 +16,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
             case .noBreak, .noFocusTime: return "breaks"
             case .shortNight: return "nights"
             case .busiestDay: return "busiest"
+            case .todoCrunch, .todoBestTime: return "todos"
             }
         }
     }
@@ -28,10 +30,25 @@ public struct Insight: Equatable, Sendable, Identifiable {
     public let detail: String
     /// 0–1: how much it matters. Only the top few are shown.
     public let priority: Double
+    /// A free stretch Runa suggests blocking for this, if any, and what to call it.
+    public let block: DateInterval?
+    public let blockTitle: String?
+
+    public init(kind: Kind, day: Date?, title: String, detail: String, priority: Double,
+                block: DateInterval? = nil, blockTitle: String? = nil) {
+        self.kind = kind
+        self.day = day
+        self.title = title
+        self.detail = detail
+        self.priority = priority
+        self.block = block
+        self.blockTitle = blockTitle
+    }
 
     /// What people can switch off in Setup, in plain words.
     public static let groups: [(id: String, title: String, detail: String)] = [
         ("week", "Your week vs. your usual", "When the next 7 days are much heavier or lighter than your past month"),
+        ("todos", "Your to-dos", "Whether there's time before each is due, and when to do it"),
         ("deadlines", "Deadlines", "Whether there's open time before something's due"),
         ("streaks", "Heavy stretches", "Several heavy days in a row, and when you can recover"),
         ("breaks", "No breaks", "Hours booked straight through, or no free hour for focus"),
@@ -79,6 +96,10 @@ public enum Insights {
         public let usualHours: Double?
         /// Free stretches of an hour or more, one per day at most (the longest).
         public let focusDays: Int
+        /// Open to-dos, as passed in.
+        public let todos: [Todo]
+        /// Hours of to-do work landing in the next 7 days, weighted by difficulty.
+        public var todoHours: Double { days.reduce(0) { $0 + Double($1.todoMinutes) } / 60 }
 
         /// Upcoming ÷ usual, e.g. 1.3 for a week 30% heavier than usual.
         public var change: Double? {
@@ -96,6 +117,7 @@ public enum Insights {
         now: Date,
         window: Window,
         profile: LoadProfile = .general,
+        todos: [Todo] = [],
         calendar: Calendar
     ) -> Week {
         let today = calendar.startOfDay(for: now)
@@ -106,17 +128,21 @@ public enum Insights {
                 day: day, items: items, records: [],
                 dayStartHour: window.dayStartHour, dayEndHour: window.dayEndHour,
                 notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
-                profile: profile, calendar: calendar
+                profile: profile,
+                todoMinutes: TodoLoad.minutes(on: day, todos: todos, now: now, calendar: calendar),
+                calendar: calendar
             )
         }
-        let upcomingHours = forecasts.reduce(0) { $0 + Double($1.requiredMinutes) } / 60
+        // Calendar time only, so it compares fairly with past weeks (which have no to-dos).
+        let upcomingHours = forecasts.reduce(0) { $0 + Double($1.bookedMinutes) } / 60
         let pastHours = bookedHours(past.filter { !$0.isAllDay }, window: window, calendar: calendar) / 4
         return Week(
             days: forecasts,
             itemsByDay: byDay,
             upcomingHours: upcomingHours,
             usualHours: pastHours >= 3 ? pastHours : nil,
-            focusDays: forecasts.filter { ($0.longestFree?.duration ?? 0) >= 3600 }.count
+            focusDays: forecasts.filter { ($0.longestFree?.duration ?? 0) >= 3600 }.count,
+            todos: todos.filter { !$0.done }
         )
     }
 
@@ -126,10 +152,11 @@ public enum Insights {
         now: Date,
         window: Window,
         profile: LoadProfile = .general,
+        todos: [Todo] = [],
         calendar: Calendar,
         limit: Int = 3
     ) -> [Insight] {
-        let week = week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, calendar: calendar)
+        let week = week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
         return find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: limit)
     }
 
@@ -261,7 +288,83 @@ public enum Insights {
             ))
         }
 
+        // 8. To-dos: enough time before they're due, and when to do them.
+        found += todoInsights(week: week, now: now, calendar: calendar)
+
         return Array(found.filter { !hidden.contains($0.kind.group) }.sorted { $0.priority > $1.priority }.prefix(limit))
+    }
+
+    // MARK: To-dos
+
+    /// Two kinds: "not enough free time before these are due" (the crunch, found early),
+    /// and "here's a good free stretch for this one" with a block to protect it.
+    /// Only to-dos due within the week Runa can see. Free time counts stretches of 30
+    /// minutes or more; anything shorter is hard to use for real work.
+    static func todoInsights(week: Week, now: Date, calendar: Calendar) -> [Insight] {
+        let days = week.days.map(\.day)
+        guard let lastDay = days.last else { return [] }
+        func name(_ day: Date) -> String { dayName(day, now: now, calendar: calendar) }
+        func freeMinutes(before dueDay: Date) -> Double {
+            let today = calendar.startOfDay(for: now)
+            return week.days
+                .filter { dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < dueDay }
+                .flatMap(\.freeBlocks)
+                .reduce(0) { $0 + $1.duration / 60 }
+        }
+
+        let dated = week.todos
+            .compactMap { todo in todo.due.map { (todo: todo, dueDay: calendar.startOfDay(for: $0)) } }
+            .filter { $0.dueDay <= lastDay }
+            .sorted { $0.dueDay != $1.dueDay ? $0.dueDay < $1.dueDay : $0.todo.difficulty.rawValue > $1.todo.difficulty.rawValue }
+        var found: [Insight] = []
+
+        // The crunch: the first due day where what's due by then needs more than the free time before it.
+        var crunched: Set<UUID> = []
+        for dueDay in Array(Set(dated.map(\.dueDay))).sorted() {
+            let dueBy = dated.filter { $0.dueDay <= dueDay }
+            let need = dueBy.reduce(0) { $0 + $1.todo.plannedMinutes }
+            let free = freeMinutes(before: dueDay)
+            guard need > free else { continue }
+            let count = dueBy.count
+            let what = count == 1 ? "“\(dueBy[0].todo.name)”" : "\(count) to-dos"
+            found.append(Insight(
+                kind: .todoCrunch, day: dueDay,
+                title: "Not enough free time for what's due \(name(dueDay))",
+                detail: "\(what) need about \(hours(need / 60)) of work. You have \(hours(free / 60)) free before then. Worth starting early or moving something.",
+                priority: 0.85
+            ))
+            crunched = Set(dueBy.map(\.todo.id))
+            break
+        }
+
+        // When to do it: the first free stretch long enough, before it's due. Two at most.
+        var used: [DateInterval] = []
+        let booked = Set(week.itemsByDay.joined().map(\.title))
+        for entry in dated where !crunched.contains(entry.todo.id) {
+            // Already blocked from an earlier suggestion: nothing more to say.
+            if booked.contains(Todo.blockTitle(for: entry.todo.name)) { continue }
+            guard found.filter({ $0.kind == .todoBestTime }).count < 2 else { break }
+            let today = calendar.startOfDay(for: now)
+            let wanted = max(30, min(entry.todo.plannedMinutes, 120)) * 60
+            let candidates = week.days
+                .filter { entry.dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < entry.dueDay }
+                .flatMap(\.freeBlocks)
+                .filter { slot in slot.duration >= wanted && !used.contains(where: { $0.intersects(slot) }) }
+            guard let slot = candidates.first else { continue }
+            let block = DateInterval(start: slot.start, duration: wanted)
+            used.append(block)
+            let slotDay = calendar.startOfDay(for: slot.start)
+            let part = entry.todo.plannedMinutes > 120 ? "A first \(hours(wanted / 3600)) on it; it's about \(hours(entry.todo.plannedMinutes / 60)) in all." : "About \(hours(entry.todo.plannedMinutes / 60)), \(entry.todo.difficulty.label)."
+            found.append(Insight(
+                kind: .todoBestTime, day: slotDay,
+                title: "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.time(block.start, calendar: calendar))–\(Formats.time(block.end, calendar: calendar))",
+                detail: "Your first free stretch that fits, before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar)). \(part)",
+                priority: entry.todo.difficulty == .hard ? 0.66 : 0.6,
+                block: block,
+                blockTitle: entry.todo.name
+            ))
+        }
+        return found
     }
 
     // MARK: Helpers

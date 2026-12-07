@@ -20,7 +20,7 @@ struct InsightsView: View {
                         WeekBars(week: week)
                         FocusTile(week: week)
                     }
-                    InsightList(insights: model.insights, title: "Worth knowing")
+                    InsightList(insights: model.insights, title: "Worth knowing", onBlock: model.block)
                 } else {
                     Text("Connect your calendar in Setup and Runa will look at your week.")
                         .foregroundStyle(.secondary)
@@ -101,7 +101,7 @@ private struct WeekBars: View {
     var body: some View {
         let maxMinutes = max(60, week.days.map(\.requiredMinutes).max() ?? 60)
         let heaviest = week.days.map(\.requiredMinutes).max() ?? 0
-        Tile(title: "WEEK AHEAD", subtitle: "booked each day") {
+        Tile(title: "WEEK AHEAD", subtitle: "load each day, to-dos in") {
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                     let height = 12 + 60 * CGFloat(day.requiredMinutes) / CGFloat(maxMinutes)
@@ -190,18 +190,18 @@ private struct Reading: View {
 struct InsightList: View {
     let insights: [Insight]
     let title: String
+    /// Adds an insight's suggested block to the calendar. Rows with a block show "Block it".
+    var onBlock: (@MainActor (Insight) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title.uppercased())
-                .font(Theme.sans(.footnote, .medium))
-                .padding(.bottom, Space.s + 2)
+            SectionHeader(title: title)
             if insights.isEmpty {
                 Text("Nothing stands out this week.")
                     .foregroundStyle(.secondary)
                     .padding(.vertical, Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.6)).frame(height: 1) }
+                    .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
             }
             ForEach(insights) { insight in
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -210,11 +210,18 @@ struct InsightList: View {
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if insight.block != nil, let onBlock {
+                        HStack {
+                            Spacer()
+                            PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight) }
+                        }
+                        .padding(.top, Space.xs)
+                    }
                 }
                 .padding(.vertical, Space.m + 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.6)).frame(height: 1) }
-                .accessibilityElement(children: .combine)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+                .accessibilityElement(children: .contain)
             }
         }
     }
