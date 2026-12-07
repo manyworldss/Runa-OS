@@ -30,13 +30,13 @@ private struct Prompt: View {
     let onRate: (Int) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
                 Theme.label(label)
                 Spacer()
                 Button("Skip") { Haptic.soft.play(); onRate(0) }
                     .buttonStyle(.plain)
-                    .font(.caption)
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
             }
             Text(question).fixedSize(horizontal: false, vertical: true)
@@ -47,7 +47,7 @@ private struct Prompt: View {
                         onRate(value)
                     } label: {
                         Text("\(value)")
-                            .font(.system(.subheadline, design: .monospaced))
+                            .font(Theme.mono(.subheadline))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Metrics.chipPadding / 2)
                             .chromeGlass(tint: nil, fallback: .clear, outline: Color.secondary.opacity(0.4))
@@ -57,9 +57,9 @@ private struct Prompt: View {
                 }
             }
             HStack {
-                Text("light").font(.caption2)
+                Text("light").font(Theme.sans(.caption2))
                 Spacer()
-                Text("heavy").font(.caption2)
+                Text("heavy").font(Theme.sans(.caption2))
             }
             .foregroundStyle(.secondary)
         }

@@ -9,7 +9,7 @@ struct PhoneView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 if model.settings.onboarded {
                     LoopFieldView(model: model)
                     CheckInView(model: model)
@@ -21,16 +21,18 @@ struct PhoneView: View {
                     }
                     Button("Setup") { model.settings.onboarded = false }
                         .buttonStyle(.plain)
-                        .font(.system(.caption2, design: .monospaced))
+                        .font(Theme.mono(.caption2))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 } else {
                     OnboardingView(model: model)
                 }
             }
-            .padding(20)
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.vertical, Space.l)
         }
         .scrollDismissesKeyboard(.interactively)
+        .font(Theme.sans())
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: model.running?.id, initial: true) { _, _ in

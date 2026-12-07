@@ -12,6 +12,7 @@ struct RunaApp: App {
     @State private var model: RunaModel
 
     init() {
+        Typography.register()
         let (container, syncNote) = Self.makeContainer()
         let model = RunaModel(container: container, syncNote: syncNote)
         _model = State(initialValue: model)

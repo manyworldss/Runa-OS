@@ -35,7 +35,7 @@ struct NewTaskView: View {
             Theme.label("New task")
             TextField("What are you about to do?", text: $name)
                 .textFieldStyle(.plain)
-                .font(.title3)
+                .font(Theme.sans(.title3))
                 .focused($nameFocused)
 
             VStack(alignment: .leading, spacing: 6) {
@@ -47,7 +47,7 @@ struct NewTaskView: View {
                         }
                         TextField("new type", text: $category)
                             .textFieldStyle(.plain)
-                            .font(.system(.subheadline, design: .monospaced))
+                            .font(Theme.mono(.subheadline))
                             .frame(minWidth: 90)
                     }
                 }
@@ -100,7 +100,7 @@ struct RunningView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Theme.label("Now · \(task.category)")
-            Text(task.name).font(.title3)
+            Text(task.name).font(Theme.sans(.title3))
 
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let elapsed = context.date.timeIntervalSince(task.start)
@@ -108,11 +108,11 @@ struct RunningView: View {
                 let over = elapsed > estimate
                 VStack(alignment: .leading, spacing: 8) {
                     Text(Formats.clock(elapsed))
-                        .font(.system(.largeTitle, design: .monospaced, weight: .light))
+                        .font(Theme.mono(.largeTitle, .light))
                         .foregroundStyle(Color.primary)
                     ProgressLine(fraction: elapsed / estimate, over: over)
                     Text(over ? "Over by \(Int((elapsed - estimate) / 60) + 1) min · estimate \(task.estimateMinutes)" : "Estimate \(task.estimateMinutes) min")
-                        .font(.caption.monospaced())
+                        .font(Theme.mono(.caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -146,19 +146,19 @@ struct RateView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Theme.label("Done · \(task.category)")
-            Text(task.name).font(.title3)
+            Text(task.name).font(Theme.sans(.title3))
 
             VStack(alignment: .leading, spacing: 6) {
                 Theme.label("Actual minutes")
                 HStack(spacing: 10) {
-                    Text("\(minutes)").font(.system(.title, design: .monospaced, weight: .light))
+                    Text("\(minutes)").font(Theme.mono(.title, .light))
                     Stepper("Actual minutes", value: $minutes, in: 1...720, step: 5).labelsHidden()
                     Text("estimated \(task.estimateMinutes)")
-                        .font(.caption.monospaced())
+                        .font(Theme.mono(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Text("Forgot to stop the timer? Adjust it here.")
-                    .font(.caption)
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
             }
 
@@ -190,7 +190,7 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: 8) {
             Theme.label("Today · \(tasks.count) task\(tasks.count == 1 ? "" : "s")  ·  est→actual  ·  diff before→after")
             if tasks.isEmpty {
-                Text("Nothing logged yet.").font(.caption).foregroundStyle(.secondary)
+                Text("Nothing logged yet.").font(Theme.sans(.caption)).foregroundStyle(.secondary)
             } else {
                 ForEach(tasks) { task in
                     TaskRow(task: task)
@@ -198,16 +198,16 @@ struct TodayView: View {
             }
             if let calibration = model.calibration {
                 Text(calibration.sentence)
-                    .font(.caption)
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
             if let note = model.syncNote {
-                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(note).font(Theme.sans(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let error = model.lastError {
-                Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(Theme.sans(.caption)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -224,7 +224,7 @@ struct TaskRow: View {
             Text(minutesText)
             Text(difficultyText).foregroundStyle(.secondary)
         }
-        .font(.system(.footnote, design: .monospaced))
+        .font(Theme.mono(.footnote))
     }
 
     private var minutesText: String {
@@ -251,7 +251,7 @@ struct OptionalTimerView: View {
                 NewTaskView(model: model)
                 Button("Close") { open = false }
                     .buttonStyle(.plain)
-                    .font(.caption)
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
             }
         } else {
@@ -259,7 +259,7 @@ struct OptionalTimerView: View {
                 open = true
             } label: {
                 Label("Time something", systemImage: "timer")
-                    .font(.callout)
+                    .font(Theme.sans(.callout))
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)

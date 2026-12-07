@@ -9,7 +9,7 @@ struct OnboardingView: View {
     private let lastStep = 3
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             Theme.label("Setup · \(step + 1) of \(lastStep + 1)")
             Group {
                 switch step {
@@ -49,7 +49,7 @@ private struct IntroStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Runa shows you how heavy your day really is.")
-                .font(.title2)
+                .font(Theme.sans(.title2))
             Text("It reads your calendar and shows you one card: the rest of today, or tomorrow once it's evening. It works from day one. If you want, rate how heavy an event or a day felt with one tap, and Runa learns what heavy means for you.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -72,10 +72,10 @@ private struct Fact: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label.uppercased())
-                .font(.system(.caption2, design: .monospaced, weight: .medium))
+                .font(Theme.mono(.caption2, .medium))
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 64, alignment: .leading)
-            Text(text).font(.callout)
+            Text(text).font(Theme.sans(.callout))
         }
     }
 }
@@ -86,7 +86,7 @@ private struct CalendarStep: View {
     var body: some View {
         let service = model.calendarService
         VStack(alignment: .leading, spacing: 12) {
-            Text("Connect your calendar").font(.title2)
+            Text("Connect your calendar").font(Theme.sans(.title2))
             if service.hasAccess {
                 Text("Which calendars count toward your load? Leave off ones that aren't really yours, like holidays or a shared family calendar.")
                     .foregroundStyle(.secondary)
@@ -98,7 +98,7 @@ private struct CalendarStep: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(calendar.title)
                                     // Which account it's from, since several can be called "Calendar".
-                                    Text(calendar.source.title).font(.caption).foregroundStyle(.secondary)
+                                    Text(calendar.source.title).font(Theme.sans(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -106,7 +106,7 @@ private struct CalendarStep: View {
                 }
                 .frame(maxHeight: 220)
                 Text(Self.addAccountHint)
-                    .font(.caption)
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if service.wasDenied {
@@ -152,7 +152,7 @@ private struct DayStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your day").font(.title2)
+            Text("Your day").font(Theme.sans(.title2))
             Text("Runa compares what's booked with the hours you're awake. That's how it tells a light day from a heavy one.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -160,7 +160,7 @@ private struct DayStep: View {
             Stepper("Day usually ends  \(hour(settings.dayEndHour))", value: $settings.dayEndHour, in: 18...26)
             Stepper("Show tomorrow from  \(hour(settings.eveningHour))", value: $settings.eveningHour, in: 14...23)
         }
-        .font(.body)
+        .font(Theme.sans(.body))
     }
 
     private func hour(_ value: Int) -> String {
@@ -173,13 +173,13 @@ private struct NudgeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("One quiet nudge").font(.title2)
+            Text("One quiet nudge").font(Theme.sans(.title2))
             Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) saying tomorrow's card is ready. That's it. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening nudge", isOn: $settings.eveningNudge)
             Text("Nothing to log. The optional ratings are one tap, and you can skip any of them.")
-                .font(.callout)
+                .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

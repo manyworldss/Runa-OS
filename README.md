@@ -52,6 +52,13 @@ Events that look like health or personal appointments (doctor, dentist, therapy,
 
 CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_before, start, end, actual_min, difficulty_after, difficulty_gap, time_ratio`.
 
+## Type
+
+- **Inter** by Rasmus Andersson, for sentences. SIL Open Font License 1.1.
+- **Martian Mono** by Evil Martians, for readings (times, counts, labels). SIL Open Font License 1.1.
+
+Both are bundled in `Runa/Runa/Fonts` with their licences, converted from the published web files to TTF without changes, and scale with the system Text Size setting.
+
 ## Research credits
 
 Runa builds on published research. Where a number in Runa is our own choice rather than from a study, the text above says so.

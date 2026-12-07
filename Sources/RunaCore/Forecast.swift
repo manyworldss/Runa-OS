@@ -33,7 +33,7 @@ public struct CalendarItem: Equatable, Sendable {
         "counseling", "counselling", "counselor", "counsellor", "psychiatrist", "psychologist",
         "medical", "clinic", "hospital", "physio", "physiotherapy", "chiropractor",
         "pharmacy", "prescription", "optometrist", "dermatologist", "gyno", "obgyn",
-        "checkup", "surgery", "vaccine", "vaccination", "bloodwork", "lab", "labs",
+        "checkup", "surgery", "vaccine", "vaccination", "bloodwork",
     ]
 
     /// Health and other personal appointments. Their time still counts as busy (you

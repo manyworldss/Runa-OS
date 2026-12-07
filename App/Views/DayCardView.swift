@@ -9,14 +9,14 @@ struct DayCardView: View {
         if let card = model.currentCard {
             CardBody(model: model, card: card)
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Theme.label("Your day")
                 if model.calendarService.wasDenied {
                     Text("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(Theme.sans(.callout)).foregroundStyle(.secondary)
                 } else {
                     Text("Connect your calendar so Runa can see what's coming. It reads events on this device only.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(Theme.sans(.callout)).foregroundStyle(.secondary)
                     PillButton(title: "Connect calendar") {
                         Task { await model.calendarService.requestAccess() }
                     }
@@ -34,16 +34,18 @@ private struct CardBody: View {
     var body: some View {
         let forecast = card.forecast
         let calendar = Calendar.current
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
                 Theme.label("\(card.title) · \(forecast.level.rawValue)")
                 Spacer()
                 LoadDots(level: forecast.level)
             }
             Text(headline(forecast.level))
-                .font(.title3)
+                .font(Theme.sans(.title2))
+                .tracking(-0.3)
+                .padding(.bottom, Space.xs)
             Text(forecast.detail(calendar: calendar) + privateNote(forecast.privateCount))
-                .font(.callout)
+                .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -51,19 +53,19 @@ private struct CardBody: View {
                 Text(suggestion).fixedSize(horizontal: false, vertical: true)
             }
             Text(model.profile.note)
-                .font(.caption)
+                .font(Theme.sans(.caption))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if model.isAnswered(card) {
                 HStack {
                     Text(model.lastAnswer?.focusEventID != nil ? "Added to your calendar." : "Got it. Runa learns from every answer.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                     Spacer()
                     if model.lastAnswer?.cardKey == card.key {
                         Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
                             .buttonStyle(.plain)
-                            .font(.caption.weight(.medium))
+                            .font(Theme.sans(.caption, .medium))
                             .foregroundStyle(Theme.accent)
                     }
                 }
@@ -128,7 +130,7 @@ struct PillButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.medium))
+                .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Color.black.opacity(0.85))
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
@@ -139,10 +141,13 @@ struct PillButton: View {
 }
 
 extension View {
+    /// A matte surface, lifted just slightly off the background, with a hairline edge.
+    /// Generous padding: premium reads as room, not ornament.
     func cardFrame() -> some View {
-        padding(14)
+        padding(Space.l + Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.primary.opacity(0.035)))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
     }
 }
 
@@ -151,15 +156,15 @@ extension View {
 /// Clearly marked as an example; nothing in it is real.
 struct SampleCardView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
                 Theme.label("Example · Tomorrow · steady")
                 Spacer()
                 LoadDots(level: .steady)
             }
-            Text("Steady. Some room, not much slack.").font(.title3)
+            Text("Steady. Some room, not much slack.").font(Theme.sans(.title2)).tracking(-0.3)
             Text("5h 30m booked of 15h awake (37%). Longest free stretch: 2h from 14:00. 2 back-to-back, so little time to reset.")
-                .font(.callout)
+                .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Protect 14:00–16:00 for focused work?")

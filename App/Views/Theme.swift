@@ -9,8 +9,8 @@ enum Theme {
 
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
-            .font(.system(.caption2, design: .monospaced, weight: .medium))
-            .kerning(1)
+            .font(Theme.mono(.caption2, .medium))
+            .kerning(1.4)
             .foregroundStyle(.secondary)
     }
 }
@@ -36,7 +36,7 @@ struct DifficultyPicker: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("easy").font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text("easy").font(Theme.mono(.caption)).foregroundStyle(.secondary)
             ForEach(1...5, id: \.self) { level in
                 Button {
                     Haptic.choice.play()
@@ -46,7 +46,7 @@ struct DifficultyPicker: View {
                         Circle().fill(value == level ? Theme.accent : Color.clear)
                         Circle().strokeBorder(Theme.accent, lineWidth: 1)
                         Text("\(level)")
-                            .font(.system(size: Metrics.dot * 0.45, design: .monospaced))
+                            .font(.custom("MartianMono-Regular", fixedSize: Metrics.dot * 0.4))
                             .foregroundStyle(value == level ? Color.black : Color.secondary)
                     }
                     .frame(width: Metrics.dot, height: Metrics.dot)
@@ -55,7 +55,7 @@ struct DifficultyPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Difficulty \(level) of 5")
             }
-            Text("hard").font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text("hard").font(Theme.mono(.caption)).foregroundStyle(.secondary)
         }
     }
 }
@@ -68,7 +68,7 @@ struct Chip: View {
     var body: some View {
         Button(action: { Haptic.choice.play(); action() }) {
             Text(title)
-                .font(.system(.subheadline, design: .monospaced))
+                .font(Theme.mono(.subheadline))
                 .padding(.horizontal, Metrics.chipPadding)
                 .padding(.vertical, Metrics.chipPadding / 2)
                 .chromeGlass(

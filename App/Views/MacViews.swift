@@ -7,7 +7,7 @@ struct PanelView: View {
     let model: RunaModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Space.l) {
             if model.settings.onboarded {
                 LoopFieldView(model: model)
                 CheckInView(model: model)
@@ -22,8 +22,9 @@ struct PanelView: View {
                 OnboardingView(model: model)
             }
         }
-        .padding(16)
-        .frame(width: 340)
+        .padding(Space.l + Space.xs)
+        .frame(width: 360)
+        .font(Theme.sans())
         .onAppear { model.refresh() }
     }
 }
@@ -67,7 +68,7 @@ struct FooterView: View {
             Button("Change…") { model.chooseFolder() }.buttonStyle(.plain)
             Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
         }
-        .font(.system(.caption2, design: .monospaced))
+        .font(Theme.mono(.caption2))
         .foregroundStyle(.secondary)
     }
 }

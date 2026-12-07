@@ -257,7 +257,7 @@ extension RunaModel {
         }
         let id = answer.responseID
         if let saved = try? context.fetch(FetchDescriptor<CardResponse>(predicate: #Predicate { $0.uuid == id })) {
-            saved.forEach(context.delete)
+            for response in saved { context.delete(response) }
         }
         saveResponses()
     }
