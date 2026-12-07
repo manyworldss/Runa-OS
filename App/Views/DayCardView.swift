@@ -60,17 +60,17 @@ private struct CardBody: View {
                     .font(.caption).foregroundStyle(.secondary)
             } else if forecast.suggestedBlock != nil {
                 HStack {
-                    Button("Not now") { model.respond(to: card, with: "notNow") }
+                    Button("Not now") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                     Spacer()
-                    PillButton(title: "Block it") { model.protectBlock(for: card) }
+                    PillButton(title: "Block it") { Haptic.success.play(); model.protectBlock(for: card) }
                 }
             } else {
                 HStack {
-                    Button("Not useful") { model.respond(to: card, with: "notUseful") }
+                    Button("Not useful") { Haptic.soft.play(); model.respond(to: card, with: "notUseful") }
                         .buttonStyle(.plain).foregroundStyle(.secondary)
                     Spacer()
-                    PillButton(title: "Useful") { model.respond(to: card, with: "useful") }
+                    PillButton(title: "Useful") { Haptic.success.play(); model.respond(to: card, with: "useful") }
                 }
             }
         }

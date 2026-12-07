@@ -45,6 +45,7 @@ struct DifficultyPicker: View {
             Text("easy").font(.caption.monospaced()).foregroundStyle(.secondary)
             ForEach(1...5, id: \.self) { level in
                 Button {
+                    Haptic.choice.play()
                     value = level
                 } label: {
                     ZStack {
@@ -71,7 +72,7 @@ struct Chip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button(action: { Haptic.choice.play(); action() }) {
             Text(title)
                 .font(.system(size: Metrics.chipFont, design: .monospaced))
                 .padding(.horizontal, Metrics.chipPadding)

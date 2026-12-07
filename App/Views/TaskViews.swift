@@ -79,6 +79,7 @@ struct NewTaskView: View {
 
     private func start() {
         guard canStart, let difficulty else { return }
+        Haptic.firm.play()
         model.start(
             name: name,
             category: category.isEmpty ? "general" : category,
@@ -117,11 +118,11 @@ struct RunningView: View {
             }
 
             HStack {
-                Button("Discard") { model.discard(task.id) }
+                Button("Discard") { Haptic.soft.play(); model.discard(task.id) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Done") { model.stop() }
+                Button("Done") { Haptic.firm.play(); model.stop() }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -170,6 +171,7 @@ struct RateView: View {
                 Spacer()
                 Button("Save") {
                     if let difficulty {
+                        Haptic.success.play()
                         model.rate(task.id, difficulty: difficulty, actualMinutes: minutes)
                     }
                 }
