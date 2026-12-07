@@ -1,0 +1,38 @@
+# Runa: end-of-test survey
+
+Send this on day 14, by form or by text. It has six questions and takes about three minutes. Keep the wording the same for everyone so the answers can be compared.
+
+1. **Over the two weeks, did Runa tell you something about your schedule you didn't already know?**
+   Never / Once or twice / Several times / Most days
+   *If it did, what was it?*
+
+2. **Was Runa ever wrong about how heavy a day was?**
+   Never / Once or twice / Often
+   *If it was, which day, and what was it really like?*
+
+3. **Was any insight or notification annoying, confusing or worded strangely?**
+   *Free text. Quote it if you can.*
+
+4. **The evening summary: what did you usually do with it?**
+   Read it and it helped / Read it, didn't change anything / Swiped it away / Turned it off / Never turned it on
+
+5. **Did you ever block a focus time Runa suggested, or rate a day?**
+   Blocked a focus time / Rated a day or event / Both / Neither
+   *If neither, why not?*
+
+6. **If Runa disappeared from your phone tomorrow, how would you feel?**
+   Very disappointed / Somewhat disappointed / Not disappointed
+   *What's the one thing that would make it worth keeping?*
+
+---
+
+## Why these questions (notes for us, not for testers)
+
+- **Q1** tests the main claim: the insights tell people something new. A tool that only tells people what they already know has nothing to offer them.
+- **Q2** checks calibration. People trust and rely on automation when it's accurate, and stop using it after it's visibly wrong (Lee & See, 2004). One example of a wrong day helps more than a score.
+- **Q3** collects the exact words people quote back. That's how we fix the voice.
+- **Q4** tells us whether the evening summary was read or just tolerated.
+- **Q5** tells us whether the optional actions get used at all. If nobody rates anything, the tuning to each person never happens, and that's worth knowing early.
+- **Q6** is Sean Ellis's "very disappointed" question, a common product-market-fit check. With 10 people it isn't a statistic. Read it as a conversation starter.
+
+With 10 testers, treat every answer as a story to follow up on, not a percentage. A two-minute call with anyone who answers "Never" to Q1 is worth more than the whole form.

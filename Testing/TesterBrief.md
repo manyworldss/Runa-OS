@@ -1,0 +1,43 @@
+# Runa: tester brief
+
+Thanks for trying Runa. This takes two minutes to read.
+
+## What Runa is
+
+Runa reads your calendar and tells you how heavy your days are: the rest of today, tomorrow once it's evening, and how the week ahead compares with your usual one. It points out things worth knowing, like three hours of meetings without a break, or a deadline with no free time before it. Sometimes it suggests blocking a free stretch for focused work.
+
+There's nothing to log. If you want, you can rate how heavy a day or an event felt with one tap, and Runa learns what heavy means for you. Skip the ratings whenever you like.
+
+## What it reads, and what it never reads
+
+- **Reads:** the calendars you choose, on your phone. Your calendar never leaves your device.
+- **Writes:** a focus block to your calendar, only when you tap Block it. You can undo it.
+- **Private appointments:** doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them or learns from them.
+- **Never reads:** email, your screen, other apps.
+- **Sync:** your ratings sync through your own iCloud account. I can't see them, and nobody else can either.
+
+I'm not collecting any data from this test. All I get is what you choose to tell me.
+
+## Setting up (about a minute)
+
+1. Install TestFlight from the App Store, then open the invite link.
+2. Open Runa and go through setup. Connect your calendar and turn off any calendars that aren't really yours, like holidays or a shared family calendar.
+3. **Outlook or Google calendar?** Add the account in Settings → Apps → Calendar → Calendar Accounts first. It shows up in Runa once it syncs. If your school or work blocks this, tell me and I'll help you subscribe to the calendar instead.
+4. Turn on the evening summary. It's one notification a night with tomorrow in a line. If you also use Runa on a Mac, turn the summary on for one device only.
+
+## What to look for
+
+Use your calendar the way you normally do. You don't need to change anything for Runa. Over the two weeks, notice:
+
+- Did Runa ever tell you something you didn't already know?
+- Was anything wrong, like calling a day light when it was really heavy?
+- Was anything annoying, or worded strangely?
+- Did you read the evening summary, or swipe it away?
+
+## How to send feedback
+
+- **In the moment:** take a screenshot in Runa, tap the preview, and choose Share Beta Feedback. Add a sentence about what you expected. This is the most useful kind of feedback.
+- **If it crashes:** TestFlight asks whether to send a report. Please say yes and add a line about what you were doing.
+- **At the end:** I'll send you a short survey. It has six questions and takes about three minutes.
+
+The test runs for two weeks. Honest feedback helps more than kind feedback. If Runa is pointless for you, I need to know that.
