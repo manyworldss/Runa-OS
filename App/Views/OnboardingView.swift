@@ -1,3 +1,4 @@
+import EventKit
 import SwiftUI
 
 /// First launch, about a minute: what Runa is, what it reads, your calendars, your day,

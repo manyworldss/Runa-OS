@@ -24,7 +24,7 @@ final class CalendarService {
         observer = NotificationCenter.default.addObserver(
             forName: .EKEventStoreChanged, object: store, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.loadCalendars()
                 self?.version += 1
             }
