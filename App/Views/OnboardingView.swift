@@ -48,9 +48,9 @@ struct OnboardingView: View {
 private struct IntroStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Runa is a living instrument, not a chatbot.")
+            Text("Runa shows you how heavy your day really is.")
                 .font(.system(size: Metrics.title + 2))
-            Text("It reads your calendar and the tasks you time, works out how heavy each day is, and shows one card: the rest of today, or tomorrow once it's evening. It suggests; you decide. Every answer teaches it what helps.")
+            Text("It looks at your calendar and the tasks you time, and shows you one card: the rest of today, or tomorrow once it's evening. It suggests things. You decide. The more you answer, the better it gets.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
@@ -103,7 +103,7 @@ private struct CalendarStep: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Runa reads events on this device to see how full each day is. Your calendar is never uploaded.")
+                Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 PillButton(title: "Connect calendar") { Task { await service.requestAccess() } }
@@ -133,7 +133,7 @@ private struct DayStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Your day").font(.system(size: Metrics.title + 2))
-            Text("Your waking hours are the time available. Runa measures load as booked time ÷ time available, a standard way to measure workload in human factors.")
+            Text("Runa compares what's booked with the hours you're awake. That's how it tells a light day from a heavy one.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Stepper("Day usually starts  \(hour(settings.dayStartHour))", value: $settings.dayStartHour, in: 4...12)
@@ -154,11 +154,11 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("One quiet nudge").font(.system(size: Metrics.title + 2))
-            Text("At \(String(format: "%02d:00", settings.eveningHour)), a single notification that tomorrow's card is ready. Nothing else, ever, unless you turn more on later.")
+            Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) saying tomorrow's card is ready. That's it, unless you turn more on later.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening nudge", isOn: $settings.eveningNudge)
-            Text("Then use Runa as usual for a month: time your tasks, answer the card. That's the study.")
+            Text("For the next month, just time your tasks and answer the card. That's the whole study.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

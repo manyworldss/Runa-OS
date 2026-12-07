@@ -124,8 +124,8 @@ enum EveningNudge {
         guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
         center.removePendingNotificationRequests(withIdentifiers: [id])
         let content = UNMutableNotificationContent()
-        content.title = "Tomorrow, at a glance"
-        content.body = "Runa has looked at tomorrow. Open it when you have a moment."
+        content.title = "Tomorrow's ready"
+        content.body = "Runa looked at tomorrow. Check it when you get a chance."
         var time = DateComponents()
         time.hour = hour
         let trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)

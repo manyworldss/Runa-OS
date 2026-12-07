@@ -56,11 +56,11 @@ public struct TimeMultiplier: Equatable, Sendable {
         let x = sampleSize == 0 ? "1.25" : String(format: "%.1f", value)
         switch sampleSize {
         case 0:
-            return "Until you've timed some tasks, Runa assumes things take \(x)× your estimate, as most people underestimate."
+            return "Until you've timed a few tasks, Runa assumes things take \(x)× your estimate. Most people underestimate."
         case 1..<Calibration.minimumSample:
-            return "Your tasks run about \(x)× your estimates (\(sampleSize) tasks so far, blended with a general assumption)."
+            return "Your tasks run about \(x)× your estimates. That's from \(sampleSize) tasks, mixed with a general guess until there are more."
         default:
-            return "Your tasks run about \(x)× your estimates (\(sampleSize) tasks)."
+            return "Your tasks run about \(x)× your estimates, based on \(sampleSize) tasks."
         }
     }
 }

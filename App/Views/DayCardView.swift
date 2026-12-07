@@ -56,7 +56,7 @@ private struct CardBody: View {
             }
 
             if model.isAnswered(card) {
-                Text("Noted. Every answer teaches Runa what helps.")
+                Text("Got it. Runa learns from every answer.")
                     .font(.caption).foregroundStyle(.secondary)
             } else if forecast.suggestedBlock != nil {
                 HStack {
