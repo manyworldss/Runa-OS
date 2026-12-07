@@ -26,7 +26,7 @@ The first launch walks through setup: what Runa reads, which calendars count, yo
 
 Runa compares the next 7 days with your own last 28 days of calendar, so it has a baseline from the first day without you logging anything. It looks for:
 
-- **A heavier or lighter week than usual** (1.25× your usual booked hours, or 0.7×). For someone in sales with a packed week: "This week is heavier than usual: 31h booked against your usual 22h."
+- **A heavier or lighter week than usual** (1.25× your usual booked hours, or 0.7×). For someone in sales with a packed week: "A heavier week than usual. 31h booked over the next 7 days. Your usual is about 22h."
 - **Deadlines** with or without a free hour before them, and the best free block to use.
 - **Heavy streaks**: three or more heavy days in a row, and the next light day to recover on. Load needs recovery time between demands, not just less of it (Meijman & Mulder, 1998).
 - **No break**: three hours or more of events with gaps of 10 minutes or less.
