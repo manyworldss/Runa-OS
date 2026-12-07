@@ -3,7 +3,9 @@ import SwiftUI
 /// Instrument style: monospaced readings, thin lines, one accent colour that
 /// appears only on the thing that matters right now.
 enum Theme {
-    static let accent = Color(red: 0.86, green: 0.66, blue: 0.32)
+    /// Salmon, Runa's only accent. It means "now": the running task and what you've
+    /// picked. Lighter at night (#F0A08A), deeper by day (#B85A43) to keep contrast.
+    static let accent = Color(light: (0.722, 0.353, 0.263), dark: (0.941, 0.627, 0.541))
 
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
@@ -82,6 +84,26 @@ struct Chip: View {
     }
 }
 
+extension Color {
+    /// A colour that follows light and dark mode, on both iOS and macOS.
+    init(light: (Double, Double, Double), dark: (Double, Double, Double)) {
+        #if os(iOS)
+        self.init(UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+        #else
+        self.init(NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let c = isDark ? dark : light
+            return NSColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+        #endif
+    }
+}
+
+/// Progress toward the estimate. Going over doesn't change colour: a red-family
+/// warning would add pressure, so the line simply stays full and the text says so.
 struct ProgressLine: View {
     let fraction: Double
     let over: Bool
@@ -91,7 +113,7 @@ struct ProgressLine: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(Color.secondary.opacity(0.25)).frame(height: 1)
                 Rectangle()
-                    .fill(over ? Theme.accent : Color.primary)
+                    .fill(Theme.accent)
                     .frame(width: geometry.size.width * max(0, min(fraction, 1)), height: 2)
             }
         }

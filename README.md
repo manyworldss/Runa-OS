@@ -7,7 +7,7 @@ This is **Runa v0.2**, a task timer for collecting that data, now on both device
 ## What it does
 
 1. **Before a task:** name it, pick a type, estimate the minutes, and predict how hard it will be (1–5).
-2. **During:** the Mac menu bar shows whole minutes elapsed (not ticking seconds, which would pull your attention). The panel or phone screen shows the full timer, which turns gold once you pass your estimate.
+2. **During:** the Mac menu bar shows whole minutes elapsed (not ticking seconds, which would pull your attention). The panel or phone screen shows the full timer; past your estimate it says how far over you are, without switching to a warning colour.
 3. **After:** confirm the minutes (fix them if you forgot to stop), and rate how hard it actually was (1–5).
 
 Start on one device and stop on the other. Your earlier difficulty guess is hidden while you rate, so it can't anchor your answer. Once 5 tasks are rated, Runa shows how your estimates compare with reality.

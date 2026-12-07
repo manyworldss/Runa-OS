@@ -109,9 +109,9 @@ struct RunningView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(Formats.clock(elapsed))
                         .font(.system(size: 34, weight: .light, design: .monospaced))
-                        .foregroundStyle(over ? Theme.accent : Color.primary)
+                        .foregroundStyle(Color.primary)
                     ProgressLine(fraction: elapsed / estimate, over: over)
-                    Text(over ? "Past your \(task.estimateMinutes) min estimate" : "Estimate \(task.estimateMinutes) min")
+                    Text(over ? "Over by \(Int((elapsed - estimate) / 60) + 1) min · estimate \(task.estimateMinutes)" : "Estimate \(task.estimateMinutes) min")
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                 }
