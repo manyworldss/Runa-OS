@@ -1,0 +1,234 @@
+import Foundation
+import Observation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// What the on-device model made of one kind of event title.
+struct TitleReading: Codable, Equatable {
+    var personal: Bool
+    var deadline: Bool
+}
+
+/// Runa's on-device intelligence: Apple's Foundation Models, on iPhones and Macs with
+/// Apple Intelligence (iOS 26 / macOS 26). Nothing leaves the device, nothing is
+/// trained, and there's no chat: the model gets three narrow jobs, and the rules stay
+/// in charge of every number.
+///
+/// 1. **Reading event titles.** "Session w/ Maya" or "PSET 4": personal appointment?
+///    deadline? It can only add to what the word lists catch (when in doubt, private).
+///    Each title is read once and remembered on this device.
+/// 2. **Reading a quick-add line.** "econ essay, couple hours, end of week" → fields,
+///    which you confirm. It fills only what the rules missed, never difficulty.
+/// 3. **Wording the day.** One sentence about the day, written only from the facts the
+///    rules worked out, and thrown away unless every time, duration and name in it is
+///    in those facts (`BriefCheck`).
+///
+/// Without Apple Intelligence (older phones, turned off, model still downloading) every
+/// job falls back to the rules, and Runa works the same, just plainer.
+@MainActor
+@Observable
+final class Intelligence {
+    /// On when the model is ready and you haven't switched it off in Setup.
+    private(set) var isAvailable = false
+    /// Why it's off, in plain words, for Setup.
+    private(set) var note = ""
+    /// Sentences written for days, keyed by their facts.
+    private(set) var sentences: [String: String] = [:]
+
+    @ObservationIgnored private var inFlight: Set<String> = []
+    @ObservationIgnored private var readingTitles = false
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    private static let readingsKey = "titleReadings"
+
+    init() { refreshAvailability(enabled: true) }
+
+    func refreshAvailability(enabled: Bool) {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            switch SystemLanguageModel.default.availability {
+            case .available:
+                isAvailable = enabled
+                note = enabled ? "On, using Apple's on-device model. Nothing leaves this device." : "Off. Runa uses its plain rules."
+            case .unavailable(.deviceNotEligible):
+                isAvailable = false
+                note = "This device doesn't have Apple Intelligence, so Runa uses its plain rules."
+            case .unavailable(.appleIntelligenceNotEnabled):
+                isAvailable = false
+                note = "Turn on Apple Intelligence in Settings to use it. Until then Runa uses its plain rules."
+            case .unavailable(.modelNotReady):
+                isAvailable = false
+                note = "Apple's on-device model is still downloading. Runa uses its plain rules until it's ready."
+            default:
+                isAvailable = false
+                note = "Not available right now. Runa uses its plain rules."
+            }
+            return
+        }
+        #endif
+        isAvailable = false
+        note = "Needs iOS 26 or macOS 26 with Apple Intelligence. Runa uses its plain rules."
+    }
+
+    // MARK: 1. Event titles
+
+    func savedReadings() -> [String: TitleReading] {
+        guard let data = defaults.data(forKey: Self.readingsKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: TitleReading].self, from: data)) ?? [:]
+    }
+
+    /// Reads up to 15 titles the calendar hasn't had read yet, then saves the results
+    /// and hands them to the calendar service (which re-reads the calendar).
+    func readNewTitles(in service: CalendarService) {
+        guard isAvailable, !readingTitles else { return }
+        let titles = Array(service.unreadTitles.prefix(15))
+        guard !titles.isEmpty else { return }
+        readingTitles = true
+        Task { @MainActor in
+            defer { readingTitles = false }
+            service.markRead(titles)
+            guard let judged = await judge(titles) else { return }
+            var readings = service.readings
+            for (title, reading) in judged {
+                let key = CalendarItem(title: title, start: .now, end: .now).kindKey
+                readings[key] = reading
+            }
+            if let data = try? JSONEncoder().encode(readings) { defaults.set(data, forKey: Self.readingsKey) }
+            service.readings = readings
+        }
+    }
+
+    private func judge(_ titles: [String]) async -> [String: TitleReading]? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let session = LanguageModelSession(instructions: """
+                You classify calendar event titles for a personal planning app. For each title, \
+                decide two things. personal: is it a health, medical, dental, therapy, counseling \
+                or similarly private personal appointment? deadline: is something due, submitted, \
+                examined, tested or presented at it? Judge from the title alone. If unsure about \
+                personal, answer true.
+                """)
+            let list = titles.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+            do {
+                let response = try await session.respond(
+                    to: "Titles:\n\(list)",
+                    generating: TitleJudgements.self,
+                    options: GenerationOptions(temperature: 0)
+                )
+                var result: [String: TitleReading] = [:]
+                for (index, title) in titles.enumerated() where index < response.content.items.count {
+                    let item = response.content.items[index]
+                    result[title] = TitleReading(personal: item.personal, deadline: item.deadline)
+                }
+                return result
+            } catch {
+                return nil
+            }
+        }
+        #endif
+        return nil
+    }
+
+    // MARK: 2. Quick add
+
+    /// The rules' reading of the line, with gaps filled by the model where it can.
+    /// Never fills difficulty: that's yours to say.
+    func parse(_ line: String, now: Date) async -> QuickAdd {
+        let calendar = Calendar.current
+        var result = QuickAdd.parse(line, now: now, calendar: calendar)
+        guard isAvailable, result.size == nil || result.due == nil || result.name.split(separator: " ").count > 5 else { return result }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let session = LanguageModelSession(instructions: """
+                You read one line someone typed to add a to-do. Extract what's there; never invent. \
+                name: the task itself, short, in their words, without date, size or difficulty words. \
+                size: small (under an hour), medium (one to two hours), large (half a day or more), \
+                or none if they didn't say. due: today, tomorrow, a weekday name, or none if they \
+                didn't say a day.
+                """)
+            if let response = try? await session.respond(to: line, generating: ParsedLine.self,
+                                                         options: GenerationOptions(temperature: 0)) {
+                let parsed = response.content
+                let lineWords = Set(line.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
+                let nameWords = parsed.name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+                // Only take the model's name if every word of it was in the line.
+                if !nameWords.isEmpty, nameWords.allSatisfy(lineWords.contains), nameWords.count < result.name.split(separator: " ").count {
+                    result.name = parsed.name
+                }
+                if result.size == nil {
+                    result.size = ["small": Todo.Size.small, "medium": .medium, "large": .large][parsed.size]
+                }
+                if result.due == nil, parsed.due != "none" {
+                    result.due = QuickAdd.date(parsed.due, today: calendar.startOfDay(for: now), calendar: calendar)
+                }
+            }
+        }
+        #endif
+        return result
+    }
+
+    // MARK: 3. Wording the day
+
+    /// A sentence about the day, if one has been written and passed the check. Asks for
+    /// one in the background if not; the card updates when it arrives.
+    func sentence(for brief: DayBrief) -> String? {
+        let key = brief.modelFacts.joined(separator: "|")
+        if let written = sentences[key] { return written.isEmpty ? nil : written }
+        guard isAvailable, !inFlight.contains(key) else { return nil }
+        inFlight.insert(key)
+        Task { @MainActor in
+            let text = await write(brief.modelFacts)
+            // An empty entry means "tried, didn't pass": don't ask again for these facts.
+            sentences[key] = text.flatMap { BriefCheck.isGrounded($0, facts: brief.modelFacts) ? $0 : nil } ?? ""
+            inFlight.remove(key)
+        }
+        return nil
+    }
+
+    private func write(_ facts: [String]) async -> String? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let session = LanguageModelSession(instructions: """
+                You write one short sentence, at most 22 words, that tells someone what a day on \
+                their calendar looks like. Use only the facts given. Keep times exactly as written. \
+                Be plain, calm and concrete, like a good assistant reading the day out loud. \
+                No advice about health, feelings, rest or stress. No exclamation marks. No emoji.
+                """)
+            let prompt = "Facts:\n" + facts.map { "- \($0)" }.joined(separator: "\n")
+            if let response = try? await session.respond(to: prompt, options: GenerationOptions(temperature: 0.3)) {
+                return response.content.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"")))
+            }
+        }
+        #endif
+        return nil
+    }
+}
+
+#if canImport(FoundationModels)
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+struct TitleJudgement {
+    @Guide(description: "True if it's a health, medical, therapy, counseling or similarly private appointment")
+    var personal: Bool
+    @Guide(description: "True if something is due, submitted, examined or presented at it")
+    var deadline: Bool
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+struct TitleJudgements {
+    @Guide(description: "One judgement per title, in the same order as the titles")
+    var items: [TitleJudgement]
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+struct ParsedLine {
+    @Guide(description: "The task itself, short, in the person's words")
+    var name: String
+    @Guide(description: "How big the task is, only if they said", .anyOf(["small", "medium", "large", "none"]))
+    var size: String
+    @Guide(description: "The day it's due, only if they said", .anyOf(["today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "none"]))
+    var due: String
+}
+#endif

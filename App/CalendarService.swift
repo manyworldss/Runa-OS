@@ -16,6 +16,12 @@ final class CalendarService {
     /// Goes up whenever the calendar changes, so cards re-read it.
     private(set) var version = 0
 
+    /// What the on-device model made of each kind of title (by `CalendarItem.kindKey`).
+    /// Set by `Intelligence`; it can only mark more events private or as deadlines.
+    var readings: [String: TitleReading] = [:] { didSet { if readings != oldValue { version += 1 } } }
+    /// Titles seen without a reading yet, for `Intelligence` to read in the background.
+    @ObservationIgnored private(set) var unreadTitles: Set<String> = []
+
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var observer: NSObjectProtocol?
 
@@ -56,9 +62,7 @@ final class CalendarService {
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map {
-            CalendarItem(title: $0.title ?? "", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay)
-        }
+        return store.events(matching: predicate).map(item(from:))
     }
 
     /// Events between two dates (for the week ahead and the past month), from the
@@ -71,9 +75,7 @@ final class CalendarService {
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map {
-            CalendarItem(title: $0.title ?? "", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay)
-        }
+        return store.events(matching: predicate).map(item(from:))
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
@@ -102,6 +104,19 @@ final class CalendarService {
         let before = status
         loadCalendars()
         if status != before { version += 1 }
+    }
+
+    func markRead(_ titles: some Sequence<String>) { unreadTitles.subtract(titles) }
+
+    private func item(from event: EKEvent) -> CalendarItem {
+        var item = CalendarItem(title: event.title ?? "", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay)
+        if let reading = readings[item.kindKey] {
+            item.flaggedPrivate = reading.personal
+            item.flaggedDeadline = reading.deadline
+        } else if !item.kindKey.isEmpty, !item.title.hasPrefix("Focus · ") {
+            unreadTitles.insert(item.title)
+        }
+        return item
     }
 
     private func loadCalendars() {

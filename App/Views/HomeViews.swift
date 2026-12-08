@@ -127,157 +127,310 @@ private struct DifficultyMenu: View {
 
 // MARK: - To-dos
 
-/// What you need to do that isn't on the calendar. Say how hard and how big once;
-/// Runa spreads it over the days before it's due and suggests when to do it.
+/// What you need to do that isn't on the calendar. One line to add ("essay due fri,
+/// hard"), grouped by when it's due, and each row says how heavy it is and whether it
+/// has a time yet. A to-do with a time is far more likely to get done than one without
+/// (Gollwitzer, 1999), so "planned" is the state every row is quietly working toward.
 struct TodoListView: View {
     let model: RunaModel
-    @State private var adding = false
+    @State private var showDone = false
 
     var body: some View {
-        let open = model.todos.filter { !$0.done }.count
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "To-dos", trailing: open == 0 ? nil : "\(open) open")
-            ForEach(model.todos) { todo in
-                Row { TodoRow(model: model, todo: todo) }
-            }
-            Row {
-                if adding {
-                    AddTodoForm(model: model) { adding = false }
-                } else {
-                    Button {
-                        adding = true
-                    } label: {
-                        HStack(spacing: Space.s) {
-                            Text("+").font(Theme.mono(.body))
-                            Text(model.todos.isEmpty ? "Add something you need to do" : "Add a to-do")
-                        }
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
+        let open = model.todos.filter { !$0.done }
+        let done = model.todos.filter(\.done)
+        let groups = TodoGroups(open, now: model.now)
+        VStack(alignment: .leading, spacing: Space.m) {
+            SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))")
+            QuickAddField(model: model)
+            ForEach(groups.sections) { section in
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Text(section.title)
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(Theme.muted.opacity(0.8))
+                        .padding(.top, Space.xs)
+                    ForEach(section.todos) { todo in
+                        TodoCard(model: model, todo: todo)
+                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                     }
-                    .buttonStyle(.plain)
+                }
+            }
+            if !done.isEmpty {
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { showDone.toggle() }
+                } label: {
+                    Text("\(done.count) done today \(showDone ? "▾" : "▸")")
+                        .font(Theme.mono(.caption))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                if showDone {
+                    ForEach(done) { todo in TodoCard(model: model, todo: todo) }
                 }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: adding)
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.todos)
     }
 }
 
-private struct TodoRow: View {
+/// Due soon (overdue, today, tomorrow), this week, later (and undated).
+private struct TodoGroups {
+    struct Section: Identifiable {
+        let title: String
+        let todos: [Todo]
+        var id: String { title }
+    }
+
+    let sections: [Section]
+
+    init(_ todos: [Todo], now: Date) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        func gap(_ todo: Todo) -> Int? {
+            todo.due.map { calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: $0)).day ?? 0 }
+        }
+        let soon = todos.filter { (gap($0) ?? 99) <= 1 }
+        let week = todos.filter { (2...6).contains(gap($0) ?? 99) }
+        let later = todos.filter { (gap($0) ?? 99) >= 7 }
+        sections = [Section(title: "DUE SOON", todos: soon), Section(title: "THIS WEEK", todos: week), Section(title: "LATER", todos: later)]
+            .filter { !$0.todos.isEmpty }
+    }
+}
+
+/// A to-do as a quiet card: a check, the name, how heavy and how long, its time if it
+/// has one (or where it would fit), and when it's due.
+private struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+        let calendar = Calendar.current
+        let due = todo.due.map { TodoLoad.dayText($0, now: model.now, calendar: calendar) }
+        let urgent = due == "today" || due == "tomorrow" || due == "overdue"
+        HStack(alignment: .center, spacing: Space.m) {
             Button {
                 Haptic.success.play()
-                model.toggleDone(todo)
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
             } label: {
-                Image(systemName: todo.done ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(todo.done ? Theme.accent : Theme.muted)
-                    .font(.body)
+                ZStack {
+                    Circle().strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2)
+                    if todo.done {
+                        Circle().fill(Theme.accent).padding(4)
+                    }
+                }
+                .frame(width: 22, height: 22)
+                .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(todo.done ? "Mark not done" : "Mark done")
+            .accessibilityLabel(todo.done ? "Mark \(todo.name) not done" : "Mark \(todo.name) done")
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(todo.name)
-                    .strikethrough(todo.done)
+                    .font(Theme.sans(.body, .medium))
+                    .strikethrough(todo.done, color: Theme.muted)
                     .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(todo.summary(now: model.now, calendar: .current))
-                    .font(Theme.mono(.caption))
-                    .foregroundStyle(todo.difficulty == .hard && !todo.done ? Theme.accent : Theme.muted)
+                HStack(spacing: Space.s) {
+                    WeightMark(difficulty: todo.difficulty)
+                    Text("\(todo.difficulty.label) · \(todo.size.label)")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
+                    if !todo.done { PlanStatus(model: model, todo: todo) }
+                }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: Space.s)
+            if let due, !todo.done {
+                Text(due == "tomorrow" ? "TMRW" : due.uppercased())
+                    .font(Theme.mono(.caption2, .medium))
+                    .foregroundStyle(urgent ? Theme.accent : Theme.muted)
+                    .padding(.horizontal, Space.s)
+                    .padding(.vertical, 3)
+                    .overlay(Capsule().strokeBorder(urgent ? Theme.accent.opacity(0.7) : Theme.muted.opacity(0.4), lineWidth: 1))
+            }
         }
+        .padding(.vertical, Space.m)
+        .padding(.horizontal, Space.m + 2)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.text.opacity(todo.done ? 0.02 : 0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
+        .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
         .contextMenu {
+            if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
+                Button("Plan it at the suggested time") { Haptic.success.play(); model.planTodo(todo) }
+            }
             Button("Delete", role: .destructive) { model.deleteTodo(todo) }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Three small bars, filled to how hard it is: weight you can see without reading.
+private struct WeightMark: View {
+    let difficulty: Todo.Difficulty
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 1.5) {
+            ForEach(1...3, id: \.self) { level in
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(level <= difficulty.rawValue ? (difficulty == .hard ? Theme.accent : Theme.text.opacity(0.75)) : Theme.muted.opacity(0.3))
+                    .frame(width: 2.5, height: CGFloat(4 + level * 2))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// "● Tue 14:00" when it's on the calendar; "fits Tue 14:00" when Runa found a time.
+private struct PlanStatus: View {
+    let model: RunaModel
+    let todo: Todo
+
+    var body: some View {
+        let calendar = Calendar.current
+        if let start = model.plannedTodos[todo.name] {
+            Text("● \(TodoLoad.dayText(start, now: model.now, calendar: calendar).capitalizedFirst) \(Formats.time(start, calendar: calendar))")
+                .font(Theme.mono(.caption2))
+                .foregroundStyle(Theme.accent)
+                .accessibilityLabel("Planned \(TodoLoad.dayText(start, now: model.now, calendar: calendar)) at \(Formats.time(start, calendar: calendar))")
+        } else if let start = model.todoFits[todo.name] {
+            Text("fits \(TodoLoad.dayText(start, now: model.now, calendar: calendar)) \(Formats.time(start, calendar: calendar))")
+                .font(Theme.mono(.caption2))
+                .foregroundStyle(Theme.muted)
         }
     }
 }
 
-/// Three quick choices and a name. Difficulty starts unselected on purpose: a default
-/// would nudge every answer toward it.
-private struct AddTodoForm: View {
+/// One line to add a to-do: "essay due fri, hard, big". Runa reads it (rules, plus the
+/// on-device model where available) and shows what it understood as chips to confirm
+/// or fix. The keyboard's mic makes this voice entry for free.
+private struct QuickAddField: View {
     let model: RunaModel
-    let close: () -> Void
-
-    enum DueChoice: Hashable { case noDate, today, tomorrow, pick }
-
-    @State private var name = ""
-    @State private var difficulty: Todo.Difficulty?
-    @State private var size: Todo.Size = .medium
-    @State private var dueChoice: DueChoice = .noDate
-    @State private var picked = Calendar.current.date(byAdding: .day, value: 2, to: Date()) ?? Date()
+    @State private var line = ""
+    @State private var draft: QuickAdd?
+    @State private var reading = false
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            TextField("What do you need to do?", text: $name)
-                .textFieldStyle(.plain)
-                .font(Theme.sans(.body))
-                .focused($focused)
-                .submitLabel(.done)
+            HStack(spacing: Space.s) {
+                Text("+").font(Theme.mono(.body)).foregroundStyle(Theme.accent)
+                TextField("Add a to-do: essay due fri, hard", text: $line)
+                    .textFieldStyle(.plain)
+                    .font(Theme.sans(.body))
+                    .focused($focused)
+                    .submitLabel(.next)
+                    .onSubmit(read)
+                if reading {
+                    ProgressView().controlSize(.small)
+                } else if !line.isEmpty && draft == nil {
+                    Button("Next", action: read)
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(.vertical, Space.m)
+            .padding(.horizontal, Space.m + 2)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(focused ? Theme.accent.opacity(0.6) : Theme.muted.opacity(0.35), lineWidth: 1))
 
-            ChoiceRow(label: "How hard") {
+            if let draft {
+                ConfirmTodo(draft: draft) { confirmed in
+                    if let confirmed, let difficulty = confirmed.difficulty {
+                        Haptic.firm.play()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                            model.addTodo(name: confirmed.name, difficulty: difficulty, size: confirmed.size ?? .medium, due: confirmed.due)
+                        }
+                        line = ""
+                    }
+                    withAnimation(.easeOut(duration: 0.2)) { self.draft = nil }
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+    }
+
+    private func read() {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !reading else { return }
+        reading = true
+        Task { @MainActor in
+            let parsed = await model.intelligence.parse(text, now: Date())
+            reading = false
+            withAnimation(.easeOut(duration: 0.25)) {
+                draft = parsed.name.isEmpty ? QuickAdd(name: text) : parsed
+            }
+        }
+    }
+}
+
+/// What Runa understood, as chips to confirm or change. Difficulty must be chosen if
+/// you didn't say it: it's never pre-filled (a default would nudge every answer).
+private struct ConfirmTodo: View {
+    @State var draft: QuickAdd
+    let done: (QuickAdd?) -> Void
+    @State private var picking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            TextField("Name", text: $draft.name)
+                .textFieldStyle(.plain)
+                .font(Theme.sans(.title3))
+            ChoiceRow(label: draft.difficulty == nil ? "How hard? (you decide)" : "How hard") {
                 ForEach(Todo.Difficulty.allCases, id: \.self) { level in
-                    Chip(title: level.label, selected: difficulty == level) { difficulty = level }
+                    Chip(title: level.label, selected: draft.difficulty == level) { draft.difficulty = level }
                 }
             }
             ChoiceRow(label: "How big") {
                 ForEach(Todo.Size.allCases, id: \.self) { option in
-                    Chip(title: option.label, selected: size == option) { size = option }
+                    Chip(title: option.label, selected: (draft.size ?? .medium) == option) { draft.size = option }
                 }
             }
             ChoiceRow(label: "Due") {
-                Chip(title: "no date", selected: dueChoice == .noDate) { dueChoice = .noDate }
-                Chip(title: "today", selected: dueChoice == .today) { dueChoice = .today }
-                Chip(title: "tomorrow", selected: dueChoice == .tomorrow) { dueChoice = .tomorrow }
-                Chip(title: "pick", selected: dueChoice == .pick) { dueChoice = .pick }
+                Chip(title: "no date", selected: draft.due == nil && !picking) { draft.due = nil; picking = false }
+                Chip(title: "today", selected: isDay(0)) { draft.due = day(0); picking = false }
+                Chip(title: "tomorrow", selected: isDay(1)) { draft.due = day(1); picking = false }
+                Chip(title: pickedLabel, selected: picking || (draft.due != nil && !isDay(0) && !isDay(1))) {
+                    picking = true
+                    if draft.due == nil { draft.due = day(2) }
+                }
             }
-            if dueChoice == .pick {
-                DatePicker("Due", selection: $picked, in: Date()..., displayedComponents: .date)
+            if picking {
+                DatePicker("Due", selection: Binding(get: { draft.due ?? day(2) }, set: { draft.due = Calendar.current.startOfDay(for: $0) }),
+                           in: Date()..., displayedComponents: .date)
                     .font(Theme.sans(.callout))
             }
-            if dueChoice == .noDate {
-                Text("Without a date it's on your list but doesn't count toward any day.")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
             HStack {
-                Button("Cancel") { close() }
+                Button("Cancel") { done(nil) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                 Spacer()
-                PillButton(title: "Add") { add() }
+                PillButton(title: "Add") { done(draft) }
                     .disabled(!canAdd)
                     .opacity(canAdd ? 1 : 0.4)
             }
         }
-        .onAppear { focused = true }
+        .padding(Space.l)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.text.opacity(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
     }
 
     private var canAdd: Bool {
-        difficulty != nil && !name.trimmingCharacters(in: .whitespaces).isEmpty
+        draft.difficulty != nil && !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    private func add() {
-        guard let difficulty, canAdd else { return }
-        Haptic.firm.play()
+    private var pickedLabel: String {
+        guard let due = draft.due, !isDay(0), !isDay(1) else { return "pick a day" }
+        return TodoLoad.dayText(due, now: Date(), calendar: .current)
+    }
+
+    private func day(_ offset: Int) -> Date {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let due: Date? = switch dueChoice {
-        case .noDate: nil
-        case .today: today
-        case .tomorrow: calendar.date(byAdding: .day, value: 1, to: today)
-        case .pick: calendar.startOfDay(for: picked)
-        }
-        model.addTodo(name: name, difficulty: difficulty, size: size, due: due)
-        close()
+        return calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: Date())) ?? Date()
+    }
+
+    private func isDay(_ offset: Int) -> Bool {
+        guard let due = draft.due else { return false }
+        return Calendar.current.isDate(due, inSameDayAs: day(offset))
     }
 }
 

@@ -32,76 +32,195 @@ private struct CardBody: View {
     let card: DayCard
 
     var body: some View {
+        let brief = model.brief(for: card)
         let forecast = card.forecast
-        let calendar = Calendar.current
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack {
-                Theme.label("\(card.title) · \(forecast.level.rawValue)")
+        let answered = model.isAnswered(card)
+        VStack(alignment: .leading, spacing: Space.l) {
+            // TOMORROW · TUE 9 DEC                      ●●○ heavy
+            HStack(alignment: .firstTextBaseline) {
+                Theme.label("\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
                 Spacer()
                 LoadDots(level: forecast.level)
+                Text(forecast.level.rawValue)
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(forecast.level == .heavy ? Theme.accent : Theme.muted)
             }
-            Text(headline(forecast.level))
-                .font(Theme.sans(.title2))
-                .tracking(-0.3)
-                .padding(.bottom, Space.xs)
-            Text(forecast.detail(calendar: calendar) + privateNote(forecast.privateCount))
-                .font(Theme.sans(.callout))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
-            if let suggestion = forecast.suggestion(calendar: calendar), !model.isAnswered(card) {
-                Text(suggestion).fixedSize(horizontal: false, vertical: true)
-            }
-            Text(model.profile.note)
-                .font(Theme.sans(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if model.isAnswered(card) {
-                HStack {
-                    Text(model.lastAnswer?.focusEventID != nil ? "Added to your calendar." : "Got it. Runa learns from every answer.")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-                    Spacer()
-                    if model.lastAnswer?.cardKey == card.key {
-                        Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
-                            .buttonStyle(.plain)
-                            .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text(brief.headline)
+                    .font(Theme.sans(.title2))
+                    .tracking(-0.3)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let sentence = model.intelligence.sentence(for: brief) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
+                        Text("✦").font(Theme.sans(.caption)).foregroundStyle(Theme.accent)
+                            .accessibilityLabel("Written on this device:")
+                        Text(sentence)
+                            .font(Theme.sans(.callout))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                }
-            } else if forecast.suggestedBlock != nil {
-                HStack {
-                    Button("Not now") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                    Spacer()
-                    PillButton(title: "Block it") { Haptic.success.play(); model.protectBlock(for: card) }
-                }
-            } else {
-                HStack {
-                    Button("Not useful") { Haptic.soft.play(); model.respond(to: card, with: "notUseful") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                    Spacer()
-                    PillButton(title: "Useful") { Haptic.success.play(); model.respond(to: card, with: "useful") }
+                    .transition(.opacity)
                 }
             }
+            .animation(.easeOut(duration: 0.35), value: model.intelligence.sentence(for: brief))
+
+            DayStrip(brief: brief)
+
+            VStack(alignment: .leading, spacing: Space.s) {
+                ForEach(brief.facts, id: \.label) { fact in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                        Text(fact.label)
+                            .font(Theme.mono(.caption2, .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 70, alignment: .leading)
+                        Text(fact.text)
+                            .font(Theme.sans(.callout))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
+            if answered {
+                AnsweredLine(model: model, card: card)
+            } else if let plan = brief.plan {
+                PlanRow(model: model, card: card, plan: plan)
+            }
+
+            Text(tuning)
+                .font(Theme.mono(.caption2))
+                .foregroundStyle(Theme.muted.opacity(0.8))
         }
         .cardFrame()
     }
 
-    private func privateNote(_ count: Int) -> String {
-        switch count {
-        case 0: return ""
-        case 1: return " Includes 1 private appointment."
-        default: return " Includes \(count) private appointments."
+    /// One quiet line on what light / steady / heavy are based on.
+    private var tuning: String {
+        let days = model.profile.ratedDays
+        switch days {
+        case 0: return "LEVELS: GENERAL · RATE A FEW EVENINGS TO TUNE"
+        case 1..<7: return "LEVELS: TUNING · \(days) DAY\(days == 1 ? "" : "S") RATED"
+        default: return "LEVELS: TUNED TO YOU · \(days) DAYS"
+        }
+    }
+}
+
+/// The day's waking hours as one line: events filled, hard ones and deadlines in
+/// salmon, private ones faint, free stretches still ahead as outlines, now as a tick.
+private struct DayStrip: View {
+    let brief: DayBrief
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            GeometryReader { geometry in
+                let width = geometry.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.muted.opacity(0.18)).frame(height: 2)
+                    ForEach(Array(brief.segments.enumerated()), id: \.offset) { _, segment in
+                        let x = width * segment.from
+                        let w = max(3, width * (segment.to - segment.from))
+                        shape(segment.kind)
+                            .frame(width: w, height: segment.kind == .free ? 12 : 10)
+                            .offset(x: x)
+                    }
+                    if let now = brief.nowFraction {
+                        Rectangle().fill(Theme.accent).frame(width: 1.5, height: 18).offset(x: width * now)
+                    }
+                }
+                .frame(height: 18)
+            }
+            .frame(height: 18)
+            HStack {
+                Text(Formats.time(brief.windowStart, calendar: .current))
+                Spacer()
+                Text("12:00")
+                Spacer()
+                Text(Formats.time(brief.windowEnd, calendar: .current))
+            }
+            .font(Theme.mono(.caption2))
+            .foregroundStyle(Theme.muted.opacity(0.8))
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Timeline of the day. \(brief.headline)")
+    }
+
+    @ViewBuilder
+    private func shape(_ kind: DayBrief.SegmentKind) -> some View {
+        switch kind {
+        case .event: RoundedRectangle(cornerRadius: 3).fill(Theme.text.opacity(0.55))
+        case .hard: RoundedRectangle(cornerRadius: 3).fill(Theme.accent)
+        case .personal: RoundedRectangle(cornerRadius: 3).fill(Theme.muted.opacity(0.35))
+        case .free:
+            RoundedRectangle(cornerRadius: 4)
+                .strokeBorder(Theme.text.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+        }
+    }
+}
+
+/// "Put “Essay” in 14:00–15:50? It's due Fri."  [Leave it open]  [Something else ▾]  (Plan it)
+private struct PlanRow: View {
+    let model: RunaModel
+    let card: DayCard
+    let plan: DayBrief.Plan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1)
+            Text(plan.question)
+                .font(Theme.sans(.body))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Space.l) {
+                Button("Leave it open") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.secondary)
+                if plan.todo != nil || !plan.alternatives.isEmpty {
+                    Menu {
+                        ForEach(plan.alternatives) { todo in
+                            Button(todo.name) { accept(todo) }
+                        }
+                        if plan.todo != nil {
+                            Button("Just focus time") { accept(nil) }
+                        }
+                    } label: {
+                        Text("Something else")
+                            .font(Theme.sans(.subheadline))
+                            .foregroundStyle(.secondary)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                }
+                Spacer()
+                PillButton(title: plan.todo == nil ? "Keep it" : "Plan it") { accept(plan.todo) }
+            }
         }
     }
 
-    /// Calm wording on purpose: the card describes the day, it doesn't sound an alarm.
-    private func headline(_ level: LoadLevel) -> String {
-        switch level {
-        case .light: return "Light. Plenty of open time."
-        case .steady: return "Steady. Some room, not much slack."
-        case .heavy: return "Heavy. Little open time."
+    private func accept(_ todo: Todo?) {
+        Haptic.success.play()
+        model.acceptPlan(plan.slot, todo: todo, card: card)
+    }
+}
+
+private struct AnsweredLine: View {
+    let model: RunaModel
+    let card: DayCard
+
+    var body: some View {
+        HStack {
+            Text(model.lastAnswer?.focusEventID != nil || model.answer(for: card) == "planned" || model.answer(for: card) == "blocked"
+                 ? "Planned. It's on your calendar." : "Left open.")
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(.secondary)
+            Spacer()
+            if model.lastAnswer?.cardKey == card.key {
+                Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.accent)
+            }
         }
     }
 }
@@ -156,23 +275,36 @@ extension View {
 /// Clearly marked as an example; nothing in it is real.
 struct SampleCardView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.l) {
             HStack {
-                Theme.label("Example · Tomorrow · steady")
+                Theme.label("Example · Tomorrow")
                 Spacer()
                 LoadDots(level: .steady)
             }
-            Text("Steady. Some room, not much slack.").font(Theme.sans(.title2)).tracking(-0.3)
-            Text("5h 30m booked of 15h awake (37%). Longest free stretch: 2h from 14:00. 2 back-to-back, so little time to reset.")
-                .font(Theme.sans(.callout))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Protect 14:00–16:00 for focused work?")
+            Text("Packed morning, open afternoon.").font(Theme.sans(.title2)).tracking(-0.3)
+            VStack(alignment: .leading, spacing: Space.s) {
+                SampleFact(label: "STARTS", text: "9:00 Stats lecture")
+                SampleFact(label: "FREE", text: "14:00–16:00 · 2h")
+                SampleFact(label: "DUE", text: "Essay · Fri")
+            }
+            Text("Put “Essay” in 14:00–15:50?")
                 .fixedSize(horizontal: false, vertical: true)
         }
         .cardFrame()
         .opacity(0.85)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example card: tomorrow is steady, 5 and a half hours booked, with a suggested focus block from 2 to 4 PM.")
+        .accessibilityLabel("Example card: tomorrow has a packed morning and an open afternoon. Starts at 9 with Stats lecture, free 2 to 4, essay due Friday. Runa offers to put the essay in that free time.")
+    }
+}
+
+private struct SampleFact: View {
+    let label: String
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Text(label).font(Theme.mono(.caption2, .medium)).foregroundStyle(.secondary).frame(minWidth: 70, alignment: .leading)
+            Text(text).font(Theme.sans(.callout))
+        }
     }
 }

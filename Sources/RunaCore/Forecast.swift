@@ -7,12 +7,19 @@ public struct CalendarItem: Equatable, Sendable {
     public var start: Date
     public var end: Date
     public var isAllDay: Bool
+    /// Set when the on-device model read the title as personal or as a deadline. It can
+    /// only add to what the word lists catch, never clear them: when in doubt, private.
+    public var flaggedPrivate: Bool
+    public var flaggedDeadline: Bool
 
-    public init(title: String, start: Date, end: Date, isAllDay: Bool = false) {
+    public init(title: String, start: Date, end: Date, isAllDay: Bool = false,
+                flaggedPrivate: Bool = false, flaggedDeadline: Bool = false) {
         self.title = title
         self.start = start
         self.end = end
         self.isAllDay = isAllDay
+        self.flaggedPrivate = flaggedPrivate
+        self.flaggedDeadline = flaggedDeadline
     }
 
     /// Words that usually mark something you must hand in or perform.
@@ -24,7 +31,7 @@ public struct CalendarItem: Equatable, Sendable {
 
     /// Whole words only, so "contest" or "latest" don't count as a test.
     public var looksLikeDeadline: Bool {
-        !isPrivate && words.contains { Self.deadlineWords.contains($0) }
+        !isPrivate && (flaggedDeadline || words.contains { Self.deadlineWords.contains($0) })
     }
 
     /// Words that mark health and other personal appointments.
@@ -39,7 +46,7 @@ public struct CalendarItem: Equatable, Sendable {
     /// Health and other personal appointments. Their time still counts as busy (you
     /// can't be elsewhere), but Runa never names them, asks about them, or learns from them.
     public var isPrivate: Bool {
-        words.contains { Self.privateWords.contains($0) }
+        flaggedPrivate || words.contains { Self.privateWords.contains($0) }
     }
 
     /// The title reduced to a stable key, so "Stats Lecture" each week is the same

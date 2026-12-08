@@ -20,6 +20,9 @@ final class RunaSettings {
     var eveningNudge: Bool { didSet { defaults.set(eveningNudge, forKey: "eveningNudge") } }
     /// Insight groups switched off in Setup (see `Insight.groups`).
     var hiddenInsights: Set<String> { didSet { defaults.set(Array(hiddenInsights), forKey: "hiddenInsights") } }
+    /// Use Apple's on-device model where available (see `Intelligence`). On by default:
+    /// it runs on the device and falls back to the rules without it.
+    var useIntelligence: Bool { didSet { defaults.set(useIntelligence, forKey: "useIntelligence") } }
 
     init() {
         onboarded = defaults.bool(forKey: "onboarded")
@@ -29,6 +32,7 @@ final class RunaSettings {
         selectedCalendarIDs = Set(defaults.stringArray(forKey: "calendarIDs") ?? [])
         eveningNudge = defaults.bool(forKey: "eveningNudge")
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
+        useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
     }
 }
 
@@ -242,6 +246,36 @@ extension RunaModel {
         offerUndo(LastAnswer(cardKey: card.key, responseID: answer.uuid, focusEventID: focusEventID))
     }
 
+    /// What you answered on a card (planned, blocked, notNow…), if anything.
+    func answer(for card: DayCard) -> String? { cardAnswers[card.key] }
+
+    /// The card's content: shape, facts, timeline and the plan on offer.
+    func brief(for card: DayCard) -> DayBrief {
+        DayBrief.make(
+            forecast: card.forecast,
+            items: calendarService.items(on: card.forecast.day, selected: settings.selectedCalendarIDs),
+            todos: todos,
+            planned: Set(plannedTodos.keys),
+            profile: profile,
+            now: now,
+            dayStartHour: settings.dayStartHour,
+            dayEndHour: settings.dayEndHour,
+            calendar: .current
+        )
+    }
+
+    /// You said yes to the card's plan (or picked something else): the to-do, or plain
+    /// focus time, goes into that free stretch on your calendar. Undoable.
+    func acceptPlan(_ slot: DateInterval, todo: Todo?, card: DayCard) {
+        do {
+            let title = todo.map { Todo.blockTitle(for: $0.name) } ?? "Focus · protected with Runa"
+            let eventID = try calendarService.protect(slot, title: title)
+            respond(to: card, with: todo == nil ? "blocked" : "planned", focusEventID: eventID)
+        } catch {
+            noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
+        }
+    }
+
     /// Second step of the trust ladder: Runa suggests, you approve with one tap.
     func protectBlock(for card: DayCard) {
         guard let block = card.forecast.suggestedBlock else { return }
@@ -281,8 +315,13 @@ extension RunaModel {
 
     func loadAnsweredCards() {
         let responses = (try? context.fetch(FetchDescriptor<CardResponse>())) ?? []
-        let keys = Set(responses.map { "\($0.kind)|\(Formats.day($0.forDay, calendar: .current))" })
+        var answers: [String: String] = [:]
+        for response in responses.sorted(by: { $0.answeredAt < $1.answeredAt }) {
+            answers["\(response.kind)|\(Formats.day(response.forDay, calendar: .current))"] = response.response
+        }
+        let keys = Set(answers.keys)
         if keys != answeredCards { answeredCards = keys }
+        if answers != cardAnswers { cardAnswers = answers }
         loadLearning()
         loadTodos()
         updateInsights()
@@ -316,6 +355,20 @@ extension RunaModel {
         week = newWeek
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
         if found != insights { insights = found }
+        // To-dos that already have a focus block ahead, and where the others would fit.
+        var planned: [String: Date] = [:]
+        for item in upcoming.sorted(by: { $0.start < $1.start }) where item.title.hasPrefix("Focus · ") {
+            let name = String(item.title.dropFirst("Focus · ".count))
+            if planned[name] == nil { planned[name] = item.start }
+        }
+        if planned != plannedTodos { plannedTodos = planned }
+        var fits: [String: Date] = [:]
+        for insight in Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 30)
+        where insight.kind == .todoBestTime {
+            if let name = insight.blockTitle, let start = insight.block?.start { fits[name] = start }
+        }
+        if fits != todoFits { todoFits = fits }
+        intelligence.readNewTitles(in: calendarService)
         planNudges(week: newWeek, upcoming: upcoming)
         publishSnapshot(week: newWeek, upcoming: upcoming)
     }
@@ -338,16 +391,26 @@ extension RunaModel {
             let tomorrow = week.days[offset + 1]
             let tomorrowInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
                 .filter { $0.day.map { calendar.isDate($0, inSameDayAs: tomorrow.day) } ?? false }
-            let title = "Tomorrow: \(tomorrow.level.rawValue)"
-            var body: String
+            // The same brief as the card: its shape as the title, then the one thing worth
+            // knowing (or when it starts and where the free time is), then the plan.
+            let brief = DayBrief.make(
+                forecast: tomorrow, items: week.itemsByDay[offset + 1], todos: todos,
+                planned: Set(plannedTodos.keys), profile: profile, now: evening,
+                dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, calendar: calendar
+            )
+            let title = "Tomorrow: " + (brief.headline.components(separatedBy: ".").first ?? brief.headline).lowercased()
+            var parts: [String] = []
             if let insight = tomorrowInsights.first {
-                body = insight.title.replacingOccurrences(of: "Tomorrow: ", with: "")
-            } else if tomorrow.eventCount == 0 {
-                body = "Nothing booked. A free day."
+                parts.append(insight.title.replacingOccurrences(of: "Tomorrow: ", with: "").capitalizedFirst + ".")
             } else {
-                body = tomorrow.detail(calendar: calendar).components(separatedBy: ". ").prefix(2).joined(separator: ". ")
-                if !body.hasSuffix(".") { body += "." }
+                for fact in brief.facts where ["STARTS", "FREE"].contains(fact.label) {
+                    parts.append("\(fact.label.capitalized) \(fact.text).")
+                }
             }
+            if let question = brief.plan?.question, brief.plan?.todo != nil {
+                parts.append(question.components(separatedBy: "?").first.map { $0 + "?" } ?? question)
+            }
+            var body = parts.isEmpty ? "Nothing booked. A free day." : parts.joined(separator: " ")
             // Sunday evening (or whatever evening starts your week): the week as a whole.
             if offset == 0, calendar.component(.weekday, from: evening) == calendar.firstWeekday,
                let weekly = insights.first(where: { $0.kind == .heavierWeek || $0.kind == .lighterWeek }) {

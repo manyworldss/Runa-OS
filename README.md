@@ -2,12 +2,16 @@
 
 A calm iPhone and Mac app that reads your calendar and tells you how heavy your day really is, then learns what "heavy" means for you.
 
-This is **Runa v0.5**. It works from day one with nothing to log. There's no AI model yet: everything is plain rules you can read in `Sources/RunaCore/` (`Forecast.swift`, `LoadProfile.swift`).
+This is **Runa v0.6**. It works from day one with nothing to log. **What Runa is for, in one line: it plans tomorrow with you, the night before, in under a minute.** Every number comes from plain rules you can read in `Sources/RunaCore/`; where Apple's on-device model is available it helps with three narrow jobs (below), and Runa works the same without it.
 
 ## What it does
 
-- **One card.** The rest of today during the day, tomorrow from your evening hour (19:00 by default). It says light, steady or heavy, how much is booked, your longest free stretch, back-to-back events, and anything that looks like a deadline.
-- **One suggestion.** On a steady or heavy day it offers your longest free stretch (45 min to 2 h) as a focus block. **Block it** adds it to your calendar; **Not now** just records the answer.
+- **The day card.** The rest of today during the day, tomorrow from your evening hour (19:00 by default). It describes the day so you can picture it, not as a percentage:
+  - **Its shape** as the headline: "Packed morning, open afternoon and evening." Each part of the day gets a word for how much of it is booked (packed 70%+, busy 40%+, light 10%+, open; our cut-offs).
+  - **A timeline strip** of your waking hours: events filled, hard ones and deadlines in salmon, private ones faint, free stretches still ahead as dashed outlines, now as a tick.
+  - **Up to four facts:** when it starts (or what's next), any 3-hour stretch with no break, the longest free stretch, what's due, when it ends.
+  - **One plan:** the most pressing open to-do in the longest free stretch, e.g. "Put 'Essay' in 14:00–15:50? It's due Fri." **Plan it** puts it on your calendar (Undo for a few seconds), **Something else** picks another to-do or plain focus time, **Leave it open** says no. Deciding when and where you'll do something makes it much more likely to happen (implementation intentions; Gollwitzer, 1999), and planning an unfinished task also stops it nagging at you (Masicampo & Baumeister, 2011). That's the whole point of the card.
+  - With no to-dos, on a steady or heavy day it offers the free stretch as focus time instead.
 - **To-dos.** The things you need to do that aren't on the calendar. Each one gets a name, how hard (easy, medium, hard), how big (under 1h, 1–2h, half a day) and an optional due date. Runa takes your word for how hard it is and never checks back.
 - **How hard each event is, said once.** Next to each upcoming event: tap **how hard?** and pick easy, medium or hard. It counts that way straight away, for every event with that name.
 - **One optional evening question:** "How heavy did today feel?" (1–5 or Skip). It's the only thing asked after the fact, because it's how the light/steady/heavy thresholds tune to you.
@@ -19,6 +23,16 @@ The task timer and its Lock Screen Live Activity from earlier versions are gone:
 
 The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Reopen it with **Setup**.
 
+## On-device intelligence
+
+On iPhones and Macs with Apple Intelligence (iOS 26 / macOS 26), Runa uses Apple's on-device model (Foundation Models) for three narrow jobs. Nothing leaves the device, nothing is trained, and there's no chat. The rules stay in charge of every number. Switch it off in Setup; without it (older phones, Apple Intelligence off, model still downloading) every job falls back to the rules.
+
+1. **Reading event titles.** "Session with Maya" or "PSET 4": a personal appointment? a deadline? The word lists miss titles like these. The model can only *add* to what the lists catch, so it can make Runa more private, never less. Each title is read once and remembered on the device. (`App/Intelligence.swift`)
+2. **Reading a quick-add line.** "econ essay, couple hours, by friday" → name, size, due date, which you confirm as chips. Rules read the line first (`QuickAdd.swift`); the model only fills what they missed. It never fills difficulty: if you didn't say how hard, Runa asks, because a suggested answer anchors people toward it. Dictation from the keyboard's mic works too.
+3. **Wording the day.** One sentence under the card's headline (marked ✦), written only from the facts the rules worked out. Before it's shown, `BriefCheck` throws it away unless every time, duration and quoted name in it appears in those facts, and it says nothing about health, feelings, rest or stress. Language models can state things confidently that aren't true; this check is how Runa keeps the sentence honest (and keeps trust where it belongs; Lee & See, 2004).
+
+**Why not more?** An insight has to be true, and a model can invent a meeting. So the model reads and words; it never decides how heavy a day is or what you should do.
+
 ## How Runa works out a day's load
 
 1. **Time required ÷ time available.** Booked time inside your waking hours plus your to-dos' share of the day (below), divided by your waking hours, with overlapping events merged so nothing counts twice. This is the time-pressure view of workload from human factors (Hendy, Liao & Milgram, 1997). Applying it to a calendar day is our adaptation; the original model was built for operators such as air traffic controllers.
@@ -29,6 +43,8 @@ The first launch walks through setup: what Runa reads, which calendars count, yo
 ## To-dos
 
 The calendar shows half your load: meetings and classes, not the report that has to fit between them. To-dos are the other half.
+
+**Adding one is one line:** type (or dictate) "essay due fri, hard, big" and Runa shows what it understood as chips to confirm. The list is grouped into **Due soon** (overdue, today, tomorrow), **This week** and **Later**. Each row shows a small weight mark (three bars, filled to how hard), the size, the due day, and its time: "● Tue 14:00" once it's on your calendar, or "fits Tue 14:00" where Runa found room (long-press → Plan it). Finished ones fold into "2 done today".
 
 - **You say how hard; Runa believes you.** Easy counts 0.7×, medium 1×, hard 1.3× (the same range as event difficulty). People are good judges of how demanding their own work is, so there's no check-back afterwards.
 - **Size is a bucket, padded.** People reliably underestimate how long their own work will take: the planning fallacy (Buehler, Griffin & Ross, 1994). So Runa asks for a rough size instead of minutes (30 min, 90 min, 4 h) and adds 25%. **The 25% is our choice**, not a number from the paper.
@@ -104,6 +120,8 @@ Runa builds on published research. Where a number in Runa is our own choice rath
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668. (No streaks or rewards.)
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47. (Load as time required ÷ time available.)
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*. (Suggest, let the person decide.)
+- Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503. (The card's plan: deciding when and where makes follow-through more likely.)
+- Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683. (Planning an unfinished task stops it intruding.)
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80. (Showing what each level is based on.)
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press. (Effort–recovery: heavy stretches need recovery time.)
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*. (Switching cost.)

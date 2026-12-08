@@ -94,6 +94,25 @@ extension RunaModel {
         }
     }
 
+    /// Puts a to-do at the time Runa found for it (from the to-do's menu). Undoable.
+    func planTodo(_ todo: Todo) {
+        guard let start = todoFits[todo.name] else { return }
+        let slot = DateInterval(start: start, duration: max(30, min(todo.plannedMinutes, 120)) * 60)
+        do {
+            let title = Todo.blockTitle(for: todo.name)
+            let eventID = try calendarService.protect(slot, title: title)
+            updateInsights()
+            let added = RecentBlock(eventID: eventID, title: title, start: slot.start)
+            recentBlock = added
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                if self?.recentBlock?.id == added.id { self?.recentBlock = nil }
+            }
+        } catch {
+            noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
+        }
+    }
+
     func undoRecentBlock() {
         guard let added = recentBlock else { return }
         recentBlock = nil

@@ -39,6 +39,12 @@ final class RunaModel {
     var eventDifficulty: [String: Todo.Difficulty] = [:]
     /// The block you just added from an insight, while it can still be undone.
     var recentBlock: RecentBlock?
+    /// The latest answer on each card, by card key.
+    var cardAnswers: [String: String] = [:]
+    /// To-dos with a focus block ahead (name → when), and where open ones would fit.
+    var plannedTodos: [String: Date] = [:]
+    var todoFits: [String: Date] = [:]
+    let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
     let calendarService = CalendarService()
@@ -77,6 +83,8 @@ final class RunaModel {
         }
         #endif
 
+        intelligence.refreshAvailability(enabled: settings.useIntelligence)
+        calendarService.readings = intelligence.savedReadings()
         refresh()
         loadAnsweredCards()
         // Every 15 seconds: update the minute count and pick up changes synced

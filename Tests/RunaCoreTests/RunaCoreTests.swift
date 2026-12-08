@@ -378,4 +378,96 @@ final class InsightTests: XCTestCase {
         let cleared = LoadProfile.learn(days: [], events: [(kind: "stats lab", rating: 5), (kind: "stats lab", rating: 0)])
         XCTAssertEqual(cleared.weight(for: "stats lab"), 1)
     }
+
+    // MARK: Day brief
+
+    private func brief(day: Int, now: Date, items: [CalendarItem], todos: [Todo] = [], planned: Set<String> = []) -> DayBrief {
+        let forecast = DayForecast.make(
+            day: at(day, 0), items: items, records: [], dayStartHour: 8, dayEndHour: 22,
+            notBefore: calendar.isDate(at(day, 0), inSameDayAs: now) ? now : nil, calendar: calendar
+        )
+        return DayBrief.make(forecast: forecast, items: items, todos: todos, planned: planned,
+                             now: now, dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+    }
+
+    func testTheHeadlineDescribesTheShapeOfTheDay() {
+        let items = [event("Stats lecture", day: 1, 9, 12)]
+        let tomorrow = brief(day: 1, now: at(0, 20), items: items)
+        XCTAssertEqual(tomorrow.headline, "Packed morning, open afternoon and evening.")
+        XCTAssertEqual(tomorrow.facts.first, DayBrief.Fact(label: "STARTS", text: "09:00 Stats lecture"))
+        XCTAssertEqual(brief(day: 1, now: at(0, 20), items: []).headline, "Nothing booked. A free day.")
+    }
+
+    func testTodaysBriefOnlyLooksAhead() {
+        let items = [event("Stats lecture", day: 0, 9, 12), event("Lab", day: 0, 14, 15)]
+        let today = brief(day: 0, now: at(0, 13), items: items)
+        XCTAssertFalse(today.headline.lowercased().contains("morning"))
+        XCTAssertEqual(today.facts.first?.label, "NEXT")
+        XCTAssertNotNil(today.nowFraction)
+    }
+
+    func testThePlanPutsTheMostPressingTodoInTheLongestFreeStretch() {
+        let items = [event("Stats lecture", day: 1, 9, 12)]
+        let essay = todo("Essay", .hard, .medium, dueDay: 3)
+        let laundry = todo("Laundry", .easy, .small, dueDay: nil)
+        let plan = brief(day: 1, now: at(0, 20), items: items, todos: [laundry, essay]).plan
+        XCTAssertEqual(plan?.todo?.name, "Essay")
+        XCTAssertEqual(plan?.slot.start, at(1, 12))
+        XCTAssertEqual(plan?.alternatives.map(\.name), ["Laundry"])
+        XCTAssertTrue(plan?.question.contains("Essay") ?? false)
+        // Already planned elsewhere: offer the next one instead.
+        let next = brief(day: 1, now: at(0, 20), items: items, todos: [laundry, essay], planned: ["Essay"]).plan
+        XCTAssertEqual(next?.todo?.name, "Laundry")
+    }
+
+    func testPrivateAppointmentsAreDrawnButNeverNamed() {
+        let items = [event("Dentist", day: 1, 9, 10), event("Class", day: 1, 11, 12)]
+        let tomorrow = brief(day: 1, now: at(0, 20), items: items)
+        XCTAssertTrue(tomorrow.segments.contains { $0.kind == .personal })
+        XCTAssertFalse(tomorrow.facts.contains { $0.text.contains("Dentist") })
+        XCTAssertFalse(tomorrow.modelFacts.joined().contains("Dentist"))
+    }
+
+    func testTheModelCanFlagATitleTheWordListsMiss() {
+        var session = CalendarItem(title: "Session with Maya", start: at(1, 9), end: at(1, 10))
+        XCTAssertFalse(session.isPrivate)
+        session.flaggedPrivate = true
+        XCTAssertTrue(session.isPrivate)
+        var pset = CalendarItem(title: "PSET 4", start: at(1, 9), end: at(1, 10))
+        pset.flaggedDeadline = true
+        XCTAssertTrue(pset.looksLikeDeadline)
+    }
+
+    // MARK: Quick add
+
+    func testQuickAddReadsALine() {
+        // Day 0 is a Wednesday, so "fri" is two days later.
+        let parsed = QuickAdd.parse("econ essay due fri, hard, big", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(parsed.name, "econ essay")
+        XCTAssertEqual(parsed.difficulty, .hard)
+        XCTAssertEqual(parsed.size, .large)
+        XCTAssertEqual(parsed.due, at(2, 0))
+    }
+
+    func testQuickAddNeverGuessesDifficultyAndLeavesSATAlone() {
+        let call = QuickAdd.parse("call mom tomorrow", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(call.name, "call mom")
+        XCTAssertNil(call.difficulty)
+        XCTAssertEqual(call.due, at(1, 0))
+        let sat = QuickAdd.parse("SAT prep 2h", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(sat.name, "SAT prep")
+        XCTAssertNil(sat.due)
+        XCTAssertEqual(sat.size, .medium)
+    }
+
+    // MARK: Checking model sentences
+
+    func testOnlyGroundedSentencesAreShown() {
+        let facts = ["Packed morning, open afternoon.", "First thing: “Stats lecture” at 09:00.",
+                     "Longest free stretch: 12:00 to 22:00, 10h."]
+        XCTAssertTrue(BriefCheck.isGrounded("“Stats lecture” at 09:00 starts a packed morning; you're free from 12:00.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("Free from 13:00.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("A packed morning: try to rest after “Stats lecture”.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("“Team sync” at 09:00.", facts: facts))
+    }
 }

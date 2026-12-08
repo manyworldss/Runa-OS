@@ -16,7 +16,7 @@ struct OnboardingView: View {
                 case 0: IntroStep()
                 case 1: CalendarStep(model: model)
                 case 2: DayStep(settings: model.settings)
-                case 3: WatchStep(settings: model.settings)
+                case 3: WatchStep(model: model, settings: model.settings)
                 default: NudgeStep(settings: model.settings)
                 }
             }
@@ -49,15 +49,16 @@ struct OnboardingView: View {
 private struct IntroStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Runa shows you how heavy your day really is.")
+            Text("Runa plans tomorrow with you, the night before.")
                 .font(Theme.sans(.title2))
-            Text("It reads your calendar, and you add the things you need to do that aren't on it. Say how hard something is once and Runa takes your word for it. Then it looks ahead: which days are heavy, whether there's time before things are due, and when to do them.")
+            Text("It reads your calendar, and you add the things you need to do that aren't on it. Each evening it lays out tomorrow: its shape, where the free time is, what's due, and one plan, like putting your essay in the free afternoon. One tap and it's on your calendar.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 6) {
                 Fact(label: "Reads", text: "your calendar, on this device")
                 Fact(label: "Writes", text: "a focus block, only when you tap Block it")
                 Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about")
+                Fact(label: "Thinks", text: "on this device, with Apple's on-device model where available")
                 Fact(label: "Never", text: "email, your screen, other apps")
                 Fact(label: "Leaves", text: "nothing, except iCloud sync to your own account")
             }
@@ -207,6 +208,7 @@ private struct DayStep: View {
 /// What Runa looks for in the calendar. All on by default; switching one off hides it
 /// on Insights and in the evening summary. Changeable later from Setup.
 private struct WatchStep: View {
+    let model: RunaModel
     @Bindable var settings: RunaSettings
 
     var body: some View {
@@ -223,6 +225,18 @@ private struct WatchStep: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+            }
+            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1).padding(.vertical, Space.xs)
+            Toggle(isOn: $settings.useIntelligence) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("On-device intelligence")
+                    Text("Reads messy event titles and to-do lines, and words your day in a sentence. Apple's model, on this device only. \(model.intelligence.note)")
+                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .onChange(of: settings.useIntelligence) { _, on in
+                model.intelligence.refreshAvailability(enabled: on)
             }
         }
     }

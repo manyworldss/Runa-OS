@@ -1,0 +1,277 @@
+import Foundation
+
+/// The day card's content: what a day will ask of you, in plain facts, and the one
+/// thing worth deciding about it.
+///
+/// Built to replace the old card's abstractions ("37% of waking hours", "Steady. Some
+/// room, not much slack.") with things a person can picture: the shape of the day,
+/// when it starts and ends, where the free time is, what's due. And instead of asking
+/// "was this useful?", it offers a plan: put a specific to-do in a specific free
+/// stretch. Deciding when and where you'll do something makes it much more likely to
+/// happen (implementation intentions; Gollwitzer, 1999), and making a plan for an
+/// unfinished task also stops it nagging at you (Masicampo & Baumeister, 2011).
+///
+/// Everything here is rules and the calendar. An on-device language model may reword
+/// the headline in the app, but only from `modelFacts`, and only if the result passes
+/// `BriefCheck`.
+public struct DayBrief: Equatable, Sendable {
+    public enum SegmentKind: String, Sendable {
+        /// An ordinary event.
+        case event
+        /// An event you've said is hard, or a deadline.
+        case hard
+        /// A health or personal appointment: drawn, never named.
+        case personal
+        /// A free stretch of 45 minutes or more, still ahead.
+        case free
+    }
+
+    /// A piece of the day's timeline strip, as fractions of the waking window (0…1).
+    public struct Segment: Equatable, Sendable {
+        public let kind: SegmentKind
+        public let from: Double
+        public let to: Double
+    }
+
+    /// One labelled line: "STARTS  9:00 Stats lecture".
+    public struct Fact: Equatable, Sendable {
+        public let label: String
+        public let text: String
+    }
+
+    /// "Put “Essay” in 14:00–15:50?" A to-do (or plain focus time) in a free stretch.
+    public struct Plan: Equatable, Sendable {
+        public let slot: DateInterval
+        /// The to-do suggested for it, or nil for plain focus time.
+        public let todo: Todo?
+        /// Other to-dos that could go there instead, for "Something else".
+        public let alternatives: [Todo]
+        public let question: String
+    }
+
+    public let day: Date
+    /// "Packed morning, open afternoon."
+    public let headline: String
+    public let facts: [Fact]
+    public let segments: [Segment]
+    /// Where "now" sits on the strip, for today.
+    public let nowFraction: Double?
+    public let windowStart: Date
+    public let windowEnd: Date
+    public let plan: Plan?
+    /// Plain statements about the day, for the language model to reword. Nothing else
+    /// is given to it, and anything it writes must be backed by these.
+    public let modelFacts: [String]
+
+    /// Free stretches shorter than this aren't worth planning.
+    public static let minimumPlan: TimeInterval = 45 * 60
+
+    /// - Parameters:
+    ///   - forecast: the day's forecast (for today, the rest of the day).
+    ///   - items: the whole day's events.
+    ///   - planned: names of to-dos that already have a focus block somewhere.
+    public static func make(
+        forecast: DayForecast,
+        items: [CalendarItem],
+        todos: [Todo],
+        planned: Set<String> = [],
+        profile: LoadProfile = .general,
+        now: Date,
+        dayStartHour: Int,
+        dayEndHour: Int,
+        calendar: Calendar
+    ) -> DayBrief {
+        let midnight = calendar.startOfDay(for: forecast.day)
+        let dayStart = calendar.date(byAdding: .hour, value: dayStartHour, to: midnight) ?? midnight
+        var dayEnd = calendar.date(byAdding: .hour, value: dayEndHour, to: midnight) ?? midnight
+        if dayEnd <= dayStart { dayEnd = dayStart.addingTimeInterval(16 * 3600) }
+        let isToday = calendar.isDate(midnight, inSameDayAs: now)
+        let from = isToday ? min(max(dayStart, now), dayEnd) : dayStart
+        let timed = items.filter { !$0.isAllDay && $0.end > dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
+        let ahead = timed.filter { $0.end > from }
+        func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
+        func name(_ item: CalendarItem) -> String { item.isPrivate ? "a private appointment" : "“\(item.title)”" }
+        func isHard(_ item: CalendarItem) -> Bool {
+            !item.isPrivate && (item.looksLikeDeadline || profile.weight(for: item.kindKey) > 1.1)
+        }
+
+        // The strip: every event, then the free stretches still ahead.
+        let span = dayEnd.timeIntervalSince(dayStart)
+        func fraction(_ date: Date) -> Double { min(1, max(0, date.timeIntervalSince(dayStart) / span)) }
+        var segments = timed.map { item in
+            Segment(kind: item.isPrivate ? .personal : isHard(item) ? .hard : .event,
+                    from: fraction(item.start), to: fraction(item.end))
+        }
+        let free = forecast.freeBlocks.filter { $0.duration >= minimumPlan && $0.end > from }
+        segments += free.map { Segment(kind: .free, from: fraction(max($0.start, from)), to: fraction($0.end)) }
+
+        // The headline: the shape of the day, part by part.
+        let headline = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+
+        // The facts, at most four, most useful first.
+        var facts: [Fact] = []
+        var modelFacts: [String] = [headline]
+        if let first = ahead.first {
+            let label = isToday ? (first.start <= now ? "NOW" : "NEXT") : "STARTS"
+            let text = first.start <= now ? "\(first.isPrivate ? "Private" : first.title) until \(time(first.end))" : "\(time(first.start)) \(first.isPrivate ? "Private" : first.title)"
+            facts.append(Fact(label: label, text: text))
+            modelFacts.append(first.start <= now ? "Right now: \(name(first)), until \(time(first.end))." : "First thing: \(name(first)) at \(time(first.start)).")
+        }
+        if let stretch = Insights.longestUnbroken(ahead, notBefore: isToday ? now : nil), stretch.duration >= 3 * 3600 {
+            let length = Insights.hours(stretch.duration / 3600)
+            facts.append(Fact(label: "NO BREAK", text: "\(time(stretch.start))–\(time(stretch.end)) · \(length)"))
+            modelFacts.append("\(length) with no break, \(time(stretch.start)) to \(time(stretch.end)).")
+        }
+        if let longest = free.max(by: { $0.duration < $1.duration }) {
+            let start = max(longest.start, from)
+            let length = DayForecast.duration(Int(longest.end.timeIntervalSince(start) / 60))
+            facts.append(Fact(label: "FREE", text: "\(time(start))–\(time(longest.end)) · \(length)"))
+            modelFacts.append("Longest free stretch: \(time(start)) to \(time(longest.end)), \(length).")
+        } else if !ahead.isEmpty {
+            facts.append(Fact(label: "FREE", text: "Nothing longer than 45 minutes"))
+            modelFacts.append("No free stretch longer than 45 minutes.")
+        }
+        let dueSoon = todos.filter { todo in
+            guard !todo.done, let due = todo.due else { return false }
+            let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: due)).day ?? 99
+            return gap <= 1
+        }.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
+        let deadlines = ahead.filter(\.looksLikeDeadline)
+        if let todo = dueSoon.first {
+            let more = dueSoon.count + deadlines.count > 1 ? " +\(dueSoon.count + deadlines.count - 1)" : ""
+            let when = TodoLoad.dayText(todo.due ?? midnight, now: midnight, calendar: calendar)
+            facts.append(Fact(label: "DUE", text: "\(todo.name) · \(when == "today" ? "this day" : when)\(more)"))
+            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) is due \(when == "today" ? "that day" : "the day after").")
+        } else if let deadline = deadlines.first {
+            facts.append(Fact(label: "DUE", text: "\(deadline.title) · \(time(deadline.start))"))
+            modelFacts.append("Calendar deadline: “\(deadline.title)” at \(time(deadline.start)).")
+        }
+        if let last = ahead.last, facts.count < 4 {
+            facts.append(Fact(label: "ENDS", text: "\(time(last.end))"))
+            modelFacts.append("Last thing ends at \(time(last.end)).")
+        }
+
+        // The plan: the most pressing open to-do in the longest free stretch.
+        var plan: Plan?
+        if let slot = free.max(by: { $0.duration < $1.duration }) {
+            let start = max(slot.start, from)
+            let candidates = todos.filter { todo in
+                guard !todo.done, !planned.contains(todo.name) else { return false }
+                guard let due = todo.due else { return true }
+                return calendar.startOfDay(for: due) >= midnight
+            }.sorted { a, b in
+                switch (a.due, b.due) {
+                case let (x?, y?): return x != y ? x < y : a.difficulty.rawValue > b.difficulty.rawValue
+                case (.some, nil): return true
+                case (nil, .some): return false
+                case (nil, nil): return a.difficulty.rawValue > b.difficulty.rawValue
+                }
+            }
+            if let todo = candidates.first {
+                let length = min(slot.end.timeIntervalSince(start), max(minimumPlan, min(todo.plannedMinutes * 60, 2 * 3600)))
+                let block = DateInterval(start: start, duration: length)
+                let due = todo.due.map { " It's due \(TodoLoad.dayText($0, now: isToday ? now : midnight, calendar: calendar))." } ?? ""
+                plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
+                            question: "Put “\(todo.name)” in \(time(block.start))–\(time(block.end))?\(due)")
+                modelFacts.append("Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end)).")
+            } else if forecast.level != .light {
+                let block = DateInterval(start: start, duration: min(slot.end.timeIntervalSince(start), DayForecast.maximumBlock))
+                plan = Plan(slot: block, todo: nil, alternatives: [],
+                            question: "Keep \(time(block.start))–\(time(block.end)) for focused work?")
+            }
+        }
+
+        return DayBrief(
+            day: midnight,
+            headline: headline,
+            facts: Array(facts.prefix(4)),
+            segments: segments,
+            nowFraction: isToday ? fraction(now) : nil,
+            windowStart: dayStart,
+            windowEnd: dayEnd,
+            plan: plan,
+            modelFacts: modelFacts
+        )
+    }
+
+    /// "Packed morning, open afternoon." Each part of the day that's still ahead gets a
+    /// word for how much of it is booked: packed (70%+), busy (40%+), light (10%+),
+    /// open. The cut-offs are our choice.
+    static func shape(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool, calendar: Calendar) -> String {
+        if ahead.isEmpty { return isToday ? "Nothing else booked today." : "Nothing booked. A free day." }
+        let midnight = calendar.startOfDay(for: dayStart)
+        func at(_ hour: Int) -> Date { calendar.date(byAdding: .hour, value: hour, to: midnight) ?? midnight }
+        let parts: [(name: String, start: Date, end: Date)] = [
+            ("morning", dayStart, max(dayStart, at(12))),
+            ("afternoon", max(dayStart, at(12)), min(dayEnd, at(17))),
+            ("evening", min(dayEnd, at(17)), dayEnd),
+        ]
+        let busy = DayForecast.merged(ahead.map { DateInterval(start: max($0.start, from), end: max($0.end, from)) }.filter { $0.duration > 0 })
+        var words: [(part: String, word: String)] = []
+        for part in parts {
+            let start = max(part.start, from)
+            guard part.end.timeIntervalSince(start) >= 3600 else { continue }
+            let booked = busy.reduce(0.0) { sum, interval in
+                let s = max(interval.start, start), e = min(interval.end, part.end)
+                return e > s ? sum + e.timeIntervalSince(s) : sum
+            }
+            let share = booked / part.end.timeIntervalSince(start)
+            let word = share >= 0.7 ? "packed" : share >= 0.4 ? "busy" : share >= 0.1 ? "light" : "open"
+            words.append((part.name, word))
+        }
+        guard !words.isEmpty else { return isToday ? "Almost done for today." : "Nothing booked. A free day." }
+        if Set(words.map(\.word)).count == 1, words.count > 1 {
+            let word = words[0].word
+            return word == "open" ? "Mostly open." : "\(word.capitalizedFirst) all day."
+        }
+        // Neighbouring parts with the same word share it: "open afternoon and evening".
+        var runs: [(word: String, parts: [String])] = []
+        for entry in words {
+            if let last = runs.last, last.word == entry.word {
+                runs[runs.count - 1].parts.append(entry.part)
+            } else {
+                runs.append((entry.word, [entry.part]))
+            }
+        }
+        let phrase = runs.map { "\($0.word) \($0.parts.joined(separator: " and "))" }.joined(separator: ", ")
+        return phrase.capitalizedFirst + "."
+    }
+}
+
+/// Checks a sentence a language model wrote about someone's day before it's shown.
+///
+/// The model may only reword facts it was given. So every time, duration and quoted
+/// name in what it wrote must appear in those facts, it must be short, and it must not
+/// drift into health or feelings (Runa makes no such claims). Anything that fails is
+/// thrown away and the rule-written headline is shown instead.
+public enum BriefCheck {
+    public static let maximumLength = 160
+
+    static let bannedWords: Set<String> = [
+        "stress", "stressful", "stressed", "anxiety", "anxious", "burnout", "burn", "exhausted",
+        "exhausting", "exhaustion", "tired", "fatigue", "health", "healthy", "sleep", "rest",
+        "overwhelm", "overwhelmed", "overwhelming", "wellbeing", "self-care", "mental", "therapy",
+        "doctor", "medical",
+    ]
+
+    public static func isGrounded(_ text: String, facts: [String]) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= maximumLength else { return false }
+        let source = facts.joined(separator: " ")
+        let lower = trimmed.lowercased()
+        let words = Set(lower.split(whereSeparator: { !$0.isLetter && $0 != "-" }).map(String.init))
+        guard words.isDisjoint(with: bannedWords) else { return false }
+        // Times (9:00, 14:30) and durations (2h, 45m, 2h 30m) must come from the facts.
+        let pattern = #"\d{1,2}:\d{2}|\d+(\.\d+)?h|\d+m"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let range = NSRange(trimmed.startIndex..., in: trimmed)
+        for match in regex.matches(in: trimmed, range: range) {
+            guard let r = Range(match.range, in: trimmed), source.contains(trimmed[r]) else { return false }
+        }
+        // Quoted names, too.
+        for quoted in trimmed.components(separatedBy: "“").dropFirst() {
+            guard let name = quoted.components(separatedBy: "”").first, source.contains(name) else { return false }
+        }
+        return true
+    }
+}
