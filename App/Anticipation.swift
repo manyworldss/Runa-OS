@@ -187,7 +187,7 @@ extension RunaModel {
     /// Today's events as loops for the loop field: one per event, the one happening
     /// now in the accent colour. Events you've said are hard are drawn wider.
     func todayLoops(at date: Date) -> [LoopField.Loop] {
-        var loops = todayItems.suffix(10).map { item in
+        let loops = todayItems.suffix(10).map { item in
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
             return LoopField.Loop(
                 minutes: item.end.timeIntervalSince(item.start) / 60,

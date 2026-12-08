@@ -51,7 +51,7 @@ struct PhoneView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: scenePhase) { _, phase in
             // Pick up anything you did on the Mac as soon as you open the phone app.
-            if phase == .active { model.refresh(); model.loadAnsweredCards() }
+            if phase == .active { model.calendarService.refreshAccess(); model.refresh(); model.loadAnsweredCards() }
         }
     }
 }

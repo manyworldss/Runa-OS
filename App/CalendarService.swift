@@ -96,6 +96,14 @@ final class CalendarService {
         try store.remove(event, span: .thisEvent)
     }
 
+    /// Re-checks permission, e.g. when the app comes forward: access granted in Settings,
+    /// or a prompt answered while Runa was in the background, otherwise goes unnoticed.
+    func refreshAccess() {
+        let before = status
+        loadCalendars()
+        if status != before { version += 1 }
+    }
+
     private func loadCalendars() {
         status = EKEventStore.authorizationStatus(for: .event)
         calendars = hasAccess ? store.calendars(for: .event).sorted { $0.title < $1.title } : []
