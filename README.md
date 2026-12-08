@@ -153,13 +153,7 @@ Pull the branch and press ⌘R on each device; Setup appears on first launch. Th
 
 Runa has a widget for the Home Screen (small: today; medium: today plus the week as seven bars) and the Lock Screen (one line, a two-line summary, or a ring of how full the day is). From your evening hour it shows tomorrow, like the card. The code is in `Widgets/` and `Shared/`; the extension target has to be made in Xcode:
 
-1. **File → New → Target… → iOS → Widget Extension** → Next. Product Name `RunaWidgets`. **Untick** Include Live Activity, Include Control and Include Configuration App Intent. Finish, and choose **Don't Activate** when asked about the scheme. (If you made a `RunaWidgets` target earlier for the old timer, keep it and skip to step 2.)
-2. In the sidebar, open the new `RunaWidgets` folder and delete every `.swift` file in it (Move to Trash). Keep `Info.plist` and `Assets.xcassets`.
-3. Drag the repo's `Widgets` folder into the sidebar. Choose **Reference files in place**, and tick only **RunaWidgets** as the target.
-4. Select the `Shared` folder → File inspector (right panel) → Target Membership: tick **both Runa and RunaWidgets**.
-5. **App Group, on both targets:** select the Runa target → Signing & Capabilities → **+ Capability → App Groups** → **+** → `group.com.runaOS.Runa`. Then the same for the RunaWidgets target, ticking the same group. This shared space is how the app hands the widget its summary; without it the widget says "Open Runa to see your day" forever.
-6. RunaWidgets target → General → **Minimum Deployments: iOS 17.0**.
-7. ⌘R on the iPhone, open Runa once (that writes the first summary), then long-press the Home Screen → Edit → Add Widget → Runa.
+Already set up: the `RunaWidgetsExtension` target (iOS 17+) builds `Widgets/` and `Shared/`, and the iPhone app and widget share the App Group `group.com.runaOS.Runa`. The widget is embedded only in the iPhone app. To try it: ⌘R on the iPhone, open Runa once (that writes the first summary), then long-press the Home Screen → Edit → Add Widget → Runa.
 
 How it stays current: the widget does no maths and reads no calendar. Each time Runa works out your week, it saves a small summary for the widget and asks it to redraw. The widget also redraws on the hour (so "Free from" moves along), at midnight, and at your evening hour. If Runa hasn't been opened for 12 hours, the widget says how old its numbers are. Lines that can contain event or to-do names are marked privacy-sensitive, so iOS can hide them where it redacts widget data on a locked phone. Private appointments are never named anywhere, widgets included.
 
