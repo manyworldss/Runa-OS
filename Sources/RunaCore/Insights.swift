@@ -210,7 +210,7 @@ public enum Insights {
                 found.append(Insight(
                     kind: .deadlineBestTime, day: calendar.startOfDay(for: deadline.start),
                     title: "“\(deadline.title)” \(dayText)",
-                    detail: "Your best open time before it: \(name(calendar.startOfDay(for: best.start))) \(Formats.time(best.start, calendar: calendar))–\(Formats.time(best.end, calendar: calendar)).",
+                    detail: "Your best open time before it: \(name(calendar.startOfDay(for: best.start))) \(Formats.range(best.start, best.end, calendar: calendar)).",
                     priority: 0.6
                 ))
             } else {
@@ -247,7 +247,7 @@ public enum Insights {
             found.append(Insight(
                 kind: .noBreak, day: days[index],
                 title: "\(name(days[index]).capitalizedFirst): \(hours(stretch.duration / 3600)) with no break",
-                detail: "Booked straight through \(Formats.time(stretch.start, calendar: calendar))–\(Formats.time(stretch.end, calendar: calendar)). Even 10 minutes between meetings helps.",
+                detail: "Booked straight through \(Formats.range(stretch.start, stretch.end, calendar: calendar)). Even 10 minutes between meetings helps.",
                 priority: index == 0 ? 0.65 : 0.55
             ))
             break
@@ -372,7 +372,7 @@ public enum Insights {
             found.append(Insight(
                 kind: .todoBestTime, day: slotDay,
                 title: options.count == 1
-                    ? "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.time(block.start, calendar: calendar))–\(Formats.time(block.end, calendar: calendar))"
+                    ? "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.range(block.start, block.end, calendar: calendar))"
                     : "When to do “\(entry.todo.name)”",
                 detail: (options.count == 1
                     ? "Your only free stretch that fits before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar))."

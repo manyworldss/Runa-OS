@@ -201,7 +201,7 @@ private struct DayStep: View {
     }
 
     private func hour(_ value: Int) -> String {
-        String(format: "%02d:00", value % 24) + (value >= 24 ? " (next day)" : "")
+        Formats.hour(value, calendar: .current) + (value >= 24 ? " (next day)" : "")
     }
 }
 
@@ -257,7 +257,7 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("One quiet summary").font(Theme.sans(.title2))
-            Text("One notification at \(String(format: "%02d:00", settings.eveningHour)) with tomorrow in a line, like \"Tomorrow: heavy. 3h without a break from 10:00.\" At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
+            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, open afternoon. Starts 9 AM Stats lecture.\" At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening summary", isOn: $settings.eveningNudge)

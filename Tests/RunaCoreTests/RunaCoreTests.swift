@@ -394,7 +394,7 @@ final class InsightTests: XCTestCase {
         let items = [event("Stats lecture", day: 1, 9, 12)]
         let tomorrow = brief(day: 1, now: at(0, 20), items: items)
         XCTAssertEqual(tomorrow.headline, "Packed morning, open afternoon and evening.")
-        XCTAssertEqual(tomorrow.facts.first, DayBrief.Fact(label: "STARTS", text: "09:00 Stats lecture"))
+        XCTAssertEqual(tomorrow.facts.first, DayBrief.Fact(label: "STARTS", text: "9 AM Stats lecture"))
         XCTAssertEqual(brief(day: 1, now: at(0, 20), items: []).headline, "Nothing booked. A free day.")
     }
 
@@ -463,11 +463,25 @@ final class InsightTests: XCTestCase {
     // MARK: Checking model sentences
 
     func testOnlyGroundedSentencesAreShown() {
-        let facts = ["Packed morning, open afternoon.", "First thing: “Stats lecture” at 09:00.",
-                     "Longest free stretch: 12:00 to 22:00, 10h."]
-        XCTAssertTrue(BriefCheck.isGrounded("“Stats lecture” at 09:00 starts a packed morning; you're free from 12:00.", facts: facts))
-        XCTAssertFalse(BriefCheck.isGrounded("Free from 13:00.", facts: facts))
+        let facts = ["Packed morning, open afternoon.", "First thing: “Stats lecture” at 9 AM.",
+                     "Longest free stretch: 12 PM to 10 PM, 10h."]
+        XCTAssertTrue(BriefCheck.isGrounded("“Stats lecture” at 9am starts a packed morning; you're free from 12 PM.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("Free from 1 PM.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("Free from 2 PM.", facts: facts), "2 PM isn't 12 PM")
         XCTAssertFalse(BriefCheck.isGrounded("A packed morning: try to rest after “Stats lecture”.", facts: facts))
-        XCTAssertFalse(BriefCheck.isGrounded("“Team sync” at 09:00.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("“Team sync” at 9 AM.", facts: facts))
+    }
+
+    // MARK: Times
+
+    func testTimesReadLikeAClockNotTheMilitary() {
+        XCTAssertEqual(Formats.time(at(0, 9), calendar: calendar), "9 AM")
+        XCTAssertEqual(Formats.time(at(0, 14, 30), calendar: calendar), "2:30 PM")
+        XCTAssertEqual(Formats.time(at(0, 0), calendar: calendar), "12 AM")
+        XCTAssertEqual(Formats.range(at(0, 14), at(0, 16), calendar: calendar), "2–4 PM")
+        XCTAssertEqual(Formats.range(at(0, 11), at(0, 13), calendar: calendar), "11 AM–1 PM")
+        var british = calendar
+        british.locale = Locale(identifier: "en_GB")
+        XCTAssertEqual(Formats.time(at(0, 14, 30), calendar: british), "14:30")
     }
 }

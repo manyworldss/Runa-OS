@@ -326,8 +326,11 @@ private func duration(_ minutes: Int) -> String {
     return m == 0 ? "\(h)h" : "\(h)h \(m)m"
 }
 
+/// "9 AM", "2:30 PM" (or 24-hour where that's the person's setting), like the app.
 private func time(_ date: Date) -> String {
-    date.formatted(date: .omitted, time: .shortened)
+    Calendar.current.component(.minute, from: date) == 0
+        ? date.formatted(.dateTime.hour())
+        : date.formatted(.dateTime.hour().minute())
 }
 
 /// The night palette, fixed: Runa's widgets are always matte black, like the app at night.

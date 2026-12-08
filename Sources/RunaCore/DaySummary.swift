@@ -24,7 +24,7 @@ public enum DaySummary {
             let actual = record.isRunning ? "running" : (record.actualMinutes.map { String($0) } ?? "")
             let after = record.difficultyAfter.map { String($0) } ?? ""
             lines.append(
-                "| \(Formats.time(record.start, calendar: calendar)) | \(cell(record.name)) | \(cell(record.category)) "
+                "| \(Formats.time24(record.start, calendar: calendar)) | \(cell(record.name)) | \(cell(record.category)) "
                 + "| \(record.estimateMinutes) | \(actual) | \(record.difficultyBefore) | \(after) |"
             )
         }

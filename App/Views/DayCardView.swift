@@ -134,7 +134,7 @@ private struct DayStrip: View {
             HStack {
                 Text(Formats.time(brief.windowStart, calendar: .current))
                 Spacer()
-                Text("12:00")
+                Text(Formats.hour(12, calendar: .current))
                 Spacer()
                 Text(Formats.time(brief.windowEnd, calendar: .current))
             }
@@ -283,11 +283,11 @@ struct SampleCardView: View {
             }
             Text("Packed morning, open afternoon.").font(Theme.sans(.title2)).tracking(-0.3)
             VStack(alignment: .leading, spacing: Space.s) {
-                SampleFact(label: "STARTS", text: "9:00 Stats lecture")
-                SampleFact(label: "FREE", text: "14:00–16:00 · 2h")
+                SampleFact(label: "STARTS", text: "9 AM Stats lecture")
+                SampleFact(label: "FREE", text: "2–4 PM · 2h")
                 SampleFact(label: "DUE", text: "Essay · Fri")
             }
-            Text("Put “Essay” in 14:00–15:50?")
+            Text("Put “Essay” in 2–3:50 PM?")
                 .fixedSize(horizontal: false, vertical: true)
         }
         .cardFrame()

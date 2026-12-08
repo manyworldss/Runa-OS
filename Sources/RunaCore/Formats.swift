@@ -22,10 +22,47 @@ public enum Formats {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    /// HH:mm, 24-hour.
+    /// A time as people read it: "9 AM", "2:30 PM" where the person's region uses a
+    /// 12-hour clock (the iPhone's 24-Hour Time setting is respected), "14:30" otherwise.
     public static func time(_ date: Date, calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let hour = parts.hour ?? 0, minute = parts.minute ?? 0
+        guard uses12Hour(calendar) else { return String(format: "%02d:%02d", hour, minute) }
+        return bare(hour: hour, minute: minute) + " " + (hour < 12 ? calendar.amSymbol : calendar.pmSymbol)
+    }
+
+    /// A span of time: "2–4 PM", "11 AM–1 PM", "2:30–4 PM"; "14:00–16:00" on a 24-hour clock.
+    public static func range(_ start: Date, _ end: Date, calendar: Calendar) -> String {
+        guard uses12Hour(calendar) else { return "\(time(start, calendar: calendar))–\(time(end, calendar: calendar))" }
+        let a = calendar.dateComponents([.hour, .minute], from: start)
+        let b = calendar.dateComponents([.hour, .minute], from: end)
+        if ((a.hour ?? 0) < 12) == ((b.hour ?? 0) < 12) {
+            return bare(hour: a.hour ?? 0, minute: a.minute ?? 0) + "–" + time(end, calendar: calendar)
+        }
+        return "\(time(start, calendar: calendar))–\(time(end, calendar: calendar))"
+    }
+
+    /// A whole hour of the day, e.g. for settings: "7 PM", or "19:00".
+    public static func hour(_ hour: Int, calendar: Calendar) -> String {
+        let midnight = calendar.startOfDay(for: Date())
+        return time(calendar.date(byAdding: .hour, value: hour % 24, to: midnight) ?? midnight, calendar: calendar)
+    }
+
+    /// HH:mm, 24-hour, for exported files (the Mac's Markdown and CSV), never for display.
+    public static func time24(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    static func uses12Hour(_ calendar: Calendar) -> Bool {
+        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: calendar.locale ?? .current) ?? ""
+        return format.contains("a")
+    }
+
+    /// "9", "2:30": the hour without AM/PM.
+    private static func bare(hour: Int, minute: Int) -> String {
+        let h = hour % 12 == 0 ? 12 : hour % 12
+        return minute == 0 ? "\(h)" : String(format: "%d:%02d", h, minute)
     }
 
     /// Elapsed time as M:SS, or H:MM:SS past an hour.

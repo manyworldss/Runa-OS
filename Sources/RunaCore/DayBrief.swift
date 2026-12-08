@@ -33,13 +33,13 @@ public struct DayBrief: Equatable, Sendable {
         public let to: Double
     }
 
-    /// One labelled line: "STARTS  9:00 Stats lecture".
+    /// One labelled line: "STARTS  9 AM Stats lecture".
     public struct Fact: Equatable, Sendable {
         public let label: String
         public let text: String
     }
 
-    /// "Put “Essay” in 14:00–15:50?" A to-do (or plain focus time) in a free stretch.
+    /// "Put “Essay” in 2–3:50 PM?" A to-do (or plain focus time) in a free stretch.
     public struct Plan: Equatable, Sendable {
         public let slot: DateInterval
         /// The to-do suggested for it, or nil for plain focus time.
@@ -119,13 +119,13 @@ public struct DayBrief: Equatable, Sendable {
         }
         if let stretch = Insights.longestUnbroken(ahead, notBefore: isToday ? now : nil), stretch.duration >= 3 * 3600 {
             let length = Insights.hours(stretch.duration / 3600)
-            facts.append(Fact(label: "NO BREAK", text: "\(time(stretch.start))–\(time(stretch.end)) · \(length)"))
+            facts.append(Fact(label: "NO BREAK", text: "\(Formats.range(stretch.start, stretch.end, calendar: calendar)) · \(length)"))
             modelFacts.append("\(length) with no break, \(time(stretch.start)) to \(time(stretch.end)).")
         }
         if let longest = free.max(by: { $0.duration < $1.duration }) {
             let start = max(longest.start, from)
             let length = DayForecast.duration(Int(longest.end.timeIntervalSince(start) / 60))
-            facts.append(Fact(label: "FREE", text: "\(time(start))–\(time(longest.end)) · \(length)"))
+            facts.append(Fact(label: "FREE", text: "\(Formats.range(start, longest.end, calendar: calendar)) · \(length)"))
             modelFacts.append("Longest free stretch: \(time(start)) to \(time(longest.end)), \(length).")
         } else if !ahead.isEmpty {
             facts.append(Fact(label: "FREE", text: "Nothing longer than 45 minutes"))
@@ -172,12 +172,12 @@ public struct DayBrief: Equatable, Sendable {
                 let block = DateInterval(start: start, duration: length)
                 let due = todo.due.map { " It's due \(TodoLoad.dayText($0, now: isToday ? now : midnight, calendar: calendar))." } ?? ""
                 plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
-                            question: "Put “\(todo.name)” in \(time(block.start))–\(time(block.end))?\(due)")
+                            question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")
                 modelFacts.append("Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end)).")
             } else if forecast.level != .light {
                 let block = DateInterval(start: start, duration: min(slot.end.timeIntervalSince(start), DayForecast.maximumBlock))
                 plan = Plan(slot: block, todo: nil, alternatives: [],
-                            question: "Keep \(time(block.start))–\(time(block.end)) for focused work?")
+                            question: "Keep \(Formats.range(block.start, block.end, calendar: calendar)) for focused work?")
             }
         }
 
@@ -254,6 +254,19 @@ public enum BriefCheck {
         "doctor", "medical",
     ]
 
+    /// True if `token` is in `source` and not just the tail of a longer number
+    /// ("2pm" mustn't match inside "12pm").
+    static func appears(_ token: String, in source: String) -> Bool {
+        var searchStart = source.startIndex
+        while let found = source.range(of: token, range: searchStart..<source.endIndex) {
+            if found.lowerBound == source.startIndex || !source[source.index(before: found.lowerBound)].isNumber {
+                return true
+            }
+            searchStart = source.index(after: found.lowerBound)
+        }
+        return false
+    }
+
     public static func isGrounded(_ text: String, facts: [String]) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= maximumLength else { return false }
@@ -261,12 +274,17 @@ public enum BriefCheck {
         let lower = trimmed.lowercased()
         let words = Set(lower.split(whereSeparator: { !$0.isLetter && $0 != "-" }).map(String.init))
         guard words.isDisjoint(with: bannedWords) else { return false }
-        // Times (9:00, 14:30) and durations (2h, 45m, 2h 30m) must come from the facts.
-        let pattern = #"\d{1,2}:\d{2}|\d+(\.\d+)?h|\d+m"#
+        // Times (9 AM, 2:30 PM, 14:30) and durations (2h, 45m) must come from the facts.
+        // Compared without spaces, dots or case, so "9am" matches "9 AM".
+        func normal(_ text: some StringProtocol) -> String {
+            text.lowercased().filter { !$0.isWhitespace && $0 != "." }
+        }
+        let normalSource = normal(source)
+        let pattern = #"\d{1,2}(:\d{2})?\s?[aApP]\.?[mM]\.?|\d{1,2}:\d{2}|\d+(\.\d+)?h|\d+m"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
         let range = NSRange(trimmed.startIndex..., in: trimmed)
         for match in regex.matches(in: trimmed, range: range) {
-            guard let r = Range(match.range, in: trimmed), source.contains(trimmed[r]) else { return false }
+            guard let r = Range(match.range, in: trimmed), appears(normal(trimmed[r]), in: normalSource) else { return false }
         }
         // Quoted names, too.
         for quoted in trimmed.components(separatedBy: "“").dropFirst() {

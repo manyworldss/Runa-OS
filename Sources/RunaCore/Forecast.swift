@@ -267,7 +267,7 @@ public struct DayForecast: Equatable, Sendable {
 
     public func suggestion(calendar: Calendar) -> String? {
         guard let block = suggestedBlock else { return nil }
-        return "Protect \(Formats.time(block.start, calendar: calendar))–\(Formats.time(block.end, calendar: calendar)) for focused work?"
+        return "Protect \(Formats.range(block.start, block.end, calendar: calendar)) for focused work?"
     }
 
     static func duration(_ minutes: Int) -> String {

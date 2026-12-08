@@ -103,7 +103,7 @@ struct RunaSnapshot: Codable, Equatable {
                     percent: minutes * 100 / 900,
                     eventCount: minutes / 60,
                     free: [Interval(start: day.addingTimeInterval(14 * 3600), end: day.addingTimeInterval(16 * 3600))],
-                    line: offset == 0 ? "3h with no break from 10:00" : nil
+                    line: offset == 0 ? "3h with no break from 10 AM" : nil
                 )
             },
             weekLine: "1.3× your usual week",
