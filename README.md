@@ -132,6 +132,7 @@ Runa builds on published research. Where a number in Runa is our own choice rath
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668. (No streaks or rewards.)
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47. (Load as time required ÷ time available.)
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*. (Suggest, let the person decide.)
+- Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press. (Onboarding shows worked examples instead of describing the app.)
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554. (Why the day is a line, not a ring.)
 - Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126. (Why every model call can be corrected in one tap.)
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503. (The card's plan: deciding when and where makes follow-through more likely.)

@@ -28,7 +28,8 @@ struct PanelView: View {
                 .frame(maxHeight: 640)
                 FooterView(model: model)
             } else {
-                OnboardingView(model: model)
+                ScrollView { OnboardingView(model: model) }
+                    .frame(maxHeight: 640)
             }
         }
         .padding(Space.l + Space.xs)

@@ -46,24 +46,128 @@ struct OnboardingView: View {
     }
 }
 
+/// What Runa does, said concretely: three things, each with an example of what you'll
+/// see, then exactly what it touches. A vague promise ("plans your day") makes people
+/// guess what the app is for; a worked example shows them (Carroll, 1990: people learn
+/// software by doing real tasks, not by reading about it).
 private struct IntroStep: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Runa plans tomorrow with you, the night before.")
-                .font(Theme.sans(.title2))
-            Text("It reads your calendar, and you add the things you need to do that aren't on it. Each evening it lays out tomorrow: its shape, where the free time is, what's due, and one plan, like putting your essay in the free afternoon. One tap and it's on your calendar.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("Runa finds time for what you need to do, around what's already on your calendar.")
+                    .font(Theme.sans(.title2))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("It doesn't chat or write anything for you. It reads, suggests, and only changes your calendar when you tap.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HowStep(number: 1, title: "It reads your calendar",
+                    text: "Your day becomes one line: a loop for each event, flat where you're free. Taller loops are the events you say are hard.") {
+                SampleLine()
+            }
+            HowStep(number: 2, title: "You tell it what needs doing",
+                    text: "Type or say it, with how hard it is. Runa shows free times before it's due; tap one and it's on your calendar.") {
+                Example(lines: ["“essay due friday, it's hard”", "→ Wed 2 PM · Thu 9:30 AM · Fri 11 AM"])
+            }
+            HowStep(number: 3, title: "Each evening, tomorrow at a glance",
+                    text: "Its shape, what's due, where the free time is, and one plan you can accept with a tap. One quiet notification, if you want it.") {
+                Example(lines: ["TOMORROW · PACKED MORNING, OPEN AFTERNOON", "Put “essay” at 2 PM?   Plan it"])
+            }
+
             VStack(alignment: .leading, spacing: 6) {
+                Theme.label("What it touches")
                 Fact(label: "Reads", text: "your calendar, on this device")
-                Fact(label: "Writes", text: "a focus block, only when you tap Block it")
+                Fact(label: "Writes", text: "a focus block, only when you tap a time")
                 Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about")
-                Fact(label: "Thinks", text: "on this device, with Apple's on-device model where available")
+                Fact(label: "Thinks", text: "on this device, with Apple's on-device model where available (marked ✦)")
                 Fact(label: "Never", text: "email, your screen, other apps")
                 Fact(label: "Leaves", text: "nothing, except iCloud sync to your own account")
             }
-            .padding(.top, 4)
         }
+    }
+}
+
+/// One numbered step: what happens, in a sentence, over an example of it.
+private struct HowStep<Content: View>: View {
+    let number: Int
+    let title: String
+    let text: String
+    @ViewBuilder let example: Content
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Text("\(number)")
+                .font(Theme.mono(.callout, .medium))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 18, alignment: .leading)
+            VStack(alignment: .leading, spacing: Space.xs + 2) {
+                Text(title).font(Theme.sans(.headline))
+                Text(text)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                example
+                    .padding(.top, Space.xs)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct Example: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(lines, id: \.self) { line in
+                Text(line)
+                    .font(Theme.mono(.caption))
+                    .foregroundStyle(line == lines.first ? Theme.text : Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.text.opacity(0.05)))
+    }
+}
+
+/// The day line, drawn from a sample day: a lecture, a hard lab, a short call, an
+/// evening out, with "now" early in the afternoon.
+private struct SampleLine: View {
+    var body: some View {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: Date())
+        let at = { (h: Double) in day.addingTimeInterval(h * 3600) }
+        let events = DayLine.arrange([
+            .init(start: at(9), end: at(10.5), difficulty: 3, title: "Lecture"),
+            .init(start: at(13), end: at(15), difficulty: 5, title: "Lab"),
+            .init(start: at(16), end: at(16.5), difficulty: 2, title: "Call"),
+            .init(start: at(19), end: at(20), difficulty: 1, title: "Climbing"),
+        ], from: at(8), to: at(23))
+        let now = at(14)
+        Canvas { canvas, size in
+            let points = DayLine.points(events, from: at(8), to: at(23), phase: 0, width: size.width, height: size.height)
+            let split = points.firstIndex { $0.time > now } ?? points.count
+            func path(_ slice: ArraySlice<DayLine.Point>) -> Path {
+                var path = Path()
+                path.addLines(slice.map { CGPoint(x: $0.x, y: $0.y) })
+                return path
+            }
+            canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(Theme.muted.opacity(0.7)),
+                          style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 4]))
+            canvas.stroke(path(points[..<split]), with: .color(Theme.text.opacity(0.8)),
+                          style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
+            canvas.stroke(path(points.filter { $0.event == 1 }[...]), with: .color(Theme.accent),
+                          style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            if let bead = DayLine.bead(in: points, at: now) {
+                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(Theme.accent))
+            }
+        }
+        .frame(height: 64)
+        .accessibilityLabel("Example: a day drawn as a line with four loops.")
     }
 }
 
