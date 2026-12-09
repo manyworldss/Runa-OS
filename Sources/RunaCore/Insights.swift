@@ -304,6 +304,43 @@ public enum Insights {
     /// and "here's a good free stretch for this one" with a block to protect it.
     /// Only to-dos due within the week Runa can see. Free time counts stretches of 30
     /// minutes or more; anything shorter is hard to use for real work.
+    /// Up to three free stretches for a to-do, earliest first, on different days where
+    /// possible. Before its due day if it has one (on the day itself if it's due today or
+    /// overdue); any day this week if it doesn't. Each is as long as the to-do needs, from
+    /// 30 minutes up to 2 hours (a first session for anything bigger), starts after now,
+    /// and doesn't overlap anything in `avoiding` (slots already picked).
+    public static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
+                             avoiding: [DateInterval] = []) -> [DateInterval] {
+        let today = calendar.startOfDay(for: now)
+        let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
+        let wanted = max(30, min(todo.plannedMinutes, 120)) * 60
+        // Start on the next quarter hour, so a slot never begins in the past.
+        let quarter = 15.0 * 60
+        let earliest = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
+        let candidates = week.days
+            .filter { day in
+                guard let dueDay else { return true }
+                return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
+            }
+            .flatMap(\.freeBlocks)
+            .compactMap { block -> DateInterval? in
+                let start = max(block.start, earliest)
+                guard block.end.timeIntervalSince(start) >= wanted else { return nil }
+                let slot = DateInterval(start: start, duration: wanted)
+                return avoiding.contains(where: { $0.intersects(slot) }) ? nil : slot
+            }
+        var options: [DateInterval] = []
+        for slot in candidates where options.count < 3 {
+            guard !options.contains(where: { calendar.isDate($0.start, inSameDayAs: slot.start) }) else { continue }
+            options.append(slot)
+        }
+        // Fewer than three days free: fill up with other stretches on the same days.
+        for slot in candidates where options.count < 3 && !options.contains(where: { $0.start == slot.start }) {
+            options.append(slot)
+        }
+        return options.sorted { $0.start < $1.start }
+    }
+
     static func todoInsights(week: Week, now: Date, calendar: Calendar) -> [Insight] {
         let days = week.days.map(\.day)
         guard let lastDay = days.last else { return [] }
@@ -349,22 +386,8 @@ public enum Insights {
             // Already blocked from an earlier suggestion: nothing more to say.
             if booked.contains(Todo.blockTitle(for: entry.todo.name)) { continue }
             guard found.filter({ $0.kind == .todoBestTime }).count < 2 else { break }
-            let today = calendar.startOfDay(for: now)
             let wanted = max(30, min(entry.todo.plannedMinutes, 120)) * 60
-            let candidates = week.days
-                .filter { entry.dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < entry.dueDay }
-                .flatMap(\.freeBlocks)
-                .filter { slot in slot.duration >= wanted && !used.contains(where: { $0.intersects(slot) }) }
-            var options: [DateInterval] = []
-            for slot in candidates where options.count < 3 {
-                guard !options.contains(where: { calendar.isDate($0.start, inSameDayAs: slot.start) }) else { continue }
-                options.append(DateInterval(start: slot.start, duration: wanted))
-            }
-            // Fewer than three days free: fill up with other stretches on the same days.
-            for slot in candidates where options.count < 3 && !options.contains(where: { $0.start == slot.start }) {
-                options.append(DateInterval(start: slot.start, duration: wanted))
-            }
-            options.sort { $0.start < $1.start }
+            let options = slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used)
             guard let block = options.first else { continue }
             used.append(block)
             let slotDay = calendar.startOfDay(for: block.start)

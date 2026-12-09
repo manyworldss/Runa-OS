@@ -372,6 +372,27 @@ final class InsightTests: XCTestCase {
         XCTAssertFalse(after.contains { $0.kind == .todoBestTime })
     }
 
+    func testSlotsForASpokenToDo() {
+        // 9:07 on day 0, class until 11. Undated: any day this week; never in the past.
+        let items = [event("Class", day: 0, 9, 11)]
+        let now = at(0, 9, 7)
+        let week = Insights.week(upcoming: items, past: [], now: now, window: window, profile: .general,
+                                 todos: [], calendar: calendar)
+        let laundry = todo("Laundry", .easy, .small, dueDay: nil)
+        let slots = Insights.slots(for: laundry, in: week, now: now, calendar: calendar)
+        XCTAssertEqual(slots.count, 3)
+        XCTAssertEqual(slots.first?.start, at(0, 11))
+        XCTAssertTrue(slots.allSatisfy { $0.start >= now })
+        XCTAssertEqual(Set(slots.map { calendar.startOfDay(for: $0.start) }).count, 3, "three different days")
+        // A slot already picked for another to-do in the same list is skipped.
+        let next = Insights.slots(for: laundry, in: week, now: now, calendar: calendar, avoiding: [slots[0]])
+        XCTAssertFalse(next.contains { $0.intersects(slots[0]) })
+        // Due tomorrow: only today counts.
+        let essay = todo("Essay", .hard, .medium, dueDay: 1)
+        XCTAssertTrue(Insights.slots(for: essay, in: week, now: now, calendar: calendar)
+            .allSatisfy { calendar.isDate($0.start, inSameDayAs: now) })
+    }
+
     func testWhatYouLastSaidAboutAnEventIsWhatCounts() {
         let hard = LoadProfile.learn(days: [], events: [(kind: "stats lab", rating: 1), (kind: "stats lab", rating: 5)])
         XCTAssertEqual(hard.weight(for: "stats lab"), 1.3, accuracy: 0.001)

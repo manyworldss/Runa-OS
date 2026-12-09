@@ -67,19 +67,49 @@ extension RunaModel {
         offerUndo(RecentTodo(ids: [todo.id], summary: "Added “\(trimmed)”"))
     }
 
-    /// Adds a whole spoken list at once, undoable as one.
-    func addTodos(_ drafts: [QuickAdd]) {
-        var ids: [UUID] = []
+    /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
+    /// the composer can offer times for each.
+    @discardableResult
+    func addTodos(_ drafts: [QuickAdd]) -> [Todo] {
+        var added: [Todo] = []
         for draft in drafts {
             let trimmed = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, let difficulty = draft.difficulty else { continue }
             let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
             context.insert(TodoEntry(todo))
-            ids.append(todo.id)
+            added.append(todo)
         }
-        guard !ids.isEmpty else { return }
+        guard !added.isEmpty else { return [] }
         saveTodos()
-        offerUndo(RecentTodo(ids: ids, summary: ids.count == 1 ? "Added 1 to-do" : "Added \(ids.count) to-dos"))
+        offerUndo(RecentTodo(ids: added.map(\.id), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
+        return added
+    }
+
+    /// Free stretches for a to-do, right now (see `Insights.slots`). Empty without a calendar.
+    func slots(for todo: Todo, avoiding: [DateInterval]) -> [DateInterval] {
+        guard let week else { return [] }
+        return Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding)
+    }
+
+    /// Puts a to-do on your calendar at a slot you picked, as "Focus · name". Returns
+    /// the event's id so the composer can take it back off.
+    func place(_ todo: Todo, at slot: DateInterval) -> String? {
+        do {
+            let eventID = try calendarService.protect(slot, title: Todo.blockTitle(for: todo.name))
+            scheduleInsightsUpdate()
+            return eventID ?? ""
+        } catch {
+            noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    func unplace(eventID: String) {
+        guard !eventID.isEmpty else { return }
+        do { try calendarService.removeEvent(withID: eventID) } catch {
+            noteError("Couldn't remove it: \(error.localizedDescription)")
+        }
+        scheduleInsightsUpdate()
     }
 
     private func offerUndo(_ added: RecentTodo) {
@@ -186,6 +216,10 @@ extension RunaModel {
     private func saveTodos() {
         do { try context.save() } catch { noteError("Couldn't save the to-do: \(error.localizedDescription)") }
         loadTodos()
+        scheduleInsightsUpdate()
+    }
+
+    func scheduleInsightsUpdate() {
         insightsRefresh?.cancel()
         insightsRefresh = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))

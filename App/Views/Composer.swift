@@ -25,6 +25,9 @@ struct Composer: View {
     /// A spoken list waiting for difficulties.
     @State private var heard: [HeardItem] = []
     @State private var dictation = Dictation()
+    /// To-dos just added from a spoken list, waiting for you to pick times.
+    @State private var placing: [Todo] = []
+    @State private var placed: [UUID: Placement] = [:]
     @State private var nudge = false
     @FocusState private var focused: Bool
 
@@ -32,6 +35,9 @@ struct Composer: View {
         VStack(spacing: Space.s) {
             if dictation.isActive {
                 Listening(dictation: dictation)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if !placing.isEmpty {
+                PlacePanel(model: model, todos: placing, placed: $placed, done: finishPlacing, undoAll: undoPlacing)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
                 HeardList(items: $heard, add: addHeard, cancel: { withAnimation(.snappy) { heard = [] } })
@@ -53,6 +59,7 @@ struct Composer: View {
         .padding(.top, Space.xs)
         .animation(.snappy(duration: 0.25), value: dictation.isActive)
         .animation(.snappy(duration: 0.25), value: heard.isEmpty)
+        .animation(.snappy(duration: 0.25), value: placing.isEmpty)
         .animation(.snappy(duration: 0.25), value: trimmed.isEmpty)
         .animation(.snappy(duration: 0.25), value: model.recentTodo)
         .onChange(of: dictation.heard) { _, heard in
@@ -183,10 +190,29 @@ struct Composer: View {
     private func addHeard() {
         Haptic.success.play()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            model.addTodos(heard.map(\.add))
+            placing = model.addTodos(heard.map(\.add))
+            placed = [:]
             heard = []
         }
     }
+
+    private func finishPlacing() {
+        // The panel had its own Undo, so no second "Added 3 to-dos · Undo" after it.
+        model.recentTodo = nil
+        withAnimation(.snappy) { placing = []; placed = [:] }
+    }
+
+    /// Takes the whole list back: the to-dos and any times already picked.
+    private func undoPlacing() {
+        for placement in placed.values { model.unplace(eventID: placement.eventID) }
+        for todo in placing { model.deleteTodo(todo) }
+        finishPlacing()
+    }
+}
+
+struct Placement: Equatable {
+    let slot: DateInterval
+    let eventID: String
 }
 
 struct HeardItem: Identifiable, Equatable {
@@ -440,6 +466,124 @@ private struct HeardRow: View {
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.text.opacity(0.04)))
+    }
+}
+
+/// Say it, then pick a slot: right after a spoken list is added, each to-do offers up
+/// to three free stretches before it's due (`Insights.slots`). One tap puts it on your
+/// calendar as "Focus · name"; Undo takes it off. Nothing is placed unless you tap:
+/// Runa suggests and you decide (Parasuraman, Sheridan & Wickens, 2000). A slot picked
+/// for one to-do isn't offered to the next.
+private struct PlacePanel: View {
+    let model: RunaModel
+    let todos: [Todo]
+    @Binding var placed: [UUID: Placement]
+    let done: () -> Void
+    let undoAll: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Theme.label(todos.count == 1 ? "Added · pick a time?" : "Added \(todos.count) · pick times?")
+                Text(model.week == nil
+                     ? "Connect your calendar in Setup and Runa will find times for these."
+                     : "Free stretches before each is due. Tap one to put it on your calendar, or leave it for later.")
+                    .font(Theme.sans(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ScrollView {
+                VStack(spacing: Space.s) {
+                    ForEach(todos) { todo in
+                        PlaceRow(model: model, todo: todo, placement: placed[todo.id],
+                                 avoiding: placed.filter { $0.key != todo.id }.map { $0.value.slot },
+                                 pick: { slot in pick(todo, slot) },
+                                 undo: { undo(todo) })
+                    }
+                }
+            }
+            .frame(maxHeight: 320)
+            .scrollBounceBehavior(.basedOnSize)
+            HStack {
+                Button("Undo all", action: undoAll)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                PillButton(title: "Done", action: done)
+            }
+        }
+        .padding(Space.l)
+        .panelGlass(cornerRadius: 22)
+    }
+
+    private func pick(_ todo: Todo, _ slot: DateInterval) {
+        guard let eventID = model.place(todo, at: slot) else { return }
+        Haptic.success.play()
+        withAnimation(.snappy) { placed[todo.id] = Placement(slot: slot, eventID: eventID) }
+    }
+
+    private func undo(_ todo: Todo) {
+        guard let placement = placed[todo.id] else { return }
+        model.unplace(eventID: placement.eventID)
+        Haptic.soft.play()
+        withAnimation(.snappy) { placed[todo.id] = nil }
+    }
+}
+
+private struct PlaceRow: View {
+    let model: RunaModel
+    let todo: Todo
+    let placement: Placement?
+    let avoiding: [DateInterval]
+    let pick: (DateInterval) -> Void
+    let undo: () -> Void
+
+    var body: some View {
+        let calendar = Calendar.current
+        let due = todo.due.map { "due " + TodoLoad.dayText($0, now: Date(), calendar: calendar) }
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(todo.name).font(Theme.sans(.body, .medium)).lineLimit(1)
+                Spacer()
+                Text([due, todo.size.label].compactMap { $0 }.joined(separator: " · "))
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(.secondary)
+            }
+            if let placement {
+                HStack {
+                    Text("● \(label(placement.slot.start)) · \(Formats.range(placement.slot.start, placement.slot.end, calendar: calendar))")
+                        .font(Theme.mono(.caption))
+                        .foregroundStyle(Theme.accent)
+                    Spacer()
+                    Button("Undo", action: undo)
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(.secondary)
+                }
+            } else if model.week != nil {
+                let slots = model.slots(for: todo, avoiding: avoiding)
+                if slots.isEmpty {
+                    Text(todo.due == nil ? "No free stretch long enough this week." : "No free stretch long enough before it's due.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Space.s) {
+                            ForEach(slots, id: \.start) { slot in
+                                Chip(title: "\(label(slot.start)) \(Formats.time(slot.start, calendar: calendar))", selected: false) { pick(slot) }
+                                    .accessibilityLabel("Put it on \(label(slot.start)), \(Formats.range(slot.start, slot.end, calendar: calendar))")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.text.opacity(0.04)))
+    }
+
+    private func label(_ date: Date) -> String {
+        TodoLoad.dayText(date, now: Date(), calendar: .current).capitalizedFirst
     }
 }
 
