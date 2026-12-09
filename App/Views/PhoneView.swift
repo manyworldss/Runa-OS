@@ -43,6 +43,10 @@ struct PhoneView: View {
                 .padding(.vertical, Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Adding lives at the bottom, above the keyboard, not mid-page under it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if model.settings.onboarded { Composer(model: model) }
+            }
             .runaSurface()
             .toolbar(.hidden, for: .navigationBar)
         }

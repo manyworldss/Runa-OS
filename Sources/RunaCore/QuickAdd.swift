@@ -66,12 +66,73 @@ public struct QuickAdd: Equatable, Sendable {
                 if index > 0, dateLeadIns.contains(keys[index - 1]) { used.insert(index - 1) }
             }
         }
-        result.name = tokens.enumerated()
-            .filter { !used.contains($0.offset) }
-            .map(\.element)
+        let left = tokens.enumerated().filter { !used.contains($0.offset) }.map(\.element)
+        result.name = Self.withoutFillers(left)
             .joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         return result
+    }
+
+    /// Spoken lines carry words that aren't the task: "I need to call mom tomorrow,
+    /// it's easy" should be "call mom". Strips a few lead-ins from the front and
+    /// connecting words from the end. Only ever whole words, and only at the edges.
+    static let leadIns: [[String]] = [
+        ["remind", "me", "to"], ["i", "need", "to"], ["i", "have", "to"], ["i've", "got", "to"],
+        ["i", "should"], ["need", "to"], ["have", "to"], ["and", "then"], ["and"], ["also"], ["then"], ["add"],
+    ]
+    /// Not "it", "will" or "should": "fix it" and "update my will" are real to-dos.
+    static let trailing: Set<String> = [
+        "it's", "its", "it'll", "is", "and", "which", "that's", "thats",
+        "pretty", "very", "really", "kinda", "quite",
+    ]
+
+    static func withoutFillers(_ tokens: [String]) -> [String] {
+        func key(_ token: String) -> String {
+            token.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").trimmingCharacters(in: .punctuationCharacters)
+        }
+        var words = tokens
+        if let lead = leadIns.first(where: { lead in
+            words.count > lead.count && zip(words, lead).allSatisfy { key($0) == $1 }
+        }) {
+            words.removeFirst(lead.count)
+        }
+        while let last = words.last, trailing.contains(key(last)) {
+            words.removeLast()
+        }
+        return words
+    }
+
+    /// Splits a dictated (or pasted) list into one line per to-do.
+    ///
+    /// People say lists in several ways: "buy milk, call mom, and the essay due friday",
+    /// "essay due friday. groceries tomorrow, easy", "laundry then call the bank". So it
+    /// splits on sentence ends, new lines, spoken joiners (then, also, after that) and
+    /// commas. A comma is also how people add details ("essay due fri, hard"), so any
+    /// piece that is only details (no task words left) joins the piece before it.
+    /// "next" is deliberately not a joiner: "due next week".
+    public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
+        var normalized = text.replacingOccurrences(of: "\u{2019}", with: "'")
+        let rules: [(String, String)] = [
+            (#"(?i)\s+(?:and\s+then|and\s+also|after\s+that|then|also)\s+"#, "\n"),
+            (#"(?<!\d)[.!?;]+(?!\d)"#, "\n"),
+            (#","#, "\n,"),
+        ]
+        for (pattern, replacement) in rules {
+            normalized = normalized.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+        }
+        var lines: [String] = []
+        for raw in normalized.split(separator: "\n") {
+            let piece = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
+            guard !piece.isEmpty else { continue }
+            let onlyDetails = parse(piece, now: now, calendar: calendar).name.isEmpty
+            if onlyDetails, let previous = lines.last {
+                // "…, hard" or "…. Hard." belong to the to-do before them.
+                lines[lines.count - 1] = previous + ", " + piece
+            } else if !onlyDetails {
+                lines.append(piece)
+            }
+        }
+        return lines
     }
 
     /// "1h", "2h", "90m", "30min" → hours.

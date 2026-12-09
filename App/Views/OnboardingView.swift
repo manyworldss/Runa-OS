@@ -238,6 +238,15 @@ private struct WatchStep: View {
             .onChange(of: settings.useIntelligence) { _, on in
                 model.intelligence.refreshAvailability(enabled: on)
             }
+            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1).padding(.vertical, Space.xs)
+            VStack(alignment: .leading, spacing: Space.xs + 2) {
+                Theme.label("Appearance")
+                HStack(spacing: Space.s) {
+                    ForEach([("system", "Automatic"), ("light", "Day"), ("dark", "Night")], id: \.0) { option in
+                        Chip(title: option.1, selected: settings.appearance == option.0) { settings.appearance = option.0 }
+                    }
+                }
+            }
         }
     }
 

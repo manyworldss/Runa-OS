@@ -25,11 +25,13 @@ struct RunaApp: App {
         // and then the app would be unreachable.
         Window("Runa", id: "panel") {
             PanelView(model: model)
+                .preferredColorScheme(model.settings.colorScheme)
         }
         .windowResizability(.contentSize)
 
         MenuBarExtra {
             PanelView(model: model)
+                .preferredColorScheme(model.settings.colorScheme)
         } label: {
             MenuBarLabel(model: model)
         }
@@ -37,6 +39,7 @@ struct RunaApp: App {
         #else
         WindowGroup {
             PhoneView(model: model)
+                .preferredColorScheme(model.settings.colorScheme)
         }
         #endif
     }

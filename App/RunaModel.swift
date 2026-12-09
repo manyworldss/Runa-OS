@@ -47,6 +47,10 @@ final class RunaModel {
     let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
+    /// A pending recompute of the week after a to-do change (see `saveTodos`).
+    @ObservationIgnored var insightsRefresh: Task<Void, Never>?
+    /// The to-do you just added, undoable for a few seconds.
+    var recentTodo: RecentTodo?
     let calendarService = CalendarService()
     let settings = RunaSettings()
 

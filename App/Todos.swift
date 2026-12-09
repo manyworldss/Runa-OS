@@ -56,10 +56,58 @@ extension RunaModel {
         if list != todos { todos = list }
     }
 
+    /// Adds a to-do. Undoable for a few seconds (`undoRecentTodo`): adding is one tap,
+    /// so undoing should be too. Cheaper than a confirm step on every add.
     func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        context.insert(TodoEntry(Todo(name: trimmed, difficulty: difficulty, size: size, due: due)))
+        let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
+        context.insert(TodoEntry(todo))
+        saveTodos()
+        offerUndo(RecentTodo(ids: [todo.id], summary: "Added “\(trimmed)”"))
+    }
+
+    /// Adds a whole spoken list at once, undoable as one.
+    func addTodos(_ drafts: [QuickAdd]) {
+        var ids: [UUID] = []
+        for draft in drafts {
+            let trimmed = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let difficulty = draft.difficulty else { continue }
+            let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
+            context.insert(TodoEntry(todo))
+            ids.append(todo.id)
+        }
+        guard !ids.isEmpty else { return }
+        saveTodos()
+        offerUndo(RecentTodo(ids: ids, summary: ids.count == 1 ? "Added 1 to-do" : "Added \(ids.count) to-dos"))
+    }
+
+    private func offerUndo(_ added: RecentTodo) {
+        recentTodo = added
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            if self?.recentTodo == added { self?.recentTodo = nil }
+        }
+    }
+
+    /// Removes what was just added (all of it, if several came from one voice list).
+    func undoRecentTodo() {
+        guard let added = recentTodo else { return }
+        recentTodo = nil
+        for id in added.ids {
+            if let entry = todoEntry(id) { context.delete(entry) }
+        }
+        saveTodos()
+    }
+
+    /// Saves an edit from the to-do sheet.
+    func updateTodo(_ todo: Todo) {
+        guard let entry = todoEntry(todo.id) else { return }
+        let trimmed = todo.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { entry.name = trimmed }
+        entry.difficulty = todo.difficulty.rawValue
+        entry.sizeMinutes = todo.size.minutes
+        entry.due = todo.due
         saveTodos()
     }
 
@@ -131,11 +179,28 @@ extension RunaModel {
         return try? context.fetch(descriptor).first
     }
 
+    /// The list updates at once; the week (insights, best times, widget, evening
+    /// notification) is worked out a moment later, once, after you stop tapping.
+    /// Recomputing it on every tap read the calendar five weeks back each time, which
+    /// is what made ticking things off feel sticky.
     private func saveTodos() {
         do { try context.save() } catch { noteError("Couldn't save the to-do: \(error.localizedDescription)") }
         loadTodos()
-        updateInsights()
+        insightsRefresh?.cancel()
+        insightsRefresh = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            self?.updateInsights()
+        }
     }
+}
+
+/// What was just added, while it can still be undone. Several ids when a voice list
+/// added more than one at once.
+struct RecentTodo: Equatable {
+    let id = UUID()
+    let ids: [UUID]
+    let summary: String
 }
 
 /// A block you just added from an insight, undoable for 8 seconds.

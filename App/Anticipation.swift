@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import SwiftUI
 import UserNotifications
 
 /// Your choices from onboarding, kept on this device.
@@ -23,6 +24,8 @@ final class RunaSettings {
     /// Use Apple's on-device model where available (see `Intelligence`). On by default:
     /// it runs on the device and falls back to the rules without it.
     var useIntelligence: Bool { didSet { defaults.set(useIntelligence, forKey: "useIntelligence") } }
+    /// "system" (follow the phone or Mac), "light" or "dark".
+    var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
 
     init() {
         onboarded = defaults.bool(forKey: "onboarded")
@@ -33,6 +36,16 @@ final class RunaSettings {
         eveningNudge = defaults.bool(forKey: "eveningNudge")
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
+        appearance = defaults.string(forKey: "appearance") ?? "system"
+    }
+
+    /// For `.preferredColorScheme`: nil follows the system.
+    var colorScheme: ColorScheme? {
+        switch appearance {
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
     }
 }
 

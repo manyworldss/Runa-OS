@@ -141,7 +141,16 @@ struct TodoListView: View {
         let groups = TodoGroups(open, now: model.now)
         VStack(alignment: .leading, spacing: Space.m) {
             SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))")
+            #if os(macOS)
             QuickAddField(model: model)
+            #else
+            if open.isEmpty && done.isEmpty {
+                Text("Nothing yet. Type one below, or tap the mic and say a few: “essay due friday, it's hard. groceries tomorrow, easy.”")
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            #endif
             ForEach(groups.sections) { section in
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(section.title)
@@ -201,6 +210,7 @@ private struct TodoGroups {
 private struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
+    @State private var editing = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -253,6 +263,12 @@ private struct TodoCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
+        #if os(iOS)
+        // Tap anywhere but the circle to change it. Long-press still has the quick actions.
+        .onTapGesture { editing = true }
+        .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo) }
+        .accessibilityAction(named: "Edit") { editing = true }
+        #endif
         .contextMenu {
             if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
                 Button("Plan it at the suggested time") { Haptic.success.play(); model.planTodo(todo) }
@@ -367,6 +383,7 @@ private struct QuickAddField: View {
 /// you didn't say it: it's never pre-filled (a default would nudge every answer).
 private struct ConfirmTodo: View {
     @State var draft: QuickAdd
+    var actionTitle = "Add"
     let done: (QuickAdd?) -> Void
     @State private var picking = false
 
@@ -404,7 +421,7 @@ private struct ConfirmTodo: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                 Spacer()
-                PillButton(title: "Add") { done(draft) }
+                PillButton(title: actionTitle) { done(draft) }
                     .disabled(!canAdd)
                     .opacity(canAdd ? 1 : 0.4)
             }
@@ -433,6 +450,60 @@ private struct ConfirmTodo: View {
         return Calendar.current.isDate(due, inSameDayAs: day(offset))
     }
 }
+
+#if os(iOS)
+/// Changing a to-do: the same fields as adding, plus plan and delete. A sheet you can
+/// swipe away; nothing changes unless you tap Save.
+private struct TodoEditor: View {
+    let model: RunaModel
+    let todo: Todo
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                ConfirmTodo(draft: QuickAdd(name: todo.name, difficulty: todo.difficulty, size: todo.size, due: todo.due),
+                            actionTitle: "Save") { edited in
+                    if let edited, let difficulty = edited.difficulty {
+                        Haptic.success.play()
+                        var changed = todo
+                        changed.name = edited.name
+                        changed.difficulty = difficulty
+                        changed.size = edited.size ?? todo.size
+                        changed.due = edited.due
+                        model.updateTodo(changed)
+                    }
+                    dismiss()
+                }
+                HStack {
+                    if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
+                        Button("Plan it at the suggested time") {
+                            Haptic.success.play()
+                            model.planTodo(todo)
+                            dismiss()
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent)
+                    }
+                    Spacer()
+                    Button("Delete", role: .destructive) {
+                        model.deleteTodo(todo)
+                        dismiss()
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.red)
+                }
+                .font(Theme.sans(.subheadline, .medium))
+                .padding(.horizontal, Space.s)
+            }
+            .padding(Space.l)
+        }
+        .runaSurface()
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+#endif
 
 private struct ChoiceRow<Content: View>: View {
     let label: String

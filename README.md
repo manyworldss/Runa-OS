@@ -44,7 +44,11 @@ On iPhones and Macs with Apple Intelligence (iOS 26 / macOS 26), Runa uses Apple
 
 The calendar shows half your load: meetings and classes, not the report that has to fit between them. To-dos are the other half.
 
-**Adding one is one line:** type (or dictate) "essay due fri, hard, big" and Runa shows what it understood as chips to confirm. The list is grouped into **Due soon** (overdue, today, tomorrow), **This week** and **Later**. Each row shows a small weight mark (three bars, filled to how hard), the size, the due day, and its time: "● Tue 14:00" once it's on your calendar, or "fits Tue 14:00" where Runa found room (long-press → Plan it). Finished ones fold into "2 done today".
+**Adding one is one line, and one tap.** On iPhone the input sits at the bottom of the screen, above the keyboard, so what you type and what Runa understood stay visible. Type "essay due fri" and Runa shows the name, day and size as it reads them; tap **easy**, **medium** or **hard** and it's added. If you said how hard ("…, hard"), Return adds it. The field stays open for the next one. Every add can be undone for a few seconds, instead of a confirm step on each one: making mistakes cheap to undo is less friction than asking first (Norman, 2013). Tap a to-do to change it; long-press for Plan it and Delete. On the Mac the field sits in the list as before.
+
+**Or say a list.** Tap the mic and talk: "essay due friday, it's hard. groceries tomorrow, easy. then call the bank." Listening stops when you pause. Runa splits what you said into to-dos (at sentence ends, commas, and "then" / "also" / "after that"; a piece that is only details, like "it's hard", stays with the to-do before it), drops spoken lead-ins like "I need to", and shows them as a list. You tap how hard each one is, then **Add**. Speech is recognised **on the phone only** (`requiresOnDeviceRecognition`): if the phone can't do that for your language, the mic says so instead of sending your voice to a server. A typed line is never split, so "read chapter then summarise" stays one to-do.
+
+The list is grouped into **Due soon** (overdue, today, tomorrow), **This week** and **Later**. Each row shows a small weight mark (three bars, filled to how hard), the size, the due day, and its time: "● Tue 14:00" once it's on your calendar, or "fits Tue 14:00" where Runa found room (long-press → Plan it). Finished ones fold into "2 done today".
 
 - **You say how hard; Runa believes you.** Easy counts 0.7×, medium 1×, hard 1.3× (the same range as event difficulty). People are good judges of how demanding their own work is, so there's no check-back afterwards.
 - **Size is a bucket, padded.** People reliably underestimate how long their own work will take: the planning fallacy (Buehler, Griffin & Ross, 1994). So Runa asks for a rough size instead of minutes (30 min, 90 min, 4 h) and adds 25%. **The 25% is our choice**, not a number from the paper.
@@ -102,6 +106,10 @@ Events that look like health or personal appointments (doctor, dentist, therapy,
 
 CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_before, start, end, actual_min, difficulty_after, difficulty_gap, time_ratio`.
 
+## Day and night
+
+Runa has two looks: **Night**, warm matte near-black with khaki text, and **Day**, sage with near-black text. Both keep the one salmon accent, darker by day for contrast. By default Runa follows the phone or Mac (Settings → Display & Brightness); **Setup → Appearance** can pin it to Day or Night. The widgets follow the phone's appearance.
+
 ## Type
 
 - **Inter** by Rasmus Andersson, for sentences. SIL Open Font License 1.1.
@@ -126,6 +134,7 @@ Runa builds on published research. Where a number in Runa is our own choice rath
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press. (Effort–recovery: heavy stretches need recovery time.)
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*. (Switching cost.)
 - Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140. (Switching cost.)
+- Norman, D. A. (2013). *The Design of Everyday Things* (Revised ed.). Basic Books. (Undo instead of confirming: make errors cheap to reverse.)
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434. (Single-item effort rating.)
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297. (The trust ladder: Runa suggests, you approve.)
 - Reeves, B., & Nass, C. (1996). *The Media Equation*. Cambridge University Press. (Why Runa doesn't talk like a person.)

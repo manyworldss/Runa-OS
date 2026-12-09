@@ -86,6 +86,8 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription": "Runa reads your calendar on this device to see what's coming, and adds a focus block only when you tap Block it.",
+        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Runa listens only while you're saying a list of to-dos, after you tap the mic.",
+        "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "Runa turns what you say into to-dos on this device. Your voice isn't sent anywhere.",
         "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",

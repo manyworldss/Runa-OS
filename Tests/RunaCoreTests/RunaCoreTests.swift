@@ -460,6 +460,33 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(sat.size, .medium)
     }
 
+    func testSpokenFillersAreDropped() {
+        let spoken = QuickAdd.parse("I need to call mom tomorrow, it's easy", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(spoken.name, "call mom")
+        XCTAssertEqual(spoken.difficulty, .easy)
+        XCTAssertEqual(spoken.due, at(1, 0))
+        XCTAssertEqual(QuickAdd.parse("fix it, easy", now: at(0, 9), calendar: calendar).name, "fix it")
+    }
+
+    func testDictatedListsSplitIntoToDos() {
+        let commas = QuickAdd.split("buy milk, call mom, and the essay due friday hard", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(commas, ["buy milk", "call mom", "and the essay due friday hard"])
+        XCTAssertEqual(QuickAdd.parse(commas[2], now: at(0, 9), calendar: calendar).name, "the essay")
+
+        let sentences = QuickAdd.split("Essay due Friday, it's hard. Groceries tomorrow, easy.", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(sentences, ["Essay due Friday, it's hard", "Groceries tomorrow, easy"])
+        XCTAssertEqual(QuickAdd.parse(sentences[0], now: at(0, 9), calendar: calendar).name, "Essay")
+
+        let joiners = QuickAdd.split("laundry then call the bank and then plan the trip next week", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(joiners, ["laundry", "call the bank", "plan the trip next week"])
+    }
+
+    func testATypedLineWithDetailsStaysOneToDo() {
+        XCTAssertEqual(QuickAdd.split("econ essay due fri, hard, big", now: at(0, 9), calendar: calendar),
+                       ["econ essay due fri, hard, big"])
+        XCTAssertEqual(QuickAdd.split("reading 1.5h", now: at(0, 9), calendar: calendar), ["reading 1.5h"])
+    }
+
     // MARK: Checking model sentences
 
     func testOnlyGroundedSentencesAreShown() {

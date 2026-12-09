@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 @main
@@ -333,12 +334,20 @@ private func time(_ date: Date) -> String {
         : date.formatted(.dateTime.hour().minute())
 }
 
-/// The night palette, fixed: Runa's widgets are always matte black, like the app at night.
+/// Runa's palette, following the phone's appearance like the app does: matte
+/// near-black with khaki text at night, sage with near-black text by day.
 private enum Palette {
-    static let background = Color(red: 0.071, green: 0.067, blue: 0.063)  // #121110
-    static let text = Color(red: 0.847, green: 0.800, blue: 0.651)        // #D8CCA6
-    static let muted = Color(red: 0.561, green: 0.529, blue: 0.435)       // #8F876F
-    static let accent = Color(red: 0.941, green: 0.627, blue: 0.541)      // #F0A08A
+    static let background = dynamic(light: (0.910, 0.933, 0.886), dark: (0.071, 0.067, 0.063))  // #E8EEE2 / #121110
+    static let text = dynamic(light: (0.110, 0.114, 0.102), dark: (0.847, 0.800, 0.651))        // #1C1D1A / #D8CCA6
+    static let muted = dynamic(light: (0.369, 0.396, 0.345), dark: (0.561, 0.529, 0.435))       // #5E6558 / #8F876F
+    static let accent = dynamic(light: (0.722, 0.353, 0.263), dark: (0.941, 0.627, 0.541))      // #B85A43 / #F0A08A
+
+    private static func dynamic(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
+        Color(UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
 }
 
 #Preview(as: .systemSmall) {
