@@ -512,3 +512,59 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(Formats.time(at(0, 14, 30), calendar: british), "14:30")
     }
 }
+
+final class DayLineTests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar
+    }
+
+    private func at(_ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: hour, minute: minute))!
+    }
+
+    private var day: [DayLine.Event] {
+        DayLine.arrange([
+            .init(start: at(13), end: at(15), difficulty: 5, title: "Lab"),
+            .init(start: at(9), end: at(10, 30), difficulty: 3, title: "Lecture"),
+            .init(start: at(14), end: at(16), title: "Overlap"),
+            .init(start: at(6), end: at(7), title: "Too early"),
+        ], from: at(8), to: at(23))
+    }
+
+    func testEventsAreSortedClippedAndNeverOverlap() {
+        XCTAssertEqual(day.map(\.title), ["Lecture", "Lab", "Overlap"])
+        XCTAssertEqual(day[2].start, at(15), "an overlapping event starts where the one before ends")
+        for (a, b) in zip(day, day.dropFirst()) { XCTAssertLessThanOrEqual(a.end, b.start) }
+    }
+
+    func testFreeTimeIsFlatAndLoopsRiseAtTheirTime() {
+        let points = DayLine.points(day, from: at(8), to: at(23), phase: 0, width: 300, height: 100)
+        let base = 100 * DayLine.baseline
+        XCTAssertTrue(points.filter { $0.event == nil }.allSatisfy { $0.y == base })
+        let lab = points.filter { $0.event == 1 }
+        XCTAssertLessThan(lab.map(\.y).min()!, base - 30, "a hard event rises well above the line")
+        let lecture = points.filter { $0.event == 0 }
+        XCTAssertGreaterThan(lecture.map(\.y).min()!, lab.map(\.y).min()!, "harder loops are taller")
+        XCTAssertEqual(lab.first!.x, 8 + 5.0 / 15 * 284, accuracy: 0.001, "the loop starts at 1 PM's place on the line")
+        // Time only moves forward along the line.
+        for (a, b) in zip(points, points.dropFirst()) { XCTAssertLessThanOrEqual(a.time, b.time) }
+    }
+
+    func testScrubbingNamesWhatsThere() {
+        let lab = DayLine.stretch(at: at(14), in: day, from: at(8), to: at(23))
+        XCTAssertEqual(DayLine.describe(lab, calendar: calendar), "Lab · 1–3 PM")
+        let gap = DayLine.stretch(at: at(11), in: day, from: at(8), to: at(23))
+        XCTAssertEqual(DayLine.describe(gap, calendar: calendar), "Free · 10:30 AM–1 PM")
+        XCTAssertEqual(DayLine.time(atX: 8, from: at(8), to: at(23), width: 300), at(8))
+        XCTAssertEqual(DayLine.time(atX: 999, from: at(8), to: at(23), width: 300), at(23))
+    }
+
+    func testSummaryForVoiceOver() {
+        let text = DayLine.summary(day, now: at(11), from: at(8), to: at(23), calendar: calendar)
+        XCTAssertEqual(text, "3 events today. Next: Lab at 1 PM. Longest free stretch ahead: 4–11 PM.")
+        XCTAssertEqual(DayLine.summary([], now: at(11), from: at(8), to: at(23), calendar: calendar), "Today is open: nothing booked.")
+    }
+}
