@@ -1,5 +1,7 @@
 # Runa
 
+**On the App Store:** Runa: Day Planner — *Built on how attention works.* The name says what it is; the subtitle is a claim about how it was designed (the research credited below), never a promise of results (App Store Review Guideline 2.3.7: accurate metadata). Bundle ID and App Group stay `com.runaOS.Runa`.
+
 A calm iPhone and Mac app that reads your calendar and tells you how heavy your day really is, then learns what "heavy" means for you.
 
 This is **Runa v0.6**. It works from day one with nothing to log. **What Runa is for, in one line: it plans tomorrow with you, the night before, in under a minute.** Every number comes from plain rules you can read in `Sources/RunaCore/`; where Apple's on-device model is available it helps with three narrow jobs (below), and Runa works the same without it.

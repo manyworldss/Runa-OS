@@ -1,6 +1,6 @@
 # Runa: tester brief
 
-Thanks for trying Runa. This takes two minutes to read.
+Thanks for trying Runa (in TestFlight and on the App Store it's listed as **Runa: Day Planner**). This takes two minutes to read.
 
 **Your tester code: `T__`** (I'll fill this in for you). Please put it on any feedback you send and on the survey at the end. It's how I match your answers without asking for your name or email.
 

@@ -8,6 +8,7 @@
 - [ ] Evening summary arrives at the set hour and reads sensibly.
 - [ ] Insights screen shows something on a heavy week and stays calm on an empty one.
 - [ ] TestFlight "What to Test" note filled in (paste the "What to look for" section of TesterBrief.md).
+- [ ] In App Store Connect, App Information: name **Runa: Day Planner**, subtitle **Built on how attention works**. TestFlight shows this name.
 - [ ] Each tester has a code (T01, T02…) written into their copy of TesterBrief.md, and a row in the roster below.
 
 ## Who (aim for a mix)
