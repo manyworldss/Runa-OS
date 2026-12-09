@@ -111,8 +111,11 @@ final class CalendarService {
     private func item(from event: EKEvent) -> CalendarItem {
         var item = CalendarItem(title: event.title ?? "", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay)
         if let reading = readings[item.kindKey] {
-            item.flaggedPrivate = reading.personal
-            item.flaggedDeadline = reading.deadline
+            item.flaggedPrivate = reading.userPrivate ?? reading.personal
+            item.flaggedDeadline = reading.userDeadline ?? reading.deadline
+            // Your word overrides the word lists too.
+            if reading.userPrivate == false { item.notPrivate = true }
+            if reading.userDeadline == false { item.notDeadline = true }
         } else if !item.kindKey.isEmpty, !item.title.hasPrefix("Focus · ") {
             unreadTitles.insert(item.title)
         }

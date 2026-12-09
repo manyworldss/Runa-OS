@@ -481,6 +481,32 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(sat.size, .medium)
     }
 
+    func testLooserWaysOfSayingWhenAndHowLong() {
+        // Day 0 is Wednesday 9 December.
+        let eow = QuickAdd.parse("reading end of the week", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(eow.name, "reading")
+        XCTAssertEqual(eow.due, at(2, 0))
+        let next = QuickAdd.parse("essay due next friday, hard", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(next.name, "essay")
+        XCTAssertEqual(next.due, at(9, 0), "next Friday from a Wednesday is the Friday of next week")
+        XCTAssertEqual(next.difficulty, .hard)
+        let gym = QuickAdd.parse("gym a couple hours tomorrow morning", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(gym.name, "gym")
+        XCTAssertEqual(gym.size, .medium)
+        XCTAssertEqual(gym.due, at(1, 0))
+        let taxes = QuickAdd.parse("taxes in two weeks", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(taxes.name, "taxes")
+        XCTAssertEqual(taxes.due, at(14, 0))
+        let may = QuickAdd.parse("call May", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(may.name, "call May")
+        XCTAssertNil(may.due)
+        #if canImport(Darwin)
+        let detected = QuickAdd.parse("application by Dec 18", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(detected.name, "application")
+        XCTAssertEqual(detected.due.map { calendar.component(.day, from: $0) }, 18)
+        #endif
+    }
+
     func testSpokenFillersAreDropped() {
         let spoken = QuickAdd.parse("I need to call mom tomorrow, it's easy", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(spoken.name, "call mom")

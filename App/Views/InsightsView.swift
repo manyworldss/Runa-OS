@@ -292,8 +292,8 @@ private struct ModelRecord: View {
 
     var body: some View {
         let flagged = model.intelligence.flagged(in: model.calendarService)
-        let privateCount = flagged.filter(\.reading.personal).count
-        let deadlineCount = flagged.filter(\.reading.deadline).count
+        let privateCount = flagged.filter { $0.reading.personal && $0.reading.userPrivate == nil }.count
+        let deadlineCount = flagged.filter { $0.reading.deadline && $0.reading.userDeadline == nil }.count
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.xs + 2) {
                 Text("✦").foregroundStyle(Theme.accent)
@@ -322,7 +322,8 @@ private struct ModelRecord: View {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.reading.title ?? entry.key).lineLimit(1)
-                                Text([entry.reading.personal ? "private" : nil, entry.reading.deadline ? "deadline" : nil]
+                                Text([entry.reading.personal && entry.reading.userPrivate == nil ? "private" : nil,
+                                      entry.reading.deadline && entry.reading.userDeadline == nil ? "deadline" : nil]
                                     .compactMap { $0 }.joined(separator: " · "))
                                     .font(Theme.mono(.caption2))
                                     .foregroundStyle(.secondary)

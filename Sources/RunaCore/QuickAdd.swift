@@ -36,13 +36,27 @@ public struct QuickAdd: Equatable, Sendable {
     static let dateLeadIns: Set<String> = ["due", "by", "on", "for", "before"]
 
     public static func parse(_ line: String, now: Date, calendar: Calendar) -> QuickAdd {
+        let today = calendar.startOfDay(for: now)
+        // Phrases first ("end of the week", "a couple hours", "next friday"), then single
+        // words, then Apple's date reader for anything else that looks like a date.
+        let (rest, phraseSize, phraseDue) = phrases(in: line, today: today, calendar: calendar)
+        var result = words(in: rest, today: today, calendar: calendar)
+        if result.size == nil { result.size = phraseSize }
+        if result.due == nil { result.due = phraseDue }
+        if result.due == nil, let (date, remaining) = detectedDate(in: result.name, calendar: calendar) {
+            result.due = date
+            result.name = remaining
+        }
+        return result
+    }
+
+    private static func words(in line: String, today: Date, calendar: Calendar) -> QuickAdd {
         // Keep the original words for the name; match on lowercased, punctuation-free ones.
         let tokens = line.split(whereSeparator: { $0 == " " || $0 == "," || $0 == ";" }).map(String.init)
         let keys = tokens.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
         var used = Set<Int>()
         var result = QuickAdd(name: "")
 
-        let today = calendar.startOfDay(for: now)
         for (index, key) in keys.enumerated() where !used.contains(index) {
             if result.difficulty == nil, let level = difficultyWords[key] {
                 result.difficulty = level
@@ -133,6 +147,115 @@ public struct QuickAdd: Equatable, Sendable {
             }
         }
         return lines
+    }
+
+    // MARK: Phrases
+
+    static let numberWords: [String: Int] = [
+        "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    ]
+
+    /// Multi-word ways people say when and how long. Each match is cut out of the line
+    /// (with a lead-in like "due" or "by"), so it doesn't end up in the name.
+    static func phrases(in line: String, today: Date, calendar: Calendar) -> (rest: String, size: Todo.Size?, due: Date?) {
+        var text = line
+        var size: Todo.Size?
+        var due: Date?
+        let lead = #"(?:(?:due|by|on|for|before)\s+)?"#
+        let weekday = #"(sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)"#
+
+        func take(_ pattern: String, _ apply: ([String]) -> Void) {
+            guard let regex = try? NSRegularExpression(pattern: #"(?i)\b(?:"# + pattern + #")\b"#),
+                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  let whole = Range(match.range, in: text) else { return }
+            let groups = (0..<match.numberOfRanges).map { i -> String in
+                Range(match.range(at: i), in: text).map { String(text[$0]).lowercased() } ?? ""
+            }
+            apply(groups)
+            text.replaceSubrange(whole, with: " ")
+        }
+        func days(_ n: Int) -> Date? { calendar.date(byAdding: .day, value: n, to: today) }
+        func coming(_ weekday: Int) -> Date? {
+            let current = calendar.component(.weekday, from: today)
+            return days((weekday - current + 7) % 7)
+        }
+
+        // When.
+        take(lead + #"(?:the\s+)?day\s+after\s+tomorrow"#) { _ in due = days(2) }
+        take(lead + #"tomorrow\s+(?:morning|afternoon|evening|night)"#) { _ in due = due ?? days(1) }
+        take(lead + #"this\s+(?:morning|afternoon|evening)"#) { _ in due = due ?? today }
+        take(lead + #"(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?week|eow"#) { _ in
+            // Friday; at the weekend, the coming Friday.
+            due = due ?? coming(6)
+        }
+        take(lead + #"(?:this\s+)?weekend"#) { _ in
+            let current = calendar.component(.weekday, from: today)
+            due = due ?? (current == 1 ? today : coming(7))
+        }
+        take(lead + #"(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month"#) { _ in
+            if due == nil, let range = calendar.range(of: .day, in: .month, for: today) {
+                let day = calendar.component(.day, from: today)
+                due = days(range.count - day)
+            }
+        }
+        take(lead + #"in\s+(a|an|one|two|three|four|five|six|seven|\d+)\s+(day|days|week|weeks)"#) { groups in
+            guard due == nil, let n = numberWords[groups[1]] ?? Int(groups[1]) else { return }
+            due = days(groups[2].hasPrefix("week") ? n * 7 : n)
+        }
+        take(lead + #"next\s+"# + weekday) { groups in
+            guard due == nil, let target = weekdayNumber(groups[1]), let first = coming(target) else { return }
+            // "Next Friday" on a Wednesday is the Friday of next week, not this one.
+            let sameWeek = calendar.isDate(first, equalTo: today, toGranularity: .weekOfYear)
+            due = sameWeek ? calendar.date(byAdding: .day, value: 7, to: first) : first
+        }
+
+        // How long.
+        take(#"(?:a\s+)?couple\s+(?:of\s+)?hours"#) { _ in size = size ?? .medium }
+        take(#"(?:a\s+)?few\s+hours|all\s+(?:day|morning|afternoon|evening)"#) { _ in size = size ?? .large }
+        take(#"half\s+an?\s+hour|(?:a\s+)?few\s+min(?:ute)?s"#) { _ in size = size ?? .small }
+        take(#"(\d+(?:\.\d+)?)\s*(?:hours|hour|hrs|hr)"#) { groups in
+            guard size == nil, let hours = Double(groups[1]) else { return }
+            size = hours < 1 ? .small : hours <= 2 ? .medium : .large
+        }
+        take(#"(?:an|one)\s+hour"#) { _ in size = size ?? .medium }
+        take(#"(\d+)\s*(?:minutes|minute|mins)"#) { groups in
+            guard size == nil, let minutes = Double(groups[1]) else { return }
+            size = minutes < 60 ? .small : minutes <= 120 ? .medium : .large
+        }
+
+        let rest = text.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        return (rest, size, due)
+    }
+
+    static func weekdayNumber(_ word: String) -> Int? {
+        let weekdays = [["sunday", "sun"], ["monday", "mon"], ["tuesday", "tue", "tues"], ["wednesday", "wed"],
+                        ["thursday", "thu", "thur", "thurs"], ["friday", "fri"], ["saturday", "sat"]]
+        return weekdays.firstIndex { $0.contains(word) }.map { $0 + 1 }
+    }
+
+    /// Apple's own date reader (the one that underlines dates in Messages), for what the
+    /// rules don't know: "Dec 18", "the 21st", "January 4". On every device, no model.
+    /// Only takes a match with a digit or two or more words, so "call May" stays a name.
+    static func detectedDate(in text: String, calendar: Calendar) -> (Date, String)? {
+        #if canImport(Darwin)
+        guard !text.isEmpty,
+              let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let date = match.date, let range = Range(match.range, in: text) else { continue }
+            let found = text[range]
+            guard found.contains(where: \.isNumber) || found.split(separator: " ").count >= 2 else { continue }
+            // Read the day where it was meant (local time), then make it a day in `calendar`.
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+            guard let day = calendar.date(from: parts) else { continue }
+            var remaining = text
+            remaining.replaceSubrange(range, with: " ")
+            let words = remaining.split(separator: " ").map(String.init)
+            let cleaned = (words.last.map { dateLeadIns.contains($0.lowercased()) } ?? false) ? Array(words.dropLast()) : words
+            return (calendar.startOfDay(for: day),
+                    cleaned.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)))
+        }
+        #endif
+        return nil
     }
 
     /// "1h", "2h", "90m", "30min" → hours.

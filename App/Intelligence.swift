@@ -13,6 +13,10 @@ struct TitleReading: Codable, Equatable {
     var title: String? = nil
     /// True once you've said the reading was wrong. Never read again.
     var corrected: Bool? = nil
+    /// What you said yourself (Mark private, Not a deadline…), nil if you haven't.
+    /// It overrides the word lists and the model, and isn't shown as the model's (no ✦).
+    var userPrivate: Bool? = nil
+    var userDeadline: Bool? = nil
 }
 
 /// Runa's on-device intelligence: Apple's Foundation Models, on iPhones and Macs with
@@ -104,25 +108,50 @@ final class Intelligence {
         }
     }
 
-    /// You said the model got this title wrong: it's no longer private or a deadline
-    /// (as far as the model is concerned; the word lists still apply), and it's never
-    /// re-read. Correcting has to be one tap, or people stop trusting all of it
-    /// (Dietvorst, Simmons & Massey, 2015).
+    /// You said the model got this title wrong. Correcting has to be one tap, or
+    /// people stop trusting all of it (Dietvorst, Simmons & Massey, 2015).
     func correct(_ item: CalendarItem, notPrivate: Bool = false, notDeadline: Bool = false, in service: CalendarService) {
+        if notPrivate { setPrivate(item, false, in: service) }
+        if notDeadline { setDeadline(item, false, in: service) }
+    }
+
+    /// You marked an event yourself, from its menu. Works on every phone, with or
+    /// without Apple Intelligence, and beats both the word lists and the model.
+    func setPrivate(_ item: CalendarItem, _ value: Bool, in service: CalendarService) {
+        update(item, in: service) { $0.userPrivate = value }
+    }
+
+    func setDeadline(_ item: CalendarItem, _ value: Bool, in service: CalendarService) {
+        update(item, in: service) { $0.userDeadline = value }
+    }
+
+    private func update(_ item: CalendarItem, in service: CalendarService, _ change: (inout TitleReading) -> Void) {
         var readings = service.readings
         var reading = readings[item.kindKey] ?? TitleReading(personal: false, deadline: false)
-        if notPrivate { reading.personal = false }
-        if notDeadline { reading.deadline = false }
+        change(&reading)
         reading.title = item.title
         reading.corrected = true
         readings[item.kindKey] = reading
         save(readings, to: service)
     }
 
+    /// Whether the model (not you, not the word lists) made this event private or a deadline: for ✦.
+    func modelMadePrivate(_ item: CalendarItem, in service: CalendarService) -> Bool {
+        guard let reading = service.readings[item.kindKey] else { return false }
+        return reading.personal && reading.userPrivate == nil
+            && !CalendarItem(title: item.title, start: item.start, end: item.end).isPrivate
+    }
+
+    func modelMadeDeadline(_ item: CalendarItem, in service: CalendarService) -> Bool {
+        guard let reading = service.readings[item.kindKey] else { return false }
+        return reading.deadline && reading.userDeadline == nil
+            && !CalendarItem(title: item.title, start: item.start, end: item.end).looksLikeDeadline
+    }
+
     /// Titles the model flagged (minus anything you corrected), for its record in Insights.
     func flagged(in service: CalendarService) -> [(key: String, reading: TitleReading)] {
         service.readings
-            .filter { $0.value.personal || $0.value.deadline }
+            .filter { ($0.value.personal && $0.value.userPrivate == nil) || ($0.value.deadline && $0.value.userDeadline == nil) }
             .map { (key: $0.key, reading: $0.value) }
             .sorted { $0.key < $1.key }
     }

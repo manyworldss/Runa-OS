@@ -59,7 +59,7 @@ struct ScheduleView: View {
                 }
             }
             if !upcoming.items.isEmpty {
-                Text("Tap how hard to set it. Runa counts it the way you say, for every event with that name.")
+                Text("Tap how hard to set it. Long-press an event to mark it private or as a deadline. Either way it applies to every event with that name.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,14 +84,17 @@ private struct EventRow: View {
                 .foregroundStyle(item.isPrivate ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            // ✦ only where the model, not the word lists, made the call.
-            let plain = CalendarItem(title: item.title, start: item.start, end: item.end)
-            if item.flaggedPrivate && !plain.isPrivate {
+            // ✦ only where the model, not you or the word lists, made the call.
+            if item.isPrivate && model.intelligence.modelMadePrivate(item, in: model.calendarService) {
                 ModelMark(explanation: ModelMark.privateEvent(item.title),
                           correction: ("Not private: show it", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
-            } else if item.flaggedDeadline && !plain.looksLikeDeadline {
+            } else if item.looksLikeDeadline && model.intelligence.modelMadeDeadline(item, in: model.calendarService) {
                 ModelMark(explanation: ModelMark.deadline(item.title),
                           correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
+            } else if item.looksLikeDeadline {
+                Text("DUE")
+                    .font(Theme.mono(.caption2, .medium))
+                    .foregroundStyle(Theme.accent)
             }
             Spacer(minLength: Space.s)
             if !item.isPrivate {
@@ -102,6 +105,22 @@ private struct EventRow: View {
             }
         }
         .accessibilityElement(children: .contain)
+        // Fix what Runa got wrong, by hand: works on every phone, with or without
+        // Apple Intelligence, and applies to every event with this name.
+        .contextMenu {
+            let intelligence = model.intelligence
+            let service = model.calendarService
+            if item.isPrivate {
+                Button("Not private: show it") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
+            } else {
+                Button("Mark private") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
+                if item.looksLikeDeadline {
+                    Button("Not a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, false, in: service) }
+                } else {
+                    Button("Mark as a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, true, in: service) }
+                }
+            }
+        }
     }
 }
 
