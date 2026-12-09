@@ -8,6 +8,7 @@
 - [ ] Evening summary arrives at the set hour and reads sensibly.
 - [ ] Insights screen shows something on a heavy week and stays calm on an empty one.
 - [ ] TestFlight "What to Test" note filled in (paste the "What to look for" section of TesterBrief.md).
+- [ ] Each tester has a code (T01, T02…) written into their copy of TesterBrief.md, and a row in the roster below.
 
 ## Who (aim for a mix)
 
@@ -18,9 +19,31 @@
 | Fairly empty calendar | Tests whether Runa stays quiet instead of saying something silly | 1–2 |
 | Shifts or irregular hours | Tests the waking-hours assumption | 1–2 |
 
+## Roster (private: never share this file's filled-in copy)
+
+Codes keep names and emails out of the feedback and survey. Only this table links a code to a person, so keep the filled-in version somewhere private, not in the repo.
+
+| Code | Kind of calendar | iPhone / Mac | iCloud signed in? | Apple Intelligence? | Joined on build | Ended on build |
+|---|---|---|---|---|---|---|
+| T01 | | | | | | |
+| T02 | | | | | | |
+| T03 | | | | | | |
+
+"Apple Intelligence?" matters because the ✦ features only run on phones that have it; everyone else gets the plain rules. Compare the two groups' answers to Q1 and Q3.
+
+## Builds during the test
+
+A new build mid-test changes what people are using, so log every one here and read the day-14 answers against it.
+
+| Build | Date | What changed for testers |
+|---|---|---|
+| 4 | | First build sent out. |
+| 5 | | Add bar above the keyboard; voice lists (on-device); pick a slot after a spoken list; tap a to-do to edit; ✦ marks and the model's record in Insights; the day line at the top; Day / Night choice; widget follows the phone's appearance. |
+| 6 | | Onboarding says concretely what Runa does (three steps with examples). |
+
 ## Timeline
 
-- **Day 0:** send the brief and the invite. Check that each person has finished setup.
+- **Day 0:** send the brief (with their code) and the invite. Check that each person has finished setup and is signed into iCloud.
 - **Day 3:** one message: "Anything confusing so far?" Fix any blocker the same week.
 - **Day 14:** send the survey (Survey.md). Call anyone who said Runa told them nothing new.
 
@@ -35,4 +58,4 @@ If Q1 misses, the next step is better analysis, not more features. If Q2 misses,
 
 ## Not in this round
 
-The Lock Screen widget, the Live Activity, an LLM, and email. Each adds setup without testing the main idea.
+Email, the "good stuff" suggestions (things you enjoy, after heavy stretches), and fixed-time appointments from voice. The widget and the on-device model are in, but optional: don't ask testers to set them up, and note in the roster who used them.
