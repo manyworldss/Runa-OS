@@ -39,7 +39,8 @@ A new build mid-test changes what people are using, so log every one here and re
 |---|---|---|
 | 4 | | First build sent out. |
 | 5 | | Add bar above the keyboard; voice lists (on-device); pick a slot after a spoken list; tap a to-do to edit; ✦ marks and the model's record in Insights; the day line at the top; Day / Night choice; widget follows the phone's appearance. |
-| 6 | | Onboarding says concretely what Runa does (three steps with examples). |
+| 6 | | Build 5's upload was cut off, so this is the first with everything listed for 5, plus: onboarding says concretely what Runa does (three steps with examples). |
+| 7 | | To-do lines understand looser dates and sizes ("end of the week", "next Friday", "a couple hours", "Dec 18"); long-press an event to mark it private or as a deadline. |
 
 ## Timeline
 
