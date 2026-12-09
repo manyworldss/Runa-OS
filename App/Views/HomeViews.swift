@@ -84,6 +84,15 @@ private struct EventRow: View {
                 .foregroundStyle(item.isPrivate ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+            // ✦ only where the model, not the word lists, made the call.
+            let plain = CalendarItem(title: item.title, start: item.start, end: item.end)
+            if item.flaggedPrivate && !plain.isPrivate {
+                ModelMark(explanation: ModelMark.privateEvent(item.title),
+                          correction: ("Not private: show it", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
+            } else if item.flaggedDeadline && !plain.looksLikeDeadline {
+                ModelMark(explanation: ModelMark.deadline(item.title),
+                          correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
+            }
             Spacer(minLength: Space.s)
             if !item.isPrivate {
                 DifficultyMenu(current: model.eventDifficulty[item.kindKey]) { choice in

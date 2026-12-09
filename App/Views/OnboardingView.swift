@@ -230,7 +230,7 @@ private struct WatchStep: View {
             Toggle(isOn: $settings.useIntelligence) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("On-device intelligence")
-                    Text("Reads messy event titles and to-do lines, and words your day in a sentence. Apple's model, on this device only. \(model.intelligence.note)")
+                    Text("Reads messy event titles and to-do lines, and words your day in a sentence. Apple's model, on this device only. Anything marked ✦ came from it: tap the mark to see what it did. \(model.intelligence.note)")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

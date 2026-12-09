@@ -33,6 +33,8 @@ On iPhones and Macs with Apple Intelligence (iOS 26 / macOS 26), Runa uses Apple
 
 **Why not more?** An insight has to be true, and a model can invent a meeting. So the model reads and words; it never decides how heavy a day is or what you should do.
 
+**You can always see where it was used.** Everything the model wrote or decided carries one mark, **✦**, and nothing else does: the card's sentence, a to-do whose day or size it read, an event it read as private or as a deadline. Tap the mark and Runa says what the model did there and what it was checked against; on an event, the same popover has **Not private** / **Not a deadline**. **Insights → On-device model** lists its jobs, whether it's on, and every title it flagged, each with **Wrong**. People should be able to see what an AI system did and why (Amershi et al., 2019, guidelines 1, 2 and 11). And because showing every model call also shows its mistakes, and people abandon a system quickly after seeing it err (Dietvorst, Simmons & Massey, 2015), fixing a mistake is always one tap. A correction is final: that title is never re-read.
+
 ## How Runa works out a day's load
 
 1. **Time required ÷ time available.** Booked time inside your waking hours plus your to-dos' share of the day (below), divided by your waking hours, with overlapping events merged so nothing counts twice. This is the time-pressure view of workload from human factors (Hendy, Liao & Milgram, 1997). Applying it to a calendar day is our adaptation; the original model was built for operators such as air traffic controllers.
@@ -128,6 +130,7 @@ Runa builds on published research. Where a number in Runa is our own choice rath
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668. (No streaks or rewards.)
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47. (Load as time required ÷ time available.)
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*. (Suggest, let the person decide.)
+- Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126. (Why every model call can be corrected in one tap.)
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503. (The card's plan: deciding when and where makes follow-through more likely.)
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683. (Planning an unfinished task stops it intruding.)
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80. (Showing what each level is based on.)

@@ -53,8 +53,7 @@ private struct CardBody: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let sentence = model.intelligence.sentence(for: brief) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
-                        Text("✦").font(Theme.sans(.caption)).foregroundStyle(Theme.accent)
-                            .accessibilityLabel("Written on this device:")
+                        ModelMark(explanation: ModelMark.daySentence)
                         Text(sentence)
                             .font(Theme.sans(.callout))
                             .foregroundStyle(.secondary)

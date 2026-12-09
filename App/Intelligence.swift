@@ -8,6 +8,11 @@ import FoundationModels
 struct TitleReading: Codable, Equatable {
     var personal: Bool
     var deadline: Bool
+    /// The title as it was read, to show in the model's record (Insights). Optional so
+    /// readings saved by earlier versions still load.
+    var title: String? = nil
+    /// True once you've said the reading was wrong. Never read again.
+    var corrected: Bool? = nil
 }
 
 /// Runa's on-device intelligence: Apple's Foundation Models, on iPhones and Macs with
@@ -91,11 +96,40 @@ final class Intelligence {
             var readings = service.readings
             for (title, reading) in judged {
                 let key = CalendarItem(title: title, start: .now, end: .now).kindKey
+                var reading = reading
+                reading.title = title
                 readings[key] = reading
             }
-            if let data = try? JSONEncoder().encode(readings) { defaults.set(data, forKey: Self.readingsKey) }
-            service.readings = readings
+            save(readings, to: service)
         }
+    }
+
+    /// You said the model got this title wrong: it's no longer private or a deadline
+    /// (as far as the model is concerned; the word lists still apply), and it's never
+    /// re-read. Correcting has to be one tap, or people stop trusting all of it
+    /// (Dietvorst, Simmons & Massey, 2015).
+    func correct(_ item: CalendarItem, notPrivate: Bool = false, notDeadline: Bool = false, in service: CalendarService) {
+        var readings = service.readings
+        var reading = readings[item.kindKey] ?? TitleReading(personal: false, deadline: false)
+        if notPrivate { reading.personal = false }
+        if notDeadline { reading.deadline = false }
+        reading.title = item.title
+        reading.corrected = true
+        readings[item.kindKey] = reading
+        save(readings, to: service)
+    }
+
+    /// Titles the model flagged (minus anything you corrected), for its record in Insights.
+    func flagged(in service: CalendarService) -> [(key: String, reading: TitleReading)] {
+        service.readings
+            .filter { $0.value.personal || $0.value.deadline }
+            .map { (key: $0.key, reading: $0.value) }
+            .sorted { $0.key < $1.key }
+    }
+
+    private func save(_ readings: [String: TitleReading], to service: CalendarService) {
+        if let data = try? JSONEncoder().encode(readings) { defaults.set(data, forKey: Self.readingsKey) }
+        service.readings = readings
     }
 
     private func judge(_ titles: [String]) async -> [String: TitleReading]? {

@@ -26,6 +26,8 @@ struct InsightsView: View {
                     Text("Connect your calendar in Setup and Runa will look at your week.")
                         .foregroundStyle(.secondary)
                 }
+                ModelRecord(model: model)
+                    .padding(.top, Space.l)
             }
             .padding(.horizontal, Space.l + Space.xs)
             .padding(.vertical, Space.l)
@@ -276,6 +278,83 @@ struct BlockedNote: View {
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(Theme.accent)
             }
+        }
+    }
+}
+
+/// What the on-device model has done, in one place, with a way to undo each call it
+/// made about your calendar. Showing every model touch means you'll also see its
+/// mistakes, and people drop a system quickly after seeing it err (Dietvorst, Simmons
+/// & Massey, 2015) unless fixing it is easy. So each reading has its correction here.
+private struct ModelRecord: View {
+    let model: RunaModel
+    @State private var open = false
+
+    var body: some View {
+        let flagged = model.intelligence.flagged(in: model.calendarService)
+        let privateCount = flagged.filter(\.reading.personal).count
+        let deadlineCount = flagged.filter(\.reading.deadline).count
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(spacing: Space.xs + 2) {
+                Text("✦").foregroundStyle(Theme.accent)
+                Theme.label("On-device model")
+            }
+            Text(model.intelligence.note)
+                .font(Theme.sans(.subheadline))
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Space.s) {
+                Job(text: "Reads event titles once, to spot private appointments and deadlines the word lists miss.")
+                Job(text: "Reads your to-do lines when you pause typing, to fill in the day or size.")
+                Job(text: "Writes the one sentence on the day card, checked against its facts.")
+                Job(text: "Never decides how heavy a day is, never picks how hard something is, and never chats. The rules do the maths.")
+            }
+            if !flagged.isEmpty {
+                Button {
+                    withAnimation(.snappy) { open.toggle() }
+                } label: {
+                    Text("Marked \(privateCount) private · \(deadlineCount) as deadlines \(open ? "▾" : "▸")")
+                        .font(Theme.mono(.caption))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                if open {
+                    ForEach(flagged, id: \.key) { entry in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.reading.title ?? entry.key).lineLimit(1)
+                                Text([entry.reading.personal ? "private" : nil, entry.reading.deadline ? "deadline" : nil]
+                                    .compactMap { $0 }.joined(separator: " · "))
+                                    .font(Theme.mono(.caption2))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Wrong") {
+                                Haptic.firm.play()
+                                let item = CalendarItem(title: entry.reading.title ?? entry.key, start: .now, end: .now)
+                                model.intelligence.correct(item, notPrivate: true, notDeadline: true, in: model.calendarService)
+                            }
+                            .buttonStyle(.plain)
+                            .font(Theme.sans(.subheadline, .medium))
+                            .foregroundStyle(Theme.accent)
+                        }
+                        .padding(.vertical, Space.xs)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct Job: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text("·").foregroundStyle(Theme.muted)
+            Text(text)
+                .font(Theme.sans(.caption))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

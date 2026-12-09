@@ -20,6 +20,8 @@ struct Composer: View {
     @State private var line = ""
     /// The on-device model's reading, and the line it read.
     @State private var refined: (line: String, add: QuickAdd)?
+    /// The line the model changed something in (name, day or size), for the ✦.
+    @State private var modelRead: String?
     /// A spoken list waiting for difficulties.
     @State private var heard: [HeardItem] = []
     @State private var dictation = Dictation()
@@ -35,7 +37,7 @@ struct Composer: View {
                 HeardList(items: $heard, add: addHeard, cancel: { withAnimation(.snappy) { heard = [] } })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
-                Preview(draft: current, nudge: nudge, setSize: { setSize($0) }, setDue: { setDue($0) }, add: add)
+                Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, setSize: { setSize($0) }, setDue: { setDue($0) }, add: add)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let recent = model.recentTodo {
                 UndoLine(text: recent.summary) { withAnimation(.snappy) { model.undoRecentTodo() } }
@@ -107,7 +109,9 @@ struct Composer: View {
         try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
         let read = await model.intelligence.parse(text, now: Date())
-        if trimmed == text, !read.name.isEmpty { refined = (text, read) }
+        guard trimmed == text, !read.name.isEmpty else { return }
+        refined = (text, read)
+        if read != QuickAdd.parse(text, now: model.now, calendar: .current) { modelRead = text }
     }
 
     private func setSize(_ size: Todo.Size) {
@@ -166,6 +170,9 @@ struct Composer: View {
                 let read = await model.intelligence.parse(item.source, now: Date())
                 if let index = heard.firstIndex(where: { $0.id == item.id }), !read.name.isEmpty {
                     let picked = heard[index].add.difficulty
+                    if read.name != heard[index].add.name || read.due != heard[index].add.due || read.size != heard[index].add.size {
+                        heard[index].byModel = true
+                    }
                     heard[index].add = read
                     if heard[index].add.difficulty == nil { heard[index].add.difficulty = picked }
                 }
@@ -186,6 +193,7 @@ struct HeardItem: Identifiable, Equatable {
     let id = UUID()
     var add: QuickAdd
     let source: String
+    var byModel = false
 }
 
 // MARK: - Pieces
@@ -193,6 +201,7 @@ struct HeardItem: Identifiable, Equatable {
 /// What Runa read from the line, and the three difficulty buttons that add it.
 private struct Preview: View {
     let draft: QuickAdd
+    let byModel: Bool
     let nudge: Bool
     let setSize: (Todo.Size) -> Void
     let setDue: (Date?) -> Void
@@ -204,6 +213,7 @@ private struct Preview: View {
                 Text(draft.name.isEmpty ? "…" : draft.name)
                     .font(Theme.sans(.headline))
                     .lineLimit(1)
+                if byModel { ModelMark(explanation: ModelMark.readLine) }
                 Spacer(minLength: Space.s)
                 DueMenu(due: draft.due, set: setDue)
                 SizeMenu(size: draft.size ?? .medium, set: setSize)
@@ -407,7 +417,10 @@ private struct HeardRow: View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.add.name).font(Theme.sans(.body, .medium))
+                    HStack(spacing: 0) {
+                        Text(item.add.name).font(Theme.sans(.body, .medium))
+                        if item.byModel { ModelMark(explanation: ModelMark.readLine) }
+                    }
                     if !details.isEmpty {
                         Text(details).font(Theme.mono(.caption2)).foregroundStyle(.secondary)
                     }
