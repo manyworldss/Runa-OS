@@ -3,6 +3,9 @@ import Observation
 import SwiftData
 import SwiftUI
 import UserNotifications
+#if os(iOS)
+import WidgetKit
+#endif
 
 /// Your choices from onboarding, kept on this device.
 @MainActor
@@ -26,6 +29,15 @@ final class RunaSettings {
     var useIntelligence: Bool { didSet { defaults.set(useIntelligence, forKey: "useIntelligence") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
+    /// The colour for "now" (see `Accent`). Kept in the App Group so the widget matches.
+    var accent: Accent {
+        didSet {
+            Accent.current = accent
+            #if os(iOS)
+            WidgetCenter.shared.reloadTimelines(ofKind: RunaSnapshot.widgetKind)
+            #endif
+        }
+    }
 
     init() {
         onboarded = defaults.bool(forKey: "onboarded")
@@ -37,6 +49,7 @@ final class RunaSettings {
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
+        accent = Accent.current
     }
 
     /// For `.preferredColorScheme`: nil follows the system.

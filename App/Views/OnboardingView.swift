@@ -351,6 +351,13 @@ private struct WatchStep: View {
                     }
                 }
             }
+            VStack(alignment: .leading, spacing: Space.xs + 2) {
+                Theme.label("Colour for now")
+                AccentPicker(selection: $settings.accent)
+                Text("Marks what's happening now and what you've picked. Nothing else is coloured.")
+                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -378,6 +385,34 @@ private struct NudgeStep: View {
                 .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// One swatch per `Accent`, each drawn in its own colour for the current day or night
+/// background. The chosen one gets a ring; VoiceOver reads the colour's name.
+private struct AccentPicker: View {
+    @Binding var selection: Accent
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            ForEach(Accent.allCases) { accent in
+                let color = Theme.color(for: accent)
+                Button {
+                    Haptic.choice.play()
+                    selection = accent
+                } label: {
+                    ZStack {
+                        Circle().fill(color).padding(6)
+                        Circle().strokeBorder(selection == accent ? color : Color.clear, lineWidth: 1.5)
+                    }
+                    .frame(width: Metrics.dot + 4, height: Metrics.dot + 4)
+                    .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(accent.name)
+                .accessibilityAddTraits(selection == accent ? .isSelected : [])
+            }
         }
     }
 }

@@ -3,9 +3,16 @@ import SwiftUI
 /// Instrument style: monospaced readings, thin lines, one accent colour that
 /// appears only on the thing that matters right now.
 enum Theme {
-    /// Salmon, Runa's only accent. It means "now": the running task and what you've
-    /// picked. Lighter at night (#F0A08A), deeper by day (#B85A43) to keep contrast.
-    static let accent = Color(light: (0.722, 0.353, 0.263), dark: (0.941, 0.627, 0.541))
+    /// Runa's only accent. It means "now": the running task and what you've picked.
+    /// You choose the colour in Setup (salmon by default, see `Accent`); each has a
+    /// lighter night shade and a deeper day shade to keep contrast. Screens read it
+    /// when they're built, and the home screen is rebuilt on leaving Setup, which is
+    /// the only place it changes.
+    static var accent: Color { color(for: Accent.current) }
+
+    static func color(for accent: Accent) -> Color {
+        Color(light: accent.rgb.light, dark: accent.rgb.dark)
+    }
 
     // The canvas palette. Night: warm matte near-black with khaki text.
     // Day: the sage "thermostat" look with near-black text.
