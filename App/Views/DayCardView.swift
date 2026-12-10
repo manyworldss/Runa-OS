@@ -178,31 +178,58 @@ private struct PlanRow: View {
             Text(plan.question)
                 .font(Theme.sans(.body))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Space.l) {
-                Button("Leave it open") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
-                    .buttonStyle(.plain)
+            // One row when it fits; on a small phone or at large text the two quiet
+            // choices drop under the button instead of each wrapping onto two lines.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.l) {
+                    secondary
+                    Spacer(minLength: Space.s)
+                    primary
+                }
+                VStack(alignment: .leading, spacing: Space.s) {
+                    primary
+                    HStack(spacing: Space.l) { secondary }
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    primary.padding(.bottom, Space.s)
+                    secondary
+                }
+            }
+        }
+    }
+
+    private var primary: some View {
+        PillButton(title: plan.todo == nil ? "Keep it" : "Plan it") { accept(plan.todo) }
+    }
+
+    @ViewBuilder private var secondary: some View {
+        Button("Leave it open") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
+            .buttonStyle(.plain)
+            .font(Theme.sans(.subheadline))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        if plan.todo != nil || !plan.alternatives.isEmpty {
+            Menu {
+                ForEach(plan.alternatives) { todo in
+                    Button(todo.name) { accept(todo) }
+                }
+                if plan.todo != nil {
+                    Button("Just focus time") { accept(nil) }
+                }
+            } label: {
+                Text("Something else")
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(.secondary)
-                if plan.todo != nil || !plan.alternatives.isEmpty {
-                    Menu {
-                        ForEach(plan.alternatives) { todo in
-                            Button(todo.name) { accept(todo) }
-                        }
-                        if plan.todo != nil {
-                            Button("Just focus time") { accept(nil) }
-                        }
-                    } label: {
-                        Text("Something else")
-                            .font(Theme.sans(.subheadline))
-                            .foregroundStyle(.secondary)
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                }
-                Spacer()
-                PillButton(title: plan.todo == nil ? "Keep it" : "Plan it") { accept(plan.todo) }
+                    .lineLimit(1)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .fixedSize()
         }
     }
 
@@ -291,6 +318,9 @@ struct PillButton: View {
             Text(title)
                 .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.background)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minHeight: 44 - Metrics.chipPadding * 1.5)
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
                 .chromeGlass(tint: Theme.accent, fallback: Theme.accent)

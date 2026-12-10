@@ -75,14 +75,31 @@ private struct HomeHeader: View {
     let model: RunaModel
 
     var body: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Theme.label(model.now.formatted(.dateTime.weekday(.wide)))
-                Text(model.now.formatted(.dateTime.day().month(.wide)))
-                    .font(Theme.sans(.title2))
-                    .tracking(-0.4)
+        // At large text sizes the date and buttons don't fit on one line; the buttons
+        // drop under the date rather than breaking "December" mid-word.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center) {
+                date.fixedSize()
+                Spacer(minLength: Space.s)
+                buttons
             }
-            Spacer()
+            VStack(alignment: .leading, spacing: Space.m) {
+                date
+                HStack(spacing: Space.s) { buttons }
+            }
+        }
+    }
+
+    private var date: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Theme.label(model.now.formatted(.dateTime.weekday(.wide)))
+            Text(model.now.formatted(.dateTime.day().month(.wide)))
+                .font(Theme.sans(.title2))
+                .tracking(-0.4)
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
             NavigationLink {
                 SettingsView(model: model)
             } label: {
@@ -107,7 +124,6 @@ private struct HomeHeader: View {
                 .chromeGlass(tint: nil, fallback: Theme.text.opacity(0.06), outline: Theme.muted.opacity(0.4))
             }
             .buttonStyle(.plain)
-        }
     }
 }
 #endif
