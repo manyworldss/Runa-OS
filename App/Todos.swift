@@ -3,7 +3,7 @@ import SwiftData
 
 /// A to-do, stored and synced through iCloud. Every property has a default, as
 /// CloudKit requires. New type: needs a CloudKit schema deploy before TestFlight
-/// (README → "Changing what syncs").
+/// (README → "Before each TestFlight build").
 @Model
 final class TodoEntry {
     var uuid: UUID = UUID()
