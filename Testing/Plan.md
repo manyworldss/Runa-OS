@@ -44,6 +44,7 @@ A new build mid-test changes what people are using, so log every one here and re
 | 7 | Dec 9 | To-do lines understand looser dates and sizes ("end of the week", "next Friday", "a couple hours", "Dec 18"); long-press an event to mark it private or as a deadline. |
 | 8 | Dec 9 | Choose the accent colour (Setup); salmon deepened by day for contrast; listed as "Runa: Day Planner". |
 | 9 | Dec 9 | Settings screen (gear on Home): look, calendars, your day, evening summary, what Runa watches for, intelligence; undo for deleting and completing to-dos; Home says when calendar access is off; pull to refresh. |
+| 10 | Dec 10 | Morning note; Insights look ahead (a heavy week coming) and back (how planned to-dos went); ten accent colours; clearer day line; voice learns your words; background refresh. Fixes: iCloud changes now arrive in the background, not only when you open the app. |
 
 ## Timeline
 
