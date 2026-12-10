@@ -59,7 +59,7 @@ struct ScheduleView: View {
                 }
             }
             if !upcoming.items.isEmpty {
-                Text("Tap how hard to set it. Long-press an event to mark it private or as a deadline. Either way it applies to every event with that name.")
+                Text("Tap how hard to set it. Long-press an event to hide it, or mark it private or as a deadline. Each applies to every event with that name.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -110,6 +110,7 @@ private struct EventRow: View {
         .contextMenu {
             let intelligence = model.intelligence
             let service = model.calendarService
+            Button("Not relevant: hide it", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
             if item.isPrivate {
                 Button("Not private: show it") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
             } else {
@@ -300,6 +301,18 @@ private struct TodoCard: View {
         .contextMenu {
             if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
                 Button("Plan it at the suggested time") { Haptic.success.play(); model.planTodo(todo) }
+            }
+            if !todo.done, model.plannedTodos[todo.name] != nil {
+                let options = model.pushOptions(for: todo).prefix(3)
+                if !options.isEmpty {
+                    Menu("Push to…") {
+                        ForEach(Array(options), id: \.start) { slot in
+                            Button(PushTimes.label(slot.start, now: model.now)) {
+                                Haptic.success.play(); model.push(todo, to: slot)
+                            }
+                        }
+                    }
+                }
             }
             Button("Delete", role: .destructive) { model.deleteTodo(todo) }
         }
@@ -503,6 +516,24 @@ private struct TodoEditor: View {
                     }
                     dismiss()
                 }
+                // Planned, but the time no longer suits: Runa offers the next free
+                // times and moves the block in one tap.
+                if !todo.done, let start = model.plannedTodos[todo.name] {
+                    let options = model.pushOptions(for: todo).prefix(3)
+                    ChoiceRow(label: "Planned \(PushTimes.label(start, now: model.now)) · push to") {
+                        if options.isEmpty {
+                            Text("No other free time before it's due")
+                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        }
+                        ForEach(Array(options), id: \.start) { slot in
+                            Chip(title: PushTimes.label(slot.start, now: model.now), selected: false) {
+                                Haptic.success.play()
+                                model.push(todo, to: slot)
+                                dismiss()
+                            }
+                        }
+                    }
+                }
                 HStack {
                     if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
                         Button("Plan it at the suggested time") {
@@ -562,5 +593,17 @@ struct StatusNotes: View {
             Text(error).font(Theme.sans(.caption)).foregroundStyle(Theme.accent)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// "Push to" times, said the way the rest of the app says them: "Today 4 PM",
+/// "Thu 9:30 AM".
+enum PushTimes {
+    static func label(_ start: Date, now: Date) -> String {
+        let calendar = Calendar.current
+        let day = calendar.isDate(start, inSameDayAs: now) ? "Today"
+            : calendar.isDateInTomorrow(start) ? "Tomorrow"
+            : start.formatted(.dateTime.weekday(.abbreviated))
+        return "\(day) \(Formats.time(start, calendar: calendar))"
     }
 }

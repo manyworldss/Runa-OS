@@ -81,10 +81,19 @@ private struct CardBody: View {
                 }
             }
 
-            if answered {
+            // After you plan something, the confirmation stays only while Undo is on
+            // offer. Then the card moves on: the next to-do in the next free stretch,
+            // or (nothing left to plan) what's now on your calendar. "Leave it open"
+            // stays left open: you said no for the day.
+            let undoing = model.lastAnswer?.cardKey == card.key
+            let saidNo = model.answer(for: card) == "notNow"
+            if answered && (undoing || saidNo) {
                 AnsweredLine(model: model, card: card)
             } else if let plan = brief.plan {
                 PlanRow(model: model, card: card, plan: plan)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if answered {
+                PlannedLine(model: model, day: card.forecast.day)
             }
 
             Text(tuning)
@@ -221,6 +230,38 @@ private struct AnsweredLine: View {
                     .foregroundStyle(Theme.accent)
             }
         }
+    }
+}
+
+/// What's planned on the card's day, once there's nothing more to suggest: real
+/// information rather than a confirmation left sitting there.
+private struct PlannedLine: View {
+    let model: RunaModel
+    let day: Date
+
+    var body: some View {
+        let calendar = Calendar.current
+        let planned = model.plannedTodos
+            .filter { calendar.isDate($0.value, inSameDayAs: day) }
+            .sorted { $0.value < $1.value }
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1)
+                .padding(.bottom, Space.xs)
+            if planned.isEmpty {
+                Text("Nothing else to plan for this day.")
+                    .font(Theme.sans(.subheadline)).foregroundStyle(.secondary)
+            } else {
+                ForEach(planned, id: \.key) { name, start in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text(Formats.time(start, calendar: calendar))
+                            .font(Theme.mono(.footnote)).foregroundStyle(Theme.accent)
+                            .frame(minWidth: 56, alignment: .leading)
+                        Text(name).font(Theme.sans(.subheadline)).lineLimit(1)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

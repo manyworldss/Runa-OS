@@ -78,6 +78,8 @@ final class RunaModel {
             folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Runa", isDirectory: true)
         }
+        // Every stored property is set by here, so self can be used.
+        calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
 
         #if os(macOS)
         if !UserDefaults.standard.bool(forKey: Self.importedKey) {

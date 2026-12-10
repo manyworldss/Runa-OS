@@ -209,6 +209,29 @@ extension RunaModel {
     }
 
     /// Puts a to-do at the time Runa found for it (from the to-do's menu). Undoable.
+    /// Other times a planned to-do could move to: the next free stretches before it's
+    /// due, not counting the block it's in now. For "Push".
+    func pushOptions(for todo: Todo) -> [DateInterval] {
+        let current = plannedTodos[todo.name]
+        return slots(for: todo, avoiding: []).filter { slot in
+            current.map { abs(slot.start.timeIntervalSince($0)) > 60 } ?? true
+        }
+    }
+
+    /// Moves a planned to-do's block on your calendar to another free time.
+    func push(_ todo: Todo, to slot: DateInterval) {
+        guard let current = plannedTodos[todo.name] else { return }
+        do {
+            if try calendarService.moveEvent(titled: Todo.blockTitle(for: todo.name), startingAt: current, to: slot) {
+                updateInsights()
+            } else {
+                noteError("Couldn't find “\(todo.name)” on your calendar to move it.")
+            }
+        } catch {
+            noteError("Couldn't move it: \(error.localizedDescription)")
+        }
+    }
+
     func planTodo(_ todo: Todo) {
         guard let start = todoFits[todo.name] else { return }
         let slot = DateInterval(start: start, duration: max(30, min(todo.plannedMinutes, 120)) * 60)

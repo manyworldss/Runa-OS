@@ -37,6 +37,10 @@ final class CalendarService {
         }
     }
 
+    /// Events you've told Runa to ignore, by `CalendarItem.kindKey` (every event with
+    /// that name). They stay in your calendar; Runa just doesn't count or show them.
+    var hiddenKinds: Set<String> = [] { didSet { if hiddenKinds != oldValue { version += 1 } } }
+
     var hasAccess: Bool { status == .fullAccess }
     var wasDenied: Bool { status == .denied || status == .restricted }
 
@@ -62,7 +66,7 @@ final class CalendarService {
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map(item(from:))
+        return store.events(matching: predicate).map(item(from:)).filter { !hiddenKinds.contains($0.kindKey) }
     }
 
     /// Events between two dates (for the week ahead and the past month), from the
@@ -75,7 +79,7 @@ final class CalendarService {
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map(item(from:))
+        return store.events(matching: predicate).map(item(from:)).filter { !hiddenKinds.contains($0.kindKey) }
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
@@ -90,6 +94,20 @@ final class CalendarService {
         event.calendar = target
         try store.save(event, span: .thisEvent)
         return event.eventIdentifier
+    }
+
+    /// Moves the event with this title that starts at `start` (a focus block Runa
+    /// added) to a new time. Returns false if it's no longer there.
+    func moveEvent(titled title: String, startingAt start: Date, to interval: DateInterval) throws -> Bool {
+        let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-60),
+                                                 end: start.addingTimeInterval(86_400), calendars: nil)
+        guard let event = store.events(matching: predicate)
+            .first(where: { $0.title == title && abs($0.startDate.timeIntervalSince(start)) < 60 }) else { return false }
+        event.startDate = interval.start
+        event.endDate = interval.end
+        try store.save(event, span: .thisEvent)
+        version += 1
+        return true
     }
 
     /// Removes an event Runa added (only used to undo Block it).

@@ -1,6 +1,23 @@
 import Foundation
 import SwiftData
 
+extension RunaModel {
+    /// "Not relevant": Runa stops counting and showing every event with this name
+    /// (a holiday, someone else's flight on a shared calendar). The event stays in
+    /// your calendar. Undo from Settings → Hidden events.
+    func hideEvent(_ item: CalendarItem) {
+        settings.hiddenEvents[item.kindKey] = item.title
+        calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
+        scheduleInsightsUpdate()
+    }
+
+    func unhideEvent(kind: String) {
+        settings.hiddenEvents[kind] = nil
+        calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
+        scheduleInsightsUpdate()
+    }
+}
+
 /// What the Insights screen adds beyond the 7-day view: a heavy week further ahead,
 /// how planned to-dos turned out, and any single day's line with its free stretches.
 extension RunaModel {

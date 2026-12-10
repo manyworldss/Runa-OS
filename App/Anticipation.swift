@@ -29,6 +29,9 @@ final class RunaSettings {
     /// Use Apple's on-device model where available (see `Intelligence`). On by default:
     /// it runs on the device and falls back to the rules without it.
     var useIntelligence: Bool { didSet { defaults.set(useIntelligence, forKey: "useIntelligence") } }
+    /// Event names you've hidden from Runa (`CalendarItem.kindKey`), with the title as
+    /// you saw it, for the list in Settings.
+    var hiddenEvents: [String: String] { didSet { defaults.set(hiddenEvents, forKey: "hiddenEvents") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
     /// The colour for "now" (see `Accent`). Kept in the App Group so the widget matches.
@@ -52,6 +55,7 @@ final class RunaSettings {
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
+        hiddenEvents = defaults.dictionary(forKey: "hiddenEvents") as? [String: String] ?? [:]
         accent = Accent.current
     }
 

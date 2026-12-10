@@ -57,6 +57,23 @@ struct SettingsView: View {
                     }
                 }
 
+                if !settings.hiddenEvents.isEmpty {
+                    SettingsGroup("Hidden events") {
+                        Text("Still in your calendar; Runa doesn't count them.")
+                            .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        ForEach(settings.hiddenEvents.sorted { $0.value < $1.value }, id: \.key) { kind, title in
+                            HStack {
+                                Text(title).lineLimit(1)
+                                Spacer()
+                                Button("Show") { Haptic.choice.play(); model.unhideEvent(kind: kind) }
+                                    .buttonStyle(.plain)
+                                    .font(Theme.sans(.subheadline, .medium))
+                                    .foregroundStyle(Theme.accent)
+                            }
+                        }
+                    }
+                }
+
                 SettingsGroup("Your day") {
                     DayHours(settings: settings)
                 }

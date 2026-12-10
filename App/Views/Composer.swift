@@ -521,6 +521,15 @@ private struct PlacePanel: View {
         guard let eventID = model.place(todo, at: slot) else { return }
         Haptic.success.play()
         withAnimation(.snappy) { placed[todo.id] = Placement(slot: slot, eventID: eventID) }
+        // Every to-do has a time: nothing left to decide, so the panel closes itself
+        // after a moment (long enough to see it worked, or to tap Undo).
+        if todos.allSatisfy({ placed[$0.id] != nil }) {
+            let all = placed.mapValues(\.eventID)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.5))
+                if placed.mapValues(\.eventID) == all { done() }
+            }
+        }
     }
 
     private func undo(_ todo: Todo) {
