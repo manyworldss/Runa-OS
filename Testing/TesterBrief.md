@@ -39,7 +39,8 @@ Use your calendar the way you normally do. You don't need to change anything for
 - When you added a to-do, did its suggestion of when to do it make sense?
 - Was anything wrong, like calling a day light when it was really heavy?
 - Was anything annoying, or worded strangely?
-- Did you read the evening summary, or swipe it away?
+- Did you read the evening summary, or swipe it away? If you turned on the morning note, did it help or nag?
+- On Insights, did you tap a day or use "Coming up"? Was it useful?
 
 ## How to send feedback
 

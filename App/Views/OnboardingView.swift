@@ -37,8 +37,9 @@ struct OnboardingView: View {
         guard step == lastStep else { step += 1; return }
         let settings = model.settings
         Task {
-            if settings.eveningNudge {
-                settings.eveningNudge = await EveningNudge.schedule(hour: settings.eveningHour)
+            if settings.eveningNudge || settings.morningNote {
+                let allowed = await EveningNudge.schedule(hour: settings.eveningHour)
+                if !allowed { settings.eveningNudge = false; settings.morningNote = false }
             } else {
                 EveningNudge.cancel()
             }
@@ -303,6 +304,13 @@ private struct NudgeStep: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening summary", isOn: $settings.eveningNudge)
+            Toggle(isOn: $settings.morningNote) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Morning note")
+                    Text("Only on days something is due or planned.")
+                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                }
+            }
             Text("Nothing to log or check back on. In the evening Runa may ask how heavy the day felt, one tap or skip, so \"heavy\" tunes to you.")
                 .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)

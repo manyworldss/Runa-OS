@@ -182,6 +182,16 @@ final class RunaModel {
 
     /// Re-reads the database. Cheap at this size, and it's how changes synced
     /// from the other device show up.
+    /// Everything the 15-second tick does, at once: for pull to refresh and for iOS
+    /// waking Runa in the background (`BackgroundRefresh`). Re-reads the calendar,
+    /// works out the week again and rewrites the planned notifications.
+    func refreshNow() {
+        now = Date()
+        calendarService.refreshAccess()
+        refresh()
+        loadAnsweredCards()
+    }
+
     func refresh() {
         context = ModelContext(container)
         do {

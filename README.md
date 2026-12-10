@@ -85,9 +85,19 @@ Runa compares the next 7 days with your own last 28 days of calendar, so it has 
 
 **The thresholds (1.25×, three hours, ten minutes and so on) are our own choices**, not values from the papers. They are a starting point to check with testers.
 
-You can turn any of these off during setup. Insights live on their own screen (INSIGHTS at the top of Today), and the top two also appear under the day card.
+Beyond the next 7 days, the Insights screen also has:
 
-The evening notification carries tomorrow's summary instead of "your card is ready": the level, plus the most important thing about tomorrow. On the first evening of your week it also says how the week compares with your usual. The notifications are planned ahead from the calendar and replanned when the calendar changes. Nothing leaves the device to write them; it's all rules, no language model.
+- **Coming up:** the first of the two weeks after this one that's at least 1.3× your usual and 4 hours over it, or has 3 or more to-dos due. It lists what's due with the first free time this week to start on each, one tap to plan. A crunch is easiest to soften while it's still two weeks away.
+- **Tap a day** in the week bars to see that day's line and every free half hour or more in it, and put an open to-do there (Undo for a few seconds).
+- **Last 4 weeks:** to-dos you gave a time to against those you didn't, and how many of each got done. Only to-dos that are done or past due count. This is your own check of implementation intentions (Gollwitzer, 1999): does deciding when make you more likely to do it?
+
+The same thresholds caveat applies: 1.3×, 4 hours and 3 to-dos are ours.
+
+You can turn any of these off in Settings. Insights live on their own screen (INSIGHTS at the top of Today), and the top two also appear under the day card.
+
+The evening notification carries tomorrow's summary instead of "your card is ready": the level, plus the most important thing about tomorrow. On the first evening of your week it also says how the week compares with your usual. The notifications are planned ahead from the calendar and replanned when the calendar changes, while Runa is open and, through background refresh, now and then while it's closed (iOS decides when). Nothing leaves the device to write them; it's all rules, no language model.
+
+The **morning note** (off by default, in Settings → Notifications) comes at your day-start hour, only on days something is due or planned: "Due today: Essay. Free 2–4 PM. First up 9 AM." One a day at most, never repeated or escalated: each interruption costs attention (Adamczyk & Bailey, 2004).
 
 ## How Runa learns from you
 

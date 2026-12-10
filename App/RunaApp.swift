@@ -41,6 +41,10 @@ struct RunaApp: App {
             PhoneView(model: model)
                 .preferredColorScheme(model.settings.colorScheme)
         }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
+            await model.refreshNow()
+            BackgroundRefresh.schedule()
+        }
         #endif
     }
 

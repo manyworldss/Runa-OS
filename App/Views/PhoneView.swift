@@ -48,8 +48,7 @@ struct PhoneView: View {
             // in another app, instead of waiting for the next tick.
             .refreshable {
                 guard model.settings.onboarded else { return }
-                model.calendarService.refreshAccess()
-                model.refresh()
+                model.refreshNow()
             }
             // Adding lives at the bottom, above the keyboard, not mid-page under it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -63,7 +62,9 @@ struct PhoneView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: scenePhase) { _, phase in
             // Pick up anything you did on the Mac as soon as you open the phone app.
-            if phase == .active { model.calendarService.refreshAccess(); model.refresh(); model.loadAnsweredCards() }
+            if phase == .active { model.refreshNow() }
+            // Ask iOS to wake Runa later, to keep tonight's summary current.
+            if phase == .background { BackgroundRefresh.schedule() }
         }
     }
 }

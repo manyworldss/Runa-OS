@@ -61,11 +61,19 @@ struct SettingsView: View {
                     DayHours(settings: settings)
                 }
 
-                SettingsGroup("Evening summary") {
+                SettingsGroup("Notifications") {
                     Toggle(isOn: $settings.eveningNudge) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Tomorrow, at \(Formats.hour(settings.eveningHour, calendar: .current))")
                             Text("One notification a day. On one device only if you use the Mac too.")
+                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Toggle(isOn: $settings.morningNote) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Morning note, at \(Formats.hour(settings.dayStartHour, calendar: .current))")
+                            Text("Only on days something is due or planned: what, and when you'll do it.")
                                 .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -128,21 +136,27 @@ struct SettingsView: View {
         // The evening hour and the hidden insights change the planned notifications
         // and the day's numbers; calendars change everything. Work it out again.
         .onChange(of: settings.eveningHour) { _, _ in model.scheduleInsightsUpdate() }
-        .onChange(of: settings.dayStartHour) { _, _ in model.scheduleInsightsUpdate() }
+        .onChange(of: settings.dayStartHour) { _, _ in model.scheduleInsightsUpdate() }  // morning note time
         .onChange(of: settings.dayEndHour) { _, _ in model.scheduleInsightsUpdate() }
         .onChange(of: settings.hiddenInsights) { _, _ in model.scheduleInsightsUpdate() }
         .onChange(of: settings.selectedCalendarIDs) { _, _ in model.scheduleInsightsUpdate() }
-        .onChange(of: settings.eveningNudge) { _, on in
-            guard on else { model.scheduleInsightsUpdate(); return }
-            notificationsBlocked = false
-            Task {
-                let allowed = await EveningNudge.schedule(hour: settings.eveningHour)
-                if !allowed {
-                    settings.eveningNudge = false
-                    notificationsBlocked = true
-                }
-                model.scheduleInsightsUpdate()
+        .onChange(of: settings.eveningNudge) { _, on in notificationsChanged(on: on) }
+        .onChange(of: settings.morningNote) { _, on in notificationsChanged(on: on) }
+    }
+
+    /// Turning a notification on asks for permission; if it's refused, the switch goes
+    /// back off and says why, instead of looking on and never arriving.
+    private func notificationsChanged(on: Bool) {
+        guard on else { model.scheduleInsightsUpdate(); return }
+        notificationsBlocked = false
+        Task {
+            let allowed = await EveningNudge.schedule(hour: settings.eveningHour)
+            if !allowed {
+                settings.eveningNudge = false
+                settings.morningNote = false
+                notificationsBlocked = true
             }
+            model.scheduleInsightsUpdate()
         }
     }
 }

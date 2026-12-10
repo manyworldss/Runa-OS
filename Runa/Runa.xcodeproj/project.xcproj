@@ -11,7 +11,21 @@
     ],
   },
   "files": [
-    { "kind": "folder", "path": "Runa", "target-membership": [ "Runa" ] },
+    {
+      "kind": "folder",
+      "path": "Runa",
+      "target-membership": [
+        "Runa",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "Runa",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "../App", "target-membership": [ "Runa" ] },
     { "kind": "folder", "path": "../Sources/RunaCore", "target-membership": [ "Runa" ] },
     { "kind": "folder", "path": "../Shared", "target-membership": [ "Runa", "RunaWidgetsExtension" ] },
@@ -84,6 +98,7 @@
         "ENABLE_RESOURCE_ACCESS_LOCATION": "NO",
         "ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "Runa/Info.plist",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription": "Runa reads your calendar on this device to see what's coming, and adds a focus block only when you tap Block it.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Runa listens only while you're saying a list of to-dos, after you tap the mic.",
@@ -93,7 +108,7 @@
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]": "YES",
-        "INFOPLIST_KEY_UIBackgroundModes[sdk=iphoneos*]": "remote-notification",
+        "INFOPLIST_KEY_UIBackgroundModes[sdk=iphoneos*]": "remote-notification fetch",
         "INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]": "YES",
         "INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]": "UIStatusBarStyleDefault",

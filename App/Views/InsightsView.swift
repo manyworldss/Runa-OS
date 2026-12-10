@@ -5,6 +5,9 @@ import SwiftUI
 /// what's worth knowing. Everything comes from the calendar; nothing to log.
 struct InsightsView: View {
     let model: RunaModel
+    @State private var crunch: Insights.Crunch?
+    @State private var followThrough = FollowThrough()
+    @State private var peek: PeekDay?
 
     var body: some View {
         ScrollView {
@@ -16,12 +19,14 @@ struct InsightsView: View {
 
                 if let week = model.week {
                     WeekPill(week: week, profile: model.profile)
+                    if let crunch { CrunchCard(model: model, crunch: crunch) }
                     HStack(alignment: .top, spacing: Space.s + 2) {
-                        WeekBars(week: week)
+                        WeekBars(week: week) { peek = PeekDay(day: $0) }
                         FocusTile(week: week)
                     }
                     BlockedNote(model: model)
                     InsightList(insights: model.insights, title: "Worth knowing", onBlock: model.block(_:at:))
+                    if followThrough.isMeaningful { FollowThroughCard(result: followThrough) }
                 } else {
                     Text("Connect your calendar in Settings and Runa will look at your week.")
                         .foregroundStyle(.secondary)
@@ -33,6 +38,17 @@ struct InsightsView: View {
             .padding(.vertical, Space.l)
         }
         .runaSurface()
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+        // Further ahead and further back: worked out when you open Insights and when
+        // your to-dos or plans change, not on every tick.
+        .onAppear(perform: lookAround)
+        .onChange(of: model.todos) { _, _ in lookAround() }
+        .onChange(of: model.plannedTodos) { _, _ in lookAround() }
+    }
+
+    private func lookAround() {
+        crunch = model.crunch()
+        followThrough = model.followThrough()
     }
 }
 
@@ -100,28 +116,35 @@ private struct TuningRing: View {
 /// filled; today is salmon.
 private struct WeekBars: View {
     let week: Insights.Week
+    /// Tap a day to see its line and plan something in it.
+    let open: (Date) -> Void
 
     var body: some View {
         let maxMinutes = max(60, week.days.map(\.requiredMinutes).max() ?? 60)
         let heaviest = week.days.map(\.requiredMinutes).max() ?? 0
-        Tile(title: "WEEK AHEAD", subtitle: "load each day, to-dos in") {
+        Tile(title: "WEEK AHEAD", subtitle: "tap a day to plan in it") {
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                     let height = 12 + 60 * CGFloat(day.requiredMinutes) / CGFloat(maxMinutes)
-                    VStack(spacing: 4) {
-                        Capsule()
-                            .fill(index == 0 ? Theme.accent : (day.requiredMinutes == heaviest && heaviest > 0 ? Theme.text : .clear))
-                            .overlay(Capsule().strokeBorder(index == 0 ? Theme.accent : Theme.text, lineWidth: 1))
-                            .frame(width: 9, height: height)
-                        Text(initial(day.day))
-                            .font(Theme.mono(.caption2))
-                            .foregroundStyle(.secondary)
+                    Button { Haptic.choice.play(); open(day.day) } label: {
+                        VStack(spacing: 4) {
+                            Capsule()
+                                .fill(index == 0 ? Theme.accent : (day.requiredMinutes == heaviest && heaviest > 0 ? Theme.text : .clear))
+                                .overlay(Capsule().strokeBorder(index == 0 ? Theme.accent : Theme.text, lineWidth: 1))
+                                .frame(width: 9, height: height)
+                            Text(initial(day.day))
+                                .font(Theme.mono(.caption2))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(day.day.formatted(.dateTime.weekday(.wide)))
+                    .accessibilityHint("Shows the day and its free time")
                 }
             }
             .frame(height: 90, alignment: .bottom)
-            .accessibilityElement()
-            .accessibilityLabel("Booked time over the next 7 days")
         } footer: {
             Reading(label: "NEXT 7 DAYS", value: Insights.hours(week.upcomingHours))
         }

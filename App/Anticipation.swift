@@ -22,6 +22,8 @@ final class RunaSettings {
     /// Calendars that count toward your load. Empty means all of them.
     var selectedCalendarIDs: Set<String> { didSet { defaults.set(Array(selectedCalendarIDs), forKey: "calendarIDs") } }
     var eveningNudge: Bool { didSet { defaults.set(eveningNudge, forKey: "eveningNudge") } }
+    /// A note at the start of the day, only on days something is due or planned.
+    var morningNote: Bool { didSet { defaults.set(morningNote, forKey: "morningNote") } }
     /// Insight groups switched off in Setup (see `Insight.groups`).
     var hiddenInsights: Set<String> { didSet { defaults.set(Array(hiddenInsights), forKey: "hiddenInsights") } }
     /// Use Apple's on-device model where available (see `Intelligence`). On by default:
@@ -46,6 +48,7 @@ final class RunaSettings {
         eveningHour = defaults.object(forKey: "eveningHour") as? Int ?? 19
         selectedCalendarIDs = Set(defaults.stringArray(forKey: "calendarIDs") ?? [])
         eveningNudge = defaults.bool(forKey: "eveningNudge")
+        morningNote = defaults.bool(forKey: "morningNote")
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
@@ -420,16 +423,23 @@ extension RunaModel {
 
     /// One notification per evening for the next 7 evenings, each carrying a short
     /// summary of the next day, worked out now from the calendar. Re-planned whenever
-    /// the calendar changes, so they stay current as long as Runa is opened now and then.
-    /// If Runa isn't opened for a week, the notifications simply stop: calm by default.
+    /// the calendar changes: while Runa is open, and in the background now and then
+    /// (`BackgroundRefresh`), so they stay current. If Runa isn't run for a week, the
+    /// notifications simply stop: calm by default.
+    ///
+    /// The morning note, if on, is one more per day at most, and only on days something
+    /// is due or already planned. No repeats and nothing escalating: each extra
+    /// interruption costs attention (Adamczyk & Bailey, 2004), and a note that comes
+    /// every day whatever happens soon stops being read.
     private func planNudges(week: Insights.Week, upcoming: [CalendarItem]) {
-        guard settings.eveningNudge else {
+        guard settings.eveningNudge || settings.morningNote else {
             if !plannedNudges.isEmpty { EveningNudge.cancel(); plannedNudges = [] }
             return
         }
         let calendar = Calendar.current
         var plan: [(date: Date, title: String, body: String)] = []
-        for offset in 0..<6 {
+        if settings.morningNote { plan += morningNotes(week: week, calendar: calendar) }
+        for offset in 0..<6 where settings.eveningNudge {
             guard let evening = calendar.date(bySettingHour: settings.eveningHour, minute: 0, second: 0,
                                               of: calendar.date(byAdding: .day, value: offset, to: now) ?? now),
                   evening > now, offset + 1 < week.days.count else { continue }
@@ -463,10 +473,45 @@ extension RunaModel {
             }
             plan.append((evening, title, body))
         }
+        plan.sort { $0.date < $1.date }
         let signature = plan.map { "\($0.date.timeIntervalSince1970)|\($0.title)|\($0.body)" }
         guard signature != plannedNudges else { return }
         plannedNudges = signature
         EveningNudge.replace(with: plan)
+    }
+}
+
+extension RunaModel {
+    /// "Due today: Essay" at your day-start hour, with when it's planned or where the
+    /// longest free stretch is. Only for days with something due or planned.
+    func morningNotes(week: Insights.Week, calendar: Calendar) -> [(date: Date, title: String, body: String)] {
+        var notes: [(date: Date, title: String, body: String)] = []
+        for (offset, forecast) in week.days.enumerated().prefix(6) {
+            guard let morning = calendar.date(bySettingHour: settings.dayStartHour, minute: 0, second: 0, of: forecast.day),
+                  morning > now else { continue }
+            let due = todos.filter { !$0.done && ($0.due.map { calendar.isDate($0, inSameDayAs: forecast.day) } ?? false) }
+            let planned = plannedTodos.filter { calendar.isDate($0.value, inSameDayAs: forecast.day) }
+                .sorted { $0.value < $1.value }
+            guard !due.isEmpty || !planned.isEmpty else { continue }
+            func names(_ list: [String]) -> String {
+                list.count <= 2 ? list.joined(separator: " and ") : "\(list[0]), \(list[1]) and \(list.count - 2) more"
+            }
+            let title = due.isEmpty
+                ? "Planned today: " + names(planned.map(\.key))
+                : "Due today: " + names(due.map(\.name))
+            var parts: [String] = []
+            for (name, start) in planned.prefix(2) {
+                parts.append("\(name) at \(Formats.time(start, calendar: calendar)).")
+            }
+            if planned.isEmpty, let free = forecast.longestFree, free.duration >= 30 * 60 {
+                parts.append("Free \(Formats.range(free.start, free.end, calendar: calendar)).")
+            }
+            if offset < week.itemsByDay.count, let first = week.itemsByDay[offset].first(where: { $0.start >= morning }) {
+                parts.append("First up \(Formats.time(first.start, calendar: calendar)).")
+            }
+            notes.append((morning, title, parts.isEmpty ? "Nothing else booked." : parts.joined(separator: " ")))
+        }
+        return notes
     }
 }
 
@@ -483,7 +528,7 @@ enum EveningNudge {
 
     static func replace(with plan: [(date: Date, title: String, body: String)]) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: (0..<8).map { "\(prefix).\($0)" } + [prefix])
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
         let calendar = Calendar.current
         for (index, item) in plan.enumerated() {
             let content = UNMutableNotificationContent()
@@ -495,7 +540,10 @@ enum EveningNudge {
         }
     }
 
+    /// Up to 6 evenings and 6 mornings ahead, so room for 16.
+    static let identifiers = (0..<16).map { "\(prefix).\($0)" } + [prefix]
+
     static func cancel() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: (0..<8).map { "\(prefix).\($0)" } + [prefix])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 }

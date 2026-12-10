@@ -615,3 +615,58 @@ final class DayLineTests: XCTestCase {
         XCTAssertEqual(DayLine.summary([], now: at(11), from: at(8), to: at(23), calendar: calendar), "Today is open: nothing booked.")
     }
 }
+
+final class AheadTests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar
+    }
+
+    /// Day 0 is Wednesday 2026-12-09.
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 9 + day, hour: hour, minute: minute))!
+    }
+
+    func testFreeStretchesSkipShortGaps() {
+        let events = DayLine.arrange([
+            .init(start: at(0, 9), end: at(0, 10), title: "A"),
+            .init(start: at(0, 10, 20), end: at(0, 12), title: "B"),
+        ], from: at(0, 8), to: at(0, 14))
+        let free = DayLine.freeStretches(events, from: at(0, 8), to: at(0, 14))
+        XCTAssertEqual(free, [DateInterval(start: at(0, 8), end: at(0, 9)), DateInterval(start: at(0, 12), end: at(0, 14))],
+                       "the 20-minute gap is too short to plan anything in")
+    }
+
+    func testACrunchTwoWeeksOutIsFound() {
+        // Usual week: 10 hours. The week starting in 7 days: 5 days of 4 hours = 20.
+        let later = (7..<12).map { CalendarItem(title: "Shift", start: at($0, 9), end: at($0, 13)) }
+        let crunch = Insights.crunch(later: later, todos: [], usualHours: 10, now: at(0, 12), calendar: calendar)
+        XCTAssertEqual(crunch?.start, calendar.startOfDay(for: at(7, 0)))
+        XCTAssertEqual(crunch?.bookedHours ?? 0, 20, accuracy: 0.01)
+    }
+
+    func testAnOrdinaryWeekIsLeftAlone() {
+        let later = (7..<12).map { CalendarItem(title: "Class", start: at($0, 9), end: at($0, 11)) }
+        XCTAssertNil(Insights.crunch(later: later, todos: [], usualHours: 10, now: at(0, 12), calendar: calendar))
+    }
+
+    func testThreeThingsDueInOneWeekIsACrunch() {
+        let todos = (15..<18).map { Todo(name: "Paper \($0)", difficulty: .hard, size: .medium, due: at($0, 17)) }
+        let crunch = Insights.crunch(later: [], todos: todos, usualHours: nil, now: at(0, 12), calendar: calendar)
+        XCTAssertEqual(crunch?.start, calendar.startOfDay(for: at(14, 0)))
+        XCTAssertEqual(crunch?.due.count, 3)
+    }
+
+    func testFollowThroughOnlyCountsSettledToDos() {
+        let done = Todo(name: "a", difficulty: .easy, size: .small, due: nil, done: true)
+        let missed = Todo(name: "b", difficulty: .easy, size: .small, due: at(-1, 17))
+        let notYet = Todo(name: "c", difficulty: .easy, size: .small, due: at(3, 17))
+        let result = FollowThrough.count([(done, true), (missed, true), (notYet, false), (done, false)], now: at(0, 12))
+        XCTAssertEqual(result.planned, 2)
+        XCTAssertEqual(result.plannedDone, 1)
+        XCTAssertEqual(result.unplanned, 1, "an open to-do that isn't due yet hasn't had its chance")
+        XCTAssertEqual(result.unplannedDone, 1)
+    }
+}
