@@ -74,6 +74,12 @@ struct Composer: View {
             if let heard { received(heard.text) }
         }
         .task(id: line) { await refine() }
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            if let text = DebugTour.argument("compose") { line = text }
+            if DebugTour.open == "voice" { dictation.fakeListening() }
+        }
+        #endif
         .sheet(item: $eventDraft) { draft in
             EventEditor(make: {
                 model.calendarService.newEventEditor(title: draft.title, start: draft.start, minutes: draft.minutes)
@@ -468,33 +474,39 @@ private struct MenuChip: View {
     }
 }
 
-/// While you speak, the composer shows a knot of loops in your accent: Runa's loop,
-/// the one in the icon and the day line, gathered around a point. It swells and spins
-/// with your voice, settles into slow breathing when you pause, and each to-do Runa
-/// hears ties one more loop into it. The words underneath still show exactly what was
-/// heard, so a mishearing is caught before anything is added.
+/// While you speak, the composer shows Runa's loop, live in your accent: it stretches
+/// with your voice and breathes when you pause. Each to-do Runa hears swings its loop
+/// into a fan beside the live one, so by the end a spoken list has become the fan from
+/// Runa's icon (and from a finished day), one loop per to-do. The words underneath
+/// still show exactly what was heard, so a mishearing is caught before anything is added.
 private struct Listening: View {
     let dictation: Dictation
     /// Loudness, smoothed: rises fast when you speak, falls slowly when you stop, so
-    /// the knot moves like breath rather than flickering with every syllable.
+    /// the loop moves like breath rather than flickering with every syllable.
     @State private var energy: Double = 0
-    /// To-dos finished so far (one extra loop each), and when the latest was tied.
-    @State private var tied = 0
-    @State private var tiedAt: Date?
+    /// To-dos finished so far (one settled loop each), and when the latest settled.
+    @State private var settled = 0
+    @State private var settledAt: Date?
+    @State private var finishedAt: Date?
 
     var body: some View {
         let pieces = QuickAdd.split(dictation.transcript, now: Date(), calendar: .current)
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Theme.label(dictation.state == .finishing ? "Got it" : "Listening · pause when you're done")
+                Theme.label(dictation.state == .finishing ? "Got it" : "Listening · pause to finish")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.opacity)
                 Spacer()
                 Button("Cancel") { dictation.cancel() }
                     .buttonStyle(.plain)
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            VoiceKnot(energy: energy, loops: VoiceKnot.base + tied, tiedAt: tiedAt,
-                      settling: dictation.state == .finishing)
+            .animation(.easeOut(duration: 0.2), value: dictation.state == .finishing)
+            VoiceFan(energy: energy, settled: settled, settledAt: settledAt, finishedAt: finishedAt)
                 .frame(height: 96)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
@@ -517,8 +529,10 @@ private struct Listening: View {
                                 .foregroundStyle(index == pieces.count - 1 ? Theme.muted : Theme.text)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .transition(.opacity.combined(with: .offset(y: 4)))
                     }
                 }
+                .animation(.easeOut(duration: 0.25), value: pieces.count)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Heard: " + pieces.joined(separator: ", "))
             }
@@ -526,100 +540,157 @@ private struct Listening: View {
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
         .onChange(of: dictation.level) { _, level in
-            // Speech levels are small; a square root lifts quiet talk into view.
-            let target = min(1, sqrt(max(level, 0)) * 1.4)
+            // `level` is loudness on a decibel scale: room noise sits near 0.15 and
+            // speech near the phone reaches about 0.7. Map that span onto 0...1.
+            let x = min(1, max(0, (level - 0.15) / 0.5))
+            let target = x * x * (3 - 2 * x)
             energy = target > energy ? energy * 0.35 + target * 0.65 : energy * 0.88 + target * 0.12
         }
         .onChange(of: pieces.count) { old, new in
-            // A new piece started, so the one before it is finished: tie a loop.
+            // A new piece started, so the one before it is finished: it joins the fan.
             if new > old, new > 1 {
-                tied = min(new - 1, VoiceKnot.most - VoiceKnot.base)
-                tiedAt = Date()
+                settled = min(new - 1, VoiceFan.most)
+                settledAt = Date()
                 Haptic.soft.play()
             }
+        }
+        .onChange(of: dictation.state == .finishing) { _, finishing in
+            finishedAt = finishing ? Date() : nil
         }
     }
 }
 
-/// Runa's loop, several times over, gathered at one point: the icon's fan turned into
-/// a full knot. Drawn in the accent, so it changes with the colour you picked.
+/// Runa's loop, drawn the way the icon draws it: loops tied at one point and fanning
+/// out to the left. The live loop is the accent at full strength (in Runa the accent
+/// means "now"), with a soft glow that brightens as you speak; the loops of to-dos
+/// already heard sit around it, quieter, breathing at Runa's calm pace
+/// (`LoopField.breathPeriod`). The point they're tied to is the same bead that marks
+/// now on the day line. Everything is in the accent, so it follows your colour.
 ///
-/// - Your voice: louder makes the loops longer and the knot turn a little faster;
-///   each loop answers slightly out of step, so it reads as alive, not as a meter.
-/// - A pause: the loops draw in and breathe at Runa's calm pace (`LoopField.breathPeriod`).
-/// - A to-do heard: one more loop grows out of the centre.
-/// - Done talking: the knot gathers in while the list is prepared.
-/// - Reduce Motion: a still knot that only changes size with your voice.
-private struct VoiceKnot: View {
+/// - Speaking stretches the live loop, each part a little out of step, so it reads as
+///   alive rather than as a level meter.
+/// - A to-do heard: the live loop swings out into the fan and a new one grows.
+/// - Done talking: the live loop draws back in, leaving the fan: your list.
+/// - Reduce Motion: nothing moves on its own; only the live loop's length follows
+///   your voice.
+private struct VoiceFan: View {
     let energy: Double
-    let loops: Int
-    let tiedAt: Date?
-    let settling: Bool
+    let settled: Int
+    let settledAt: Date?
+    let finishedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
-    /// Loops before anything is heard, and the most it will hold.
-    static let base = 3
-    static let most = 9
+    /// The most loops the fan holds; a longer list still works, it just stops growing.
+    static let most = 8
 
     var body: some View {
         let accent = Theme.accent
+        let ground = Theme.background
+        let dark = scheme == .dark
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { context in
-            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-            let grown = tiedAt.map { min(1, context.date.timeIntervalSince($0) / 0.7) } ?? 1
+            let now = context.date
+            let t = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
+            let swing = reduceMotion ? 1 : Self.ease(settledAt.map { now.timeIntervalSince($0) / 0.7 } ?? 1)
+            let gone = reduceMotion ? (finishedAt == nil ? 0 : 1) : Self.ease(finishedAt.map { now.timeIntervalSince($0) / 0.45 } ?? 0)
             Canvas { canvas, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let radius = min(size.width, size.height) / 2
-                let shapes = knot(t: t, radius: radius, center: center, grown: 1 - pow(1 - grown, 3))
+                let reach = min(size.width * 0.46, size.height * 1.75)
+                let pivot = CGPoint(x: size.width / 2 + reach * 0.36, y: size.height / 2)
+                let loops = fan(t: t, reach: reach, height: size.height, swing: swing, gone: gone)
 
-                // A soft glow under the strokes, brighter as you speak.
-                var glow = canvas
-                glow.addFilter(.blur(radius: 8 + 10 * energy))
-                glow.opacity = (scheme == .dark ? 0.55 : 0.4) * (0.35 + 0.65 * energy)
-                for shape in shapes {
-                    glow.stroke(shape.path, with: .color(accent), lineWidth: 5)
+                // Glow under the live loop, brighter as you speak. In the light look a
+                // faint fill does what the glow does at night.
+                if let live = loops.last, live.live {
+                    let path = loopPath(live, pivot: pivot)
+                    if !dark {
+                        canvas.fill(path, with: .color(accent.opacity((0.06 + 0.12 * energy) * (1 - gone))))
+                    }
+                    var glow = canvas
+                    glow.addFilter(.blur(radius: 6 + 8 * energy))
+                    glow.opacity = (dark ? 0.7 : 0.45) * (0.3 + 0.7 * energy) * (1 - gone)
+                    glow.stroke(path, with: .color(accent), lineWidth: 4)
                 }
-                for shape in shapes {
-                    canvas.stroke(shape.path, with: .color(accent.opacity(shape.opacity)),
-                                  style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                for loop in loops {
+                    canvas.stroke(loopPath(loop, pivot: pivot), with: .color(accent.opacity(loop.opacity)),
+                                  style: StrokeStyle(lineWidth: loop.live ? 2 : 1.4, lineCap: .round, lineJoin: .round))
                 }
-                // The point every loop is tied to.
-                let dot = 3 + 1.5 * energy
-                canvas.fill(Path(ellipseIn: CGRect(x: center.x - dot, y: center.y - dot, width: dot * 2, height: dot * 2)),
+                // The bead they're tied to: a ring of background, then the accent, as
+                // on the day line.
+                let bead = 4 + 1.2 * energy * (1 - gone)
+                canvas.fill(Path(ellipseIn: CGRect(x: pivot.x - bead - 2, y: pivot.y - bead - 2, width: 2 * bead + 4, height: 2 * bead + 4)),
+                            with: .color(ground))
+                canvas.fill(Path(ellipseIn: CGRect(x: pivot.x - bead, y: pivot.y - bead, width: 2 * bead, height: 2 * bead)),
                             with: .color(accent))
             }
         }
-        .animation(.easeInOut(duration: 0.5), value: settling)
     }
 
-    private func knot(t: Double, radius: Double, center: CGPoint, grown: Double) -> [(path: Path, opacity: Double)] {
-        let count = max(loops, 1)
-        let breath = 0.5 + 0.5 * sin(t * 2 * .pi / LoopField.breathPeriod)
-        let gather = settling ? 0.55 : 1
-        // Turns slowly at rest, a little faster while you talk.
-        let spin = t * (0.12 + 0.35 * energy)
-        return (0..<count).map { i in
-            let offset = Double(i) * 1.9
-            let angle = 2 * .pi * Double(i) / Double(count) + spin + 0.12 * sin(t * 0.9 + offset)
-            // Each loop answers the voice a little out of step with the others.
-            let answer = energy * (0.65 + 0.35 * sin(t * 4.2 + offset))
-            var length = radius * (0.42 + 0.06 * breath + 0.5 * answer) * gather
-            if i == count - 1 && count > Self.base { length *= max(grown, 0.02) }
-            let width = length * (0.3 + 0.08 * sin(t * 1.7 + offset))
-            var path = Path()
-            for k in 0...48 {
-                let a = Double(k) / 48 * 2 * .pi
-                // Starts and ends at the centre, like the day line's loops.
-                let along = length / 2 * (1 - cos(a))
-                let across = width / 2 * sin(a)
-                let point = CGPoint(x: center.x + along * cos(angle) - across * sin(angle),
-                                    y: center.y + along * sin(angle) + across * cos(angle))
-                if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
+    private struct Loop {
+        var angle: Double   // radians from pointing straight left; positive is down
+        var length: Double
+        var width: Double
+        var opacity: Double
+        var live: Bool
+    }
+
+    /// The settled loops in the order heard, then the live one on top.
+    private func fan(t: Double, reach: Double, height: Double, swing: Double, gone: Double) -> [Loop] {
+        let breathe = { (i: Double) in 0.5 + 0.5 * sin(t * 2 * .pi / LoopField.breathPeriod + i * 1.3) }
+        // Settled loops alternate below and above the live one, further out each pair,
+        // spread as wide as the space allows (never past about 16° a step).
+        let pairs = Double((settled + 1) / 2)
+        let settledLength = reach * 0.66
+        let room = max(0.05, (height / 2 - 4 - settledLength * 0.12) / settledLength)
+        let step = min(16 * Double.pi / 180, asin(min(1, room)) / max(pairs, 1))
+
+        let answer = energy * (0.72 + 0.28 * sin(t * 5.1))
+        let liveLength = reach * (0.36 + 0.05 * breathe(0) + 0.6 * answer)
+        let liveWidth = liveLength * (0.3 + 0.05 * sin(t * 2.3)) + 2 * energy
+        let sway = 0.05 * sin(t * 0.7)
+
+        var loops: [Loop] = (0..<settled).map { k in
+            let rank = Double(k / 2 + 1)
+            let side: Double = k % 2 == 0 ? 1 : -1
+            // Lengths vary a little, as in the icon, and each breathes out of step.
+            let length = settledLength * (0.92 + 0.1 * sin(Double(k) * 2.1)) * (0.97 + 0.03 * breathe(Double(k + 1)))
+            var loop = Loop(angle: side * rank * step + 0.02 * sin(t * 0.5 + Double(k)), length: length,
+                            width: length * 0.24, opacity: 0.42 + 0.06 * Double(k % 3), live: false)
+            if k == settled - 1 && swing < 1 {
+                // Just heard: swinging out from where the live loop was.
+                loop.angle = sway + (loop.angle - sway) * swing
+                loop.length = liveLength + (loop.length - liveLength) * swing
+                loop.width = liveWidth + (loop.width - liveWidth) * swing
+                loop.opacity = 1 + (loop.opacity - 1) * swing
             }
-            // Newer loops a little stronger, so the knot has depth.
-            let opacity = 0.45 + 0.55 * Double(i + 1) / Double(count)
-            return (path, opacity)
+            return loop
         }
+        // The live loop regrows from the bead after each swing, and draws back in when
+        // you finish.
+        let grow = (settled > 0 ? max(0.02, swing) : 1) * (1 - gone)
+        if grow > 0.01 {
+            loops.append(Loop(angle: sway, length: liveLength * grow, width: liveWidth * grow, opacity: 1, live: true))
+        }
+        return loops
+    }
+
+    /// One loop, leaving the bead to the left and coming back to it.
+    private func loopPath(_ loop: Loop, pivot: CGPoint) -> Path {
+        let direction = Double.pi + loop.angle
+        let cosD = cos(direction), sinD = sin(direction)
+        var path = Path()
+        for k in 0...56 {
+            let a = Double(k) / 56 * 2 * .pi
+            let along = loop.length / 2 * (1 - cos(a))
+            let across = loop.width / 2 * sin(a)
+            let point = CGPoint(x: pivot.x + along * cosD - across * sinD, y: pivot.y + along * sinD + across * cosD)
+            if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        return path
+    }
+
+    private static func ease(_ x: Double) -> Double {
+        let x = min(1, max(0, x))
+        return 1 - pow(1 - x, 3)
     }
 }
 
@@ -816,6 +887,8 @@ private struct PlaceRow: View {
                             }
                         }
                     }
+                    // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
+                    .scrollClipDisabled()
                 }
             }
         }

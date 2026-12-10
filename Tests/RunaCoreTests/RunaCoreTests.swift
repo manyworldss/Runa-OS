@@ -131,6 +131,24 @@ final class ForecastTests: XCTestCase {
         XCTAssertTrue(forecast.detail(calendar: calendar).contains("“Essay due”"))
     }
 
+    func testTheHeadlineSaysWhenToDosMakeALightCalendarHeavy() {
+        // A light calendar (one hour of class) but 8 hours of to-dos: the level is not
+        // light, so the headline must not just say the day is light or open.
+        let items = [item("Class", 9, 10)]
+        let forecast = DayForecast.make(day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22,
+                                        todoMinutes: 480, calendar: calendar)
+        XCTAssertNotEqual(forecast.level, .light)
+        let brief = DayBrief.make(forecast: forecast, items: items, todos: [], now: at(7),
+                                  dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        XCTAssertTrue(brief.headline.hasSuffix("plus 8h of to-dos."), brief.headline)
+
+        // Without the to-dos it's simply light, and says nothing about them.
+        let calm = DayForecast.make(day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        let plain = DayBrief.make(forecast: calm, items: items, todos: [], now: at(7),
+                                  dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        XCTAssertFalse(plain.headline.contains("to-dos"), plain.headline)
+    }
+
     func testTodayOnlyCountsTheRestOfTheDay() {
         let forecast = DayForecast.make(
             day: at(0), items: [item("Morning class", 9, 11)], records: [],

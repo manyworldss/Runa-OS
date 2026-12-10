@@ -7,11 +7,19 @@ import SwiftUI
 struct OnboardingView: View {
     let model: RunaModel
     @State private var step = 0
+    /// Which way the last move went, so Back slides the other way.
+    @State private var forward = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let lastStep = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            Theme.label("Setup · \(step + 1) of \(lastStep + 1)")
+            HStack(alignment: .firstTextBaseline) {
+                Theme.label("Setup · \(step + 1) of \(lastStep + 1)")
+                    .contentTransition(.numericText(countsDown: !forward))
+                Spacer()
+                StepDots(step: step, count: lastStep + 1)
+            }
             Group {
                 switch step {
                 case 0: IntroStep()
@@ -22,10 +30,18 @@ struct OnboardingView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Steps slide like pages: forward to the left, Back to the right, so
+            // where you are in setup has a direction (just a fade with Reduce Motion).
+            .id(step)
+            .transition(reduceMotion ? .opacity : .asymmetric(
+                insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
 
             HStack {
                 if step > 0 {
-                    Button("Back") { step -= 1 }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    Button("Back") { go(-1) }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 Spacer()
                 PillButton(title: step == lastStep ? "Start using Runa" : "Continue") { next() }
@@ -33,8 +49,14 @@ struct OnboardingView: View {
         }
     }
 
+    private func go(_ delta: Int) {
+        forward = delta > 0
+        Haptic.soft.play()
+        withAnimation(.snappy(duration: 0.35)) { step += delta }
+    }
+
     private func next() {
-        guard step == lastStep else { step += 1; return }
+        guard step == lastStep else { go(1); return }
         let settings = model.settings
         Task {
             if settings.eveningNudge || settings.morningNote {
@@ -45,6 +67,24 @@ struct OnboardingView: View {
             }
             settings.onboarded = true
         }
+    }
+}
+
+/// Where you are in setup: one dot per step, the current one a short accent bar.
+private struct StepDots: View {
+    let step: Int
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { index in
+                Capsule()
+                    .fill(index == step ? Theme.accent : Theme.muted.opacity(index < step ? 0.6 : 0.25))
+                    .frame(width: index == step ? 14 : 5, height: 5)
+            }
+        }
+        .animation(.snappy(duration: 0.35), value: step)
+        .accessibilityHidden(true)
     }
 }
 

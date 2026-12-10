@@ -16,13 +16,14 @@ enum Theme {
     }
 
     // The canvas palette. Night: warm matte near-black with khaki text.
-    // Day: the sage "thermostat" look with near-black text.
-    /// #121110 at night, #E8EEE2 by day.
-    static let background = Color(light: (0.910, 0.933, 0.886), dark: (0.071, 0.067, 0.063))
-    /// #D8CCA6 at night, #1C1D1A by day.
-    static let text = Color(light: (0.110, 0.114, 0.102), dark: (0.847, 0.800, 0.651))
-    /// #8F876F at night, #5E6558 by day: labels, details, anything secondary.
-    static let muted = Color(light: (0.369, 0.396, 0.345), dark: (0.561, 0.529, 0.435))
+    // Day: warm off-white, a touch below paper white so it never glares, with
+    // near-black text. Both stay in one warm family (it was sage until build 12).
+    /// #121110 at night, #EDEBE4 by day.
+    static let background = Color(light: (0.929, 0.922, 0.894), dark: (0.071, 0.067, 0.063))
+    /// #D8CCA6 at night, #1C1B19 by day (14:1 on the day background).
+    static let text = Color(light: (0.110, 0.106, 0.098), dark: (0.847, 0.800, 0.651))
+    /// #8F876F at night, #5F5C54 by day (5.6:1): labels, details, anything secondary.
+    static let muted = Color(light: (0.373, 0.361, 0.329), dark: (0.561, 0.529, 0.435))
 
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
@@ -50,6 +51,22 @@ extension View {
             .foregroundStyle(Theme.text)
             .tint(Theme.accent)
             .background(Theme.background.ignoresSafeArea())
+    }
+
+    /// For a screen without a navigation bar: the background fills in behind the clock
+    /// and battery and fades out just below them, so scrolled content doesn't run
+    /// underneath them. Adds `Space.m` at the top; trim the screen's own top padding.
+    func statusBarFade() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 0)
+                    .background(Theme.background, ignoresSafeAreaEdges: .top)
+                LinearGradient(colors: [Theme.background, Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Space.m)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 

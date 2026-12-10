@@ -7,6 +7,10 @@ import SwiftUI
 struct PhoneView: View {
     let model: RunaModel
     @Environment(\.scenePhase) private var scenePhase
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var tourWeek = false
+    @State private var tourSettings = false
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -17,31 +21,34 @@ struct PhoneView: View {
                         CalendarAccessNote(model: model)
                         LoopFieldView(model: model)
                             .padding(.top, -Space.m)
+                        // Today, then what you do every day (to-dos), then things to
+                        // know, then the reference list of events. The card makes the
+                        // one suggestion; Week is where you plan the rest.
                         DayCardView(model: model)
                         CheckInView(model: model)
                         BlockedNote(model: model)
-                        if !model.insights.isEmpty {
-                            InsightList(insights: Array(model.insights.prefix(2)), title: "Worth knowing", onBlock: model.block(_:at:))
-                        }
                         TodoListView(model: model)
+                        let worth = model.homeInsights
+                        if !worth.isEmpty {
+                            InsightList(insights: worth, title: "Worth knowing", onBlock: model.block(_:at:))
+                        }
                         if model.calendarService.hasAccess {
                             ScheduleView(model: model)
                         }
-                        VStack(spacing: Space.s) {
-                            StatusNotes(model: model)
-                            NavigationLink("Settings") { SettingsView(model: model) }
-                                .buttonStyle(.plain)
-                                .font(Theme.mono(.caption2))
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Space.l)
+                        StatusNotes(model: model)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Space.l)
                     } else {
                         OnboardingView(model: model)
+                            .transition(.opacity)
                     }
                 }
+                // Finishing setup fades into the home screen, where the day line then
+                // draws itself in, instead of a hard cut.
+                .animation(.easeInOut(duration: 0.45), value: model.settings.onboarded)
                 .padding(.horizontal, Space.l + Space.xs)
-                .padding(.vertical, Space.l)
+                .padding(.top, Space.xs)  // plus Space.m from statusBarFade
+                .padding(.bottom, Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
             // Pull down to read the calendar again now, e.g. right after adding an event
@@ -55,7 +62,18 @@ struct PhoneView: View {
                 if model.settings.onboarded { Composer(model: model) }
             }
             .runaSurface()
+            .statusBarFade()
             .toolbar(.hidden, for: .navigationBar)
+            #if DEBUG && targetEnvironment(simulator)
+            .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
+            .navigationDestination(isPresented: $tourWeek) { WeekView(model: model) }
+            .navigationDestination(isPresented: $tourSettings) { SettingsView(model: model) }
+            .task {
+                try? await Task.sleep(for: .seconds(1))
+                tourWeek = DebugTour.opensWeek
+                tourSettings = DebugTour.open == "settings"
+            }
+            #endif
         }
         .tint(Theme.accent)
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.

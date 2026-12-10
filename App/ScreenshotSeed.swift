@@ -26,4 +26,24 @@ extension RunaModel {
         refreshNow()
     }
 }
+
+/// `-RunaOpen <screen>` opens a screen at launch, so a layout check can screenshot
+/// every screen from the terminal without tapping (Testing/SpacingCheck.md):
+///
+///     bottom (Home scrolled to the end) · week · settings · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
+///     editor:<to-do name> · compose:<text> (the add bar, typed) · voice (listening,
+///     with a fake voice). For setup, launch with `-onboarded NO` instead.
+///
+/// Debug builds in the simulator only, like the seed.
+enum DebugTour {
+    static var open: String { UserDefaults.standard.string(forKey: "RunaOpen") ?? "" }
+
+    /// The text after "key:", for the screens that take one.
+    static func argument(_ key: String) -> String? {
+        open.hasPrefix(key + ":") ? String(open.dropFirst(key.count + 1)) : nil
+    }
+
+    static var opensWeek: Bool { open == "week" || open == "peek" || argument("pick") != nil }
+}
+
 #endif

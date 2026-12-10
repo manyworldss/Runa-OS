@@ -211,4 +211,30 @@ final class Dictation {
         return Double(min(max((decibels + 50) / 50, 0), 1))
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+// For the layout check (`-RunaOpen voice`, see DebugTour). In this file because the
+// state it fakes is private(set).
+extension Dictation {
+    /// Listening without a microphone: a voice that rises and falls, and a list that
+    /// arrives a piece at a time, so the voice animation can be seen in the simulator.
+    func fakeListening() {
+        state = .listening
+        let words = ["essay due friday, it's hard.", " groceries tomorrow, easy.", " then call the bank"]
+        Task { @MainActor in
+            let start = Date()
+            while state == .listening {
+                let t = Date().timeIntervalSince(start)
+                // Like `loudness`: room noise near 0.15, speech up to about 0.7, in
+                // phrases of syllables with breaths between them.
+                let phrase = max(0, sin(t * 1.3))
+                level = 0.12 + 0.55 * phrase * (0.6 + 0.4 * abs(sin(t * 9)))
+                let said = min(words.count, Int(t / 2.5) + 1)
+                transcript = words.prefix(said).joined()
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+}
+#endif
 #endif

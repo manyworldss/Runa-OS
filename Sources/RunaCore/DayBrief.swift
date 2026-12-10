@@ -106,7 +106,15 @@ public struct DayBrief: Equatable, Sendable {
         segments += free.map { Segment(kind: .free, from: fraction(max($0.start, from)), to: fraction($0.end)) }
 
         // The headline: the shape of the day, part by part.
-        let headline = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+        var headline = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+        // The level counts to-dos as well as events. When the calendar alone reads
+        // light or open but the level doesn't, say why, so the two never disagree
+        // ("heavy" beside "Light from here on").
+        let lower = headline.lowercased()
+        if forecast.level != .light, forecast.todoMinutes >= 60, !lower.contains("busy"), !lower.contains("packed"),
+           headline.hasSuffix(".") {
+            headline = String(headline.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
+        }
 
         // The facts, at most four, most useful first.
         var facts: [Fact] = []
@@ -222,6 +230,9 @@ public struct DayBrief: Equatable, Sendable {
         guard !words.isEmpty else { return isToday ? "Almost done for today." : "Nothing booked. A free day." }
         if Set(words.map(\.word)).count == 1, words.count > 1 {
             let word = words[0].word
+            // Today it describes what's left, so not "all day": a busy morning may
+            // already be behind you.
+            if isToday { return "\(word.capitalizedFirst) from here on." }
             return word == "open" ? "Mostly open." : "\(word.capitalizedFirst) all day."
         }
         // Neighbouring parts with the same word share it: "open afternoon and evening".

@@ -72,6 +72,14 @@ struct WeekView: View {
         // Further ahead and further back: worked out when you open Week and when your
         // to-dos or plans change, not on every tick.
         .onAppear(perform: lookAround)
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            if DebugTour.open == "peek", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {
+                peek = PeekDay(day: tomorrow)
+            }
+            if let name = DebugTour.argument("pick") { picked = model.todos.first { $0.name == name }?.id }
+        }
+        #endif
         .onChange(of: model.todos) { _, _ in lookAround() }
         .onChange(of: model.plannedTodos) { _, _ in lookAround() }
     }
@@ -152,6 +160,8 @@ private struct ToPlace: View {
                     }
                     .padding(.vertical, 2)
                 }
+                // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
+                .scrollClipDisabled()
                 if let todo = open.first(where: { $0.id == picked }), let slot = model.slots(for: todo, avoiding: []).first {
                     Suggestion(todo: todo, slot: slot, model: model) { plan(todo, slot) }
                 }
@@ -308,6 +318,8 @@ private struct DayRow: View {
                             }
                         }
                     }
+                    // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
+                    .scrollClipDisabled()
                     .padding(.leading, 36 + Space.m)
                 }
             }
@@ -530,6 +542,8 @@ private struct SlotChoices: View {
                 }
             }
         }
+        // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
+        .scrollClipDisabled()
     }
 
     private func label(_ slot: DateInterval, calendar: Calendar) -> String {

@@ -37,8 +37,11 @@ private struct CardBody: View {
         let answered = model.isAnswered(card)
         VStack(alignment: .leading, spacing: Space.l) {
             // TOMORROW · TUE 9 DEC                      ●●○ heavy
+            // (Today's date is already in the header above the card, so not again.)
             HStack(alignment: .firstTextBaseline) {
-                Theme.label("\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                Theme.label(Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
+                            ? card.title
+                            : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
                 Spacer()
                 LoadDots(level: forecast.level)
                 Text(forecast.level.rawValue)
@@ -64,10 +67,15 @@ private struct CardBody: View {
             }
             .animation(.easeOut(duration: 0.35), value: model.intelligence.sentence(for: brief))
 
-            DayStrip(brief: brief)
+            // About today, the day line above the card already draws the day and
+            // says what's on now or next, so the card skips its own strip and that
+            // line. About
+            // tomorrow (from your evening hour), it's the only picture of that day.
+            let today = Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
+            if !today { DayStrip(brief: brief) }
 
             VStack(alignment: .leading, spacing: Space.s) {
-                ForEach(brief.facts, id: \.label) { fact in
+                ForEach(brief.facts.filter { !(today && ["NOW", "NEXT"].contains($0.label)) }, id: \.label) { fact in
                     HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                         Text(fact.label)
                             .font(Theme.mono(.caption2, .medium))
@@ -87,20 +95,31 @@ private struct CardBody: View {
             // stays left open: you said no for the day.
             let undoing = model.lastAnswer?.cardKey == card.key
             let saidNo = model.answer(for: card) == "notNow"
-            if answered && (undoing || saidNo) {
-                AnsweredLine(model: model, card: card)
-            } else if let plan = brief.plan {
-                PlanRow(model: model, card: card, plan: plan)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-            } else if answered {
-                PlannedLine(model: model, day: card.forecast.day)
+            Group {
+                if answered && (undoing || saidNo) {
+                    AnsweredLine(model: model, card: card)
+                } else if let plan = brief.plan {
+                    PlanRow(model: model, card: card, plan: plan)
+                        .id(plan.slot.start)
+                } else if answered {
+                    PlannedLine(model: model, day: card.forecast.day)
+                }
             }
+            // Answering resolves in place: the question gives way to "Planned", then
+            // to the next suggestion, so you see the card move on rather than jump.
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
 
             Text(tuning)
                 .font(Theme.mono(.caption2))
                 .foregroundStyle(Theme.muted.opacity(0.8))
         }
+        .animation(.snappy(duration: 0.3), value: answerState(answered: answered, plan: brief.plan))
         .cardFrame()
+    }
+
+    /// What the bottom of the card shows, as one value to animate on.
+    private func answerState(answered: Bool, plan: DayBrief.Plan?) -> String {
+        "\(answered)|\(model.lastAnswer?.cardKey == card.key)|\(model.answer(for: card) ?? "")|\(plan?.slot.start.timeIntervalSince1970 ?? 0)"
     }
 
     /// One quiet line on what light / steady / heavy are based on.
@@ -139,10 +158,10 @@ private struct DayStrip: View {
                 .frame(height: 18)
             }
             .frame(height: 18)
+            // The ends only, like the day line. (A centred "12 PM" sat at the middle of
+            // the strip whatever the hours, which put noon in the wrong place.)
             HStack {
                 Text(Formats.time(brief.windowStart, calendar: .current))
-                Spacer()
-                Text(Formats.hour(12, calendar: .current))
                 Spacer()
                 Text(Formats.time(brief.windowEnd, calendar: .current))
             }

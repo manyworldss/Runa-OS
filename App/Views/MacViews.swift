@@ -26,10 +26,10 @@ struct PanelView: View {
                         DayCardView(model: model)
                         CheckInView(model: model)
                         BlockedNote(model: model)
-                        if !model.insights.isEmpty {
-                            InsightList(insights: Array(model.insights.prefix(2)), title: "Worth knowing", onBlock: model.block(_:at:))
-                        }
                         TodoListView(model: model)
+                        if !model.homeInsights.isEmpty {
+                            InsightList(insights: model.homeInsights, title: "Worth knowing", onBlock: model.block(_:at:))
+                        }
                         if model.calendarService.hasAccess {
                             ScheduleView(model: model)
                         }

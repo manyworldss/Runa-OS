@@ -11,6 +11,13 @@
 	<!-- iOS only (ignored on the Mac). remote-notification: CloudKit pushes wake the app
 	     to sync. fetch: BGAppRefreshTask (BackgroundRefresh.swift). Must live here:
 	     INFOPLIST_KEY_UIBackgroundModes isn't a generated key, so Xcode drops it. -->
+	<!-- The launch screen in Runa's own background (Assets: LaunchBackground, the same
+	     colours as Theme.background), so opening the app doesn't flash white first. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

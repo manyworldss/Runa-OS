@@ -14,7 +14,10 @@ struct SectionHeader: View {
             Theme.label(title)
             Spacer()
             if let trailing {
+                // Counts roll to their new value ("3 open" → "4 open") so you see what
+                // an add or a check-off changed.
                 Text(trailing).font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
             }
         }
         .padding(.bottom, Space.s)
@@ -30,6 +33,18 @@ private struct Row<Content: View>: View {
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+    }
+}
+
+// MARK: - Worth knowing
+
+extension RunaModel {
+    /// Up to two things worth knowing, for the home screen (iPhone and Mac). Not "when
+    /// to do" a to-do: there the card suggests one time and each to-do row says where
+    /// it fits, so a third set of times for the same to-do only competes with them.
+    /// Those stay on Week, where you plan.
+    var homeInsights: [Insight] {
+        Array(insights.filter { $0.kind != .todoBestTime }.prefix(2))
     }
 }
 
@@ -59,7 +74,11 @@ struct ScheduleView: View {
                 }
             }
             if !upcoming.items.isEmpty {
-                Text("Tap how hard to set it. Long-press an event to hide it, or mark it private or as a deadline. Each applies to every event with that name.")
+                // The full how-to until you've used it once, then just the part you
+                // can't see (long-press), so the instructions don't sit there forever.
+                Text(model.eventDifficulty.isEmpty
+                     ? "Tap how hard to set it. Long-press an event to hide it, or mark it private or as a deadline. Each applies to every event with that name."
+                     : "Long-press an event to hide it or mark it private.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -312,6 +331,9 @@ private struct TodoCard: View {
         .onTapGesture { editing = true }
         .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo) }
         .accessibilityAction(named: "Edit") { editing = true }
+        #if DEBUG && targetEnvironment(simulator)
+        .task { if DebugTour.argument("editor") == todo.name { editing = true } }
+        #endif
         #endif
         .contextMenu {
             if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
@@ -440,6 +462,9 @@ private struct QuickAddField: View {
 private struct ConfirmTodo: View {
     @State var draft: QuickAdd
     var actionTitle = "Add"
+    /// A card of its own when it sits in a list (the Mac's add field); plain in the
+    /// editor sheet, which is already a surface, so it isn't a box inside a box.
+    var framed = true
     let done: (QuickAdd?) -> Void
     @State private var picking = false
 
@@ -482,9 +507,9 @@ private struct ConfirmTodo: View {
                     .opacity(canAdd ? 1 : 0.4)
             }
         }
-        .padding(Space.l)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.text.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
+        .padding(framed ? Space.l : 0)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.text.opacity(framed ? 0.05 : 0)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.text.opacity(framed ? 0.12 : 0), lineWidth: 1))
     }
 
     private var canAdd: Bool {
@@ -519,7 +544,7 @@ private struct TodoEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 ConfirmTodo(draft: QuickAdd(name: todo.name, difficulty: todo.difficulty, size: todo.size, due: todo.due),
-                            actionTitle: "Save") { edited in
+                            actionTitle: "Save", framed: false) { edited in
                     if let edited, let difficulty = edited.difficulty {
                         Haptic.success.play()
                         var changed = todo
@@ -568,9 +593,10 @@ private struct TodoEditor: View {
                     .foregroundStyle(.red)
                 }
                 .font(Theme.sans(.subheadline, .medium))
-                .padding(.horizontal, Space.s)
             }
-            .padding(Space.l)
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.top, Space.xl)
+            .padding(.bottom, Space.l)
         }
         .runaSurface()
         .presentationDetents([.medium, .large])
@@ -589,6 +615,8 @@ private struct ChoiceRow<Content: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Space.s) { content }
             }
+            // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
+            .scrollClipDisabled()
         }
     }
 }

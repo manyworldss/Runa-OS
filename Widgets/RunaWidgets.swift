@@ -335,11 +335,11 @@ private func time(_ date: Date) -> String {
 }
 
 /// Runa's palette, following the phone's appearance like the app does: matte
-/// near-black with khaki text at night, sage with near-black text by day.
+/// near-black with khaki text at night, warm off-white with near-black text by day.
 private enum Palette {
-    static let background = dynamic(light: (0.910, 0.933, 0.886), dark: (0.071, 0.067, 0.063))  // #E8EEE2 / #121110
-    static let text = dynamic(light: (0.110, 0.114, 0.102), dark: (0.847, 0.800, 0.651))        // #1C1D1A / #D8CCA6
-    static let muted = dynamic(light: (0.369, 0.396, 0.345), dark: (0.561, 0.529, 0.435))       // #5E6558 / #8F876F
+    static let background = dynamic(light: (0.929, 0.922, 0.894), dark: (0.071, 0.067, 0.063))  // #EDEBE4 / #121110
+    static let text = dynamic(light: (0.110, 0.106, 0.098), dark: (0.847, 0.800, 0.651))        // #1C1B19 / #D8CCA6
+    static let muted = dynamic(light: (0.373, 0.361, 0.329), dark: (0.561, 0.529, 0.435))       // #5F5C54 / #8F876F
     /// The colour you chose in the app (salmon unless you changed it).
     static var accent: Color { let rgb = Accent.saved.rgb; return dynamic(light: rgb.light, dark: rgb.dark) }
 

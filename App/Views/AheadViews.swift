@@ -148,13 +148,16 @@ struct DayPeek: View {
                         .foregroundStyle(Theme.accent)
                 }
 
+                // The hours sit on the line's own frame, as on the home screen.
                 PeekLine(line: line, now: calendar.isDate(day, inSameDayAs: model.now) ? model.now : nil)
-                HStack {
-                    Text(Formats.time(line.start, calendar: calendar))
-                    Spacer()
-                    Text(Formats.time(line.end, calendar: calendar))
-                }
-                .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                    .overlay(alignment: .bottom) {
+                        HStack {
+                            Text(Formats.time(line.start, calendar: calendar))
+                            Spacer()
+                            Text(Formats.time(line.end, calendar: calendar))
+                        }
+                        .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                    }
 
                 if let placed {
                     HStack {
@@ -162,14 +165,17 @@ struct DayPeek: View {
                             .font(Theme.sans(.subheadline))
                         Spacer()
                         Button("Undo") {
+                            Haptic.soft.play()
                             model.unplace(eventID: placed.eventID)
-                            self.placed = nil
+                            withAnimation(.snappy) { self.placed = nil }
                         }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline, .semibold))
                         .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44)
                     }
                     .cardFrame()
+                    .transition(.opacity.combined(with: .offset(y: -6)))
                 }
 
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -186,13 +192,20 @@ struct DayPeek: View {
                                 .font(Theme.mono(.caption)).foregroundStyle(.secondary)
                             Spacer()
                             if !open.isEmpty {
-                                Menu("Plan…") {
+                                Menu {
                                     ForEach(open) { todo in
                                         Button(todo.name) { place(todo, in: stretch) }
                                     }
+                                } label: {
+                                    // In the accent, like every other action, so it reads as one.
+                                    Text("Plan…")
+                                        .font(Theme.sans(.subheadline, .semibold))
+                                        .foregroundStyle(Theme.accent)
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
                                 }
-                                .font(Theme.sans(.subheadline, .semibold))
-                                .tint(Theme.accent)
+                                .menuStyle(.button)
+                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.vertical, Space.xs)
@@ -208,6 +221,10 @@ struct DayPeek: View {
         .runaSurface()
         #if os(macOS)
         .frame(width: 380, height: 520)
+        #else
+        // Half height first, like the to-do editor: the week stays in view behind it.
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         #endif
     }
 
@@ -215,11 +232,11 @@ struct DayPeek: View {
         let block = model.block(for: todo, in: stretch)
         guard let eventID = model.place(todo, at: block) else { return }
         Haptic.success.play()
-        placed = (todo.name, eventID, block.start)
+        withAnimation(.snappy) { placed = (todo.name, eventID, block.start) }
         let mine = placed?.eventID
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(8))
-            if placed?.eventID == mine { placed = nil }
+            if placed?.eventID == mine { withAnimation(.snappy) { placed = nil } }
         }
     }
 }
