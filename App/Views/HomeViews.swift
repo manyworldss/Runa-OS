@@ -21,7 +21,7 @@ struct SectionHeader: View {
     }
 }
 
-/// A row with a hairline above it, the same as the Insights list.
+/// A row with a hairline above it, the same as the Week screen's lists.
 private struct Row<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -167,7 +167,7 @@ struct TodoListView: View {
     var body: some View {
         let open = model.todos.filter { !$0.done }
         let done = model.todos.filter(\.done)
-        let groups = TodoGroups(open, now: model.now)
+        let groups = TodoGroups(open, now: model.now, slack: model.todoSlack)
         VStack(alignment: .leading, spacing: Space.m) {
             SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))")
             #if os(macOS)
@@ -181,6 +181,7 @@ struct TodoListView: View {
             }
             #endif
             ForEach(groups.sections) { section in
+                // Within a group, least slack first: what's tightest comes first.
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(section.title)
                         .font(Theme.mono(.caption2))
@@ -220,8 +221,17 @@ private struct TodoGroups {
 
     let sections: [Section]
 
-    init(_ todos: [Todo], now: Date) {
+    init(_ todos: [Todo], now: Date, slack: [UUID: Double] = [:]) {
         let calendar = Calendar.current
+        // Least slack first (no slack known: after, in their usual order).
+        let todos = todos.enumerated().sorted { a, b in
+            switch (slack[a.element.id], slack[b.element.id]) {
+            case let (x?, y?): return x != y ? x < y : a.offset < b.offset
+            case (.some, nil): return true
+            case (nil, .some): return false
+            case (nil, nil): return a.offset < b.offset
+            }
+        }.map(\.element)
         let today = calendar.startOfDay(for: now)
         func gap(_ todo: Todo) -> Int? {
             todo.due.map { calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: $0)).day ?? 0 }
@@ -278,12 +288,17 @@ private struct TodoCard: View {
             }
             Spacer(minLength: Space.s)
             if let due, !todo.done {
-                Text(due == "tomorrow" ? "TMRW" : due.uppercased())
+                // TIGHT: less than twice the time it needs is free before it's due.
+                // Worked out from the calendar, never asked.
+                let tight = model.todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
+                Text(tight ? "TIGHT · " + (due == "tomorrow" ? "TMRW" : due.uppercased()) : (due == "tomorrow" ? "TMRW" : due.uppercased()))
                     .font(Theme.mono(.caption2, .medium))
-                    .foregroundStyle(urgent ? Theme.accent : Theme.muted)
+                    .foregroundStyle(urgent || tight ? Theme.accent : Theme.muted)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
-                    .overlay(Capsule().strokeBorder(urgent ? Theme.accent.opacity(0.7) : Theme.muted.opacity(0.4), lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(urgent || tight ? Theme.accent.opacity(0.7) : Theme.muted.opacity(0.4), lineWidth: 1))
+                    .fixedSize()
+                    .accessibilityLabel(tight ? "Tight: due \(due), and little free time before then" : "Due \(due)")
             }
         }
         .padding(.vertical, Space.m)

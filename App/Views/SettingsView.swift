@@ -279,7 +279,7 @@ struct DayHours: View {
     }
 }
 
-/// What Runa looks for in the calendar. Switching one off hides it on Insights and in
+/// What Runa looks for in the calendar. Switching one off hides it on the Week screen and in
 /// the evening summary.
 struct InsightToggles: View {
     @Bindable var settings: RunaSettings

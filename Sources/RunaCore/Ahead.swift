@@ -1,7 +1,7 @@
 import Foundation
 
 // Looking further ahead, and looking back at what got done. Plain rules, like the
-// rest of RunaCore, so every number on the Insights screen can be checked by hand.
+// rest of RunaCore, so every number on the Week screen can be checked by hand.
 
 extension DayLine {
     /// The free stretches between `start` and `end` of at least `minimum` seconds, in
@@ -74,6 +74,35 @@ extension Insights {
             }
         }
         return nil
+    }
+}
+
+extension Insights {
+    /// Slack: hours free before a to-do is due, minus the hours it needs (padded).
+    /// Runa's measure of urgency, worked out instead of asked: a due date alone says
+    /// little ("Friday" is relaxed on an empty week and tight on a packed one), and
+    /// asking people how urgent things are gets "very" for almost everything.
+    /// Planning by least slack first is a standard scheduling rule.
+    ///
+    /// Free time counts stretches of 30 minutes or more, before the due day (on the
+    /// day itself if it's due today or overdue). nil without a due date, or when it's
+    /// due beyond the 7 days Runa reads.
+    public static func slack(for todo: Todo, in week: Week, now: Date, calendar: Calendar) -> Double? {
+        guard !todo.done, let due = todo.due, let lastDay = week.days.last?.day else { return nil }
+        let today = calendar.startOfDay(for: now)
+        let dueDay = calendar.startOfDay(for: due)
+        guard dueDay <= lastDay else { return nil }
+        let free = week.days
+            .filter { dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < dueDay }
+            .flatMap(\.freeBlocks)
+            .reduce(0.0) { $0 + $1.duration }
+        return (free / 60 - todo.plannedMinutes) / 60
+    }
+
+    /// Tight: less than twice the time it needs is free before it's due (slack under
+    /// the to-do's own length). Our cut-off.
+    public static func isTight(_ todo: Todo, slack: Double) -> Bool {
+        slack < todo.plannedMinutes / 60
     }
 }
 

@@ -1,4 +1,5 @@
 #if os(iOS)
+import EventKitUI
 import SwiftUI
 
 /// Adding to-dos, pinned to the bottom of the screen like Messages' or Reminders'
@@ -15,6 +16,10 @@ import SwiftUI
 ///   Recovering from errors beats confirming every action (Norman, 2013, ch. 5).
 ///
 /// Difficulty is still never guessed: you say it, by word or by one tap.
+///
+/// A line with a time of day ("dentist thu 3pm") is an appointment, not a to-do, so
+/// the first choice becomes "Add to calendar", which opens Apple's own event sheet
+/// filled in. It can still be added as a to-do instead.
 struct Composer: View {
     let model: RunaModel
     @State private var line = ""
@@ -29,6 +34,8 @@ struct Composer: View {
     @State private var placing: [Todo] = []
     @State private var placed: [UUID: Placement] = [:]
     @State private var nudge = false
+    /// An appointment from the line, open in Apple's event sheet.
+    @State private var eventDraft: EventDraft?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -43,7 +50,8 @@ struct Composer: View {
                 HeardList(items: $heard, add: addHeard, cancel: { withAnimation(.snappy) { heard = [] } })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
-                Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, setSize: { setSize($0) }, setDue: { setDue($0) }, add: add)
+                Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, start: eventStart,
+                        setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let recent = model.recentTodo {
                 UndoLine(text: recent.summary) { withAnimation(.snappy) { model.undoRecentTodo() } }
@@ -66,6 +74,12 @@ struct Composer: View {
             if let heard { received(heard.text) }
         }
         .task(id: line) { await refine() }
+        .sheet(item: $eventDraft) { draft in
+            EventEditor(make: {
+                model.calendarService.newEventEditor(title: draft.title, start: draft.start, minutes: draft.minutes)
+            }, done: eventClosed)
+            .ignoresSafeArea()
+        }
     }
 
     // MARK: The bar
@@ -93,7 +107,7 @@ struct Composer: View {
                     dictation.toggle()
                 }
             } else {
-                RoundButton(symbol: "arrow.up", label: "Add", filled: current.difficulty != nil, action: submit)
+                RoundButton(symbol: "arrow.up", label: "Add", filled: current.difficulty != nil || eventStart != nil, action: submit)
             }
         }
         .padding(.trailing, Space.xs + 2)
@@ -122,6 +136,9 @@ struct Composer: View {
         if read != QuickAdd.parse(text, now: model.now, calendar: .current) { modelRead = text }
     }
 
+    /// When the line's appointment would start, if it has a time of day.
+    private var eventStart: Date? { current.start(now: model.now, calendar: .current) }
+
     private func setSize(_ size: Todo.Size) {
         var draft = current
         draft.size = size
@@ -143,6 +160,8 @@ struct Composer: View {
         guard !trimmed.isEmpty else { focused = false; return }
         if let difficulty = current.difficulty {
             add(difficulty)
+        } else if eventStart != nil {
+            openEvent()
         } else {
             Haptic.soft.play()
             withAnimation(.snappy(duration: 0.12).repeatCount(3, autoreverses: true)) { nudge.toggle() }
@@ -160,6 +179,27 @@ struct Composer: View {
         line = ""
         refined = nil
         focused = true   // ready for the next one
+    }
+
+    /// Opens Apple's new-event sheet with the name, day and time from the line. An hour
+    /// long unless a length was said.
+    private func openEvent() {
+        let draft = current
+        guard let start = eventStart, !draft.name.isEmpty else { return }
+        Haptic.firm.play()
+        focused = false
+        eventDraft = EventDraft(title: draft.name.capitalizedFirst, start: start, minutes: draft.size.map { min($0.minutes, 120) } ?? 60)
+    }
+
+    /// Saved: the line is done. Cancelled: it stays, to edit or add as a to-do.
+    private func eventClosed(_ action: EKEventEditViewAction) {
+        eventDraft = nil
+        if action == .saved {
+            Haptic.success.play()
+            line = ""
+            refined = nil
+        }
+        focused = true
     }
 
     /// Voice: one item goes in the field to finish there; several go to the review list.
@@ -211,6 +251,39 @@ struct Composer: View {
     }
 }
 
+struct EventDraft: Identifiable {
+    let id = UUID()
+    let title: String
+    let start: Date
+    let minutes: Int
+}
+
+/// Apple's new-event sheet, in SwiftUI.
+private struct EventEditor: UIViewControllerRepresentable {
+    let make: @MainActor () -> EKEventEditViewController
+    let done: @MainActor (EKEventEditViewAction) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    func makeUIViewController(context: Context) -> EKEventEditViewController {
+        let editor = make()
+        editor.editViewDelegate = context.coordinator
+        return editor
+    }
+
+    func updateUIViewController(_ controller: EKEventEditViewController, context: Context) {}
+
+    @MainActor
+    final class Coordinator: NSObject, EKEventEditViewDelegate {
+        let done: @MainActor (EKEventEditViewAction) -> Void
+        init(done: @escaping @MainActor (EKEventEditViewAction) -> Void) { self.done = done }
+
+        func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+            done(action)
+        }
+    }
+}
+
 struct Placement: Equatable {
     let slot: DateInterval
     let eventID: String
@@ -230,9 +303,12 @@ private struct Preview: View {
     let draft: QuickAdd
     let byModel: Bool
     let nudge: Bool
+    /// When it would start, if the line has a time of day (an appointment).
+    let start: Date?
     let setSize: (Todo.Size) -> Void
     let setDue: (Date?) -> Void
     let add: (Todo.Difficulty) -> Void
+    let addEvent: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -245,17 +321,49 @@ private struct Preview: View {
                 DueMenu(due: draft.due, set: setDue)
                 SizeMenu(size: draft.size ?? .medium, set: setSize)
             }
+            if let start {
+                EventButton(start: start, action: addEvent)
+            }
             VStack(alignment: .leading, spacing: Space.xs + 2) {
-                Text(draft.difficulty == nil ? "HOW HARD? TAP TO ADD" : "HOW HARD · TAP TO ADD")
+                Text(start != nil ? "OR AS A TO-DO · HOW HARD?" : draft.difficulty == nil ? "HOW HARD? TAP TO ADD" : "HOW HARD · TAP TO ADD")
                     .font(Theme.mono(.caption2, .medium))
                     .kerning(1.4)
-                    .foregroundStyle(draft.difficulty == nil ? Theme.accent : Theme.muted)
+                    .foregroundStyle(draft.difficulty == nil && start == nil ? Theme.accent : Theme.muted)
                 DifficultyButtons(selected: draft.difficulty, action: add)
                     .offset(x: nudge ? 6 : 0)
             }
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
+    }
+}
+
+/// "Add to calendar · Thu, 3:00 PM": the first choice when the line has a time.
+private struct EventButton: View {
+    let start: Date
+    let action: () -> Void
+
+    var body: some View {
+        let day = TodoLoad.dayText(start, now: Date(), calendar: .current).capitalizedFirst
+        let time = start.formatted(date: .omitted, time: .shortened)
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "calendar.badge.plus")
+                Text("Add to calendar")
+                    .font(Theme.sans(.subheadline, .semibold))
+                Spacer(minLength: Space.s)
+                Text("\(day), \(time)")
+                    .font(Theme.mono(.caption))
+                    .foregroundStyle(Theme.text.opacity(0.8))
+            }
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.22)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add to calendar, \(day) at \(time). Opens the event to check before saving.")
     }
 }
 
@@ -360,35 +468,130 @@ private struct MenuChip: View {
     }
 }
 
-/// Live words while you talk, with a ring that moves with your voice.
+/// While you speak, the composer becomes a line drawn by your voice: it rises as you
+/// talk and lies flat when you pause, and each to-do Runa hears ties a loop into it,
+/// the same loops the day line uses for events. When you stop, those loops become the
+/// list to check. Voice entry in Runa's own visual language, instead of a generic
+/// "listening" bubble; the words underneath still show exactly what was heard, so a
+/// mishearing is caught before anything is added.
 private struct Listening: View {
     let dictation: Dictation
+    /// Recent loudness, oldest first; the line scrolls left as it grows.
+    @State private var samples: [Double] = []
+    /// Where in `samples` each finished to-do was heard (one loop each).
+    @State private var marks: [Int] = []
+    /// Samples dropped off the left so far, so marks keep their place as it scrolls.
+    @State private var dropped = 0
+
+    private static let visible = 90
 
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            ZStack {
-                Circle().fill(Theme.accent.opacity(0.18))
-                    .scaleEffect(1 + dictation.level * 0.6)
-                    .animation(.easeOut(duration: 0.12), value: dictation.level)
-                Circle().fill(Theme.accent).frame(width: 10, height: 10)
-            }
-            .frame(width: 28, height: 28)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.xs) {
+        let pieces = QuickAdd.split(dictation.transcript, now: Date(), calendar: .current)
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack {
                 Theme.label(dictation.state == .finishing ? "Got it" : "Listening · pause when you're done")
-                Text(dictation.transcript.isEmpty ? "Say your list: “essay due friday, it's hard. groceries tomorrow, easy.”" : dictation.transcript)
-                    .font(Theme.sans(.body))
-                    .foregroundStyle(dictation.transcript.isEmpty ? Theme.muted : Theme.text)
-                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Cancel") { dictation.cancel() }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
-            Button("Cancel") { dictation.cancel() }
-                .buttonStyle(.plain)
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(.secondary)
+            VoiceLine(samples: samples, marks: marks.map { $0 - dropped }, visible: Self.visible)
+                .frame(height: 64)
+                .accessibilityHidden(true)
+            if pieces.isEmpty {
+                Text("Say your list: “essay due friday, it's hard. groceries tomorrow, easy.”")
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // What was heard, one line per to-do, numbered like the loops.
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            Text("\(index + 1)")
+                                .font(Theme.mono(.caption2))
+                                .foregroundStyle(Theme.accent)
+                                .frame(width: 14, alignment: .leading)
+                            Text(piece)
+                                .font(Theme.sans(.subheadline))
+                                .foregroundStyle(index == pieces.count - 1 ? Theme.muted : Theme.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Heard: " + pieces.joined(separator: ", "))
+            }
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
+        .onChange(of: dictation.level) { _, level in
+            samples.append(level)
+            if samples.count > Self.visible {
+                samples.removeFirst()
+                dropped += 1
+                marks.removeAll { $0 - dropped < 0 }
+            }
+        }
+        .onChange(of: pieces.count) { old, new in
+            // A new piece started, so the one before it is finished: tie a loop.
+            if new > old, new > 1 { marks.append(samples.count - 1 + dropped) }
+        }
+    }
+}
+
+/// The voice as a line: loudness lifts it off a baseline, and each finished to-do is a
+/// loop tied into it. Drawn like the day line (same ink, same loop shape) so the two
+/// read as one language.
+private struct VoiceLine: View {
+    let samples: [Double]
+    let marks: [Int]
+    let visible: Int
+
+    var body: some View {
+        let ink = Theme.text
+        let accent = Theme.accent
+        let muted = Theme.muted
+        Canvas { canvas, size in
+            let baseline = size.height * 0.72
+            let step = size.width / Double(max(visible - 1, 1))
+            func x(_ index: Int) -> Double { Double(index) * step }
+            // Resting line first, faint, so there's something to speak into.
+            var rest = Path()
+            rest.move(to: CGPoint(x: 0, y: baseline))
+            rest.addLine(to: CGPoint(x: size.width, y: baseline))
+            canvas.stroke(rest, with: .color(muted.opacity(0.35)),
+                          style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [3, 4]))
+            guard samples.count > 1 else { return }
+            var line = Path()
+            for (index, level) in samples.enumerated() {
+                // Speech levels are small; a square root lifts quiet talk into view.
+                let lift = sqrt(min(max(level, 0), 1)) * baseline * 0.8
+                let point = CGPoint(x: x(index), y: baseline - lift)
+                if index == 0 { line.move(to: point) } else { line.addLine(to: point) }
+            }
+            canvas.stroke(line, with: .color(ink.opacity(0.9)),
+                          style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            // One loop per to-do heard: the day line's loop shape, on the baseline.
+            for mark in marks where mark >= 0 && mark < samples.count {
+                var loop = Path()
+                let x0 = x(mark)
+                for i in 0...24 {
+                    let u = Double(i) / 24
+                    let point = CGPoint(x: x0 - 9 + 18 * u + 9 * sin(2 * .pi * u),
+                                        y: baseline - 26 * sin(.pi * u))
+                    if i == 0 { loop.move(to: point) } else { loop.addLine(to: point) }
+                }
+                canvas.stroke(loop, with: .color(accent),
+                              style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            // The pen: where the line is being drawn right now.
+            let last = samples.count - 1
+            let lift = sqrt(min(max(samples[last], 0), 1)) * baseline * 0.8
+            canvas.fill(Path(ellipseIn: CGRect(x: x(last) - 4, y: baseline - lift - 4, width: 8, height: 8)),
+                        with: .color(accent))
+        }
     }
 }
 

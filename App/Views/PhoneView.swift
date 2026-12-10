@@ -69,7 +69,7 @@ struct PhoneView: View {
     }
 }
 
-/// Today's date on the left, Insights on the right, on one baseline: the screen's
+/// Today's date on the left, Week on the right, on one baseline: the screen's
 /// top edge, so the loops below have something to sit under.
 private struct HomeHeader: View {
     let model: RunaModel
@@ -95,10 +95,10 @@ private struct HomeHeader: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
             NavigationLink {
-                InsightsView(model: model)
+                WeekView(model: model)
             } label: {
                 HStack(spacing: Space.xs) {
-                    Text("Insights")
+                    Text("Week")
                     Image(systemName: "chevron.right").font(.caption2)
                 }
                 .font(Theme.sans(.subheadline, .medium))

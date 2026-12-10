@@ -317,17 +317,28 @@ public enum Insights {
         // Start on the next quarter hour, so a slot never begins in the past.
         let quarter = 15.0 * 60
         let earliest = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
+        // Within each day, difficulty decides which stretch comes first: a hard to-do
+        // gets the roomiest one (room to run over, and not squeezed between things),
+        // an easy one the tightest gap that fits, saving long stretches for harder
+        // work. Days stay in order. Our rule of thumb, not a finding from a paper.
         let candidates = week.days
             .filter { day in
                 guard let dueDay else { return true }
                 return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
             }
-            .flatMap(\.freeBlocks)
-            .compactMap { block -> DateInterval? in
-                let start = max(block.start, earliest)
-                guard block.end.timeIntervalSince(start) >= wanted else { return nil }
-                let slot = DateInterval(start: start, duration: wanted)
-                return avoiding.contains(where: { $0.intersects(slot) }) ? nil : slot
+            .flatMap { day -> [DateInterval] in
+                let fitting = day.freeBlocks.compactMap { block -> (slot: DateInterval, room: Double)? in
+                    let start = max(block.start, earliest)
+                    let room = block.end.timeIntervalSince(start) - wanted
+                    guard room >= 0 else { return nil }
+                    let slot = DateInterval(start: start, duration: wanted)
+                    return avoiding.contains(where: { $0.intersects(slot) }) ? nil : (slot, room)
+                }
+                switch todo.difficulty {
+                case .hard: return fitting.sorted { $0.room > $1.room }.map(\.slot)
+                case .easy: return fitting.sorted { $0.room < $1.room }.map(\.slot)
+                case .medium: return fitting.map(\.slot)
+                }
             }
         var options: [DateInterval] = []
         for slot in candidates where options.count < 3 {

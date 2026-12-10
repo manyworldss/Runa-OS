@@ -8,14 +8,14 @@ Thanks for trying Runa (in TestFlight and on the App Store it's listed as **Runa
 
 Runa reads your calendar and tells you how heavy your days are: the rest of today, tomorrow once it's evening, and how the week ahead compares with your usual one. It points out things worth knowing, like three hours of meetings without a break, or a deadline with no free time before it. Sometimes it suggests blocking a free stretch for focused work.
 
-Add the things you need to do that aren't on your calendar, by typing or by tapping the mic and saying a list, and say how hard each one is. Runa shows free times before each is due; tap one and it goes on your calendar. Next to your events you can say how hard those are too. Runa takes your word for it and never checks back. In the evening it may ask how heavy the day felt; that's one tap, or skip it.
+Add the things you need to do that aren't on your calendar, by typing or by tapping the mic and saying a list, and say how hard each one is. Runa shows free times before each is due; tap one and it goes on your calendar. If what you type has a time ("dentist thu 3pm"), Runa offers to add it to your calendar as an appointment instead, in Apple's own event sheet. **Week** (top right) shows your next seven days as lines you can plan into. Next to your events you can say how hard those are too. Runa takes your word for it and never checks back. In the evening it may ask how heavy the day felt; that's one tap, or skip it.
 
 Anything marked **✦** came from Apple's on-device model (on phones with Apple Intelligence). Tap the mark to see what it did. If it got something wrong, you can fix it right there.
 
 ## What it reads, and what it never reads
 
 - **Reads:** the calendars you choose, on your phone. Your calendar never leaves your device.
-- **Writes:** a focus block to your calendar, only when you tap a time. You can undo it.
+- **Writes:** a focus block to your calendar, only when you tap a time. You can undo it. An appointment you type is saved by you, in Apple's event sheet.
 - **Voice:** when you tap the mic, speech is turned into text on your phone. Your voice isn't sent anywhere.
 - **Private appointments:** doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them or learns from them.
 - **Never reads:** email, your screen, other apps.
@@ -40,7 +40,8 @@ Use your calendar the way you normally do. You don't need to change anything for
 - Was anything wrong, like calling a day light when it was really heavy?
 - Was anything annoying, or worded strangely?
 - Did you read the evening summary, or swipe it away? If you turned on the morning note, did it help or nag?
-- On Insights, did you tap a day or use "Coming up"? Was it useful?
+- On Week, did you give a to-do a time there? Did the seven lines show you something about your week?
+- Did a to-do get tagged **TIGHT**? Was it right?
 
 ## How to send feedback
 

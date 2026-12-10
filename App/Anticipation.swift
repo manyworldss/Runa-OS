@@ -420,6 +420,11 @@ extension RunaModel {
             if let name = insight.blockTitle, let start = insight.block?.start { fits[name] = start }
         }
         if fits != todoFits { todoFits = fits }
+        var slack: [UUID: Double] = [:]
+        for todo in todos where !todo.done {
+            slack[todo.id] = Insights.slack(for: todo, in: newWeek, now: now, calendar: calendar)
+        }
+        if slack != todoSlack { todoSlack = slack }
         intelligence.readNewTitles(in: calendarService)
         planNudges(week: newWeek, upcoming: upcoming)
         publishSnapshot(week: newWeek, upcoming: upcoming)

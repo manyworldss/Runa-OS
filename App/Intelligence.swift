@@ -8,7 +8,7 @@ import FoundationModels
 struct TitleReading: Codable, Equatable {
     var personal: Bool
     var deadline: Bool
-    /// The title as it was read, to show in the model's record (Insights). Optional so
+    /// The title as it was read, to show in the model's record (Week screen). Optional so
     /// readings saved by earlier versions still load.
     var title: String? = nil
     /// True once you've said the reading was wrong. Never read again.

@@ -13,12 +13,36 @@ public struct QuickAdd: Equatable, Sendable {
     public var difficulty: Todo.Difficulty?
     public var size: Todo.Size?
     public var due: Date?
+    /// A time of day said in the line ("3pm", "at 10:30", "noon"). A line with one is
+    /// usually an appointment, not a to-do, so the composer offers to put it on your
+    /// calendar. A time on a deadline ("due fri 5pm") isn't kept: that's still a to-do.
+    public var time: Clock?
 
-    public init(name: String, difficulty: Todo.Difficulty? = nil, size: Todo.Size? = nil, due: Date? = nil) {
+    public struct Clock: Equatable, Sendable {
+        public var hour: Int
+        public var minute: Int
+        public init(hour: Int, minute: Int) {
+            self.hour = hour
+            self.minute = minute
+        }
+    }
+
+    public init(name: String, difficulty: Todo.Difficulty? = nil, size: Todo.Size? = nil, due: Date? = nil, time: Clock? = nil) {
         self.name = name
         self.difficulty = difficulty
         self.size = size
         self.due = due
+        self.time = time
+    }
+
+    /// When it would start as an event: the day said (today if none) at the time said.
+    /// With no day said, a time already gone today means tomorrow.
+    public func start(now: Date, calendar: Calendar) -> Date? {
+        guard let time else { return nil }
+        let day = due ?? calendar.startOfDay(for: now)
+        guard var date = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day) else { return nil }
+        if due == nil, date < now, let next = calendar.date(byAdding: .day, value: 1, to: date) { date = next }
+        return date
     }
 
     static let difficultyWords: [String: Todo.Difficulty] = [
@@ -37,10 +61,13 @@ public struct QuickAdd: Equatable, Sendable {
 
     public static func parse(_ line: String, now: Date, calendar: Calendar) -> QuickAdd {
         let today = calendar.startOfDay(for: now)
-        // Phrases first ("end of the week", "a couple hours", "next friday"), then single
-        // words, then Apple's date reader for anything else that looks like a date.
-        let (rest, phraseSize, phraseDue) = phrases(in: line, today: today, calendar: calendar)
+        // A time of day first, so "3pm" is never read as a size or a date. Then phrases
+        // ("end of the week", "a couple hours", "next friday"), then single words, then
+        // Apple's date reader for anything else that looks like a date.
+        let (timeless, time) = clock(in: line)
+        let (rest, phraseSize, phraseDue) = phrases(in: timeless, today: today, calendar: calendar)
         var result = words(in: rest, today: today, calendar: calendar)
+        result.time = time
         if result.size == nil { result.size = phraseSize }
         if result.due == nil { result.due = phraseDue }
         if result.due == nil, let (date, remaining) = detectedDate(in: result.name, calendar: calendar) {
@@ -127,6 +154,8 @@ public struct QuickAdd: Equatable, Sendable {
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
         var normalized = text.replacingOccurrences(of: "\u{2019}", with: "'")
         let rules: [(String, String)] = [
+            // "3 p.m." is a time, not the end of a sentence.
+            (#"(?i)\b([ap])\.\s?m\."#, "$1m"),
             (#"(?i)\s+(?:and\s+then|and\s+also|after\s+that|then|also)\s+"#, "\n"),
             (#"(?<!\d)[.!?;]+(?!\d)"#, "\n"),
             (#","#, "\n,"),
@@ -147,6 +176,91 @@ public struct QuickAdd: Equatable, Sendable {
             }
         }
         return lines
+    }
+
+    // MARK: Times of day
+
+    /// Finds a time of day and cuts it out of the line: "3pm", "3:30 pm", "at 10am",
+    /// "15:00", "noon", "at 7". A bare number is never a time ("chapter 3"); it needs
+    /// am/pm, a colon, "at", or a word like noon. "at 7" with no am/pm is read the way
+    /// people mean it for appointments: 7 to 11 in the morning, 12 to 6 in the afternoon.
+    /// The time is only offered, in Apple's own event editor, so a wrong guess is seen
+    /// and fixed there before anything is saved.
+    ///
+    /// After "due", "by" or "before" it's a deadline, not an appointment: the words are
+    /// still cut from the name, but no time is kept.
+    static func clock(in line: String) -> (rest: String, time: Clock?) {
+        let lead = #"(?:(\bdue|\bby|\bbefore|\bat|@)\s*)?"#
+        let patterns: [(String, (Int, Int, String) -> Clock?)] = [
+            // 3pm, 3:30 pm, 10 a.m.
+            (lead + #"\b(\d{1,2})(?::([0-5]\d))?\s?([ap])\.?\s?m\b\.?"#, { hour, minute, half in
+                guard (1...12).contains(hour) else { return nil }
+                let base = hour % 12
+                return Clock(hour: half == "p" ? base + 12 : base, minute: minute)
+            }),
+            // noon, midday, midnight
+            (lead + #"\b(noon|midday|midnight)\b"#, { _, _, word in
+                Clock(hour: word == "midnight" ? 0 : 12, minute: 0)
+            }),
+            // 15:00, 9:30
+            (lead + #"\b(\d{1,2}):([0-5]\d)\b"#, { hour, minute, literal in
+                guard hour < 24 else { return nil }
+                return Clock(hour: literal == "literal" ? hour : Self.likelyHour(hour), minute: minute)
+            }),
+        ]
+        for (pattern, read) in patterns {
+            guard let regex = try? NSRegularExpression(pattern: "(?i)" + pattern),
+                  let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                  let whole = Range(match.range, in: line) else { continue }
+            func group(_ i: Int) -> String? {
+                guard i < match.numberOfRanges else { return nil }
+                return Range(match.range(at: i), in: line).map { String(line[$0]).lowercased() }
+            }
+            let leadWord = group(1)
+            var time: Clock?
+            if let word = group(2), Int(word) == nil {
+                time = read(0, 0, word)                                  // noon, midnight
+            } else if let hour = group(2).flatMap(Int.init) {
+                let minute = group(3).flatMap(Int.init) ?? 0
+                if let half = group(4) {
+                    time = read(hour, minute, half)                      // am / pm
+                } else {
+                    // 24-hour if it says so (a leading zero or past 12), else the usual guess.
+                    let literal = group(2)?.hasPrefix("0") == true || hour > 12
+                    time = read(hour, minute, literal ? "literal" : "guess")
+                }
+            }
+            guard let time else { continue }
+            var rest = line
+            rest.replaceSubrange(whole, with: " ")
+            let deadline = ["due", "by", "before"].contains(leadWord ?? "") || Self.saysDue(rest)
+            return (Self.tidy(rest), deadline ? nil : time)
+        }
+        // "at 7": only with "at", only 1 to 12, and not "at 7 hours" or "at 7%".
+        if let regex = try? NSRegularExpression(pattern: #"(?i)\b(due\s+|by\s+|before\s+)?at\s+(\d{1,2})\b(?![:%\d]|\.\d|\s*(?:h|hr|hrs|hours?|min|mins|minutes?|percent|pages?)\b)"#),
+           let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+           let whole = Range(match.range, in: line),
+           let hourRange = Range(match.range(at: 2), in: line),
+           let hour = Int(line[hourRange]), (1...12).contains(hour) {
+            var rest = line
+            rest.replaceSubrange(whole, with: " ")
+            let deadline = match.range(at: 1).location != NSNotFound || Self.saysDue(rest)
+            return (Self.tidy(rest), deadline ? nil : Clock(hour: likelyHour(hour), minute: 0))
+        }
+        return (line, nil)
+    }
+
+    /// 7 to 11 in the morning, 12 to 6 in the afternoon: when people book things.
+    static func likelyHour(_ hour: Int) -> Int {
+        (1...6).contains(hour) ? hour + 12 : hour
+    }
+
+    private static func saysDue(_ text: String) -> Bool {
+        text.lowercased().split(whereSeparator: { !$0.isLetter }).contains("due")
+    }
+
+    private static func tidy(_ text: String) -> String {
+        text.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
     }
 
     // MARK: Phrases

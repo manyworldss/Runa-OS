@@ -271,7 +271,7 @@ private struct DayStep: View {
 }
 
 /// What Runa looks for in the calendar. All on by default; switching one off hides it
-/// on Insights and in the evening summary. Changeable later in Settings.
+/// on the Week screen and in the evening summary. Changeable later in Settings.
 private struct WatchStep: View {
     let model: RunaModel
     @Bindable var settings: RunaSettings

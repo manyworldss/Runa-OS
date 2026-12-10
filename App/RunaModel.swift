@@ -44,6 +44,8 @@ final class RunaModel {
     /// To-dos with a focus block ahead (name → when), and where open ones would fit.
     var plannedTodos: [String: Date] = [:]
     var todoFits: [String: Date] = [:]
+    /// Hours of slack for each open to-do due this week (see `Insights.slack`).
+    var todoSlack: [UUID: Double] = [:]
     let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []

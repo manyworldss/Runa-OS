@@ -13,9 +13,14 @@ import SwiftUI
 /// - Once your day is over, its loops gather into the old fan, Runa's mark: the shape
 ///   of a finished day.
 ///
-/// The only thing that moves by itself is the breathing, and with Reduce Motion on,
-/// nothing does: movement in the corner of your eye pulls attention, which is what Runa
-/// exists to reduce (Weiser & Brown, 1996).
+/// - Livelier, with each change carrying meaning: to-dos you've planned are loops in
+///   the accent (the accent means "now, and what you've picked"); a small label above
+///   the line says what's next ("Lab in 40 min", "Free until 3 PM"); and the line
+///   draws itself in, left to right, when the screen opens.
+///
+/// What moves by itself is the breathing and that one draw-in, and with Reduce Motion
+/// on, neither does: movement in the corner of your eye pulls attention, which is what
+/// Runa exists to reduce (Weiser & Brown, 1996).
 struct LoopFieldView: View {
     let model: RunaModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,6 +28,11 @@ struct LoopFieldView: View {
     @State private var lastStretch: DayLine.Stretch?
     /// The drawn width, for turning a finger's position into a time.
     @State private var width: Double = 360
+    /// When the screen appeared, for the draw-in.
+    @State private var appeared = Date()
+
+    /// How long the line takes to draw itself in.
+    private static let drawIn: TimeInterval = 0.9
 
     /// Height as a fraction of width.
     private let aspect = 0.34
@@ -33,17 +43,42 @@ struct LoopFieldView: View {
         let accent = Theme.accent
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
+            let elapsed = min(1, max(0, context.date.timeIntervalSince(appeared) / Self.drawIn))
+            let reveal = reduceMotion ? 1 : 1 - pow(1 - elapsed, 3)  // ease out
             Canvas { canvas, size in
                 if finished {
                     drawFan(in: &canvas, size: size, phase: phase)
                 } else {
-                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent)
+                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, reveal: reveal)
                 }
             }
         }
         .aspectRatio(1 / aspect, contentMode: .fit)
         .overlay(alignment: .bottom) { ends(line, finished: finished) }
         .overlay(alignment: .topLeading) { scrubLabel(line) }
+        .overlay {
+            if scrub == nil && !finished {
+                GeometryReader { geometry in
+                    // Anchored at the now dot: reads rightward from it in the first half
+                    // of the day, leftward in the second, and truncates rather than
+                    // running off the edge with a long event name.
+                    let w = geometry.size.width
+                    let x = xPosition(of: model.now, line, width: w)
+                    let leftHalf = x < w / 2
+                    Text(nextUp(line))
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: max(leftHalf ? w - x : x, 60), alignment: leftHalf ? .leading : .trailing)
+                        .padding(leftHalf ? .leading : .trailing, leftHalf ? max(x - 4, 0) : max(w - x - 4, 0))
+                        .frame(maxWidth: .infinity, alignment: leftHalf ? .leading : .trailing)
+                        .transition(.opacity)
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .onAppear { appeared = Date() }
         .background {
             GeometryReader { geometry in
                 Color.clear
@@ -61,9 +96,13 @@ struct LoopFieldView: View {
     // MARK: Drawing
 
     private func drawLine(_ line: (events: [DayLine.Event], start: Date, end: Date),
-                          in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date, accent: Color) {
+                          in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date, accent: Color,
+                          reveal: Double = 1) {
+        // The draw-in: only the part of the line left of `reveal` is drawn yet.
+        let cutoff = size.width * reveal
         let points = DayLine.points(line.events, from: line.start, to: line.end, phase: phase,
                                     width: size.width, height: size.height)
+            .filter { $0.x <= cutoff }
         guard !points.isEmpty else { return }
         let split = points.firstIndex { $0.time > now } ?? points.count
         let past = Array(points[..<split]) + (split < points.count ? [points[split]] : [])
@@ -80,7 +119,12 @@ struct LoopFieldView: View {
             canvas.stroke(path(points.filter { $0.event == live && $0.time <= now }), with: .color(Theme.text),
                           style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
         }
-        if let bead = DayLine.bead(in: points, at: now) {
+        // Your planned to-dos ("Focus · …" blocks) in the accent: what you picked.
+        for (index, event) in line.events.enumerated() where event.title.hasPrefix("Focus · ") {
+            canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
+                          style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        if reveal >= 1, let bead = DayLine.bead(in: points, at: now) {
             // A ring of background around the dot lifts it off the line.
             canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(Theme.background))
             canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))
@@ -149,6 +193,26 @@ struct LoopFieldView: View {
                 .overlay(Capsule().strokeBorder(Theme.muted.opacity(0.4), lineWidth: 1))
                 .transition(.opacity)
         }
+    }
+
+    /// The line's one sentence: what's next, said briefly. "Lab in 40 min" when
+    /// something starts within two hours, "Lab until 3 PM" during it, otherwise
+    /// "Free until 3 PM" or "Free for the rest of the day".
+    private func nextUp(_ line: (events: [DayLine.Event], start: Date, end: Date)) -> String {
+        let calendar = Calendar.current
+        let now = model.now
+        func name(_ event: DayLine.Event) -> String {
+            event.title.hasPrefix("Focus · ") ? String(event.title.dropFirst("Focus · ".count)) : event.title
+        }
+        if let current = line.events.first(where: { $0.start <= now && now < $0.end }) {
+            return "\(name(current)) until \(Formats.time(current.end, calendar: calendar))"
+        }
+        if let next = line.events.first(where: { $0.start > now }) {
+            let minutes = Int(next.start.timeIntervalSince(now) / 60)
+            if minutes < 120 { return "\(name(next)) in \(minutes < 60 ? "\(max(minutes, 1)) min" : "\(minutes / 60)h \(minutes % 60)m")" }
+            return "Free until \(Formats.time(next.start, calendar: calendar))"
+        }
+        return "Free for the rest of the day"
     }
 
     // MARK: Reading it with a finger

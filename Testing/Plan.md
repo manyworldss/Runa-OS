@@ -6,7 +6,8 @@
 - [ ] CloudKit schema deployed to **Production** in the CloudKit Console. TestFlight builds use production, and without it sync fails silently.
 - [ ] Onboarding works from a fresh install (delete the app, reinstall, go through setup).
 - [ ] Evening summary arrives at the set hour and reads sensibly.
-- [ ] Insights screen shows something on a heavy week and stays calm on an empty one.
+- [ ] Week screen shows something on a heavy week and stays calm on an empty one.
+- [ ] Spacing pass on a real phone (smallest and largest you have, and Text Size at its largest): see `Testing/SpacingCheck.md`.
 - [ ] TestFlight "What to Test" note filled in (paste the "What to look for" section of TesterBrief.md).
 - [ ] In App Store Connect, App Information: name **Runa: Day Planner**, subtitle **Built on how attention works**. TestFlight shows this name.
 - [ ] Each tester has a code (T01, T02…) written into their copy of TesterBrief.md, and a row in the roster below.
@@ -45,6 +46,7 @@ A new build mid-test changes what people are using, so log every one here and re
 | 8 | Dec 9 | Choose the accent colour (Setup); salmon deepened by day for contrast; listed as "Runa: Day Planner". |
 | 9 | Dec 9 | Settings screen (gear on Home): look, calendars, your day, evening summary, what Runa watches for, intelligence; undo for deleting and completing to-dos; Home says when calendar access is off; pull to refresh. |
 | 10 | Dec 10 | Morning note; Insights look ahead (a heavy week coming) and back (how planned to-dos went); ten accent colours; clearer day line; voice learns your words; background refresh. Fixes: iCloud changes now arrive in the background, not only when you open the app. |
+| 11 | | Insights becomes **Week**: seven day lines to plan into, with a Sunday look back. TIGHT tag and tightest-first to-dos; hard to-dos get roomy stretches, easy ones short gaps. A time in the add bar offers Add to calendar (Apple's sheet). Voice shows a line drawn by your voice. Day line: planned to-dos in the accent, a "what's next" label, draws itself in. Hide events that aren't relevant; push a planned to-do to a later time; the day card no longer shows a stale "Added". |
 
 ## Timeline
 

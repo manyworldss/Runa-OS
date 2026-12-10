@@ -534,6 +534,42 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(QuickAdd.split("reading 1.5h", now: at(0, 9), calendar: calendar), ["reading 1.5h"])
     }
 
+    func testATimeOfDayMakesItAnAppointment() {
+        let dentist = QuickAdd.parse("dentist thu 3pm", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(dentist.name, "dentist")
+        XCTAssertEqual(dentist.time, QuickAdd.Clock(hour: 15, minute: 0))
+        XCTAssertEqual(dentist.start(now: at(0, 9), calendar: calendar), at(1, 15))
+
+        XCTAssertEqual(QuickAdd.parse("call mom at 10:30", now: at(0, 9), calendar: calendar).time, QuickAdd.Clock(hour: 10, minute: 30))
+        XCTAssertEqual(QuickAdd.parse("team sync 15:00", now: at(0, 9), calendar: calendar).time, QuickAdd.Clock(hour: 15, minute: 0))
+        XCTAssertEqual(QuickAdd.parse("dinner 7:30 p.m.", now: at(0, 9), calendar: calendar).time, QuickAdd.Clock(hour: 19, minute: 30))
+        let lunch = QuickAdd.parse("lunch with sam noon tomorrow", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(lunch.name, "lunch with sam")
+        XCTAssertEqual(lunch.start(now: at(0, 9), calendar: calendar), at(1, 12))
+        // "at 7" with no am/pm: the hour people book things at.
+        XCTAssertEqual(QuickAdd.parse("gym at 7", now: at(0, 9), calendar: calendar).time, QuickAdd.Clock(hour: 7, minute: 0))
+        XCTAssertEqual(QuickAdd.parse("meet at 4", now: at(0, 9), calendar: calendar).time, QuickAdd.Clock(hour: 16, minute: 0))
+    }
+
+    func testAPassedTimeWithNoDayMeansTomorrow() {
+        let call = QuickAdd.parse("call the bank 8am", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(call.start(now: at(0, 9), calendar: calendar), at(1, 8))
+    }
+
+    func testATimeOnADeadlineIsStillAToDo() {
+        let essay = QuickAdd.parse("essay due fri 5pm, hard", now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(essay.name, "essay")
+        XCTAssertNil(essay.time)
+        XCTAssertEqual(essay.due, at(2, 0))
+        XCTAssertNil(QuickAdd.parse("essay by 5pm", now: at(0, 9), calendar: calendar).time)
+        XCTAssertNil(QuickAdd.parse("essay due midnight", now: at(0, 9), calendar: calendar).time)
+        // Numbers that aren't times stay in the name.
+        XCTAssertNil(QuickAdd.parse("read chapter 3", now: at(0, 9), calendar: calendar).time)
+        XCTAssertEqual(QuickAdd.parse("read chapter 3", now: at(0, 9), calendar: calendar).name, "read chapter 3")
+        XCTAssertNil(QuickAdd.parse("finish at 5 pages", now: at(0, 9), calendar: calendar).time)
+        XCTAssertEqual(QuickAdd.split("dentist 3 p.m. tomorrow", now: at(0, 9), calendar: calendar).count, 1)
+    }
+
     // MARK: Checking model sentences
 
     func testOnlyGroundedSentencesAreShown() {
@@ -657,6 +693,40 @@ final class AheadTests: XCTestCase {
         let crunch = Insights.crunch(later: [], todos: todos, usualHours: nil, now: at(0, 12), calendar: calendar)
         XCTAssertEqual(crunch?.start, calendar.startOfDay(for: at(14, 0)))
         XCTAssertEqual(crunch?.due.count, 3)
+    }
+
+    private let window = Insights.Window(dayStartHour: 8, dayEndHour: 22)
+
+    func testSlackIsFreeTimeBeforeItsDueMinusWhatItNeeds() {
+        let now = at(0, 12)
+        let todo = Todo(name: "Essay", difficulty: .medium, size: .medium, due: at(2, 17))
+        let week = Insights.week(upcoming: [], past: [], now: now, window: window, todos: [todo], calendar: calendar)
+        // Free: today 12–22 (10h) and tomorrow 8–22 (14h). Needs 90 min × 1.25.
+        let slack = Insights.slack(for: todo, in: week, now: now, calendar: calendar)
+        XCTAssertEqual(slack ?? 0, 24 - 1.875, accuracy: 0.01)
+        XCTAssertFalse(Insights.isTight(todo, slack: slack ?? 0))
+    }
+
+    func testAPackedRunUpMakesAToDoTight() {
+        let now = at(0, 8)
+        let todo = Todo(name: "Essay", difficulty: .hard, size: .medium, due: at(1, 17))
+        // Today booked 8–21: one free hour, less than twice what the essay needs.
+        let busy = [CalendarItem(title: "Shift", start: at(0, 8), end: at(0, 21))]
+        let week = Insights.week(upcoming: busy, past: [], now: now, window: window, todos: [todo], calendar: calendar)
+        let slack = Insights.slack(for: todo, in: week, now: now, calendar: calendar) ?? 99
+        XCTAssertTrue(Insights.isTight(todo, slack: slack))
+    }
+
+    func testHardToDosGetRoomyStretchesAndEasyOnesShortGaps() {
+        let now = at(1, 7)
+        // Tomorrow: free 9–10 (a short gap) and 14–22 (a long stretch).
+        let busy = [CalendarItem(title: "A", start: at(1, 8), end: at(1, 9)),
+                    CalendarItem(title: "B", start: at(1, 10), end: at(1, 14))]
+        let easy = Todo(name: "Email", difficulty: .easy, size: .small, due: at(2, 17))
+        let hard = Todo(name: "Proof", difficulty: .hard, size: .small, due: at(2, 17))
+        let week = Insights.week(upcoming: busy, past: [], now: now, window: window, todos: [easy, hard], calendar: calendar)
+        XCTAssertEqual(Insights.slots(for: easy, in: week, now: now, calendar: calendar).first?.start, at(1, 9))
+        XCTAssertEqual(Insights.slots(for: hard, in: week, now: now, calendar: calendar).first?.start, at(1, 14))
     }
 
     func testFollowThroughOnlyCountsSettledToDos() {

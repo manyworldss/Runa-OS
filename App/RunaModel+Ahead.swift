@@ -18,7 +18,7 @@ extension RunaModel {
     }
 }
 
-/// What the Insights screen adds beyond the 7-day view: a heavy week further ahead,
+/// What the Week screen adds beyond the 7-day view: a heavy week further ahead,
 /// how planned to-dos turned out, and any single day's line with its free stretches.
 extension RunaModel {
     /// The first heavy week in days 7–20, if any (see `Insights.crunch`).

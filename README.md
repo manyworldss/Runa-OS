@@ -14,7 +14,8 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 
 ### Your day at a glance
 
-- **The day line.** Today drawn as one line from your day start to your day end. Each event is a loop at its real time: wider for longer, taller for harder. Free time is the line running flat. The past is solid, what's ahead is dashed, and a coloured dot marks now. Touch and slide along it to read it ("Lab · 1–3 PM", "Free · 3–7 PM"). When the day is over, the loops gather into Runa's fan mark.
+- **The day line.** Today drawn as one line from your day start to your day end. Each event is a loop at its real time: wider for longer, taller for harder. Free time is the line running flat. The past is solid, what's ahead is dashed, and a coloured dot marks now. To-dos you've given a time are loops in your accent colour. A small label by the dot says what's next ("Lab in 40 min", "Free until 3 PM"), and the line draws itself in when you open the app. Touch and slide along it to read it ("Lab · 1–3 PM", "Free · 3–7 PM"). When the day is over, the loops gather into Runa's fan mark.
+- **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **The day card.** The rest of today, or tomorrow once it's evening. It describes the day in words, like "Packed morning, open afternoon", with up to four facts (when it starts, any long stretch with no break, the longest free time, what's due) and **one plan**: "Put 'Essay' in 2–3:50 PM? It's due Fri." Tap **Plan it** and it goes on your calendar.
 - **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) and the week.
 
@@ -23,20 +24,21 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 The calendar only shows half your load. To-dos are the other half: the essay, the taxes, the call you keep putting off.
 
 - **Type one** at the bottom of the screen: "essay due fri". Runa reads the name, the day and the size as you type, then you tap **easy**, **medium** or **hard**.
-- **Or say a list.** Tap the mic: "essay due friday, it's hard. groceries tomorrow. then call the bank." Runa splits it into separate to-dos for you to check. Speech is recognised on the phone only, and Runa learns your own words (to-do names and event titles) so they come out right.
-- **Then pick a time.** Runa offers up to three free times before each one is due. Tap one and it goes on your calendar as "Focus · Essay".
+- **Or say a list.** Tap the mic: "essay due friday, it's hard. groceries tomorrow. then call the bank." While you talk, the bar becomes a line drawn by your voice, and each to-do it hears ties a loop into it. When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the phone only, and Runa learns your own words (to-do names and event titles) so they come out right.
+- **A time makes it an appointment.** "dentist thu 3pm" or "call mom at 10:30" offers **Add to calendar** first, which opens Apple's own new-event sheet filled in, to check and save there. A time on a deadline ("essay due fri 5pm") stays a to-do. (iPhone only for now.)
+- **Then pick a time.** Runa offers up to three free times before each one is due. A hard to-do gets the roomiest free stretch that day; an easy one the shortest gap it fits in, saving long stretches for harder work. Tap one and it goes on your calendar as "Focus · Essay". Planned it and the day changed? Long-press → **Push to…** a later free time.
+- **TIGHT.** A to-do whose free time before it's due is less than twice what it needs is tagged **TIGHT**, and to-dos are listed tightest first. Runa works this out from your calendar instead of asking how urgent things are.
 - **Everything can be undone** for a few seconds: adding, deleting, ticking off, and placing on the calendar.
 
-### Insights
+### Week
 
-Runa compares the coming week with your last four weeks, so it's useful from the first day without you logging anything. It points out:
+**Week** (top right of the home screen) shows the next seven days as seven lines, one under another, on the same clock, so a packed Thursday and an open Saturday read at a glance. Heavy days are marked, and so is what's due each day.
 
-- a heavier or lighter week than usual
-- not enough free time before something's due
-- deadlines, long stretches with no break, several heavy days in a row, no free hour for focus, short nights
-- **Coming up:** a heavy week one or two weeks out, while there's still time to start early, with one tap to plan each thing that's due
-- **Tap any day** in the week to see its line and its free time, and put a to-do there
-- **Follow-through:** of the to-dos you gave a time to, and the ones you didn't, how many got done
+- **Give a to-do a time.** Pick an open to-do (tightest first). Runa suggests a time with one tap to take it, and every day shows its free stretches as buttons that put it there. Undo for a few seconds after.
+- **Tap a day** to see its line and its free time in detail.
+- **Coming up:** a heavy week one or two weeks out, while there's still time to start early, with one tap to plan each thing that's due.
+- **Worth knowing:** Runa compares the coming week with your last four weeks, so it's useful from the first day without you logging anything. It points out a heavier or lighter week than usual, not enough free time before something's due, deadlines, long stretches with no break, several heavy days in a row, no free hour for focus, and short nights.
+- **Looking back,** on Sundays (folded away the rest of the week): of the to-dos you gave a time to, and the ones you didn't, how many got done; and which kinds of events you've said are hard.
 
 ### Notifications (optional)
 
@@ -60,7 +62,10 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 - **Undo instead of "Are you sure?"** Making mistakes cheap to reverse costs less than confirming every action (Norman, 2013).
 - **Calm by default.** Few notifications, nothing flashing, no streaks or rewards (Weiser & Brown, 1996; Ancker et al., 2017; Deci, Koestner & Ryan, 1999).
 - **You say how hard something is, and Runa believes you.** No checking back afterwards.
-- **A line, not a ring.** Position along a straight line is the easiest kind of chart to read accurately (Cleveland & McGill, 1984).
+- **A line, not a ring.** Position along a straight line is the easiest kind of chart to read accurately (Cleveland & McGill, 1984). The Week screen stacks seven of them on one clock for the same reason.
+- **Show the week, not a score of it.** What helps you plan is seeing where your days are heading (situation awareness; Endsley, 1995), so Week shows the days themselves and lets you act on them, rather than reporting numbers about them.
+- **Urgency is worked out, not asked.** A due date alone says little: Friday is relaxed on an empty week and tight on a packed one. Runa counts the free time before it instead (slack, as in least-slack-first scheduling).
+- **Your calendar's own editor for new events.** A typed appointment opens Apple's event sheet, filled in. You check and save it in the place you already trust for your calendar, and a misread time is caught there.
 - **It says what it's based on.** The card shows whether it's using general settings or ones tuned to you, so you can trust it as much as it deserves (Lee & See, 2004).
 
 ### On-device intelligence
@@ -115,12 +120,17 @@ These are our starting values, not figures from the research. They're what testi
 | Coming up | 1.3× your usual and 4 h over it, or 3+ things due |
 | No break | 3 h of events with gaps of 10 min or less |
 | Packed / busy / light part of the day | 70% / 40% / 10% booked |
+| TIGHT | free time before it's due < 2× the time it needs |
+| Where a to-do goes in a day | hard: the roomiest free stretch; easy: the shortest gap it fits; medium: the first |
+| "at 7" with no am/pm | 7–11 morning, 12–6 afternoon |
+| New event length | 1 hour, or the size you said (2 hours at most) |
 
 ---
 
 ## Your data
 
 - **Your calendar is read on each device** through Apple's EventKit and never uploaded. Any account the Calendar app has works: iCloud, Google, Outlook.
+- **Runa writes to your calendar only when you tap:** a "Focus · …" block when you plan a to-do (undoable), or an appointment you save yourself in Apple's event sheet.
 - **What Runa stores** (to-dos, ratings, your answers) lives in **your own iCloud** and syncs between your devices. Nobody else can read it, including the developer.
 - **The Mac** can also export old timed tasks to a folder you choose, as `tasks.csv` and one Markdown file per day.
 
@@ -191,6 +201,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668.
 - Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126.
+- Endsley, M. R. (1995). Toward a theory of situation awareness in dynamic systems. *Human Factors, 37*(1), 32–64.
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.

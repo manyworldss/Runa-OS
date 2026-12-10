@@ -40,6 +40,9 @@ struct RunaApp: App {
         WindowGroup {
             PhoneView(model: model)
                 .preferredColorScheme(model.settings.colorScheme)
+                #if DEBUG && targetEnvironment(simulator)
+                .task { await model.seedIfAsked() }
+                #endif
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {
             await model.refreshNow()

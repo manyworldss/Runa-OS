@@ -4,6 +4,9 @@ import Observation
 #if os(macOS)
 import AppKit
 #endif
+#if os(iOS)
+import EventKitUI
+#endif
 
 /// Reads your calendar on this device through EventKit, which already includes every
 /// account in the Calendar app (iCloud, Google, Outlook). Nothing is uploaded.
@@ -95,6 +98,58 @@ final class CalendarService {
         try store.save(event, span: .thisEvent)
         return event.eventIdentifier
     }
+
+    #if os(iOS)
+    /// Apple's own new-event sheet, filled in from what you typed ("dentist thu 3pm").
+    /// You check it and tap Add there; Runa never saves it itself, so a misread time is
+    /// caught in the place people already trust for their calendar.
+    func newEventEditor(title: String, start: Date, minutes: Int) -> EKEventEditViewController {
+        let event = EKEvent(eventStore: store)
+        event.title = title
+        event.startDate = start
+        event.endDate = start.addingTimeInterval(Double(minutes) * 60)
+        event.calendar = store.defaultCalendarForNewEvents
+        let editor = EKEventEditViewController()
+        editor.eventStore = store
+        editor.event = event
+        return editor
+    }
+    #endif
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// A sample week in the simulator's calendar, so layout can be checked on screens
+    /// with something on them (Testing/SpacingCheck.md). Debug builds in the simulator
+    /// only: this can't run on a phone or in TestFlight.
+    func seedSampleWeek(now: Date) {
+        guard hasAccess, let target = store.defaultCalendarForNewEvents else { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let week: [(day: Int, from: Double, to: Double, title: String)] = [
+            (0, 9, 10.5, "Stats lecture"), (0, 11, 13, "Chemistry lab"), (0, 13, 13.5, "Call with Sam"),
+            (0, 15, 16, "Dentist"), (0, 18, 19, "Gym"),
+            (1, 9, 12, "Shift at the café"), (1, 13, 14, "Team sync"), (1, 14, 15, "1:1 with manager"),
+            (1, 15, 16.5, "Seminar"), (1, 19, 21, "Study group"),
+            (2, 10, 11, "Stats lecture"),
+            (2, 13, 14, "Quarterly planning review with the product and design teams"),
+            (2, 16, 17, "Office hours"),
+            (3, 8, 9, "Standup"), (3, 9, 10, "Design review"), (3, 10, 11.5, "Chemistry lab"),
+            (3, 12, 13, "Lunch with Maya"), (3, 13, 15, "Workshop"), (3, 15.25, 17, "Shift at the café"),
+            (4, 11, 12, "Advisor meeting"), (4, 17, 18, "Problem set due"),
+            (5, 10, 14, "Volunteering"),
+        ]
+        for entry in week {
+            guard let day = calendar.date(byAdding: .day, value: entry.day, to: today) else { continue }
+            let event = EKEvent(eventStore: store)
+            event.title = entry.title
+            event.startDate = day.addingTimeInterval(entry.from * 3600)
+            event.endDate = day.addingTimeInterval(entry.to * 3600)
+            event.calendar = target
+            try? store.save(event, span: .thisEvent, commit: false)
+        }
+        try? store.commit()
+        version += 1
+    }
+    #endif
 
     /// Moves the event with this title that starts at `start` (a focus block Runa
     /// added) to a new time. Returns false if it's no longer there.
