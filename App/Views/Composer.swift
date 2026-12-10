@@ -468,22 +468,19 @@ private struct MenuChip: View {
     }
 }
 
-/// While you speak, the composer becomes a line drawn by your voice: it rises as you
-/// talk and lies flat when you pause, and each to-do Runa hears ties a loop into it,
-/// the same loops the day line uses for events. When you stop, those loops become the
-/// list to check. Voice entry in Runa's own visual language, instead of a generic
-/// "listening" bubble; the words underneath still show exactly what was heard, so a
-/// mishearing is caught before anything is added.
+/// While you speak, the composer shows a knot of loops in your accent: Runa's loop,
+/// the one in the icon and the day line, gathered around a point. It swells and spins
+/// with your voice, settles into slow breathing when you pause, and each to-do Runa
+/// hears ties one more loop into it. The words underneath still show exactly what was
+/// heard, so a mishearing is caught before anything is added.
 private struct Listening: View {
     let dictation: Dictation
-    /// Recent loudness, oldest first; the line scrolls left as it grows.
-    @State private var samples: [Double] = []
-    /// Where in `samples` each finished to-do was heard (one loop each).
-    @State private var marks: [Int] = []
-    /// Samples dropped off the left so far, so marks keep their place as it scrolls.
-    @State private var dropped = 0
-
-    private static let visible = 90
+    /// Loudness, smoothed: rises fast when you speak, falls slowly when you stop, so
+    /// the knot moves like breath rather than flickering with every syllable.
+    @State private var energy: Double = 0
+    /// To-dos finished so far (one extra loop each), and when the latest was tied.
+    @State private var tied = 0
+    @State private var tiedAt: Date?
 
     var body: some View {
         let pieces = QuickAdd.split(dictation.transcript, now: Date(), calendar: .current)
@@ -496,8 +493,10 @@ private struct Listening: View {
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(.secondary)
             }
-            VoiceLine(samples: samples, marks: marks.map { $0 - dropped }, visible: Self.visible)
-                .frame(height: 64)
+            VoiceKnot(energy: energy, loops: VoiceKnot.base + tied, tiedAt: tiedAt,
+                      settling: dictation.state == .finishing)
+                .frame(height: 96)
+                .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
             if pieces.isEmpty {
                 Text("Say your list: “essay due friday, it's hard. groceries tomorrow, easy.”")
@@ -527,70 +526,99 @@ private struct Listening: View {
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
         .onChange(of: dictation.level) { _, level in
-            samples.append(level)
-            if samples.count > Self.visible {
-                samples.removeFirst()
-                dropped += 1
-                marks.removeAll { $0 - dropped < 0 }
-            }
+            // Speech levels are small; a square root lifts quiet talk into view.
+            let target = min(1, sqrt(max(level, 0)) * 1.4)
+            energy = target > energy ? energy * 0.35 + target * 0.65 : energy * 0.88 + target * 0.12
         }
         .onChange(of: pieces.count) { old, new in
             // A new piece started, so the one before it is finished: tie a loop.
-            if new > old, new > 1 { marks.append(samples.count - 1 + dropped) }
+            if new > old, new > 1 {
+                tied = min(new - 1, VoiceKnot.most - VoiceKnot.base)
+                tiedAt = Date()
+                Haptic.soft.play()
+            }
         }
     }
 }
 
-/// The voice as a line: loudness lifts it off a baseline, and each finished to-do is a
-/// loop tied into it. Drawn like the day line (same ink, same loop shape) so the two
-/// read as one language.
-private struct VoiceLine: View {
-    let samples: [Double]
-    let marks: [Int]
-    let visible: Int
+/// Runa's loop, several times over, gathered at one point: the icon's fan turned into
+/// a full knot. Drawn in the accent, so it changes with the colour you picked.
+///
+/// - Your voice: louder makes the loops longer and the knot turn a little faster;
+///   each loop answers slightly out of step, so it reads as alive, not as a meter.
+/// - A pause: the loops draw in and breathe at Runa's calm pace (`LoopField.breathPeriod`).
+/// - A to-do heard: one more loop grows out of the centre.
+/// - Done talking: the knot gathers in while the list is prepared.
+/// - Reduce Motion: a still knot that only changes size with your voice.
+private struct VoiceKnot: View {
+    let energy: Double
+    let loops: Int
+    let tiedAt: Date?
+    let settling: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    /// Loops before anything is heard, and the most it will hold.
+    static let base = 3
+    static let most = 9
 
     var body: some View {
-        let ink = Theme.text
         let accent = Theme.accent
-        let muted = Theme.muted
-        Canvas { canvas, size in
-            let baseline = size.height * 0.72
-            let step = size.width / Double(max(visible - 1, 1))
-            func x(_ index: Int) -> Double { Double(index) * step }
-            // Resting line first, faint, so there's something to speak into.
-            var rest = Path()
-            rest.move(to: CGPoint(x: 0, y: baseline))
-            rest.addLine(to: CGPoint(x: size.width, y: baseline))
-            canvas.stroke(rest, with: .color(muted.opacity(0.35)),
-                          style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [3, 4]))
-            guard samples.count > 1 else { return }
-            var line = Path()
-            for (index, level) in samples.enumerated() {
-                // Speech levels are small; a square root lifts quiet talk into view.
-                let lift = sqrt(min(max(level, 0), 1)) * baseline * 0.8
-                let point = CGPoint(x: x(index), y: baseline - lift)
-                if index == 0 { line.move(to: point) } else { line.addLine(to: point) }
-            }
-            canvas.stroke(line, with: .color(ink.opacity(0.9)),
-                          style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            // One loop per to-do heard: the day line's loop shape, on the baseline.
-            for mark in marks where mark >= 0 && mark < samples.count {
-                var loop = Path()
-                let x0 = x(mark)
-                for i in 0...24 {
-                    let u = Double(i) / 24
-                    let point = CGPoint(x: x0 - 9 + 18 * u + 9 * sin(2 * .pi * u),
-                                        y: baseline - 26 * sin(.pi * u))
-                    if i == 0 { loop.move(to: point) } else { loop.addLine(to: point) }
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { context in
+            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            let grown = tiedAt.map { min(1, context.date.timeIntervalSince($0) / 0.7) } ?? 1
+            Canvas { canvas, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let radius = min(size.width, size.height) / 2
+                let shapes = knot(t: t, radius: radius, center: center, grown: 1 - pow(1 - grown, 3))
+
+                // A soft glow under the strokes, brighter as you speak.
+                var glow = canvas
+                glow.addFilter(.blur(radius: 8 + 10 * energy))
+                glow.opacity = (scheme == .dark ? 0.55 : 0.4) * (0.35 + 0.65 * energy)
+                for shape in shapes {
+                    glow.stroke(shape.path, with: .color(accent), lineWidth: 5)
                 }
-                canvas.stroke(loop, with: .color(accent),
-                              style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                for shape in shapes {
+                    canvas.stroke(shape.path, with: .color(accent.opacity(shape.opacity)),
+                                  style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                }
+                // The point every loop is tied to.
+                let dot = 3 + 1.5 * energy
+                canvas.fill(Path(ellipseIn: CGRect(x: center.x - dot, y: center.y - dot, width: dot * 2, height: dot * 2)),
+                            with: .color(accent))
             }
-            // The pen: where the line is being drawn right now.
-            let last = samples.count - 1
-            let lift = sqrt(min(max(samples[last], 0), 1)) * baseline * 0.8
-            canvas.fill(Path(ellipseIn: CGRect(x: x(last) - 4, y: baseline - lift - 4, width: 8, height: 8)),
-                        with: .color(accent))
+        }
+        .animation(.easeInOut(duration: 0.5), value: settling)
+    }
+
+    private func knot(t: Double, radius: Double, center: CGPoint, grown: Double) -> [(path: Path, opacity: Double)] {
+        let count = max(loops, 1)
+        let breath = 0.5 + 0.5 * sin(t * 2 * .pi / LoopField.breathPeriod)
+        let gather = settling ? 0.55 : 1
+        // Turns slowly at rest, a little faster while you talk.
+        let spin = t * (0.12 + 0.35 * energy)
+        return (0..<count).map { i in
+            let offset = Double(i) * 1.9
+            let angle = 2 * .pi * Double(i) / Double(count) + spin + 0.12 * sin(t * 0.9 + offset)
+            // Each loop answers the voice a little out of step with the others.
+            let answer = energy * (0.65 + 0.35 * sin(t * 4.2 + offset))
+            var length = radius * (0.42 + 0.06 * breath + 0.5 * answer) * gather
+            if i == count - 1 && count > Self.base { length *= max(grown, 0.02) }
+            let width = length * (0.3 + 0.08 * sin(t * 1.7 + offset))
+            var path = Path()
+            for k in 0...48 {
+                let a = Double(k) / 48 * 2 * .pi
+                // Starts and ends at the centre, like the day line's loops.
+                let along = length / 2 * (1 - cos(a))
+                let across = width / 2 * sin(a)
+                let point = CGPoint(x: center.x + along * cos(angle) - across * sin(angle),
+                                    y: center.y + along * sin(angle) + across * cos(angle))
+                if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            // Newer loops a little stronger, so the knot has depth.
+            let opacity = 0.45 + 0.55 * Double(i + 1) / Double(count)
+            return (path, opacity)
         }
     }
 }

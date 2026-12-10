@@ -46,7 +46,7 @@ xcrun simctl ui booted content_size large         # the default
 | Day card | Home | The planned line, the plan row, the buttons' alignment. |
 | Add bar | tap the field, type `dentist thu 3pm` | **Add to calendar** row: label and "Thu, 3:00 PM" on one line? "OR AS A TO-DO · HOW HARD?" wrapping. The three difficulty buttons' height. |
 | Add bar | type `econ essay due fri` | The preview without a time: chips (date, size) don't crowd the name. |
-| Voice | tap the mic (the simulator may say speech isn't available; if so, note it and move on) | The voice line's height; numbered lines: number and text on one baseline. |
+| Voice | tap the mic (the simulator may say speech isn't available; if so, note it and move on) | The voice knot's height (96 pt); numbered lines: number and text on one baseline. |
 | Week | **Week** at top right | Each row: weekday and date column, line, hours column. At the largest text the date column (36 pt) may clip. "Due: …" and the time chips should start exactly under the line, not under the date. Section header trailing text vs the title. |
 | Week, planning | tap a to-do chip | The suggestion row ("Runa suggests …" + **Plan it**). Chips under every day. "No free half hour." lines. |
 | Week, bottom | scroll down | Looking back toggle (44 pt tall), Coming up card, Worth knowing list, the on-device model record. |
