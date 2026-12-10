@@ -304,7 +304,7 @@ public enum Insights {
     /// and "here's a good free stretch for this one" with a block to protect it.
     /// Only to-dos due within the week Runa can see. Free time counts stretches of 30
     /// minutes or more; anything shorter is hard to use for real work.
-    /// Up to three free stretches for a to-do, earliest first, on different days where
+    /// Up to three free stretches for a to-do, days in order, on different days where
     /// possible. Before its due day if it has one (on the day itself if it's due today or
     /// overdue); any day this week if it doesn't. Each is as long as the to-do needs, from
     /// 30 minutes up to 2 hours (a first session for anything bigger), starts after now,
@@ -349,7 +349,12 @@ public enum Insights {
         for slot in candidates where options.count < 3 && !options.contains(where: { $0.start == slot.start }) {
             options.append(slot)
         }
-        return options.sorted { $0.start < $1.start }
+        // Days in order; within a day keep the difficulty order above (a plain sort by
+        // start time would undo it and hand a hard to-do the short gap).
+        let dayIndex = { (slot: DateInterval) in calendar.startOfDay(for: slot.start) }
+        return options.enumerated()
+            .sorted { dayIndex($0.element) != dayIndex($1.element) ? dayIndex($0.element) < dayIndex($1.element) : $0.offset < $1.offset }
+            .map(\.element)
     }
 
     static func todoInsights(week: Week, now: Date, calendar: Calendar) -> [Insight] {
