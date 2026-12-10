@@ -43,6 +43,7 @@ A new build mid-test changes what people are using, so log every one here and re
 | 6 | Dec 9 | Build 5's upload was cut off, so this is the first with everything listed for 5, plus: onboarding says concretely what Runa does (three steps with examples). |
 | 7 | Dec 9 | To-do lines understand looser dates and sizes ("end of the week", "next Friday", "a couple hours", "Dec 18"); long-press an event to mark it private or as a deadline. |
 | 8 | Dec 9 | Choose the accent colour (Setup); salmon deepened by day for contrast; listed as "Runa: Day Planner". |
+| 9 | Dec 9 | Settings screen (gear on Home): look, calendars, your day, evening summary, what Runa watches for, intelligence; undo for deleting and completing to-dos; Home says when calendar access is off; pull to refresh. |
 
 ## Timeline
 
