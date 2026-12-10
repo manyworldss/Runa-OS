@@ -89,6 +89,7 @@ struct Composer: View {
                             filled: dictation.isActive) {
                     Haptic.firm.play()
                     focused = false
+                    if !dictation.isActive { dictation.vocabulary = model.voiceVocabulary() }
                     dictation.toggle()
                 }
             } else {

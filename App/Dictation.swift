@@ -38,6 +38,11 @@ final class Dictation {
     /// How long a pause ends the list. Long enough to think of the next item.
     static let pause: Duration = .seconds(2.2)
 
+    /// Words this person actually uses: their to-do names and calendar titles. Passed
+    /// to the recogniser as `contextualStrings`, which biases it toward these phrases,
+    /// so "Stats lecture" or a friend's name comes out right. Stays on the phone.
+    @ObservationIgnored var vocabulary: [String] = []
+
     @ObservationIgnored private let recognizer = SFSpeechRecognizer(locale: .current)
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -73,6 +78,7 @@ final class Dictation {
             request.requiresOnDeviceRecognition = true
             request.addsPunctuation = true
             request.taskHint = .dictation
+            request.contextualStrings = Array(vocabulary.prefix(100))
             self.request = request
 
             Self.installTap(on: engine.inputNode, feeding: request) { [weak self] level in

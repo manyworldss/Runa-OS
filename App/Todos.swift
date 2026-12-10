@@ -138,6 +138,28 @@ extension RunaModel {
         saveTodos()
     }
 
+    /// Phrases to help speech recognition: your to-do names (newest first) and the
+    /// titles of this week's events, private ones left out. Up to 100, no repeats.
+    func voiceVocabulary() -> [String] {
+        let entries = (try? context.fetch(FetchDescriptor<TodoEntry>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))) ?? []
+        var seen = Set<String>()
+        var phrases: [String] = []
+        func add(_ phrase: String) {
+            let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count > 1, trimmed.count < 60, seen.insert(trimmed.lowercased()).inserted else { return }
+            phrases.append(trimmed)
+        }
+        entries.prefix(60).forEach { add($0.name) }
+        let calendar = Calendar.current
+        for offset in 0..<7 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
+            for item in calendarService.items(on: day, selected: settings.selectedCalendarIDs) where !item.isPrivate {
+                add(item.title)
+            }
+        }
+        return Array(phrases.prefix(100))
+    }
+
     /// Saves an edit from the to-do sheet.
     func updateTodo(_ todo: Todo) {
         guard let entry = todoEntry(todo.id) else { return }

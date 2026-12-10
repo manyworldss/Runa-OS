@@ -1,7 +1,7 @@
 import EventKit
 import SwiftUI
 
-/// Everything from Setup, changeable any time without walking through it again:
+/// Everything from setup, changeable any time without walking through it again:
 /// look, calendars, your day, the evening summary, what Runa watches for, and the
 /// on-device model. Changes apply as you make them; there's no Save button.
 ///
@@ -11,6 +11,7 @@ struct SettingsView: View {
     let model: RunaModel
     @Bindable var settings: RunaSettings
     @State private var notificationsBlocked = false
+    @State private var showingHow = false
 
     init(model: RunaModel) {
         self.model = model
@@ -35,6 +36,15 @@ struct SettingsView: View {
                         Text("Which calendars count toward your load.")
                             .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         CalendarToggles(model: model)
+                        if !settings.selectedCalendarIDs.isEmpty {
+                            Button("Count all calendars again") {
+                                Haptic.choice.play()
+                                settings.selectedCalendarIDs = []
+                            }
+                            .buttonStyle(.plain)
+                            .font(Theme.sans(.subheadline))
+                            .foregroundStyle(Theme.accent)
+                        }
                         Text(CalendarToggles.addAccountHint)
                             .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +94,9 @@ struct SettingsView: View {
                         Text("Version \(version) (\(build))")
                             .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
                     }
-                    Button("Show the intro again") { settings.onboarded = false }
+                    // A page to read, not a replay of setup: everything setup asked is
+                    // already on this screen, and re-running it felt like a demo.
+                    Button("How Runa works") { showingHow = true }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(Theme.accent)
@@ -94,6 +106,25 @@ struct SettingsView: View {
             .padding(.vertical, Space.l)
         }
         .runaSurface()
+        .sheet(isPresented: $showingHow) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    HStack {
+                        Spacer()
+                        Button("Done") { showingHow = false }
+                            .buttonStyle(.plain)
+                            .font(Theme.sans(.body, .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    IntroStep()
+                }
+                .padding(Space.l + Space.xs)
+            }
+            .runaSurface()
+            #if os(macOS)
+            .frame(width: 380, height: 560)
+            #endif
+        }
         // The evening hour and the hidden insights change the planned notifications
         // and the day's numbers; calendars change everything. Work it out again.
         .onChange(of: settings.eveningHour) { _, _ in model.scheduleInsightsUpdate() }
@@ -300,7 +331,9 @@ struct AccentPicker: View {
     @Binding var selection: Accent
 
     var body: some View {
-        HStack(spacing: Space.s) {
+        // Two rows of five: ten swatches don't fit one row at a 44 pt touch size.
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(Metrics.dot + 4), spacing: Space.s), count: 5),
+                  alignment: .leading, spacing: Space.s) {
             ForEach(Accent.allCases) { accent in
                 let color = Theme.color(for: accent)
                 Button {

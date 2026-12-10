@@ -23,7 +23,7 @@ This is **Runa v0.6**. It works from day one with nothing to log. **What Runa is
 
 The task timer and its Lock Screen Live Activity from earlier versions are gone: timing tasks felt like a chore, and Runa doesn't need it. Old timed tasks stay in the database (and the Mac export) untouched.
 
-The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Change any of it later in **Settings** (the gear on the iPhone home screen; Settings or ⌘, in the Mac panel), which also has the accent colour and can show the intro again.
+The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Change any of it later in **Settings** (the gear on the iPhone home screen; Settings or ⌘, in the Mac panel), which also has the accent colour and a "How Runa works" page.
 
 ## On-device intelligence
 
@@ -121,7 +121,7 @@ CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_bef
 
 ## Day and night
 
-Runa has two looks: **Night**, warm matte near-black with khaki text, and **Day**, sage with near-black text. Both keep one accent colour (salmon by default; Ochre, Tide, Iris or Rose in **Settings → Look**), darker by day for contrast. By default Runa follows the phone or Mac (Settings → Display & Brightness); **Settings → Look** can pin it to Day or Night. The widgets follow the phone's appearance and your accent.
+Runa has two looks: **Night**, warm matte near-black with khaki text, and **Day**, sage with near-black text. Both keep one accent colour (salmon by default, or one of nine others, greens and blues included, in **Settings → Look**; all ten pass WCAG AA contrast), darker by day for contrast. By default Runa follows the phone or Mac (Settings → Display & Brightness); **Settings → Look** can pin it to Day or Night. The widgets follow the phone's appearance and your accent.
 
 ## Type
 

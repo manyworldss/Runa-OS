@@ -51,7 +51,7 @@ struct OnboardingView: View {
 /// see, then exactly what it touches. A vague promise ("plans your day") makes people
 /// guess what the app is for; a worked example shows them (Carroll, 1990: people learn
 /// software by doing real tasks, not by reading about it).
-private struct IntroStep: View {
+struct IntroStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.s) {
@@ -158,14 +158,15 @@ private struct SampleLine: View {
                 path.addLines(slice.map { CGPoint(x: $0.x, y: $0.y) })
                 return path
             }
-            canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(Theme.muted.opacity(0.7)),
-                          style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 4]))
-            canvas.stroke(path(points[..<split]), with: .color(Theme.text.opacity(0.8)),
-                          style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
-            canvas.stroke(path(points.filter { $0.event == 1 }[...]), with: .color(accent),
-                          style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(Theme.muted),
+                          style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
+            canvas.stroke(path(points[..<split]), with: .color(Theme.text.opacity(0.9)),
+                          style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            canvas.stroke(path(points.filter { $0.event == 1 && $0.time <= now }[...]), with: .color(Theme.text),
+                          style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
             if let bead = DayLine.bead(in: points, at: now) {
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(accent))
+                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(Theme.background))
+                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))
             }
         }
         .frame(height: 64)

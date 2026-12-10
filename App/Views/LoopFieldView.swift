@@ -69,16 +69,21 @@ struct LoopFieldView: View {
         let past = Array(points[..<split]) + (split < points.count ? [points[split]] : [])
         let ahead = Array(points[max(split - 1, 0)...])
 
-        canvas.stroke(path(ahead), with: .color(Theme.muted.opacity(0.7)),
-                      style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round, dash: [2, 4]))
-        canvas.stroke(path(past), with: .color(Theme.text.opacity(0.8)),
-                      style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
+        // Heavier than before, after feedback that the line was hard to see and the
+        // coloured loop looked odd: the line is ink only, the event under way is just
+        // thicker, and the accent is kept for one thing, the dot at now.
+        canvas.stroke(path(ahead), with: .color(Theme.muted),
+                      style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round, dash: [3, 4]))
+        canvas.stroke(path(past), with: .color(Theme.text.opacity(0.9)),
+                      style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         if let live = line.events.firstIndex(where: { $0.start <= now && now < $0.end }) {
-            canvas.stroke(path(points.filter { $0.event == live }), with: .color(accent),
-                          style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            canvas.stroke(path(points.filter { $0.event == live && $0.time <= now }), with: .color(Theme.text),
+                          style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
         }
         if let bead = DayLine.bead(in: points, at: now) {
-            canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(accent))
+            // A ring of background around the dot lifts it off the line.
+            canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(Theme.background))
+            canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))
         }
         if let scrub {
             let x = xPosition(of: scrub, line, width: size.width)
