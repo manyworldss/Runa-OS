@@ -14,6 +14,7 @@ struct PhoneView: View {
                 VStack(alignment: .leading, spacing: Space.xl) {
                     if model.settings.onboarded {
                         HomeHeader(model: model)
+                        CalendarAccessNote(model: model)
                         LoopFieldView(model: model)
                             .padding(.top, -Space.m)
                         DayCardView(model: model)
@@ -28,7 +29,7 @@ struct PhoneView: View {
                         }
                         VStack(spacing: Space.s) {
                             StatusNotes(model: model)
-                            Button("Setup") { model.settings.onboarded = false }
+                            NavigationLink("Settings") { SettingsView(model: model) }
                                 .buttonStyle(.plain)
                                 .font(Theme.mono(.caption2))
                                 .foregroundStyle(.secondary)
@@ -43,6 +44,13 @@ struct PhoneView: View {
                 .padding(.vertical, Space.l)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Pull down to read the calendar again now, e.g. right after adding an event
+            // in another app, instead of waiting for the next tick.
+            .refreshable {
+                guard model.settings.onboarded else { return }
+                model.calendarService.refreshAccess()
+                model.refresh()
+            }
             // Adding lives at the bottom, above the keyboard, not mid-page under it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if model.settings.onboarded { Composer(model: model) }
@@ -74,6 +82,17 @@ private struct HomeHeader: View {
                     .tracking(-0.4)
             }
             Spacer()
+            NavigationLink {
+                SettingsView(model: model)
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(Theme.sans(.subheadline, .medium))
+                    .frame(width: 40, height: 40)
+                    .chromeGlass(tint: nil, fallback: Theme.text.opacity(0.06), outline: Theme.muted.opacity(0.4))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
             NavigationLink {
                 InsightsView(model: model)
             } label: {

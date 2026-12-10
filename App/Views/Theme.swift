@@ -4,11 +4,12 @@ import SwiftUI
 /// appears only on the thing that matters right now.
 enum Theme {
     /// Runa's only accent. It means "now": the running task and what you've picked.
-    /// You choose the colour in Setup (salmon by default, see `Accent`); each has a
-    /// lighter night shade and a deeper day shade to keep contrast. Screens read it
-    /// when they're built, and the home screen is rebuilt on leaving Setup, which is
-    /// the only place it changes.
-    static var accent: Color { color(for: Accent.current) }
+    /// You choose the colour in Settings (salmon by default, see `Accent`); each has a
+    /// lighter night shade and a deeper day shade to keep contrast. Read through
+    /// `AccentStore`, which SwiftUI observes, so every screen repaints the moment it
+    /// changes. Canvas drawings read it in `body` and pass it in, since a Canvas's
+    /// drawing closure isn't observed.
+    static var accent: Color { color(for: AccentStore.shared.accent) }
 
     static func color(for accent: Accent) -> Color {
         Color(light: accent.rgb.light, dark: accent.rgb.dark)
@@ -29,6 +30,14 @@ enum Theme {
             .kerning(1.4)
             .foregroundStyle(.secondary)
     }
+}
+
+/// The chosen accent, observable so views that read `Theme.accent` update when it
+/// changes. Saving goes through `Accent.current` (App Group, for the widget).
+@Observable
+final class AccentStore: @unchecked Sendable {
+    static let shared = AccentStore()
+    var accent: Accent = Accent.current { didSet { Accent.current = accent } }
 }
 
 extension View {

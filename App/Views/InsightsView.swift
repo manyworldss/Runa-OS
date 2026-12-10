@@ -23,7 +23,7 @@ struct InsightsView: View {
                     BlockedNote(model: model)
                     InsightList(insights: model.insights, title: "Worth knowing", onBlock: model.block(_:at:))
                 } else {
-                    Text("Connect your calendar in Setup and Runa will look at your week.")
+                    Text("Connect your calendar in Settings and Runa will look at your week.")
                         .foregroundStyle(.secondary)
                 }
                 ModelRecord(model: model)

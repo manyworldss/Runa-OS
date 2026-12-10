@@ -32,7 +32,7 @@ final class RunaSettings {
     /// The colour for "now" (see `Accent`). Kept in the App Group so the widget matches.
     var accent: Accent {
         didSet {
-            Accent.current = accent
+            AccentStore.shared.accent = accent
             #if os(iOS)
             WidgetCenter.shared.reloadTimelines(ofKind: RunaSnapshot.widgetKind)
             #endif

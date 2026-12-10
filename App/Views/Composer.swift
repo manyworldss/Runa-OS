@@ -205,7 +205,7 @@ struct Composer: View {
     /// Takes the whole list back: the to-dos and any times already picked.
     private func undoPlacing() {
         for placement in placed.values { model.unplace(eventID: placement.eventID) }
-        for todo in placing { model.deleteTodo(todo) }
+        for todo in placing { model.deleteTodo(todo, offeringUndo: false) }
         finishPlacing()
     }
 }
@@ -486,7 +486,7 @@ private struct PlacePanel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Theme.label(todos.count == 1 ? "Added · pick a time?" : "Added \(todos.count) · pick times?")
                 Text(model.week == nil
-                     ? "Connect your calendar in Setup and Runa will find times for these."
+                     ? "Connect your calendar in Settings and Runa will find times for these."
                      : "Free stretches before each is due. Tap one to put it on your calendar, or leave it for later.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
@@ -587,7 +587,7 @@ private struct PlaceRow: View {
     }
 }
 
-/// "Added “essay” · Undo", for a few seconds after each add.
+/// "Added “essay” · Undo" (or Deleted, or Done), for a few seconds after each change.
 private struct UndoLine: View {
     let text: String
     let undo: () -> Void

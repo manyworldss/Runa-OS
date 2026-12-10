@@ -64,7 +64,7 @@ extension RunaModel {
         let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
         context.insert(TodoEntry(todo))
         saveTodos()
-        offerUndo(RecentTodo(ids: [todo.id], summary: "Added “\(trimmed)”"))
+        offerUndo(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
     }
 
     /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
@@ -81,7 +81,7 @@ extension RunaModel {
         }
         guard !added.isEmpty else { return [] }
         saveTodos()
-        offerUndo(RecentTodo(ids: added.map(\.id), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
+        offerUndo(RecentTodo(change: .added(added.map(\.id)), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
         return added
     }
 
@@ -120,12 +120,20 @@ extension RunaModel {
         }
     }
 
-    /// Removes what was just added (all of it, if several came from one voice list).
+    /// Takes back the last change: removes what was just added (all of it, if several
+    /// came from one voice list), brings back what was deleted, or un-ticks it.
     func undoRecentTodo() {
-        guard let added = recentTodo else { return }
+        guard let recent = recentTodo else { return }
         recentTodo = nil
-        for id in added.ids {
-            if let entry = todoEntry(id) { context.delete(entry) }
+        switch recent.change {
+        case .added(let ids):
+            for id in ids {
+                if let entry = todoEntry(id) { context.delete(entry) }
+            }
+        case .deleted(let todos):
+            for todo in todos { context.insert(TodoEntry(todo)) }
+        case .done(let id):
+            if let entry = todoEntry(id) { entry.done = false; entry.doneAt = nil }
         }
         saveTodos()
     }
@@ -141,17 +149,23 @@ extension RunaModel {
         saveTodos()
     }
 
+    /// Ticking one off moves it out of the list, so it's undoable like adding.
     func toggleDone(_ todo: Todo) {
         guard let entry = todoEntry(todo.id) else { return }
         entry.done.toggle()
         entry.doneAt = entry.done ? Date() : nil
         saveTodos()
+        if entry.done { offerUndo(RecentTodo(change: .done(todo.id), summary: "Done: “\(todo.name)”")) }
     }
 
-    func deleteTodo(_ todo: Todo) {
+    /// Deletes without asking, then offers Undo for a few seconds: a confirm dialog
+    /// on every delete costs more than the rare mistake (Norman, 2013).
+    func deleteTodo(_ todo: Todo, offeringUndo: Bool = true) {
         guard let entry = todoEntry(todo.id) else { return }
+        let removed = entry.todo
         context.delete(entry)
         saveTodos()
+        if offeringUndo { offerUndo(RecentTodo(change: .deleted([removed]), summary: "Deleted “\(todo.name)”")) }
     }
 
     /// Adds the stretch you picked to your calendar. Undoable for a few seconds, like
@@ -229,11 +243,17 @@ extension RunaModel {
     }
 }
 
-/// What was just added, while it can still be undone. Several ids when a voice list
-/// added more than one at once.
+/// The last change to your to-dos, while it can still be undone. Several ids when a
+/// voice list added more than one at once.
 struct RecentTodo: Equatable {
+    enum Change: Equatable {
+        case added([UUID])
+        case deleted([Todo])
+        case done(UUID)
+    }
+
     let id = UUID()
-    let ids: [UUID]
+    let change: Change
     let summary: String
 }
 

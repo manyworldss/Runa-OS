@@ -5,12 +5,23 @@ import SwiftUI
 /// The panel that opens from the menu bar.
 struct PanelView: View {
     let model: RunaModel
+    @State private var showingSettings = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            if model.settings.onboarded {
+            if model.settings.onboarded && showingSettings {
+                SettingsView(model: model)
+                    .frame(maxHeight: 640)
+                HStack {
+                    Spacer()
+                    Button("Done") { showingSettings = false }
+                        .keyboardShortcut(.defaultAction)
+                }
+                .font(Theme.mono(.caption2))
+            } else if model.settings.onboarded {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
+                        CalendarAccessNote(model: model)
                         LoopFieldView(model: model)
                         DayCardView(model: model)
                         CheckInView(model: model)
@@ -26,7 +37,7 @@ struct PanelView: View {
                     }
                 }
                 .frame(maxHeight: 640)
-                FooterView(model: model)
+                FooterView(model: model, showingSettings: $showingSettings)
             } else {
                 ScrollView { OnboardingView(model: model) }
                     .frame(maxHeight: 640)
@@ -51,6 +62,7 @@ struct MenuBarLabel: View {
 
 struct FooterView: View {
     let model: RunaModel
+    @Binding var showingSettings: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -65,7 +77,8 @@ struct FooterView: View {
             .help("Open the export folder")
 
             Spacer()
-            Button("Setup") { model.settings.onboarded = false }.buttonStyle(.plain)
+            Button("Settings") { showingSettings = true }.buttonStyle(.plain)
+                .keyboardShortcut(",", modifiers: .command)
             Button("Change…") { model.chooseFolder() }.buttonStyle(.plain)
             Button("Quit") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain)
         }

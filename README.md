@@ -23,11 +23,11 @@ This is **Runa v0.6**. It works from day one with nothing to log. **What Runa is
 
 The task timer and its Lock Screen Live Activity from earlier versions are gone: timing tasks felt like a chore, and Runa doesn't need it. Old timed tasks stay in the database (and the Mac export) untouched.
 
-The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Reopen it with **Setup**.
+The first launch walks through setup: what Runa reads, which calendars count, your usual waking hours, and the evening notification. Change any of it later in **Settings** (the gear on the iPhone home screen; Settings or ⌘, in the Mac panel), which also has the accent colour and can show the intro again.
 
 ## On-device intelligence
 
-On iPhones and Macs with Apple Intelligence (iOS 26 / macOS 26), Runa uses Apple's on-device model (Foundation Models) for three narrow jobs. Nothing leaves the device, nothing is trained, and there's no chat. The rules stay in charge of every number. Switch it off in Setup; without it (older phones, Apple Intelligence off, model still downloading) every job falls back to the rules.
+On iPhones and Macs with Apple Intelligence (iOS 26 / macOS 26), Runa uses Apple's on-device model (Foundation Models) for three narrow jobs. Nothing leaves the device, nothing is trained, and there's no chat. The rules stay in charge of every number. Switch it off in Settings; without it (older phones, Apple Intelligence off, model still downloading) every job falls back to the rules.
 
 1. **Reading event titles.** "Session with Maya" or "PSET 4": a personal appointment? a deadline? The word lists miss titles like these. The model can only *add* to what the lists catch, so it can make Runa more private, never less. Each title is read once and remembered on the device. (`App/Intelligence.swift`)
 2. **Reading a quick-add line.** "econ essay, couple hours, by friday" → name, size, due date, which you confirm as chips. Rules read the line first (`QuickAdd.swift`); the model only fills what they missed. It never fills difficulty: if you didn't say how hard, Runa asks, because a suggested answer anchors people toward it. Dictation from the keyboard's mic works too.
@@ -101,7 +101,7 @@ The card always says what its level is based on ("Using general thresholds…" o
 
 ## Private appointments
 
-Events that look like health or personal appointments (doctor, dentist, therapy, counseling, clinic…) **count as busy time**, because you can't be anywhere else then. But Runa **never names them, never asks you to rate them, and never learns from them**. The card just says "Includes 1 private appointment." Runa makes no medical claims of any kind. To leave a whole calendar out, untick it in Setup.
+Events that look like health or personal appointments (doctor, dentist, therapy, counseling, clinic…) **count as busy time**, because you can't be anywhere else then. But Runa **never names them, never asks you to rate them, and never learns from them**. The card just says "Includes 1 private appointment." Runa makes no medical claims of any kind. To leave a whole calendar out, untick it in Settings.
 
 ## iPhone and Mac
 
@@ -121,7 +121,7 @@ CSV columns: `id, date, start_hour, category, name, estimate_min, difficulty_bef
 
 ## Day and night
 
-Runa has two looks: **Night**, warm matte near-black with khaki text, and **Day**, sage with near-black text. Both keep the one salmon accent, darker by day for contrast. By default Runa follows the phone or Mac (Settings → Display & Brightness); **Setup → Appearance** can pin it to Day or Night. The widgets follow the phone's appearance.
+Runa has two looks: **Night**, warm matte near-black with khaki text, and **Day**, sage with near-black text. Both keep one accent colour (salmon by default; Ochre, Tide, Iris or Rose in **Settings → Look**), darker by day for contrast. By default Runa follows the phone or Mac (Settings → Display & Brightness); **Settings → Look** can pin it to Day or Night. The widgets follow the phone's appearance and your accent.
 
 ## Type
 

@@ -30,13 +30,14 @@ struct LoopFieldView: View {
     var body: some View {
         let line = model.todayLine()
         let finished = model.now >= line.end
+        let accent = Theme.accent
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
             Canvas { canvas, size in
                 if finished {
                     drawFan(in: &canvas, size: size, phase: phase)
                 } else {
-                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date)
+                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent)
                 }
             }
         }
@@ -60,7 +61,7 @@ struct LoopFieldView: View {
     // MARK: Drawing
 
     private func drawLine(_ line: (events: [DayLine.Event], start: Date, end: Date),
-                          in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date) {
+                          in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date, accent: Color) {
         let points = DayLine.points(line.events, from: line.start, to: line.end, phase: phase,
                                     width: size.width, height: size.height)
         guard !points.isEmpty else { return }
@@ -73,11 +74,11 @@ struct LoopFieldView: View {
         canvas.stroke(path(past), with: .color(Theme.text.opacity(0.8)),
                       style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
         if let live = line.events.firstIndex(where: { $0.start <= now && now < $0.end }) {
-            canvas.stroke(path(points.filter { $0.event == live }), with: .color(Theme.accent),
+            canvas.stroke(path(points.filter { $0.event == live }), with: .color(accent),
                           style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
         if let bead = DayLine.bead(in: points, at: now) {
-            canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(Theme.accent))
+            canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(accent))
         }
         if let scrub {
             let x = xPosition(of: scrub, line, width: size.width)
