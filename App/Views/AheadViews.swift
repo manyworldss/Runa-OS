@@ -252,9 +252,10 @@ private struct PeekLine: View {
         let text = Theme.text
         let muted = Theme.muted
         let background = Theme.background
+        let look = Theme.look
         Canvas { canvas, size in
             let points = DayLine.points(line.events, from: line.start, to: line.end, phase: 0,
-                                        width: size.width, height: size.height)
+                                        width: size.width, height: size.height, mark: look.mark)
             guard !points.isEmpty else { return }
             func path(_ slice: ArraySlice<DayLine.Point>) -> Path {
                 var path = Path()
@@ -263,10 +264,10 @@ private struct PeekLine: View {
             }
             let split = now.map { now in points.firstIndex { $0.time > now } ?? points.count } ?? 0
             canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(muted),
-                          style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round, dash: [3, 4]))
+                          style: StrokeStyle(lineWidth: 1.5 * look.lineScale, lineCap: .round, lineJoin: look.lineJoin, dash: [3, 4]))
             if split > 0 {
                 canvas.stroke(path(points[..<split]), with: .color(text.opacity(0.9)),
-                              style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                              style: StrokeStyle(lineWidth: 2 * look.lineScale, lineCap: .round, lineJoin: look.lineJoin))
             }
             if let now, let bead = DayLine.bead(in: points, at: now) {
                 canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(background))

@@ -100,6 +100,22 @@ struct ControlShape: InsettableShape {
     static var tick: ControlShape { ControlShape(corner: Theme.look.tickCorner.map { CGFloat($0) }) }
 }
 
+extension Look {
+    /// The shape events take on the day line (see `DayLine.Mark`): it changes with the
+    /// look, so the line matches the rest of the screen.
+    var mark: DayLine.Mark {
+        switch self {
+        case .soft: .loops
+        case .graphite: .pulses
+        case .steel: .arcs
+        case .volt: .spikes
+        }
+    }
+
+    /// Corners where the line turns: sharp in Volt, rounded in the others.
+    var lineJoin: CGLineJoin { self == .volt ? .miter : .round }
+}
+
 extension View {
     /// Puts a screen on Runa's own surface: the look's background edge to edge, its
     /// text colour, accent controls, Inter by default. `.secondary` text then derives

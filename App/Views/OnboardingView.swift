@@ -200,8 +200,9 @@ private struct SampleLine: View {
         let now = at(14)
         let accent = Theme.accent
         let scale = Theme.lineScale
+        let look = Theme.look
         Canvas { canvas, size in
-            let points = DayLine.points(events, from: at(8), to: at(23), phase: 0, width: size.width, height: size.height)
+            let points = DayLine.points(events, from: at(8), to: at(23), phase: 0, width: size.width, height: size.height, mark: look.mark)
             let split = points.firstIndex { $0.time > now } ?? points.count
             func path(_ slice: ArraySlice<DayLine.Point>) -> Path {
                 var path = Path()
@@ -211,9 +212,9 @@ private struct SampleLine: View {
             canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(Theme.muted),
                           style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, dash: [3, 4]))
             canvas.stroke(path(points[..<split]), with: .color(Theme.text.opacity(0.9)),
-                          style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: look.lineJoin))
             canvas.stroke(path(points.filter { $0.event == 1 && $0.time <= now }[...]), with: .color(Theme.text),
-                          style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: look.lineJoin))
             if let bead = DayLine.bead(in: points, at: now) {
                 canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(Theme.background))
                 canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))

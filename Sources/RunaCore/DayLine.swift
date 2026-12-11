@@ -3,9 +3,9 @@ import Foundation
 /// Today as one line: Runa's header, drawn like handwriting.
 ///
 /// The line runs left to right from your day start to your day end. Each event is a
-/// loop in the line at its real time; free time is the line running flat. The loops
-/// keep the old loop field's code: longer events make wider loops, events you've said
-/// are hard make taller ones, and each breathes slowly, a little out of step. What the
+/// mark in the line at its real time (a loop, arc, pulse or spike, from your look);
+/// free time is the line running flat. Longer events make wider marks, events you've
+/// said are hard make taller ones, and each breathes slowly, a little out of step. What the
 /// old field couldn't show, the line does: *when* things are, and where the open
 /// stretches are.
 ///
@@ -36,8 +36,60 @@ public enum DayLine {
         public var event: Int?
     }
 
-    /// Where the line sits, as a fraction of the height. Loops rise above it.
+    /// Where the line sits, as a fraction of the height. Marks rise above it.
     public static let baseline = 0.74
+
+    /// The shape each event takes on the line. Only the shape changes: position is
+    /// time, width is how long, height is how hard, in every mark, so the line reads
+    /// the same whichever one your look uses. Pulses and spikes show difficulty as
+    /// plain height above a shared baseline, which people compare well (Cleveland &
+    /// McGill, 1984); a loop's height is mixed with its curl.
+    public enum Mark: String, CaseIterable, Sendable {
+        /// Curls, like Runa's icon (Soft).
+        case loops
+        /// Smooth humps, no curl (Steel).
+        case arcs
+        /// Square, like an instrument trace (Graphite).
+        case pulses
+        /// Sharp peaks (Volt).
+        case spikes
+    }
+
+    /// One mark's outline from `x` to `x + width` on a baseline at `base`, rising
+    /// `height` (y grows downwards, as on screen). `u` runs 0 to 1 along the mark, for
+    /// its time. Starts and ends on the baseline; only loops ever run backwards in x.
+    public static func outline(_ mark: Mark, x: Double, width: Double, height: Double, base: Double,
+                               samples: Int = 60) -> [(x: Double, y: Double, u: Double)] {
+        let n = max(samples, 4)
+        switch mark {
+        case .loops:
+            // How far the loop swings back on itself: enough to close it even for a
+            // short event.
+            let swing = max(width * 0.34, 9)
+            return (0...n).map { k in
+                let u = Double(k) / Double(n)
+                return (x: x + width * u + swing * sin(2 * .pi * u), y: base - height * (1 - cos(2 * .pi * u)) / 2, u: u)
+            }
+        case .arcs:
+            return (0...n).map { k in
+                let u = Double(k) / Double(n)
+                return (x: x + width * u, y: base - height * sin(.pi * u), u: u)
+            }
+        case .spikes:
+            return (0...n).map { k in
+                let u = Double(k) / Double(n)
+                return (x: x + width * u, y: base - height * (1 - abs(2 * u - 1)), u: u)
+            }
+        case .pulses:
+            // Straight up, along the top (sampled, so the line can be split at now
+            // anywhere along it), straight down.
+            let top: [(x: Double, y: Double, u: Double)] = (0...n).map { k in
+                let u = Double(k) / Double(n)
+                return (x: x + width * u, y: base - height, u: u)
+            }
+            return [(x: x, y: base, u: 0)] + top + [(x: x + width, y: base, u: 1)]
+        }
+    }
 
     /// The events inside the window, sorted, clipped to it, overlaps trimmed so the
     /// line never runs backwards in time.
@@ -64,7 +116,7 @@ public enum DayLine {
     ///   - inset: space left and right, so the end loops aren't cut off.
     public static func points(
         _ events: [Event], from start: Date, to end: Date, phase: Double,
-        width: Double, height: Double, inset: Double = 8
+        width: Double, height: Double, inset: Double = 8, mark: Mark = .loops
     ) -> [Point] {
         let span = max(end.timeIntervalSince(start), 60)
         let usable = max(width - 2 * inset, 1)
@@ -90,16 +142,10 @@ public enum DayLine {
             let difficulty = Double(min(max(event.difficulty, 1), 5))
             let breath = 0.88 + 0.12 * sin(phase + Double(index) * 1.3)
             let h = height * (0.14 + difficulty * 0.07) * breath
-            // How far the loop swings back on itself: enough to close it even for a
-            // short event.
-            let swing = max(w * 0.34, 9)
-            let samples = 60
-            for k in 0...samples {
-                let u = Double(k) / Double(samples)
+            for point in outline(mark, x: x(event.start), width: w, height: h, base: base) {
                 points.append(Point(
-                    x: x(event.start) + w * u + swing * sin(2 * .pi * u),
-                    y: base - h * (1 - cos(2 * .pi * u)) / 2,
-                    time: event.start.addingTimeInterval(u * event.end.timeIntervalSince(event.start)),
+                    x: point.x, y: point.y,
+                    time: event.start.addingTimeInterval(point.u * event.end.timeIntervalSince(event.start)),
                     event: index
                 ))
             }

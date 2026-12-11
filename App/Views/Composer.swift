@@ -477,17 +477,16 @@ private struct MenuChip: View {
     }
 }
 
-/// While you speak, the composer shows Runa's loop, live in your accent: it stretches
-/// with your voice and breathes when you pause. Each to-do Runa hears swings its loop
-/// into a fan beside the live one, so by the end a spoken list has become the fan from
-/// Runa's icon (and from a finished day), one loop per to-do. The words underneath
-/// still show exactly what was heard, so a mishearing is caught before anything is added.
+/// While you speak, the composer draws a line (`VoiceLine`): a live mark in your
+/// accent follows your voice, and each to-do Runa hears sets into the line as a mark,
+/// in your look's shape. The words underneath still show exactly what was heard, so a
+/// mishearing is caught before anything is added.
 private struct Listening: View {
     let dictation: Dictation
     /// Loudness, smoothed: rises fast when you speak, falls slowly when you stop, so
-    /// the loop moves like breath rather than flickering with every syllable.
+    /// the live mark moves like breath rather than flickering with every syllable.
     @State private var energy: Double = 0
-    /// To-dos finished so far (one settled loop each), and when the latest settled.
+    /// To-dos finished so far (one settled mark each), and when the latest settled.
     @State private var settled = 0
     @State private var settledAt: Date?
     @State private var finishedAt: Date?
@@ -509,7 +508,7 @@ private struct Listening: View {
                     .contentShape(Rectangle())
             }
             .animation(.easeOut(duration: 0.2), value: dictation.state == .finishing)
-            VoiceFan(energy: energy, settled: settled, settledAt: settledAt, finishedAt: finishedAt)
+            VoiceLine(energy: energy, settled: settled, settledAt: settledAt, finishedAt: finishedAt)
                 .frame(height: 96)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
@@ -519,7 +518,7 @@ private struct Listening: View {
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                // What was heard, one line per to-do, numbered like the loops.
+                // What was heard, one line per to-do, numbered like the marks.
                 VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
                         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -550,9 +549,9 @@ private struct Listening: View {
             energy = target > energy ? energy * 0.35 + target * 0.65 : energy * 0.88 + target * 0.12
         }
         .onChange(of: pieces.count) { old, new in
-            // A new piece started, so the one before it is finished: it joins the fan.
+            // A new piece started, so the one before it is finished: it sets into the line.
             if new > old, new > 1 {
-                settled = min(new - 1, VoiceFan.most)
+                settled = min(new - 1, VoiceLine.most)
                 settledAt = Date()
                 Haptic.soft.play()
             }
@@ -563,137 +562,144 @@ private struct Listening: View {
     }
 }
 
-/// Runa's loop, drawn the way the icon draws it: loops tied at one point and fanning
-/// out to the left. The live loop is the accent at full strength (in Runa the accent
-/// means "now"), with a soft glow that brightens as you speak; the loops of to-dos
-/// already heard sit around it, quieter, breathing at Runa's calm pace
-/// (`LoopField.breathPeriod`). The point they're tied to is the same bead that marks
-/// now on the day line. Everything is in the accent, so it follows your colour.
+/// You talk, the line draws. A line runs along the bottom, as on the home screen; at
+/// its end a live mark in your accent rises and falls with your voice. Each to-do Runa
+/// hears sets into the line as a mark in ink, with a small spring, and a new live mark
+/// grows after it: your spoken list becomes marks to place on your day. The marks are
+/// your look's (loops, arcs, pulses or spikes), so voice and the day line match.
 ///
-/// - Speaking stretches the live loop, each part a little out of step, so it reads as
-///   alive rather than as a level meter.
-/// - A to-do heard: the live loop swings out into the fan and a new one grows.
-/// - Done talking: the live loop draws back in, leaving the fan: your list.
-/// - Reduce Motion: nothing moves on its own; only the live loop's length follows
-///   your voice.
-private struct VoiceFan: View {
+/// Build 11's voice line felt flat: thin ink that lay dead when you paused. This one
+/// keeps the live mark in the accent, large, and breathing slowly in a pause, so it
+/// still shows Runa is listening (keep the system's status visible; Nielsen, 1994),
+/// and each to-do heard is a distinct event you can see land. No glow or blur: the
+/// motion is your voice.
+///
+/// - Reduce Motion: nothing moves on its own; only the live mark's height follows
+///   your voice, and marks set without the spring.
+private struct VoiceLine: View {
     let energy: Double
     let settled: Int
     let settledAt: Date?
     let finishedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
 
-    /// The most loops the fan holds; a longer list still works, it just stops growing.
-    static let most = 8
+    /// The most marks counted; a longer list still works, older marks scroll away.
+    static let most = 12
 
     var body: some View {
         let accent = Theme.accent
+        let ink = Theme.text
+        let muted = Theme.muted
         let ground = Theme.background
-        let dark = scheme == .dark
+        let look = Theme.look
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { context in
             let now = context.date
             let t = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
-            let swing = reduceMotion ? 1 : Self.ease(settledAt.map { now.timeIntervalSince($0) / 0.7 } ?? 1)
+            // How far the newest to-do has landed, 0 to 1 (the spring itself overshoots).
+            let landed = reduceMotion ? 1 : min(1, max(0, settledAt.map { now.timeIntervalSince($0) / 0.55 } ?? 1))
             let gone = reduceMotion ? (finishedAt == nil ? 0 : 1) : Self.ease(finishedAt.map { now.timeIntervalSince($0) / 0.45 } ?? 0)
             Canvas { canvas, size in
-                let reach = min(size.width * 0.46, size.height * 1.75)
-                let pivot = CGPoint(x: size.width / 2 + reach * 0.36, y: size.height / 2)
-                let loops = fan(t: t, reach: reach, height: size.height, swing: swing, gone: gone)
-
-                // Glow under the live loop, brighter as you speak. In the light look a
-                // faint fill does what the glow does at night.
-                if let live = loops.last, live.live {
-                    let path = loopPath(live, pivot: pivot)
-                    if !dark {
-                        canvas.fill(path, with: .color(accent.opacity((0.06 + 0.12 * energy) * (1 - gone))))
-                    }
-                    var glow = canvas
-                    glow.addFilter(.blur(radius: 6 + 8 * energy))
-                    glow.opacity = (dark ? 0.7 : 0.45) * (0.3 + 0.7 * energy) * (1 - gone)
-                    glow.stroke(path, with: .color(accent), lineWidth: 4)
-                }
-                for loop in loops {
-                    canvas.stroke(loopPath(loop, pivot: pivot), with: .color(accent.opacity(loop.opacity)),
-                                  style: StrokeStyle(lineWidth: loop.live ? 2 : 1.4, lineCap: .round, lineJoin: .round))
-                }
-                // The bead they're tied to: a ring of background, then the accent, as
-                // on the day line.
-                let bead = 4 + 1.2 * energy * (1 - gone)
-                canvas.fill(Path(ellipseIn: CGRect(x: pivot.x - bead - 2, y: pivot.y - bead - 2, width: 2 * bead + 4, height: 2 * bead + 4)),
-                            with: .color(ground))
-                canvas.fill(Path(ellipseIn: CGRect(x: pivot.x - bead, y: pivot.y - bead, width: 2 * bead, height: 2 * bead)),
-                            with: .color(accent))
+                draw(in: &canvas, size: size, t: t, landed: landed, gone: gone, look: look,
+                     colors: (accent, ink, muted, ground))
             }
+        }
+        // Older marks fade out at the left edge as a long list scrolls.
+        .mask {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08)],
+                           startPoint: .leading, endPoint: .trailing)
         }
     }
 
-    private struct Loop {
-        var angle: Double   // radians from pointing straight left; positive is down
-        var length: Double
-        var width: Double
-        var opacity: Double
-        var live: Bool
-    }
-
-    /// The settled loops in the order heard, then the live one on top.
-    private func fan(t: Double, reach: Double, height: Double, swing: Double, gone: Double) -> [Loop] {
+    private func draw(in canvas: inout GraphicsContext, size: CGSize, t: Double, landed: Double, gone: Double,
+                      look: Look, colors: (accent: Color, ink: Color, muted: Color, ground: Color)) {
+        let scale = look.lineScale
+        let settle = Self.spring(landed)  // with a little overshoot
+        // In Double throughout: mixing CGFloat into these sums slows the compiler down.
+        let width = Double(size.width), height = Double(size.height)
+        let base = height * 0.82
+        let tallest = height * 0.72
+        let inset = 6.0
+        let markWidth = min(width * 0.12, 46.0), gap = 10.0
+        let liveWidth = min(width * 0.22, 88.0) * (0.85 + 0.25 * energy)
         let breathe = { (i: Double) in 0.5 + 0.5 * sin(t * 2 * .pi / LoopField.breathPeriod + i * 1.3) }
-        // Settled loops alternate below and above the live one, further out each pair,
-        // spread as wide as the space allows (never past about 16° a step).
-        let pairs = Double((settled + 1) / 2)
-        let settledLength = reach * 0.66
-        let room = max(0.05, (height / 2 - 4 - settledLength * 0.12) / settledLength)
-        let step = min(16 * Double.pi / 180, asin(min(1, room)) / max(pairs, 1))
 
-        let answer = energy * (0.72 + 0.28 * sin(t * 5.1))
-        let liveLength = reach * (0.36 + 0.05 * breathe(0) + 0.6 * answer)
-        let liveWidth = liveLength * (0.3 + 0.05 * sin(t * 2.3)) + 2 * energy
-        let sway = 0.05 * sin(t * 0.7)
+        // Settled marks vary a little in height, as a real list would, each breathing.
+        func settledHeight(_ k: Int) -> Double {
+            tallest * (0.42 + 0.18 * (0.5 + 0.5 * sin(Double(k) * 2.1))) * (0.96 + 0.04 * breathe(Double(k)))
+        }
+        // The live mark: your voice, plus a slow breath so a pause never looks dead.
+        let voice = energy * (0.82 + 0.18 * sin(t * 7.3))
+        let liveHeight = tallest * (0.12 + 0.08 * breathe(0) + 0.8 * voice)
 
-        var loops: [Loop] = (0..<settled).map { k in
-            let rank = Double(k / 2 + 1)
-            let side: Double = k % 2 == 0 ? 1 : -1
-            // Lengths vary a little, as in the icon, and each breathes out of step.
-            let length = settledLength * (0.92 + 0.1 * sin(Double(k) * 2.1)) * (0.97 + 0.03 * breathe(Double(k + 1)))
-            var loop = Loop(angle: side * rank * step + 0.02 * sin(t * 0.5 + Double(k)), length: length,
-                            width: length * 0.24, opacity: 0.42 + 0.06 * Double(k % 3), live: false)
-            if k == settled - 1 && swing < 1 {
-                // Just heard: swinging out from where the live loop was.
-                loop.angle = sway + (loop.angle - sway) * swing
-                loop.length = liveLength + (loop.length - liveLength) * swing
-                loop.width = liveWidth + (loop.width - liveWidth) * swing
-                loop.opacity = 1 + (loop.opacity - 1) * swing
+        // Scroll so the live mark and the line after it stay in view.
+        func overflow(_ count: Int) -> Double {
+            let needed: Double = inset + Double(count) * (markWidth + gap) + gap + liveWidth + width * 0.16
+            return max(0, needed - width)
+        }
+        let shift = settled > 0 ? overflow(settled - 1) + (overflow(settled) - overflow(settled - 1)) * Self.ease(landed) : 0
+        func start(_ k: Int) -> Double { inset - shift + gap + Double(k) * (markWidth + gap) }
+
+        func add(_ path: inout Path, x: Double, width span: Double, height rise: Double) {
+            for point in DayLine.outline(look.mark, x: x, width: span, height: rise, base: base, samples: 32) {
+                path.addLine(to: CGPoint(x: point.x, y: point.y))
             }
-            return loop
         }
-        // The live loop regrows from the bead after each swing, and draws back in when
-        // you finish.
-        let grow = (settled > 0 ? max(0.02, swing) : 1) * (1 - gone)
-        if grow > 0.01 {
-            loops.append(Loop(angle: sway, length: liveLength * grow, width: liveWidth * grow, opacity: 1, live: true))
-        }
-        return loops
-    }
+        let style = { (thickness: Double) in StrokeStyle(lineWidth: thickness * scale, lineCap: .round, lineJoin: look.lineJoin) }
 
-    /// One loop, leaving the bead to the left and coming back to it.
-    private func loopPath(_ loop: Loop, pivot: CGPoint) -> Path {
-        let direction = Double.pi + loop.angle
-        let cosD = cos(direction), sinD = sin(direction)
-        var path = Path()
-        for k in 0...56 {
-            let a = Double(k) / 56 * 2 * .pi
-            let along = loop.length / 2 * (1 - cos(a))
-            let across = loop.width / 2 * sin(a)
-            let point = CGPoint(x: pivot.x + along * cosD - across * sinD, y: pivot.y + along * sinD + across * cosD)
-            if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        // The line so far, with every settled mark but the newest while it's landing.
+        let landing = settled > 0 && landed < 1
+        var line = Path()
+        line.move(to: CGPoint(x: inset - shift, y: base))
+        for k in 0..<settled where !(landing && k == settled - 1) {
+            add(&line, x: start(k), width: markWidth, height: settledHeight(k))
         }
-        return path
+        let liveStart = start(settled)
+        line.addLine(to: CGPoint(x: liveStart, y: base))
+        canvas.stroke(line, with: .color(colors.ink.opacity(0.8)), style: style(1.8))
+
+        // The newest to-do landing: from the live mark's size and colour into ink.
+        if landing {
+            let k = settled - 1, e = settle
+            var mark = Path()
+            mark.move(to: CGPoint(x: start(k), y: base))
+            add(&mark, x: start(k), width: liveWidth + (markWidth - liveWidth) * e,
+                height: tallest * 0.7 + (settledHeight(k) - tallest * 0.7) * e)
+            canvas.stroke(mark, with: .color(colors.accent.opacity(1 - landed)), style: style(2.6 - 0.8 * landed))
+            canvas.stroke(mark, with: .color(colors.ink.opacity(0.8 * landed)), style: style(1.8))
+        }
+
+        // The live mark grows in after each landing and draws back when you finish.
+        let grow = (settled > 0 ? Self.ease(landed) : 1) * (1 - gone)
+        let liveEnd = liveStart + liveWidth * grow
+        if grow > 0.01 {
+            var live = Path()
+            live.move(to: CGPoint(x: liveStart, y: base))
+            add(&live, x: liveStart, width: liveWidth * grow, height: liveHeight * grow)
+            canvas.stroke(live, with: .color(colors.accent), style: style(2.6))
+        }
+
+        // Then the rest of the day, dashed, and the bead at now.
+        var rest = Path()
+        rest.move(to: CGPoint(x: liveEnd, y: base))
+        rest.addLine(to: CGPoint(x: width - 2, y: base))
+        canvas.stroke(rest, with: .color(colors.muted), style: StrokeStyle(lineWidth: 1.4 * scale, lineCap: .round, dash: [3, 4]))
+        let bead = 4 + 1.5 * energy * (1 - gone)
+        canvas.fill(Path(ellipseIn: CGRect(x: liveEnd - bead - 2, y: base - bead - 2, width: 2 * bead + 4, height: 2 * bead + 4)),
+                    with: .color(colors.ground))
+        canvas.fill(Path(ellipseIn: CGRect(x: liveEnd - bead, y: base - bead, width: 2 * bead, height: 2 * bead)),
+                    with: .color(colors.accent))
     }
 
     private static func ease(_ x: Double) -> Double {
         let x = min(1, max(0, x))
         return 1 - pow(1 - x, 3)
+    }
+
+    /// Ease out with a small overshoot, so a to-do lands with a little snap.
+    private static func spring(_ x: Double) -> Double {
+        let x = min(1, max(0, x))
+        let c1 = 1.4, c3 = c1 + 1
+        return 1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2)
     }
 }
 

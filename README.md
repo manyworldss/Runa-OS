@@ -14,7 +14,7 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 
 ### Your day at a glance
 
-- **The day line.** Today drawn as one line from your day start to your day end. Each event is a loop at its real time: wider for longer, taller for harder. Free time is the line running flat. The past is solid, what's ahead is dashed, and a coloured dot marks now. To-dos you've given a time are loops in your accent colour. A small label by the dot says what's next ("Lab in 40 min", "Free until 3 PM"), and the line draws itself in when you open the app. Touch and slide along it to read it ("Lab · 1–3 PM", "Free · 3–7 PM"). When the day is over, the loops gather into Runa's fan mark.
+- **The day line.** Today drawn as one line from your day start to your day end. Each event is a mark at its real time: wider for longer, taller for harder. The mark comes with your look: loops (Soft), pulses (Graphite), arcs (Steel) or spikes (Volt). Free time is the line running flat. The past is solid, what's ahead is dashed, and a coloured dot marks now. To-dos you've given a time are marks in your accent colour. A small label by the dot says what's next ("Lab in 40 min", "Free until 3 PM"), and the line draws itself in when you open the app. Touch and slide along it to read it ("Lab · 1–3 PM", "Free · 3–7 PM"). When the day is over, the loops gather into Runa's fan mark.
 - **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **The day card.** The rest of today, or tomorrow once it's evening. It describes the day in words, like "Packed morning, open afternoon", with up to four facts (when it starts, any long stretch with no break, the longest free time, what's due) and **one plan**: "Put 'Essay' in 2–3:50 PM? It's due Fri." Tap **Plan it** and it goes on your calendar.
 - **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) and the week.
@@ -24,7 +24,7 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 The calendar only shows half your load. To-dos are the other half: the essay, the taxes, the call you keep putting off.
 
 - **Type one** at the bottom of the screen: "essay due fri". Runa reads the name, the day and the size as you type, then you tap **easy**, **medium** or **hard**.
-- **Or say a list.** Tap the mic: "essay due friday, it's hard. groceries tomorrow. then call the bank." While you talk, Runa's loop, in your accent colour, stretches with your voice and breathes when you pause; each to-do it hears swings into a fan beside it, so your list ends up as the fan from Runa's icon, one loop per to-do. When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the phone only, and Runa learns your own words (to-do names and event titles) so they come out right.
+- **Or say a list.** Tap the mic: "essay due friday, it's hard. groceries tomorrow. then call the bank." While you talk, the line draws: a live mark in your accent colour rises and falls with your voice (and breathes slowly when you pause), and each to-do Runa hears sets into the line as a mark, in your look's shape, so your list becomes marks to place on your day. When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the phone only, and Runa learns your own words (to-do names and event titles) so they come out right.
 - **A time makes it an appointment.** "dentist thu 3pm" or "call mom at 10:30" offers **Add to calendar** first, which opens Apple's own new-event sheet filled in, to check and save there. A time on a deadline ("essay due fri 5pm") stays a to-do. (iPhone only for now.)
 - **Then pick a time.** Runa offers up to three free times before each one is due. A hard to-do gets the roomiest free stretch that day; an easy one the shortest gap it fits in, saving long stretches for harder work. Tap one and it goes on your calendar as "Focus · Essay". Planned it and the day changed? Long-press → **Push to…** a later free time.
 - **TIGHT.** A to-do whose free time before it's due is less than twice what it needs is tagged **TIGHT**, and to-dos are listed tightest first. Runa works this out from your calendar instead of asking how urgent things are.
@@ -58,10 +58,12 @@ The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, Day or
 
 Runa comes in four looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, corners and line together, so no combination looks like a mistake; the accent and Day or Night combine with any of them.
 
-- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium, rounded corners. How Runa first looked, and what anyone who set up before build 13 keeps.
-- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, small corners, a heavier line.
-- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold, near-square corners.
-- **Volt:** black or white, acid green, Inter ExtraBold, hard corners, outlined cards. By day, volt is too light for text, so lines and words use a deep olive and buttons keep the bright green with black text.
+- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium, rounded corners, loops. How Runa first looked, and what anyone who set up before build 13 keeps.
+- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, small corners, square pulses on a heavier line.
+- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold, near-square corners, smooth arcs.
+- **Volt:** black or white, acid green, Inter ExtraBold, hard corners, outlined cards, sharp spikes. By day, volt is too light for text, so lines and words use a deep olive and buttons keep the bright green with black text.
+
+Only the mark's shape changes between looks: position is time, width is how long, height is how hard, so the line reads the same in all four (tested in `DayLineTests`). At the end of the day every look's line gathers into Runa's loop fan, the mark from the icon.
 
 Every look is tested against every accent, by day and by night, for readable contrast (`PaletteTests`).
 

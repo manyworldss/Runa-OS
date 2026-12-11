@@ -354,9 +354,10 @@ private struct WeekDayLine: View {
         let muted = Theme.muted
         let background = Theme.background
         let scale = Theme.lineScale
+        let look = Theme.look
         Canvas { canvas, size in
             let points = DayLine.points(line.events, from: from, to: to, phase: 0,
-                                        width: size.width, height: size.height, inset: 4)
+                                        width: size.width, height: size.height, inset: 4, mark: look.mark)
             guard !points.isEmpty else { return }
             func path(_ slice: [DayLine.Point]) -> Path {
                 var path = Path()
@@ -372,10 +373,10 @@ private struct WeekDayLine: View {
                 canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(accent.opacity(0.7)))
             }
             canvas.stroke(path(points), with: .color(text.opacity(now == nil ? 0.7 : 0.9)),
-                          style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: look.lineJoin))
             for (index, event) in line.events.enumerated() where LoopFieldView.isPlan(event.title, done: done) {
                 canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
-                              style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: .round))
+                              style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: look.lineJoin))
             }
             if let now, let bead = DayLine.bead(in: points, at: now) {
                 canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(background))

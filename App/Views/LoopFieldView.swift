@@ -45,6 +45,7 @@ struct LoopFieldView: View {
         let done = model.finishedNames
         // Read here, not in the Canvas, so picking another look redraws the line.
         let scale = Theme.lineScale
+        let look = Theme.look
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
             let elapsed = min(1, max(0, context.date.timeIntervalSince(appeared) / Self.drawIn))
@@ -53,7 +54,8 @@ struct LoopFieldView: View {
                 if finished {
                     drawFan(in: &canvas, size: size, phase: phase)
                 } else {
-                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, done: done, scale: scale, reveal: reveal)
+                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, done: done, scale: scale,
+                             mark: look.mark, join: look.lineJoin, reveal: reveal)
                 }
             }
         }
@@ -101,11 +103,12 @@ struct LoopFieldView: View {
 
     private func drawLine(_ line: (events: [DayLine.Event], start: Date, end: Date),
                           in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date, accent: Color,
-                          done: Set<String> = [], scale: CGFloat = 1, reveal: Double = 1) {
+                          done: Set<String> = [], scale: CGFloat = 1, mark: DayLine.Mark = .loops,
+                          join: CGLineJoin = .round, reveal: Double = 1) {
         // The draw-in: only the part of the line left of `reveal` is drawn yet.
         let cutoff = size.width * reveal
         let points = DayLine.points(line.events, from: line.start, to: line.end, phase: phase,
-                                    width: size.width, height: size.height)
+                                    width: size.width, height: size.height, mark: mark)
             .filter { $0.x <= cutoff }
         guard !points.isEmpty else { return }
         let split = points.firstIndex { $0.time > now } ?? points.count
@@ -116,18 +119,18 @@ struct LoopFieldView: View {
         // coloured loop looked odd: the line is ink only, the event under way is just
         // thicker, and the accent is kept for one thing, the dot at now.
         canvas.stroke(path(ahead), with: .color(Theme.muted),
-                      style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: .round, dash: [3, 4]))
+                      style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: join, dash: [3, 4]))
         canvas.stroke(path(past), with: .color(Theme.text.opacity(0.9)),
-                      style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: .round))
+                      style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: join))
         if let live = line.events.firstIndex(where: { $0.start <= now && now < $0.end }) {
             canvas.stroke(path(points.filter { $0.event == live && $0.time <= now }), with: .color(Theme.text),
-                          style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: join))
         }
         // Your planned to-dos ("Focus · …" blocks) in the accent: what you picked. Once
         // the to-do is done, its block goes back to plain ink: it isn't a plan any more.
         for (index, event) in line.events.enumerated() where Self.isPlan(event.title, done: done) {
             canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
-                          style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: join))
         }
         if reveal >= 1, let bead = DayLine.bead(in: points, at: now) {
             // A ring of background around the dot lifts it off the line.
@@ -151,7 +154,7 @@ struct LoopFieldView: View {
             var path = Path()
             path.addLines(outline.map { CGPoint(x: $0.x * size.width, y: $0.y * size.width) })
             canvas.stroke(path, with: .color(Theme.muted.opacity(LoopField.opacity(of: loop))),
-                          style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 1 * Theme.lineScale, lineCap: .round, lineJoin: .round))
         }
     }
 

@@ -654,6 +654,29 @@ final class DayLineTests: XCTestCase {
         for (a, b) in zip(points, points.dropFirst()) { XCTAssertLessThanOrEqual(a.time, b.time) }
     }
 
+    func testEveryMarkReadsTheSameWay() {
+        let base = 100 * DayLine.baseline
+        for mark in DayLine.Mark.allCases {
+            let points = DayLine.points(day, from: at(8), to: at(23), phase: 0, width: 300, height: 100, mark: mark)
+            let lab = points.filter { $0.event == 1 }, lecture = points.filter { $0.event == 0 }
+            XCTAssertEqual(lab.first!.x, 8 + 5.0 / 15 * 284, accuracy: 0.001, "\(mark): starts at 1 PM's place")
+            XCTAssertEqual(lab.first!.y, base, accuracy: 0.001, "\(mark): leaves the baseline")
+            XCTAssertEqual(lab.last!.y, base, accuracy: 0.001, "\(mark): comes back to it")
+            XCTAssertLessThan(lab.map(\.y).min()!, lecture.map(\.y).min()!, "\(mark): harder is taller")
+            XCTAssertTrue(points.filter { $0.event == nil }.allSatisfy { $0.y == base }, "\(mark): free time is flat")
+            for (a, b) in zip(points, points.dropFirst()) { XCTAssertLessThanOrEqual(a.time, b.time, "\(mark): time only moves forward") }
+            if mark != .loops {
+                for (a, b) in zip(points, points.dropFirst()) { XCTAssertLessThanOrEqual(a.x, b.x + 0.0001, "\(mark): never runs backwards") }
+            }
+        }
+        let pulse = DayLine.outline(.pulses, x: 10, width: 40, height: 20, base: 50)
+        XCTAssertEqual(pulse[1].x, 10, "a pulse rises straight up")
+        XCTAssertEqual(pulse[1].y, 30)
+        let spike = DayLine.outline(.spikes, x: 10, width: 40, height: 20, base: 50, samples: 4)
+        XCTAssertEqual(spike[2].x, 30, "a spike peaks in the middle")
+        XCTAssertEqual(spike[2].y, 30)
+    }
+
     func testScrubbingNamesWhatsThere() {
         let lab = DayLine.stretch(at: at(14), in: day, from: at(8), to: at(23))
         XCTAssertEqual(DayLine.describe(lab, calendar: calendar), "Lab · 1–3 PM")
