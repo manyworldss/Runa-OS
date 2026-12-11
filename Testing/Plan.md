@@ -63,7 +63,7 @@ Ideas that came up while building 16 and 17, parked here so they aren't lost. Ea
 - **A thicker Ring.** It already draws events as rounded segments with gaps; heavier segments would read more solidly (from the Dynamic Island inspiration). Changes the Ring for everyone who uses it.
 
 **Build 19: after the test ends** (these change what the study measures, or need more design):
-- **"How heavy did today feel?" only when it matters.** The same rule as build 17's question: ask on evenings when the answer could move a light / steady / heavy cut-off. Not during the test: rating only some days would skew which days get rated, and the survey compares Runa's reading with how days felt.
+- **"How heavy did today feel?" only when it matters.** The same rule as build 17's question: ask on evenings when the answer could move a light / steady / heavy cut-off. It needs a new way of learning first: Runa finds your cut-offs by fitting a line through every day you've rated, and a line needs light and heavy days as well as borderline ones, so asking only near a cut-off would starve it. Also not during the test: the evening ratings are the test's record of how days felt, and that record is only fair if any kind of day can be rated.
 - **A Live Activity during a focus block Runa suggested:** "Focus · 40 min left" on the Lock Screen and Dynamic Island, never the event's name. An app can only start one while it's open (or from a widget button), or from a server, which Runa doesn't have, so you'd tap Start.
 - **Clay's night lighter, like the reference image.** Only possible if cobalt's night shade gets lighter for every look (it's Steel's colour), because every accent has to stay readable on Clay's cards.
 
