@@ -548,10 +548,96 @@ struct WorthKnowing: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InsightList(insights: insights, title: "Worth knowing", empty: empty,
+                        showsEmpty: model.question == nil && model.recentQuestion == nil,
                         onBlock: model.block(_:at:), onDismiss: model.dismiss(_:))
             InsightReceipt(model: model)
+            // After what's worth knowing: a question is optional, the facts come first.
+            if let question = model.question {
+                QuestionRow(model: model, question: question)
+            }
+            QuestionReceipt(model: model)
         }
         .animation(.snappy, value: model.recentInsight)
+        .animation(.snappy, value: model.question?.id)
+        .animation(.snappy, value: model.recentQuestion)
+    }
+}
+
+/// "How hard is “Work shift”?", with why Runa is asking (which days your answer
+/// decides) and the three answers. Shown only when an answer would change how a day
+/// reads (`WorthAsking`). "Not now" puts it off for two weeks; nothing else is asked
+/// today either way.
+private struct QuestionRow: View {
+    let model: RunaModel
+    let question: WorthAsking.EventQuestion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(question.question).font(Theme.sans(.body, .medium))
+                Spacer(minLength: 0)
+                Button {
+                    Haptic.soft.play()
+                    withAnimation(.snappy) { model.notNow(question) }
+                } label: {
+                    Text("Not now").padding(Space.m).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .padding(-Space.m)
+                .accessibilityHint("Runa won't ask about this event for two weeks.")
+            }
+            Text(question.reason(now: model.now, calendar: .current))
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Space.s) {
+                ForEach(Todo.Difficulty.allCases, id: \.self) { level in
+                    Chip(title: level.label.capitalized, selected: false) {
+                        withAnimation(.snappy) { model.answer(question, level) }
+                    }
+                    .accessibilityHint("Counts every “\(question.title)” as \(level.label).")
+                }
+            }
+            .padding(.top, Space.xs)
+        }
+        .padding(.vertical, Space.m + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .transition(.opacity)
+    }
+}
+
+/// What your answer changed ("“Work shift” counts as hard now. Tomorrow reads
+/// heavy."), with Undo, for a few seconds.
+private struct QuestionReceipt: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let recent = model.recentQuestion {
+            HStack(alignment: .firstTextBaseline) {
+                Text(recent.summary)
+                    .font(Theme.sans(.caption))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button { Haptic.soft.play(); withAnimation(.snappy) { model.undoQuestion() } } label: {
+                    Text("Undo").padding(Space.m).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .font(Theme.sans(.caption, .medium))
+                .foregroundStyle(Theme.accent)
+                .fixedSize()
+                .padding(-Space.m)
+            }
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+            .transition(.opacity)
+        }
     }
 }
 
@@ -561,6 +647,9 @@ struct InsightList: View {
     let insights: [Insight]
     let title: String
     var empty = "Nothing stands out this week."
+    /// False when something else fills the section (a question), so it doesn't also
+    /// say there's nothing.
+    var showsEmpty = true
     /// Adds the stretch you picked to the calendar. Rows with options show them as
     /// choices ("Tue 14:00"); with a single option, "Block it".
     var onBlock: (@MainActor (Insight, DateInterval) -> Void)?
@@ -571,7 +660,7 @@ struct InsightList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: title)
-            if insights.isEmpty {
+            if insights.isEmpty && showsEmpty {
                 Text(empty)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, Space.m)

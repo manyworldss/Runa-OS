@@ -52,6 +52,10 @@ final class RunaModel {
     @ObservationIgnored var finishedTodos: [Todo] = []
     /// The insight you just answered, while it can still be undone.
     var recentInsight: RecentInsight?
+    /// The question worth asking now, if any (see `WorthAsking`), and the one you just
+    /// answered, while it can still be undone.
+    var question: WorthAsking.EventQuestion?
+    var recentQuestion: RecentQuestion?
     let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []

@@ -143,6 +143,12 @@ Events that look like health or personal appointments (doctor, dentist, therapy�
 
 In the evening Runa may ask "How heavy did today feel?" (1–5, or skip). Each answer pairs the calendar's score with how the day felt. Over time Runa moves the light / steady / heavy cut-offs to where your days actually change, but only if busier days really did feel heavier (Paas, 1992). Everything is computed on your devices; no model is trained anywhere.
 
+### When Runa asks
+
+Runa asks one other question, and only when the answer matters: how hard a kind of event is. For every event this week you haven't rated, Runa works out what easy, medium and hard would each make of the days it's on. If no answer would move any day between light, steady and heavy, Runa doesn't ask. When one would, Worth knowing asks about the event that changes the most days and says which: "How hard is “Work shift”? Your answer decides whether tomorrow reads steady or heavy." The answer counts straight away for every event with that name, and the line underneath shows what it changed, with Undo. Runa asks once a day at most, "Not now" puts that event off for two weeks, and private events are never asked about.
+
+This is value of information (Howard, 1966): an answer is worth what it changes about a decision. It follows David Blackwell's way of measuring information by the decisions it improves, not by how much of it there is (Blackwell, 1951, 1953). Runa doesn't use Blackwell's theorem itself, which compares sources of information across every possible decision; Runa has one decision to protect, how each day reads, so the plain check is the right tool. Asking has a cost too (Horvitz, 1999), hence once a day and "Not now".
+
 ### Numbers we chose
 
 These are our starting values, not figures from the research. They're what testing is meant to check.
@@ -180,7 +186,7 @@ These are our starting values, not figures from the research. They're what testi
 
 ```
 App/                 the iPhone and Mac app (SwiftUI, SwiftData)
-Sources/RunaCore/    the rules, no UI: load, insights, the day line, to-dos, quick add
+Sources/RunaCore/    the rules, no UI: load, insights, when to ask, the day line, to-dos, quick add
 Shared/              code shared with the widget
 Widgets/             Home Screen and Lock Screen widgets (iPhone)
 Tests/RunaCoreTests/ tests for RunaCore
@@ -233,6 +239,8 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 
 - Adamczyk, P. D., & Bailey, B. P. (2004). If not now, when? The effects of interruption at different moments within task execution. *CHI 2004*.
 - Amershi, S., et al. (2019). Guidelines for human-AI interaction. *CHI 2019*.
+- Blackwell, D. (1951). Comparison of experiments. In *Proceedings of the Second Berkeley Symposium on Mathematical Statistics and Probability* (pp. 93–102). University of California Press.
+- Blackwell, D. (1953). Equivalent comparisons of experiments. *Annals of Mathematical Statistics, 24*(2), 265–272.
 - Ancker, J. S., et al. (2017). Effects of workload, work complexity, and repeated alerts on alert fatigue in a clinical decision support system. *BMC Medical Informatics and Decision Making, 17*, 36.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
@@ -243,6 +251,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
+- Howard, R. A. (1966). Information value theory. *IEEE Transactions on Systems Science and Cybernetics, 2*(1), 22–26.
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.

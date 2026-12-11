@@ -42,6 +42,11 @@ final class RunaSettings {
     /// When you said "Got it", by insight group, for the last two weeks: the third
     /// time, Runa asks whether to stop showing that kind.
     var dismissals: [String: [Date]] { didSet { defaults.set(dismissals, forKey: "dismissals") } }
+    /// Kinds of event you said "Not now" to when Runa asked how hard they are
+    /// (`WorthAsking`), and until when it won't ask about them again.
+    var questionSkips: [String: Date] { didSet { defaults.set(questionSkips, forKey: "questionSkips") } }
+    /// When you last answered Runa's question, or put it off: it asks once a day at most.
+    var lastQuestion: Date? { didSet { defaults.set(lastQuestion, forKey: "lastQuestion") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
     /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
@@ -81,6 +86,8 @@ final class RunaSettings {
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
+        questionSkips = (defaults.dictionary(forKey: "questionSkips") as? [String: Date] ?? [:]).filter { $0.value > now }
+        lastQuestion = defaults.object(forKey: "lastQuestion") as? Date
         look = Look.current
         accent = Accent.current
         dayGraphic = DayGraphic.current
@@ -448,6 +455,7 @@ extension RunaModel {
     func updateInsights() {
         guard calendarService.hasAccess else {
             if week != nil { week = nil; insights = [] }
+            if question != nil { question = nil }
             return
         }
         let calendar = Calendar.current
@@ -470,6 +478,12 @@ extension RunaModel {
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
                                   hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished)
         if found != insights { insights = found }
+        // The one question worth asking, if any answer would change how a day reads.
+        let asking = askedToday ? nil : WorthAsking.eventQuestion(
+            in: newWeek, now: now, window: window, profile: profile, calendar: calendar,
+            stated: Set(eventDifficulty.keys),
+            skipped: Set(settings.questionSkips.filter { $0.value > now }.keys))
+        if asking != question { question = asking }
         // To-dos that already have a focus block ahead, and where the others would fit.
         // A finished to-do's block isn't a plan any more, even while it's still on the calendar.
         var planned: [String: Date] = [:]

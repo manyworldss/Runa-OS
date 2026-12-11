@@ -44,6 +44,16 @@ public struct LoadProfile: Equatable, Sendable {
         eventWeights[kindKey] ?? 1
     }
 
+    /// What a rating (1–5) makes an event count for: 0.7 for 1, 1.0 for 3, 1.3 for 5.
+    public static func weight(rating: Int) -> Double {
+        1 + (Double(rating) - 3) * 0.15
+    }
+
+    /// What saying easy, medium or hard makes an event count for (0.7, 1.0, 1.3).
+    public static func weight(for difficulty: Todo.Difficulty) -> Double {
+        weight(rating: EventDifficulty.rating(for: difficulty))
+    }
+
     /// - Parameters:
     ///   - days: each rated day's calendar score and how heavy it felt (1–5).
     ///   - events: each event difficulty you've set (1–5, 0 = cleared), oldest first.
@@ -78,7 +88,7 @@ public struct LoadProfile: Equatable, Sendable {
         }
         var weights: [String: Double] = [:]
         for (kind, rating) in latest where (1...5).contains(rating) {
-            weights[kind] = 1 + (Double(rating) - 3) * 0.15
+            weights[kind] = weight(rating: rating)
         }
 
         return LoadProfile(steadyFrom: steady, heavyFrom: heavy, ratedDays: valid.count, eventWeights: weights)
