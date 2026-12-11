@@ -470,7 +470,7 @@ final class InsightTests: XCTestCase {
         // Packed all day: the first stretch long enough to use.
         let allDay = brief(day: 1, now: at(0, 20), items: [span(1, 8, 0, 12, 0), span(1, 13, 0, 16, 30), span(1, 17, 0, 21, 30)])
         XCTAssertEqual(allDay.gist, "Packed all day.")
-        XCTAssertEqual(allDay.relief, "Free 12–1 PM.")
+        XCTAssertEqual(allDay.relief, "First break 12–1 PM.")
         // No gap at all: at least when it ends.
         let solid = brief(day: 0, now: at(0, 13), items: [span(0, 13, 0, 17, 0), span(0, 17, 0, 22, 0)])
         XCTAssertEqual(solid.headline, "Packed from here on. No break before 10 PM.")

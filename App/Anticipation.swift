@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Observation
 import SwiftData

@@ -221,7 +221,7 @@ public struct DayBrief: Equatable, Sendable {
     ///
     /// - "Packed morning, then free from 12 PM." (nothing booked after)
     /// - "Packed morning, busy afternoon." + "First break 10:30 AM, 15 min."
-    /// - "Busy all day." + "Free 1–2:30 PM."
+    /// - "Busy all day." + "First break 1–2:30 PM."
     /// - "Packed from here on." + "No break before 9 PM."
     ///
     /// Returns the first sentence and, when there is one, the second.
@@ -236,7 +236,10 @@ public struct DayBrief: Equatable, Sendable {
         let shortest: TimeInterval = 15 * 60  // anything shorter isn't a break
         for next in busy.dropFirst() {
             let gap = next.start.timeIntervalSince(end)
-            if gap >= minimumPlan { return (gist, "Free \(Formats.range(end, next.start, calendar: calendar)).") }
+            // "First break", not "Free": the card's FREE row is the longest stretch,
+            // often a different one, and "Free 12–1 PM" over "FREE 4:30–7 PM" read
+            // as a contradiction.
+            if gap >= minimumPlan { return (gist, "First break \(Formats.range(end, next.start, calendar: calendar)).") }
             if gap >= shortest { return (gist, "First break \(time(end)), \(Int(gap / 60)) min.") }
             end = max(end, next.end)
         }
