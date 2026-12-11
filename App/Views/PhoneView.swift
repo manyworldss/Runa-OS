@@ -2,8 +2,9 @@
 import SwiftUI
 
 /// The iPhone home screen. One column, one rhythm: a header line, the loops, the day
-/// card (the only filled surface), then sections that all share the same label-and-
-/// hairline shape. Everything left-aligned to the same edge, so nothing floats.
+/// card, then sections that share the same label-and-hairline shape, and the rest of
+/// today as a second card you can open. Everything left-aligned to the same edge, so
+/// nothing floats.
 struct PhoneView: View {
     let model: RunaModel
     @Environment(\.scenePhase) private var scenePhase

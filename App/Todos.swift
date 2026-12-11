@@ -165,7 +165,7 @@ extension RunaModel {
         let calendar = Calendar.current
         for offset in 0..<7 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
-            for item in calendarService.items(on: day, selected: settings.selectedCalendarIDs) where !item.isPrivate {
+            for item in calendarService.items(on: day, excluding: settings.excludedCalendarIDs) where !item.isPrivate {
                 add(item.title)
             }
         }

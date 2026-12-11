@@ -450,9 +450,34 @@ final class InsightTests: XCTestCase {
     func testTheHeadlineDescribesTheShapeOfTheDay() {
         let items = [event("Stats lecture", day: 1, 9, 12)]
         let tomorrow = brief(day: 1, now: at(0, 20), items: items)
-        XCTAssertEqual(tomorrow.headline, "Packed morning, open afternoon and evening.")
+        // Packed, then nothing after: the headline says when it opens up.
+        XCTAssertEqual(tomorrow.headline, "Packed morning, then free from 12 PM.")
         XCTAssertEqual(tomorrow.facts.first, DayBrief.Fact(label: "STARTS", text: "9 AM Stats lecture"))
         XCTAssertEqual(brief(day: 1, now: at(0, 20), items: []).headline, "Nothing booked. A free day.")
+    }
+
+    /// "Packed" never stands alone: it's followed by the first break, the first free
+    /// stretch, or when the day opens up.
+    func testAPackedDaySaysWhereItGives() {
+        func span(_ day: Int, _ h1: Int, _ m1: Int, _ h2: Int, _ m2: Int) -> CalendarItem {
+            CalendarItem(title: "Class", start: at(day, h1, m1), end: at(day, h2, m2))
+        }
+        // A 15-minute gap inside a packed morning is the first break.
+        let gap = brief(day: 1, now: at(0, 20), items: [span(1, 8, 30, 10, 30), span(1, 10, 45, 12, 0)])
+        XCTAssertEqual(gap.gist, "Packed morning, open afternoon and evening.")
+        XCTAssertEqual(gap.relief, "First break 10:30 AM, 15 min.")
+        XCTAssertEqual(gap.headline, gap.gist + " " + (gap.relief ?? ""))
+        // Packed all day: the first stretch long enough to use.
+        let allDay = brief(day: 1, now: at(0, 20), items: [span(1, 8, 0, 12, 0), span(1, 13, 0, 16, 30), span(1, 17, 0, 21, 30)])
+        XCTAssertEqual(allDay.gist, "Packed all day.")
+        XCTAssertEqual(allDay.relief, "Free 12–1 PM.")
+        // No gap at all: at least when it ends.
+        let solid = brief(day: 0, now: at(0, 13), items: [span(0, 13, 0, 17, 0), span(0, 17, 0, 22, 0)])
+        XCTAssertEqual(solid.headline, "Packed from here on. No break before 10 PM.")
+        // A light day needs no way through.
+        let light = brief(day: 1, now: at(0, 20), items: [event("Call", day: 1, 9, 10)])
+        XCTAssertNil(light.relief)
+        XCTAssertFalse(light.headline.contains("break"))
     }
 
     func testTodaysBriefOnlyLooksAhead() {

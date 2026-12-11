@@ -19,8 +19,11 @@ final class RunaSettings {
     var dayEndHour: Int { didSet { defaults.set(dayEndHour, forKey: "dayEndHour") } }
     /// From this hour the card looks at tomorrow instead of the rest of today.
     var eveningHour: Int { didSet { defaults.set(eveningHour, forKey: "eveningHour") } }
-    /// Calendars that count toward your load. Empty means all of them.
-    var selectedCalendarIDs: Set<String> { didSet { defaults.set(Array(selectedCalendarIDs), forKey: "calendarIDs") } }
+    /// Calendars you've turned off: everything else counts toward your load, including
+    /// a calendar you add later. Until build 14 Runa kept the opposite list (the ones
+    /// you'd left on), so a new calendar, or one whose identifier changed after a full
+    /// sync, silently stopped counting; see `adoptOldCalendarChoice`.
+    var excludedCalendarIDs: Set<String> { didSet { defaults.set(Array(excludedCalendarIDs), forKey: "excludedCalendarIDs") } }
     var eveningNudge: Bool { didSet { defaults.set(eveningNudge, forKey: "eveningNudge") } }
     /// A note at the start of the day, only on days something is due or planned.
     var morningNote: Bool { didSet { defaults.set(morningNote, forKey: "morningNote") } }
@@ -65,7 +68,7 @@ final class RunaSettings {
         dayStartHour = defaults.object(forKey: "dayStartHour") as? Int ?? 8
         dayEndHour = defaults.object(forKey: "dayEndHour") as? Int ?? 23
         eveningHour = defaults.object(forKey: "eveningHour") as? Int ?? 19
-        selectedCalendarIDs = Set(defaults.stringArray(forKey: "calendarIDs") ?? [])
+        excludedCalendarIDs = Set(defaults.stringArray(forKey: "excludedCalendarIDs") ?? [])
         eveningNudge = defaults.bool(forKey: "eveningNudge")
         morningNote = defaults.bool(forKey: "morningNote")
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
@@ -84,6 +87,21 @@ final class RunaSettings {
     func choose(_ look: Look) {
         self.look = look
         accent = look.accent
+    }
+
+    /// Turns the old list of calendars you'd left on into the list you turned off, once,
+    /// as soon as Runa can see your calendars. Apple warns that a calendar's identifier
+    /// can change after a full sync (`EKCalendar.calendarIdentifier`), so if any calendar
+    /// on the old list is gone, the list can't be trusted and every calendar counts
+    /// again: showing an event you'd turned off is easy to notice and fix in Settings,
+    /// while a missing calendar quietly makes every plan wrong.
+    func adoptOldCalendarChoice(known: [String]) {
+        guard let old = defaults.stringArray(forKey: "calendarIDs"), !known.isEmpty else { return }
+        let kept = Set(old), all = Set(known)
+        if !kept.isEmpty, kept.isSubset(of: all) {
+            excludedCalendarIDs = all.subtracting(kept)
+        }
+        defaults.removeObject(forKey: "calendarIDs")
     }
 
     /// For `.preferredColorScheme`: nil follows the system.
@@ -183,7 +201,7 @@ extension RunaModel {
             : now
         let forecast = DayForecast.make(
             day: day,
-            items: calendarService.items(on: day, selected: settings.selectedCalendarIDs),
+            items: calendarService.items(on: day, excluding: settings.excludedCalendarIDs),
             records: records,
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
@@ -199,20 +217,22 @@ extension RunaModel {
 
     private var todayItems: [CalendarItem] {
         _ = calendarService.version
-        return calendarService.items(on: now, selected: settings.selectedCalendarIDs).filter { !$0.isAllDay }
+        return calendarService.items(on: now, excluding: settings.excludedCalendarIDs).filter { !$0.isAllDay }
     }
 
-    /// What's coming up: the rest of today, or tomorrow from your evening hour.
-    var upcomingEvents: (title: String, items: [CalendarItem]) {
-        guard calendarService.hasAccess else { return ("Coming up", []) }
+    /// What's coming up: the rest of today, or tomorrow from your evening hour, and
+    /// which day that is. Not titled "Rest of today" or "Tomorrow": the day card above
+    /// it already is, and two sections with one name read as one thing twice.
+    var upcomingEvents: (title: String, day: Date, items: [CalendarItem]) {
+        guard calendarService.hasAccess else { return ("Coming up", now, []) }
         _ = calendarService.version
         let calendar = Calendar.current
         if calendar.component(.hour, from: now) >= settings.eveningHour,
            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) {
-            let items = calendarService.items(on: tomorrow, selected: settings.selectedCalendarIDs).filter { !$0.isAllDay }
-            return ("Tomorrow", items.sorted { $0.start < $1.start })
+            let items = calendarService.items(on: tomorrow, excluding: settings.excludedCalendarIDs).filter { !$0.isAllDay }
+            return ("Tomorrow's events", tomorrow, items.sorted { $0.start < $1.start })
         }
-        return ("Rest of today", todayItems.filter { $0.end > now }.sorted { $0.start < $1.start })
+        return ("Still to come", now, todayItems.filter { $0.end > now }.sorted { $0.start < $1.start })
     }
 
     /// From your evening hour, until you've rated or skipped today.
@@ -236,7 +256,7 @@ extension RunaModel {
         // The whole day's score, not just what was left of it when you answered.
         let forecast = DayForecast.make(
             day: day,
-            items: calendarService.items(on: day, selected: settings.selectedCalendarIDs),
+            items: calendarService.items(on: day, excluding: settings.excludedCalendarIDs),
             records: records,
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
@@ -332,7 +352,7 @@ extension RunaModel {
     func brief(for card: DayCard) -> DayBrief {
         DayBrief.make(
             forecast: card.forecast,
-            items: calendarService.items(on: card.forecast.day, selected: settings.selectedCalendarIDs),
+            items: calendarService.items(on: card.forecast.day, excluding: settings.excludedCalendarIDs),
             todos: todos,
             planned: Set(plannedTodos.keys),
             profile: profile,
@@ -426,9 +446,10 @@ extension RunaModel {
         let today = calendar.startOfDay(for: now)
         guard let weekEnd = calendar.date(byAdding: .day, value: 7, to: today),
               let monthAgo = calendar.date(byAdding: .day, value: -28, to: today) else { return }
-        let selected = settings.selectedCalendarIDs
-        let upcoming = calendarService.items(from: now, to: weekEnd, selected: selected)
-        let past = calendarService.items(from: monthAgo, to: today, selected: selected)
+        settings.adoptOldCalendarChoice(known: calendarService.calendars.map(\.calendarIdentifier))
+        let excluded = settings.excludedCalendarIDs
+        let upcoming = calendarService.items(from: now, to: weekEnd, excluding: excluded)
+        let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
         let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
         week = newWeek
@@ -498,12 +519,17 @@ extension RunaModel {
                 planned: Set(plannedTodos.keys), profile: profile, now: evening,
                 dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, calendar: calendar
             )
-            let title = "Tomorrow: " + (brief.headline.components(separatedBy: ".").first ?? brief.headline).lowercased()
-            var parts: [String] = []
+            // The first sentence of the headline as the title ("1.5h" has a dot in it, so
+            // it isn't split on dots), with only its first letter lowered, not "PM".
+            let gist = brief.gist.hasSuffix(".") ? String(brief.gist.dropLast()) : brief.gist
+            let title = "Tomorrow: " + gist.prefix(1).lowercased() + gist.dropFirst()
+            // Then the way through a packed day ("First break 10:30 AM, 15 min."), so the
+            // notification never just says "packed".
+            var parts: [String] = brief.relief.map { [$0] } ?? []
             if let insight = tomorrowInsights.first {
                 parts.append(insight.title.replacingOccurrences(of: "Tomorrow: ", with: "").capitalizedFirst + ".")
             } else {
-                for fact in brief.facts where ["STARTS", "FREE"].contains(fact.label) {
+                for fact in brief.facts where fact.label == "STARTS" || (fact.label == "FREE" && brief.relief == nil) {
                     parts.append("\(fact.label.capitalized) \(fact.text).")
                 }
             }

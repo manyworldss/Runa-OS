@@ -50,8 +50,13 @@ public struct DayBrief: Equatable, Sendable {
     }
 
     public let day: Date
-    /// "Packed morning, open afternoon."
+    /// "Packed morning, then free from 12 PM." The shape of the day and, where part
+    /// of it is packed or busy, the way through it (see `headline(ahead:…)`).
     public let headline: String
+    /// The headline's first sentence, for a notification's title.
+    public let gist: String
+    /// The rest of the headline, if any: "First break 10:30 AM, 15 min."
+    public let relief: String?
     public let facts: [Fact]
     public let segments: [Segment]
     /// Where "now" sits on the strip, for today.
@@ -105,16 +110,18 @@ public struct DayBrief: Equatable, Sendable {
         let free = forecast.freeBlocks.filter { $0.duration >= minimumPlan && $0.end > from }
         segments += free.map { Segment(kind: .free, from: fraction(max($0.start, from)), to: fraction($0.end)) }
 
-        // The headline: the shape of the day, part by part.
-        var headline = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+        // The headline: the shape of the day, part by part, and the way through.
+        var (gist, relief) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
         // The level counts to-dos as well as events. When the calendar alone reads
         // light or open but the level doesn't, say why, so the two never disagree
         // ("heavy" beside "Light from here on").
-        let lower = headline.lowercased()
+        let lower = gist.lowercased()
         if forecast.level != .light, forecast.todoMinutes >= 60, !lower.contains("busy"), !lower.contains("packed"),
-           headline.hasSuffix(".") {
-            headline = String(headline.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
+           gist.hasSuffix(".") {
+            gist = String(gist.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
+            relief = nil
         }
+        let headline = relief.map { gist + " " + $0 } ?? gist
 
         // The facts, at most four, most useful first.
         var facts: [Fact] = []
@@ -195,6 +202,8 @@ public struct DayBrief: Equatable, Sendable {
         return DayBrief(
             day: midnight,
             headline: headline,
+            gist: gist,
+            relief: relief,
             facts: Array(facts.prefix(4)),
             segments: segments,
             nowFraction: isToday ? fraction(now) : nil,
@@ -205,31 +214,50 @@ public struct DayBrief: Equatable, Sendable {
         )
     }
 
+    /// The shape of the day, then the way through its packed or busy part. Saying
+    /// "packed" alone tells you nothing you don't know; what helps is where it gives.
+    /// So the headline always goes on to the first break of 15 minutes or more, or to
+    /// when the day opens up:
+    ///
+    /// - "Packed morning, then free from 12 PM." (nothing booked after)
+    /// - "Packed morning, busy afternoon." + "First break 10:30 AM, 15 min."
+    /// - "Busy all day." + "Free 1–2:30 PM."
+    /// - "Packed from here on." + "No break before 9 PM."
+    ///
+    /// Returns the first sentence and, when there is one, the second.
+    static func headline(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool,
+                         calendar: Calendar) -> (gist: String, relief: String?) {
+        let gist = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+        let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
+        guard let heavy = words.first(where: { $0.word == "packed" || $0.word == "busy" }) else { return (gist, nil) }
+        let busy = Self.booked(ahead, from: from, until: dayEnd).filter { $0.end > heavy.start }
+        guard var end = busy.first?.end else { return (gist, nil) }
+        func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
+        let shortest: TimeInterval = 15 * 60  // anything shorter isn't a break
+        for next in busy.dropFirst() {
+            let gap = next.start.timeIntervalSince(end)
+            if gap >= minimumPlan { return (gist, "Free \(Formats.range(end, next.start, calendar: calendar)).") }
+            if gap >= shortest { return (gist, "First break \(time(end)), \(Int(gap / 60)) min.") }
+            end = max(end, next.end)
+        }
+        // Nothing booked after `end`.
+        let rest = dayEnd.timeIntervalSince(end)
+        if rest >= minimumPlan {
+            if Set(words.map(\.word)).count == 1 { return ("\(words[0].word.capitalizedFirst) until \(time(end)), then free.", nil) }
+            var kept = words
+            while kept.last?.word == "open" { kept.removeLast() }
+            return (phrase(kept).capitalizedFirst + ", then free from \(time(end)).", nil)
+        }
+        if rest >= shortest { return (gist, "First break \(time(end)), \(Int(rest / 60)) min.") }
+        return (gist, "No break before \(time(end)).")
+    }
+
     /// "Packed morning, open afternoon." Each part of the day that's still ahead gets a
     /// word for how much of it is booked: packed (70%+), busy (40%+), light (10%+),
     /// open. The cut-offs are our choice.
     static func shape(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool, calendar: Calendar) -> String {
         if ahead.isEmpty { return isToday ? "Nothing else booked today." : "Nothing booked. A free day." }
-        let midnight = calendar.startOfDay(for: dayStart)
-        func at(_ hour: Int) -> Date { calendar.date(byAdding: .hour, value: hour, to: midnight) ?? midnight }
-        let parts: [(name: String, start: Date, end: Date)] = [
-            ("morning", dayStart, max(dayStart, at(12))),
-            ("afternoon", max(dayStart, at(12)), min(dayEnd, at(17))),
-            ("evening", min(dayEnd, at(17)), dayEnd),
-        ]
-        let busy = DayForecast.merged(ahead.map { DateInterval(start: max($0.start, from), end: max($0.end, from)) }.filter { $0.duration > 0 })
-        var words: [(part: String, word: String)] = []
-        for part in parts {
-            let start = max(part.start, from)
-            guard part.end.timeIntervalSince(start) >= 3600 else { continue }
-            let booked = busy.reduce(0.0) { sum, interval in
-                let s = max(interval.start, start), e = min(interval.end, part.end)
-                return e > s ? sum + e.timeIntervalSince(s) : sum
-            }
-            let share = booked / part.end.timeIntervalSince(start)
-            let word = share >= 0.7 ? "packed" : share >= 0.4 ? "busy" : share >= 0.1 ? "light" : "open"
-            words.append((part.name, word))
-        }
+        let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
         guard !words.isEmpty else { return isToday ? "Almost done for today." : "Nothing booked. A free day." }
         if Set(words.map(\.word)).count == 1, words.count > 1 {
             let word = words[0].word
@@ -238,7 +266,47 @@ public struct DayBrief: Equatable, Sendable {
             if isToday { return "\(word.capitalizedFirst) from here on." }
             return word == "open" ? "Mostly open." : "\(word.capitalizedFirst) all day."
         }
-        // Neighbouring parts with the same word share it: "open afternoon and evening".
+        return phrase(words).capitalizedFirst + "."
+    }
+
+    /// Morning, afternoon and evening, the part of each still ahead (an hour or more),
+    /// with a word for how booked it is.
+    static func partWords(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date,
+                          calendar: Calendar) -> [(part: String, word: String, start: Date)] {
+        let midnight = calendar.startOfDay(for: dayStart)
+        func at(_ hour: Int) -> Date { calendar.date(byAdding: .hour, value: hour, to: midnight) ?? midnight }
+        let parts: [(name: String, start: Date, end: Date)] = [
+            ("morning", dayStart, max(dayStart, at(12))),
+            ("afternoon", max(dayStart, at(12)), min(dayEnd, at(17))),
+            ("evening", min(dayEnd, at(17)), dayEnd),
+        ]
+        let busy = Self.booked(ahead, from: from, until: nil)
+        var words: [(part: String, word: String, start: Date)] = []
+        for part in parts {
+            let start = max(part.start, from)
+            guard part.end.timeIntervalSince(start) >= 3600 else { continue }
+            let taken = busy.reduce(0.0) { sum, interval in
+                let s = max(interval.start, start), e = min(interval.end, part.end)
+                return e > s ? sum + e.timeIntervalSince(s) : sum
+            }
+            let share = taken / part.end.timeIntervalSince(start)
+            let word = share >= 0.7 ? "packed" : share >= 0.4 ? "busy" : share >= 0.1 ? "light" : "open"
+            words.append((part.name, word, start))
+        }
+        return words
+    }
+
+    /// The booked time from `from` on, overlapping events merged.
+    static func booked(_ items: [CalendarItem], from: Date, until end: Date?) -> [DateInterval] {
+        DayForecast.merged(items.compactMap { item in
+            let start = max(item.start, from), stop = min(item.end, end ?? item.end)
+            return stop > start ? DateInterval(start: start, end: stop) : nil
+        })
+    }
+
+    /// "packed morning, open afternoon and evening": neighbouring parts with the same
+    /// word share it.
+    static func phrase(_ words: [(part: String, word: String, start: Date)]) -> String {
         var runs: [(word: String, parts: [String])] = []
         for entry in words {
             if let last = runs.last, last.word == entry.word {
@@ -247,8 +315,7 @@ public struct DayBrief: Equatable, Sendable {
                 runs.append((entry.word, [entry.part]))
             }
         }
-        let phrase = runs.map { "\($0.word) \($0.parts.joined(separator: " and "))" }.joined(separator: ", ")
-        return phrase.capitalizedFirst + "."
+        return runs.map { "\($0.word) \($0.parts.joined(separator: " and "))" }.joined(separator: ", ")
     }
 }
 

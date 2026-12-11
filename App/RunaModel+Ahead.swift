@@ -27,7 +27,7 @@ extension RunaModel {
         let today = calendar.startOfDay(for: now)
         guard let start = calendar.date(byAdding: .day, value: 7, to: today),
               let end = calendar.date(byAdding: .day, value: 21, to: today) else { return nil }
-        let later = calendarService.items(from: start, to: end, selected: settings.selectedCalendarIDs)
+        let later = calendarService.items(from: start, to: end, excluding: settings.excludedCalendarIDs)
         return Insights.crunch(later: later, todos: todos, usualHours: week?.usualHours, now: now, calendar: calendar)
     }
 
@@ -38,7 +38,7 @@ extension RunaModel {
         let calendar = Calendar.current
         guard let from = calendar.date(byAdding: .day, value: -28, to: now),
               let to = calendar.date(byAdding: .day, value: 7, to: now) else { return FollowThrough() }
-        let focusTitles = Set(calendarService.items(from: from, to: to, selected: []).map(\.title))
+        let focusTitles = Set(calendarService.items(from: from, to: to, excluding: []).map(\.title))
         let descriptor = FetchDescriptor<TodoEntry>(predicate: #Predicate { $0.createdAt >= from })
         let entries = (try? context.fetch(descriptor)) ?? []
         let todos = entries.map { entry in
@@ -54,7 +54,7 @@ extension RunaModel {
         let midnight = calendar.startOfDay(for: day)
         var start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight) ?? midnight
         var end = calendar.date(byAdding: .hour, value: settings.dayEndHour, to: midnight) ?? midnight.addingTimeInterval(86_400)
-        let items = calendarService.items(on: day, selected: settings.selectedCalendarIDs).filter { !$0.isAllDay }
+        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs).filter { !$0.isAllDay }
         let events = items.map { item in
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
             return DayLine.Event(start: item.start, end: item.end,

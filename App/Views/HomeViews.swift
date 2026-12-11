@@ -50,29 +50,67 @@ extension RunaModel {
 
 // MARK: - Coming up
 
-/// The rest of today (or tomorrow, from your evening hour), each event with how hard
-/// you've said it is. Tap to say: it counts that way straight away, for every event
-/// with that title. Private appointments show as "Private" and are never asked about.
+/// What's still to come today (tomorrow's events, from your evening hour) as a card you
+/// can open. It
+/// shows the next three events, each with how hard you've said it is (tap to say; it
+/// counts that way straight away, for every event with that title), so it stays the
+/// same size on a full day. The header and "See the day" open the day sheet
+/// (`DayPeek`): a summary, every event, your focus blocks to finish or free up, and the
+/// free time to plan into. Private appointments show as "Private" and are never asked about.
 struct ScheduleView: View {
     let model: RunaModel
-    private let limit = 6
+    @State private var peek: PeekDay?
+    /// Events shown on the card. The rest are in the day sheet, so a full day doesn't
+    /// make the card grow down the screen.
+    private let shown = 3
 
     var body: some View {
         let upcoming = model.upcomingEvents
+        let day = upcoming.day
+        let free = model.freeStretches(on: day).reduce(0.0) { $0 + $1.duration }
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: upcoming.title, trailing: upcoming.items.isEmpty ? nil : "\(upcoming.items.count) event\(upcoming.items.count == 1 ? "" : "s")")
+            Button { open(day) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Theme.label(upcoming.title)
+                    Spacer()
+                    Text(summary(count: upcoming.items.count, free: free))
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .padding(.bottom, Space.s)
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(upcoming.title), \(summary(count: upcoming.items.count, free: free))")
+            .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
+
             if upcoming.items.isEmpty {
                 Row { Text("Nothing else booked.").foregroundStyle(.secondary) }
             }
-            ForEach(Array(upcoming.items.prefix(limit).enumerated()), id: \.offset) { _, item in
+            ForEach(Array(upcoming.items.prefix(shown).enumerated()), id: \.offset) { _, item in
                 Row { EventRow(model: model, item: item) }
             }
-            if upcoming.items.count > limit {
-                Row {
-                    Text("and \(upcoming.items.count - limit) more")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+
+            Button { open(day) } label: {
+                HStack(spacing: Space.s) {
+                    Text(upcoming.items.count > shown ? "See all \(upcoming.items.count), with free time and focus" : "See the day, with free time and focus")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Space.s)
+                    Image(systemName: "arrow.right")
                 }
+                .font(Theme.sans(.subheadline, .semibold))
+                .foregroundStyle(Theme.accent)
+                .padding(.top, Space.m)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+
             if !upcoming.items.isEmpty {
                 // The full how-to until you've used it once, then just the part you
                 // can't see (long-press), so the instructions don't sit there forever.
@@ -82,13 +120,26 @@ struct ScheduleView: View {
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Space.s)
+                    .padding(.top, Space.xs)
             }
         }
+        .cardFrame()
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+    }
+
+    private func open(_ day: Date) {
+        Haptic.choice.play()
+        peek = PeekDay(day: day)
+    }
+
+    /// "4 events · 2h free"
+    private func summary(count: Int, free: TimeInterval) -> String {
+        let events = count == 0 ? "No events" : "\(count) event\(count == 1 ? "" : "s")"
+        return free >= 30 * 60 ? events + " · " + Insights.hours(free / 3600) + " free" : events
     }
 }
 
-private struct EventRow: View {
+struct EventRow: View {
     let model: RunaModel
     let item: CalendarItem
 

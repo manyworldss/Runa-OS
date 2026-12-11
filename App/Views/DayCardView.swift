@@ -30,6 +30,7 @@ struct DayCardView: View {
 private struct CardBody: View {
     let model: RunaModel
     let card: DayCard
+    @State private var peek: PeekDay?
 
     var body: some View {
         let brief = model.brief(for: card)
@@ -38,16 +39,29 @@ private struct CardBody: View {
         VStack(alignment: .leading, spacing: Space.l) {
             // TOMORROW · TUE 9 DEC                      ●●○ heavy
             // (Today's date is already in the header above the card, so not again.)
-            HStack(alignment: .firstTextBaseline) {
-                Theme.label(Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
-                            ? card.title
-                            : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-                Spacer()
-                LoadDots(level: forecast.level)
-                Text(forecast.level.rawValue)
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(forecast.level == .heavy ? Theme.accent : Theme.muted)
+            // The header opens the whole day (`DayPeek`), like the events card below.
+            Button {
+                Haptic.choice.play()
+                peek = PeekDay(day: card.forecast.day)
+            } label: {
+                HStack(alignment: .firstTextBaseline) {
+                    Theme.label(Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
+                                ? card.title
+                                : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                    Spacer()
+                    LoadDots(level: forecast.level)
+                    Text(forecast.level.rawValue)
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(forecast.level == .heavy ? Theme.accent : Theme.muted)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
 
             VStack(alignment: .leading, spacing: Space.s) {
                 Text(brief.headline)
@@ -115,6 +129,7 @@ private struct CardBody: View {
         }
         .animation(.snappy(duration: 0.3), value: answerState(answered: answered, plan: brief.plan))
         .cardFrame()
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
     }
 
     /// What the bottom of the card shows, as one value to animate on.
@@ -354,9 +369,9 @@ extension View {
     func cardFrame() -> some View {
         padding(Space.l + Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous).fill(Theme.text.opacity(Theme.look.card.fill)))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous).fill(Theme.cardFill))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous)
-                .strokeBorder(Theme.text.opacity(Theme.look.card.edge), lineWidth: Theme.look.card.edgeWidth))
+                .strokeBorder(Theme.cardEdge, lineWidth: Theme.look.card.edgeWidth))
     }
 }
 
@@ -371,7 +386,9 @@ struct SampleCardView: View {
                 Spacer()
                 LoadDots(level: .steady)
             }
-            Text("Packed morning, open afternoon.").font(Theme.sans(.title2)).tracking(-0.3)
+            Text("Packed morning, light afternoon. First break 12:30 PM, 30 min.")
+                .font(Theme.sans(.title2)).tracking(-0.3)
+                .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Space.s) {
                 SampleFact(label: "STARTS", text: "9 AM Stats lecture")
                 SampleFact(label: "FREE", text: "2–4 PM · 2h")
@@ -383,7 +400,7 @@ struct SampleCardView: View {
         .cardFrame()
         .opacity(0.85)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example card: tomorrow has a packed morning and an open afternoon. Starts at 9 with Stats lecture, free 2 to 4, essay due Friday. Runa offers to put the essay in that free time.")
+        .accessibilityLabel("Example card: tomorrow has a packed morning, with a first break at 12:30, and a light afternoon. Starts at 9 with Stats lecture, free 2 to 4, essay due Friday. Runa offers to put the essay in that free time.")
     }
 }
 

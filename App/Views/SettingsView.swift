@@ -37,10 +37,10 @@ struct SettingsView: View {
                         Text("Which calendars count toward your load.")
                             .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         CalendarToggles(model: model)
-                        if !settings.selectedCalendarIDs.isEmpty {
+                        if !settings.excludedCalendarIDs.isEmpty {
                             Button("Count all calendars again") {
                                 Haptic.choice.play()
-                                settings.selectedCalendarIDs = []
+                                settings.excludedCalendarIDs = []
                             }
                             .buttonStyle(.plain)
                             .font(Theme.sans(.subheadline))
@@ -157,7 +157,7 @@ struct SettingsView: View {
         .onChange(of: settings.dayStartHour) { _, _ in model.scheduleInsightsUpdate() }  // morning note time
         .onChange(of: settings.dayEndHour) { _, _ in model.scheduleInsightsUpdate() }
         .onChange(of: settings.hiddenInsights) { _, _ in model.scheduleInsightsUpdate() }
-        .onChange(of: settings.selectedCalendarIDs) { _, _ in model.scheduleInsightsUpdate() }
+        .onChange(of: settings.excludedCalendarIDs) { _, _ in model.scheduleInsightsUpdate() }
         .onChange(of: settings.eveningNudge) { _, on in notificationsChanged(on: on) }
         .onChange(of: settings.morningNote) { _, on in notificationsChanged(on: on) }
     }
@@ -227,15 +227,13 @@ struct CalendarToggles: View {
         }
     }
 
+    /// On unless you've turned it off, so a calendar you add later counts from the start.
     private func binding(for id: String) -> Binding<Bool> {
         let settings = model.settings
-        let all = Set(model.calendarService.calendars.map(\.calendarIdentifier))
         return Binding(
-            get: { settings.selectedCalendarIDs.isEmpty || settings.selectedCalendarIDs.contains(id) },
+            get: { !settings.excludedCalendarIDs.contains(id) },
             set: { isOn in
-                var selected = settings.selectedCalendarIDs.isEmpty ? all : settings.selectedCalendarIDs
-                if isOn { selected.insert(id) } else { selected.remove(id) }
-                settings.selectedCalendarIDs = selected == all ? [] : selected
+                if isOn { settings.excludedCalendarIDs.remove(id) } else { settings.excludedCalendarIDs.insert(id) }
             }
         )
     }
@@ -343,7 +341,7 @@ struct AppearancePicker: View {
     }
 }
 
-/// The four looks as small previews, each drawn in its own colours and line (by day
+/// The looks as small previews, each drawn in its own colours and line (by day
 /// or by night, following yours), so you see what you get before you pick. Picking one
 /// changes the whole app at once and brings the look's accent with it.
 struct LookPicker: View {

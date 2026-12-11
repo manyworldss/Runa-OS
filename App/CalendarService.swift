@@ -60,28 +60,22 @@ final class CalendarService {
         version += 1
     }
 
-    /// Events on one day, from the calendars you chose (all of them if you chose none).
-    func items(on day: Date, selected: Set<String>) -> [CalendarItem] {
-        guard hasAccess else { return [] }
+    /// Events on one day, from every calendar except the ones you turned off.
+    func items(on day: Date, excluding excluded: Set<String>) -> [CalendarItem] {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
-        var chosen: [EKCalendar]?
-        if !selected.isEmpty {
-            chosen = calendars.filter { selected.contains($0.calendarIdentifier) }
-            if chosen?.isEmpty == true { return [] }
-        }
-        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map(item(from:)).filter { !hiddenKinds.contains($0.kindKey) }
+        return items(from: start, to: end, excluding: excluded)
     }
 
-    /// Events between two dates (for the week ahead and the past month), from the
-    /// calendars you chose.
-    func items(from start: Date, to end: Date, selected: Set<String>) -> [CalendarItem] {
+    /// Events between two dates (for the week ahead and the past month), from every
+    /// calendar except the ones you turned off. A calendar that's new since you chose,
+    /// or that came back from a sync with a new identifier, counts.
+    func items(from start: Date, to end: Date, excluding excluded: Set<String>) -> [CalendarItem] {
         guard hasAccess, end > start else { return [] }
-        var chosen: [EKCalendar]?
-        if !selected.isEmpty {
-            chosen = calendars.filter { selected.contains($0.calendarIdentifier) }
+        var chosen: [EKCalendar]?  // nil: every calendar
+        if !excluded.isEmpty {
+            chosen = calendars.filter { !excluded.contains($0.calendarIdentifier) }
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)

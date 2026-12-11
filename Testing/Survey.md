@@ -6,7 +6,7 @@ Send this on day 14, by form or by text. It has six questions, plus your tester 
    *Optional, for us:* note the build they were on at the end (TestFlight shows it), and whether they were signed into iCloud.
 
 0b. **Which look did you use most?** (Settings → Look)
-   Soft / Graphite / Steel / Volt
+   Soft / Graphite / Steel / Volt / Carbon
 
 1. **Over the two weeks, did Runa tell you something about your schedule you didn't already know?**
    Never / Once or twice / Several times / Most days

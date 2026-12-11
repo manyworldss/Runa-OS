@@ -477,16 +477,15 @@ private struct MenuChip: View {
     }
 }
 
-/// While you speak, the composer draws a line (`VoiceLine`): a live mark in your
-/// accent follows your voice, and each to-do Runa hears sets into the line as a mark,
-/// in your look's shape. The words underneath still show exactly what was heard, so a
-/// mishearing is caught before anything is added.
+/// While you speak, the composer shows an orb (`VoiceOrb`) that follows your voice,
+/// with a bead on its ring for each to-do Runa hears. The words underneath still show
+/// exactly what was heard, so a mishearing is caught before anything is added.
 private struct Listening: View {
     let dictation: Dictation
     /// Loudness, smoothed: rises fast when you speak, falls slowly when you stop, so
     /// the live mark moves like breath rather than flickering with every syllable.
     @State private var energy: Double = 0
-    /// To-dos finished so far (one settled mark each), and when the latest settled.
+    /// To-dos finished so far (one bead each), and when the latest settled.
     @State private var settled = 0
     @State private var settledAt: Date?
     @State private var finishedAt: Date?
@@ -508,8 +507,8 @@ private struct Listening: View {
                     .contentShape(Rectangle())
             }
             .animation(.easeOut(duration: 0.2), value: dictation.state == .finishing)
-            VoiceLine(energy: energy, settled: settled, settledAt: settledAt, finishedAt: finishedAt)
-                .frame(height: 96)
+            VoiceOrb(energy: energy, settled: settled, settledAt: settledAt, finishedAt: finishedAt)
+                .frame(height: 132)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
             if pieces.isEmpty {
@@ -518,7 +517,7 @@ private struct Listening: View {
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                // What was heard, one line per to-do, numbered like the marks.
+                // What was heard, one line per to-do, numbered like the beads.
                 VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
                         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -549,9 +548,9 @@ private struct Listening: View {
             energy = target > energy ? energy * 0.35 + target * 0.65 : energy * 0.88 + target * 0.12
         }
         .onChange(of: pieces.count) { old, new in
-            // A new piece started, so the one before it is finished: it sets into the line.
+            // A new piece started, so the one before it is finished: it becomes a bead.
             if new > old, new > 1 {
-                settled = min(new - 1, VoiceLine.most)
+                settled = min(new - 1, VoiceOrb.most)
                 settledAt = Date()
                 Haptic.soft.play()
             }
@@ -562,132 +561,120 @@ private struct Listening: View {
     }
 }
 
-/// You talk, the line draws. A line runs along the bottom, as on the home screen; at
-/// its end a live mark in your accent rises and falls with your voice. Each to-do Runa
-/// hears sets into the line as a mark in ink, with a small spring, and a new live mark
-/// grows after it: your spoken list becomes marks to place on your day. The marks are
-/// your look's (loops, arcs, pulses or spikes), so voice and the day line match.
+/// While you speak, an orb in your accent listens: it breathes slowly when you pause
+/// and swells and ripples with your voice, the pattern people already know from voice
+/// assistants, so it needs no explaining.
 ///
-/// Build 11's voice line felt flat: thin ink that lay dead when you paused. This one
-/// keeps the live mark in the accent, large, and breathing slowly in a pause, so it
-/// still shows Runa is listening (keep the system's status visible; Nielsen, 1994),
-/// and each to-do heard is a distinct event you can see land. No glow or blur: the
-/// motion is your voice.
+/// Runa's turn on it: each to-do it hears buds off the orb and settles as a bead on the
+/// ring around it, filling the ring like a clock face. So the orb shows not only that
+/// it's hearing sound but how many to-dos it has understood, which is what you need to
+/// know while talking (keep the system's status visible; Nielsen, 1994). The words
+/// underneath say exactly what was heard.
 ///
-/// - Reduce Motion: nothing moves on its own; only the live mark's height follows
-///   your voice, and marks set without the spring.
-private struct VoiceLine: View {
+/// It takes your look: soft-edged and glowing in Soft, crisper in Graphite and Steel,
+/// rimmed like metal in Carbon, flat with square beads in Volt. Replaces the voice
+/// line of builds 11 to 13, which read as a chart rather than as listening.
+///
+/// - Reduce Motion: nothing moves on its own; the orb's size still follows your
+///   voice, and beads appear in place.
+private struct VoiceOrb: View {
     let energy: Double
     let settled: Int
     let settledAt: Date?
     let finishedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The most marks counted; a longer list still works, older marks scroll away.
+    /// Beads on the ring. A longer list still works; the ring just stays full.
     static let most = 12
 
     var body: some View {
         let accent = Theme.accent
         let ink = Theme.text
         let muted = Theme.muted
-        let ground = Theme.background
         let look = Theme.look
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { context in
             let now = context.date
             let t = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
-            // How far the newest to-do has landed, 0 to 1 (the spring itself overshoots).
-            let landed = reduceMotion ? 1 : min(1, max(0, settledAt.map { now.timeIntervalSince($0) / 0.55 } ?? 1))
+            // How far the newest bead has travelled to the ring, 0 to 1.
+            let landed = reduceMotion ? 1 : min(1, max(0, settledAt.map { now.timeIntervalSince($0) / 0.6 } ?? 1))
             let gone = reduceMotion ? (finishedAt == nil ? 0 : 1) : Self.ease(finishedAt.map { now.timeIntervalSince($0) / 0.45 } ?? 0)
             Canvas { canvas, size in
-                draw(in: &canvas, size: size, t: t, landed: landed, gone: gone, look: look,
-                     colors: (accent, ink, muted, ground))
+                draw(in: &canvas, size: size, t: t, landed: landed, gone: gone, style: look.orb,
+                     beadScale: look.lineScale, colors: (accent, ink, muted))
             }
-        }
-        // Older marks fade out at the left edge as a long list scrolls.
-        .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08)],
-                           startPoint: .leading, endPoint: .trailing)
         }
     }
 
     private func draw(in canvas: inout GraphicsContext, size: CGSize, t: Double, landed: Double, gone: Double,
-                      look: Look, colors: (accent: Color, ink: Color, muted: Color, ground: Color)) {
-        let scale = look.lineScale
-        let settle = Self.spring(landed)  // with a little overshoot
+                      style: OrbStyle, beadScale: Double, colors: (accent: Color, ink: Color, muted: Color)) {
         // In Double throughout: mixing CGFloat into these sums slows the compiler down.
         let width = Double(size.width), height = Double(size.height)
-        let base = height * 0.82
-        let tallest = height * 0.72
-        let inset = 6.0
-        let markWidth = min(width * 0.12, 46.0), gap = 10.0
-        let liveWidth = min(width * 0.22, 88.0) * (0.85 + 0.25 * energy)
-        let breathe = { (i: Double) in 0.5 + 0.5 * sin(t * 2 * .pi / LoopField.breathPeriod + i * 1.3) }
+        let cx = width / 2, cy = height / 2
+        let ring = height * 0.42
+        // Six breaths a minute, like the day line, plus your voice.
+        let breath = 0.5 + 0.5 * sin(t * 2 * .pi / LoopField.breathPeriod)
+        let voice = energy * (0.85 + 0.15 * sin(t * 7.3))
+        let radius = height * 0.2 * (0.94 + 0.06 * breath + 0.4 * voice) * (1 - 0.2 * gone)
 
-        // Settled marks vary a little in height, as a real list would, each breathing.
-        func settledHeight(_ k: Int) -> Double {
-            tallest * (0.42 + 0.18 * (0.5 + 0.5 * sin(Double(k) * 2.1))) * (0.96 + 0.04 * breathe(Double(k)))
-        }
-        // The live mark: your voice, plus a slow breath so a pause never looks dead.
-        let voice = energy * (0.82 + 0.18 * sin(t * 7.3))
-        let liveHeight = tallest * (0.12 + 0.08 * breathe(0) + 0.8 * voice)
-
-        // Scroll so the live mark and the line after it stay in view.
-        func overflow(_ count: Int) -> Double {
-            let needed: Double = inset + Double(count) * (markWidth + gap) + gap + liveWidth + width * 0.16
-            return max(0, needed - width)
-        }
-        let shift = settled > 0 ? overflow(settled - 1) + (overflow(settled) - overflow(settled - 1)) * Self.ease(landed) : 0
-        func start(_ k: Int) -> Double { inset - shift + gap + Double(k) * (markWidth + gap) }
-
-        func add(_ path: inout Path, x: Double, width span: Double, height rise: Double) {
-            for point in DayLine.outline(look.mark, x: x, width: span, height: rise, base: base, samples: 32) {
-                path.addLine(to: CGPoint(x: point.x, y: point.y))
+        // A soft glow behind, brighter as you speak.
+        if style.glow > 0 {
+            let glow = radius * (1.45 + 0.3 * voice)
+            canvas.drawLayer { layer in
+                layer.addFilter(.blur(radius: radius * 0.5))
+                layer.fill(Path(ellipseIn: CGRect(x: cx - glow, y: cy - glow, width: 2 * glow, height: 2 * glow)),
+                           with: .color(colors.accent.opacity(style.glow * (0.55 + 0.45 * voice))))
             }
         }
-        let style = { (thickness: Double) in StrokeStyle(lineWidth: thickness * scale, lineCap: .round, lineJoin: look.lineJoin) }
 
-        // The line so far, with every settled mark but the newest while it's landing.
-        let landing = settled > 0 && landed < 1
-        var line = Path()
-        line.move(to: CGPoint(x: inset - shift, y: base))
-        for k in 0..<settled where !(landing && k == settled - 1) {
-            add(&line, x: start(k), width: markWidth, height: settledHeight(k))
+        // The ring the beads sit on.
+        canvas.stroke(Path(ellipseIn: CGRect(x: cx - ring, y: cy - ring, width: 2 * ring, height: 2 * ring)),
+                      with: .color(colors.muted.opacity(0.3)), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+
+        // The orb: a circle whose edge ripples with your voice, still when you're quiet.
+        var orb = Path()
+        let samples = 96
+        let amplitude = style.wobble * (0.012 + 0.1 * voice)
+        for i in 0...samples {
+            let a = Double(i) / Double(samples) * 2 * .pi
+            let ripple = 0.5 * sin(3 * a + 1.7 * t) + 0.3 * sin(5 * a - 2.3 * t) + 0.2 * sin(2 * a + 0.9 * t)
+            let r = radius * (1 + amplitude * ripple)
+            let point = CGPoint(x: cx + r * cos(a), y: cy + r * sin(a))
+            if i == 0 { orb.move(to: point) } else { orb.addLine(to: point) }
         }
-        let liveStart = start(settled)
-        line.addLine(to: CGPoint(x: liveStart, y: base))
-        canvas.stroke(line, with: .color(colors.ink.opacity(0.8)), style: style(1.8))
-
-        // The newest to-do landing: from the live mark's size and colour into ink.
-        if landing {
-            let k = settled - 1, e = settle
-            var mark = Path()
-            mark.move(to: CGPoint(x: start(k), y: base))
-            add(&mark, x: start(k), width: liveWidth + (markWidth - liveWidth) * e,
-                height: tallest * 0.7 + (settledHeight(k) - tallest * 0.7) * e)
-            canvas.stroke(mark, with: .color(colors.accent.opacity(1 - landed)), style: style(2.6 - 0.8 * landed))
-            canvas.stroke(mark, with: .color(colors.ink.opacity(0.8 * landed)), style: style(1.8))
+        orb.closeSubpath()
+        canvas.fill(orb, with: .color(colors.accent))
+        if style.lit {
+            // Lit from the top left, shaded toward the bottom right: a sphere, not a disc.
+            canvas.fill(orb, with: .radialGradient(Gradient(colors: [.white.opacity(0.4), .white.opacity(0)]),
+                                                   center: CGPoint(x: cx - radius * 0.35, y: cy - radius * 0.4),
+                                                   startRadius: 0, endRadius: radius * 1.1))
+            canvas.fill(orb, with: .radialGradient(Gradient(colors: [.black.opacity(0), .black.opacity(0.2)]),
+                                                   center: CGPoint(x: cx - radius * 0.2, y: cy - radius * 0.2),
+                                                   startRadius: radius * 0.5, endRadius: radius * 1.2))
         }
-
-        // The live mark grows in after each landing and draws back when you finish.
-        let grow = (settled > 0 ? Self.ease(landed) : 1) * (1 - gone)
-        let liveEnd = liveStart + liveWidth * grow
-        if grow > 0.01 {
-            var live = Path()
-            live.move(to: CGPoint(x: liveStart, y: base))
-            add(&live, x: liveStart, width: liveWidth * grow, height: liveHeight * grow)
-            canvas.stroke(live, with: .color(colors.accent), style: style(2.6))
+        if style.rim > 0 {
+            canvas.stroke(orb, with: .color(colors.ink.opacity(style.rim)), lineWidth: 1)
         }
 
-        // Then the rest of the day, dashed, and the bead at now.
-        var rest = Path()
-        rest.move(to: CGPoint(x: liveEnd, y: base))
-        rest.addLine(to: CGPoint(x: width - 2, y: base))
-        canvas.stroke(rest, with: .color(colors.muted), style: StrokeStyle(lineWidth: 1.4 * scale, lineCap: .round, dash: [3, 4]))
-        let bead = 4 + 1.5 * energy * (1 - gone)
-        canvas.fill(Path(ellipseIn: CGRect(x: liveEnd - bead - 2, y: base - bead - 2, width: 2 * bead + 4, height: 2 * bead + 4)),
-                    with: .color(colors.ground))
-        canvas.fill(Path(ellipseIn: CGRect(x: liveEnd - bead, y: base - bead, width: 2 * bead, height: 2 * bead)),
-                    with: .color(colors.accent))
+        // One bead per to-do heard, clockwise from the top. The newest buds off the
+        // orb's edge in the accent and springs out to its place, turning to ink.
+        let count = min(settled, Self.most)
+        for k in 0..<count {
+            let angle = -Double.pi / 2 + Double(k) * 2 * .pi / Double(Self.most)
+            let newest = k == count - 1 && landed < 1
+            let travel = newest ? Self.spring(landed) : 1
+            let distance = radius + (ring - radius) * travel
+            let x = cx + distance * cos(angle), y = cy + distance * sin(angle)
+            let bead = 3.5 * beadScale + (newest ? 2 * (1 - landed) : 0)
+            let rect = CGRect(x: x - bead, y: y - bead, width: 2 * bead, height: 2 * bead)
+            let shape = style.squareBeads ? Path(rect) : Path(ellipseIn: rect)
+            if newest {
+                canvas.fill(shape, with: .color(colors.accent.opacity(1 - landed)))
+                canvas.fill(shape, with: .color(colors.ink.opacity(0.85 * landed)))
+            } else {
+                canvas.fill(shape, with: .color(colors.ink.opacity(0.85)))
+            }
+        }
     }
 
     private static func ease(_ x: Double) -> Double {
@@ -695,11 +682,36 @@ private struct VoiceLine: View {
         return 1 - pow(1 - x, 3)
     }
 
-    /// Ease out with a small overshoot, so a to-do lands with a little snap.
+    /// Ease out with a small overshoot, so a bead lands with a little snap.
     private static func spring(_ x: Double) -> Double {
         let x = min(1, max(0, x))
         let c1 = 1.4, c3 = c1 + 1
         return 1 + c3 * pow(x - 1, 3) + c1 * pow(x - 1, 2)
+    }
+}
+
+/// How the orb is drawn in each look.
+private struct OrbStyle {
+    /// The glow behind it, 0 for none.
+    var glow: Double
+    /// How much its edge ripples with your voice.
+    var wobble: Double
+    /// Shaded like a sphere, or flat.
+    var lit: Bool
+    /// A thin ink rim, 0 for none.
+    var rim: Double
+    var squareBeads: Bool
+}
+
+private extension Look {
+    var orb: OrbStyle {
+        switch self {
+        case .soft: OrbStyle(glow: 0.35, wobble: 1, lit: true, rim: 0, squareBeads: false)
+        case .graphite: OrbStyle(glow: 0.2, wobble: 0.6, lit: true, rim: 0, squareBeads: false)
+        case .steel: OrbStyle(glow: 0.22, wobble: 0.5, lit: true, rim: 0.2, squareBeads: false)
+        case .carbon: OrbStyle(glow: 0.18, wobble: 0.5, lit: true, rim: 0.35, squareBeads: false)
+        case .volt: OrbStyle(glow: 0, wobble: 0.35, lit: false, rim: 0, squareBeads: true)
+        }
     }
 }
 

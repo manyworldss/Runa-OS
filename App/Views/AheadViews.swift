@@ -134,6 +134,14 @@ struct DayPeek: View {
         let line = model.line(for: day)
         let stretches = model.freeStretches(on: day)
         let open = model.todos.filter { !$0.done && model.plannedTodos[$0.name] == nil }
+        let isToday = calendar.isDate(day, inSameDayAs: model.now)
+        // Read so the sheet redraws the moment the calendar changes (a block freed up).
+        let _ = model.calendarService.version
+        let items = model.calendarService.items(on: day, excluding: model.settings.excludedCalendarIDs)
+            .filter { !$0.isAllDay && (!isToday || $0.end > model.now) }
+            .sorted { $0.start < $1.start }
+        let blocks = items.filter { $0.title.hasPrefix("Focus · ") }
+        let events = items.filter { !$0.title.hasPrefix("Focus · ") }
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
@@ -146,6 +154,14 @@ struct DayPeek: View {
                         .buttonStyle(.plain)
                         .font(Theme.sans(.body, .semibold))
                         .foregroundStyle(Theme.accent)
+                }
+
+                // The day in a sentence, with the way through it if it's packed: the
+                // card's headline, when the card is about this day.
+                if let card = model.currentCard, calendar.isDate(card.forecast.day, inSameDayAs: day) {
+                    Text(model.brief(for: card).headline)
+                        .font(Theme.sans(.body, .medium))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 // The hours sit on the line's own frame, as on the home screen.
@@ -176,6 +192,15 @@ struct DayPeek: View {
                     }
                     .cardFrame()
                     .transition(.opacity.combined(with: .offset(y: -6)))
+                }
+
+                if !blocks.isEmpty {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Theme.label("Your focus blocks")
+                        ForEach(blocks, id: \.start) { block in
+                            FocusBlockRow(model: model, block: block)
+                        }
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -215,6 +240,19 @@ struct DayPeek: View {
                             .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                     }
                 }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    Theme.label(isToday ? "Still to come" : "On your calendar")
+                        .padding(.bottom, Space.s)
+                    if events.isEmpty {
+                        Text("Nothing booked.").foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(events.enumerated()), id: \.offset) { _, item in
+                        EventRow(model: model, item: item)
+                            .padding(.vertical, Space.s + 2)
+                            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+                    }
+                }
             }
             .padding(Space.l + Space.xs)
         }
@@ -238,6 +276,47 @@ struct DayPeek: View {
             try? await Task.sleep(for: .seconds(8))
             if placed?.eventID == mine { withAnimation(.snappy) { placed = nil } }
         }
+    }
+}
+
+/// A focus block Runa put on your calendar, with what you can do about it now: say the
+/// to-do is done, or free up the time (the block comes off your calendar, with Undo on
+/// the home screen).
+private struct FocusBlockRow: View {
+    let model: RunaModel
+    let block: CalendarItem
+
+    var body: some View {
+        let calendar = Calendar.current
+        let name = String(block.title.dropFirst("Focus · ".count))
+        let todo = model.todos.first { $0.name == name && !$0.done }
+        let finished = todo == nil && model.finishedNames.contains(name)
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(Theme.sans(.body, .medium))
+                    .foregroundStyle(finished ? Theme.muted : Theme.accent)
+                    .strikethrough(finished)
+                Text(Formats.range(block.start, block.end, calendar: calendar))
+                    .font(Theme.mono(.caption))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Space.s)
+            if let todo {
+                Button("Done") { Haptic.success.play(); model.toggleDone(todo) }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline, .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(minHeight: 44)
+            }
+            Button("Free up") { Haptic.soft.play(); model.freeUp(FreeUp(title: block.title, start: block.start)) }
+                .buttonStyle(.plain)
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 44)
+        }
+        .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .contain)
     }
 }
 

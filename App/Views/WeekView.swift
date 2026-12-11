@@ -42,19 +42,10 @@ struct WeekView: View {
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
                     WorthKnowing(model: model, insights: model.insights)
                     if !sunday {
-                        Button {
+                        LookingBackButton(open: lookingBack) {
+                            Haptic.choice.play()
                             withAnimation(.snappy) { lookingBack.toggle() }
-                        } label: {
-                            HStack(spacing: Space.xs) {
-                                Theme.label("Looking back")
-                                Image(systemName: lookingBack ? "chevron.down" : "chevron.right").font(.caption2)
-                                Spacer()
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Shows how planned to-dos went and what makes your days heavy")
                         if lookingBack { LookingBack(model: model, followThrough: followThrough) }
                     }
                 } else {
@@ -295,6 +286,15 @@ private struct DayRow: View {
             .accessibilityLabel(label(calendar: calendar))
             .accessibilityHint("Opens the day and its free time")
 
+            // What's on, by name: the line alone shows a day's shape, and only Runa's
+            // own blocks (in the accent) stood out, so the row read as Runa's things only.
+            if !line.events.isEmpty {
+                Text(summary(calendar: calendar))
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.leading, 36 + Space.m)
+            }
             if !due.isEmpty {
                 Text("Due: " + due.map(\.name).joined(separator: ", "))
                     .font(Theme.mono(.caption2))
@@ -327,9 +327,21 @@ private struct DayRow: View {
         .padding(.vertical, Space.m)
     }
 
+    /// "9 AM Lecture · 1 PM Lab · +2": the day's first three events, Runa's focus blocks
+    /// by their to-do's name.
+    private func summary(calendar: Calendar) -> String {
+        let events = line.events.sorted { $0.start < $1.start }
+        let shown = events.prefix(3).map { event in
+            let name = event.title.hasPrefix("Focus · ") ? String(event.title.dropFirst("Focus · ".count)) : event.title
+            return Formats.time(event.start, calendar: calendar) + " " + name
+        }
+        return shown.joined(separator: " · ") + (events.count > 3 ? " · +\(events.count - 3)" : "")
+    }
+
     private func label(calendar: Calendar) -> String {
         var parts = [day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
                      Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
+        if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
         if day.level == .heavy { parts.append("heavy") }
         if !due.isEmpty { parts.append("due: " + due.map(\.name).joined(separator: ", ")) }
         return parts.joined(separator: ", ")
@@ -383,6 +395,44 @@ private struct WeekDayLine: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Opens the reflection on the days that aren't Sunday. A real button, in the accent:
+/// as a small grey label with a chevron it read as a heading, and was missed.
+private struct LookingBackButton: View {
+    let open: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "clock.arrow.circlepath")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Looking back").font(Theme.sans(.body, .semibold))
+                    Text("How planned to-dos went, and what makes days heavy")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(Theme.text.opacity(0.7))
+                        .lineLimit(2)
+                }
+                Spacer(minLength: Space.s)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .rotationEffect(.degrees(open ? 180 : 0))
+            }
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.accent.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
+                .strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Looking back")
+        .accessibilityValue(open ? "Open" : "Closed")
+        .accessibilityHint("Shows how planned to-dos went and what makes your days heavy")
     }
 }
 

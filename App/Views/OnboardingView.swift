@@ -135,7 +135,7 @@ struct IntroStep: View {
             }
             HowStep(number: 3, title: "Each evening, tomorrow at a glance",
                     text: "Its shape, what's due, where the free time is, and one plan you can accept with a tap. One quiet notification, if you want it.") {
-                Example(lines: ["TOMORROW · PACKED MORNING, OPEN AFTERNOON", "Put “essay” at 2 PM?   Plan it"])
+                Example(lines: ["TOMORROW · PACKED MORNING, FIRST BREAK 12:30 PM", "Put “essay” at 2 PM?   Plan it"])
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -394,7 +394,7 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("One quiet summary").font(Theme.sans(.title2))
-            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, open afternoon. Starts 9 AM Stats lecture.\" At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
+            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, light afternoon. First break 12:30 PM, 30 min. Starts 9 AM Stats lecture.\" At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening summary", isOn: $settings.eveningNudge)

@@ -52,6 +52,25 @@ enum Theme {
         (soft * look.cornerScale).rounded()
     }
 
+    /// Framed surfaces (the day card and the like): a wash of the text colour. In
+    /// Carbon it's lit from above, lighter along the top and fading down, so panels
+    /// read as grey metal on black rather than flat grey.
+    static var cardFill: AnyShapeStyle {
+        let fill = look.card.fill
+        guard look.sheen else { return AnyShapeStyle(text.opacity(fill)) }
+        return AnyShapeStyle(LinearGradient(colors: [text.opacity(fill * 1.6), text.opacity(fill * 0.5)],
+                                            startPoint: .top, endPoint: .bottom))
+    }
+
+    /// The edge of a framed surface: in Carbon, a highlight along the top that fades
+    /// out down the sides, the way light catches a machined edge.
+    static var cardEdge: AnyShapeStyle {
+        let edge = look.card.edge
+        guard look.sheen else { return AnyShapeStyle(text.opacity(edge)) }
+        return AnyShapeStyle(LinearGradient(colors: [text.opacity(edge * 2), text.opacity(edge * 0.35)],
+                                            startPoint: .top, endPoint: .bottom))
+    }
+
     /// How much thicker the day line is drawn in this look.
     static var lineScale: CGFloat { look.lineScale }
 
@@ -109,6 +128,7 @@ extension Look {
         case .graphite: .pulses
         case .steel: .arcs
         case .volt: .spikes
+        case .carbon: .pulses
         }
     }
 

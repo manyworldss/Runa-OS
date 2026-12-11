@@ -16,7 +16,7 @@ import SwiftUI
 /// - Livelier, with each change carrying meaning: to-dos you've planned are loops in
 ///   the accent (the accent means "now, and what you've picked"); a small label above
 ///   the line says what's next ("Lab in 40 min", "Free until 3 PM"); and the line
-///   draws itself in, left to right, when the screen opens.
+///   draws itself in, left to right, once when Runa opens.
 ///
 /// What moves by itself is the breathing and that one draw-in, and with Reduce Motion
 /// on, neither does: movement in the corner of your eye pulls attention, which is what
@@ -28,8 +28,11 @@ struct LoopFieldView: View {
     @State private var lastStretch: DayLine.Stretch?
     /// The drawn width, for turning a finger's position into a time.
     @State private var width: Double = 360
-    /// When the screen appeared, for the draw-in.
-    @State private var appeared = Date()
+    /// When the line was first shown since Runa opened, for the draw-in. It plays once,
+    /// not every time the screen reappears: coming back from Settings after picking a
+    /// look replayed it, and the solid part of the line (the day you've had so far)
+    /// redrawing from the left read as your progress starting over.
+    private static let firstShown = Date()
 
     /// How long the line takes to draw itself in.
     private static let drawIn: TimeInterval = 0.9
@@ -48,7 +51,7 @@ struct LoopFieldView: View {
         let look = Theme.look
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
-            let elapsed = min(1, max(0, context.date.timeIntervalSince(appeared) / Self.drawIn))
+            let elapsed = min(1, max(0, context.date.timeIntervalSince(Self.firstShown) / Self.drawIn))
             let reveal = reduceMotion ? 1 : 1 - pow(1 - elapsed, 3)  // ease out
             Canvas { canvas, size in
                 if finished {
@@ -84,7 +87,6 @@ struct LoopFieldView: View {
                 .accessibilityHidden(true)
             }
         }
-        .onAppear { appeared = Date() }
         .background {
             GeometryReader { geometry in
                 Color.clear

@@ -36,7 +36,7 @@ struct Shade {
 /// pick yours in setup, with the screen changing as you tap. Soft is Runa as it was
 /// until build 13, and what anyone who set up earlier keeps.
 enum Look: String, CaseIterable, Identifiable {
-    case soft, graphite, steel, volt
+    case soft, graphite, steel, volt, carbon
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -48,6 +48,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: "Neutral, bold, signal orange. Pulses"
         case .steel: "Cool, technical, cobalt. Arcs"
         case .volt: "Black and white, hard edges. Spikes"
+        case .carbon: "Gunmetal and black, red. Pulses"
         }
     }
 
@@ -59,6 +60,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: Shade(0xF3F3F0, 0x0D0D0E)  // neutral, no warm cast
         case .steel: Shade(0xEDF0F3, 0x0E1116)     // blue-grey / blue-black
         case .volt: Shade(0xFFFFFF, 0x000000)      // white / black
+        case .carbon: Shade(0xEAEBED, 0x141517)    // brushed aluminium / gunmetal black
         }
     }
 
@@ -68,6 +70,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: Shade(0x0D0D0E, 0xF0EFEA)  // bone white at night
         case .steel: Shade(0x0E1116, 0xE7EAEE)
         case .volt: Shade(0x000000, 0xFFFFFF)
+        case .carbon: Shade(0x111214, 0xECECEA)
         }
     }
 
@@ -78,6 +81,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: Shade(0x5A5A57, 0x8C8C88)
         case .steel: Shade(0x535D6B, 0x8792A1)
         case .volt: Shade(0x5E5E5E, 0x8A8A8A)
+        case .carbon: Shade(0x54575C, 0x8E9298)
         }
     }
 
@@ -88,16 +92,19 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: .signal
         case .steel: .cobalt
         case .volt: .volt
+        case .carbon: .red
         }
     }
 
-    /// Corners, as a share of Soft's: a 22 pt card is 10 pt in Graphite, 8 in Steel, 2 in Volt.
+    /// Corners, as a share of Soft's: a 22 pt card is 10 pt in Graphite, 8 in Steel, 7 in
+    /// Carbon, 2 in Volt.
     var cornerScale: Double {
         switch self {
         case .soft: 1
         case .graphite: 0.45
         case .steel: 0.36
         case .volt: 0.1
+        case .carbon: 0.3
         }
     }
 
@@ -108,6 +115,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: 6
         case .steel: 4
         case .volt: 2
+        case .carbon: 5
         }
     }
 
@@ -118,6 +126,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: 4
         case .steel: 3
         case .volt: 0
+        case .carbon: 2
         }
     }
 
@@ -128,6 +137,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: 1.15
         case .steel: 1.05
         case .volt: 1.3
+        case .carbon: 1.2
         }
     }
 
@@ -139,6 +149,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: "Inter-Bold"
         case .steel: "Inter-SemiBold"
         case .volt: "Inter-ExtraBold"
+        case .carbon: "Inter-Bold"
         }
     }
 
@@ -154,8 +165,13 @@ enum Look: String, CaseIterable, Identifiable {
         case .graphite: (0.04, 0.22, 1)
         case .steel: (0.05, 0.16, 1)
         case .volt: (0, 1, 1.5)
+        case .carbon: (0.07, 0.2, 1)
         }
     }
+
+    /// Framed surfaces lit from above, like brushed metal: a little lighter along the
+    /// top edge, fading down. Carbon only; the others are flat.
+    var sheen: Bool { self == .carbon }
 }
 
 /// The colour you choose for "now". Runa still has one accent with one meaning (the
@@ -163,13 +179,17 @@ enum Look: String, CaseIterable, Identifiable {
 ///
 /// A fixed set rather than a free colour picker, so every colour is checked against
 /// every look's background, by day and by night. The accent is also used for small
-/// text, so every colour reaches 4.5:1 (WCAG 2.1 AA for text). No red on purpose:
-/// Runa never uses a warning colour (see `ProgressLine`); Signal is an orange.
+/// text, so every colour reaches 4.5:1 (WCAG 2.1 AA for text).
+///
+/// Red was left out on purpose until build 14, because red reads as a warning and
+/// Runa never warns. It's in now, with Carbon, because it was asked for; the rule it
+/// keeps is that red is only ever the colour you picked for "now", never a signal
+/// that something is wrong. Runa still doesn't colour anything by how bad it is.
 enum Accent: String, CaseIterable, Identifiable {
     // Warm to cool, so the picker reads as a spectrum. Soft pairs of tints (apricot and
-    // ochre, moss and fern, tide and sky, iris and plum), and three strong colours
-    // (signal, volt, cobalt) that come with the harder looks.
-    case salmon, rose, signal, apricot, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum
+    // ochre, moss and fern, tide and sky, iris and plum), and four strong colours
+    // (red, signal, volt, cobalt) that come with the harder looks.
+    case salmon, rose, red, signal, apricot, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum
 
     var id: String { rawValue }
 
@@ -181,6 +201,7 @@ enum Accent: String, CaseIterable, Identifiable {
         switch self {
         case .salmon: Shade(0xA44E39, 0xF0A08A)   // 4.7 / 9.1
         case .rose: Shade(0xA8456E, 0xEE9DBE)     // 4.7 / 9.2
+        case .red: Shade(0xB3141B, 0xFF4D4D)      // 5.8 / 5.8 (5.8 / 5.6 on Carbon)
         case .signal: Shade(0xB83D0B, 0xFF6B1A)   // 4.7 / 6.6
         case .apricot: Shade(0x9A5A12, 0xF2B270)  // 4.6 / 10.2
         case .ochre: Shade(0x7E6212, 0xE0C060)    // 4.8 / 10.7
