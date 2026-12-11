@@ -367,7 +367,7 @@ private struct EventButton: View {
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.text.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.wash(0.06)))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
@@ -394,7 +394,7 @@ private struct DifficultyButtons: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     // Picked: the solid accent, the same colour as everywhere else.
                     .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
-                        .fill(selected == level ? Theme.accentFill : Theme.text.opacity(0.06)))
+                        .fill(selected == level ? Theme.accentFill : Theme.wash(0.06)))
                     .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
                         .strokeBorder(selected == level ? Theme.accent : Theme.muted.opacity(0.3), lineWidth: 1))
                     .contentShape(Rectangle())
@@ -476,7 +476,7 @@ private struct MenuChip: View {
         .foregroundStyle(Theme.text.opacity(0.85))
         .padding(.horizontal, Space.s + 2)
         .padding(.vertical, 6)
-        .background(ControlShape().fill(Theme.text.opacity(0.07)))
+        .background(ControlShape().fill(Theme.wash(0.07)))
         .contentShape(ControlShape())
     }
 }
@@ -575,7 +575,7 @@ private struct Listening: View {
 /// know while talking (keep the system's status visible; Nielsen, 1994). The words
 /// underneath say exactly what was heard.
 ///
-/// It takes your look: soft-edged and glowing in Soft, crisper in Graphite and Steel,
+/// It takes your look: soft-edged and glowing in Soft and Clay, crisper in Graphite and Steel,
 /// rimmed like metal in Carbon, flat in Volt. Replaces the voice
 /// line of builds 11 to 13, which read as a chart rather than as listening.
 ///
@@ -714,6 +714,7 @@ private extension Look {
         case .steel: OrbStyle(glow: 0.22, wobble: 0.5, lit: true, rim: 0.2)
         case .carbon: OrbStyle(glow: 0.18, wobble: 0.5, lit: true, rim: 0.35)
         case .volt: OrbStyle(glow: 0, wobble: 0.35, lit: false, rim: 0)
+        case .clay: OrbStyle(glow: 0.3, wobble: 0.8, lit: true, rim: 0)
         }
     }
 }
@@ -792,7 +793,7 @@ private struct HeardRow: View {
             }
         }
         .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.text.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
     }
 }
 
@@ -917,7 +918,7 @@ private struct PlaceRow: View {
             }
         }
         .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.text.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
     }
 
     private func label(_ date: Date) -> String {
@@ -987,11 +988,11 @@ private struct RoundButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                // Filled like every other filled control (Plan it, Continue): Volt's
-                // bright green with black by day, not the olive it uses for lines.
+                // Filled like every other filled control (Plan it, Continue): the
+                // solid accent, the same colour as its lines (olive by day in Volt).
                 .foregroundStyle(filled ? Theme.onAccent : Theme.text)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(filled ? Theme.accentFill : Theme.text.opacity(0.08)))
+                .background(Circle().fill(filled ? Theme.accentFill : Theme.wash(0.08)))
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }

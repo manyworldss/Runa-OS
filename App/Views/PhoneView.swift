@@ -131,7 +131,7 @@ private struct HomeHeader: View {
                 Image(systemName: "gearshape")
                     .font(Theme.sans(.subheadline, .medium))
                     .frame(width: 40, height: 40)
-                    .chromeGlass(fallback: Theme.text.opacity(0.06), outline: Theme.muted.opacity(0.4))
+                    .chromeGlass(fallback: Theme.wash(0.06), outline: Theme.muted.opacity(0.4))
                     .clipShape(Circle())
             }
             .buttonStyle(.plain)
@@ -146,7 +146,7 @@ private struct HomeHeader: View {
                 .font(Theme.sans(.subheadline, .medium))
                 .padding(.horizontal, Space.m + 2)
                 .padding(.vertical, Space.s)
-                .chromeGlass(fallback: Theme.text.opacity(0.06), outline: Theme.muted.opacity(0.4))
+                .chromeGlass(fallback: Theme.wash(0.06), outline: Theme.muted.opacity(0.4))
             }
             .buttonStyle(.plain)
     }

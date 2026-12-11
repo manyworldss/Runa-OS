@@ -454,7 +454,7 @@ struct DayGraphicPicker: View {
             }
             .padding(Space.s + 2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(Theme.text.opacity(0.04)))
+            .background(shape.fill(Theme.wash(0.04)))
             .overlay(shape.strokeBorder(selected ? Theme.text : Theme.muted.opacity(0.35), lineWidth: selected ? 2 : 1))
             .contentShape(shape)
         }

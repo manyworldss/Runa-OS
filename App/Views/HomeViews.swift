@@ -375,7 +375,7 @@ private struct TodoCard: View {
         }
         .padding(.vertical, Space.m)
         .padding(.horizontal, Space.m + 2)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.text.opacity(todo.done ? 0.02 : 0.04)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.wash(todo.done ? 0.02 : 0.04)))
         .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
@@ -598,7 +598,7 @@ private struct ConfirmTodo: View {
             }
         }
         .padding(framed ? Space.l : 0)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).fill(Theme.text.opacity(framed ? 0.05 : 0)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).fill(Theme.wash(framed ? 0.05 : 0)))
         .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).strokeBorder(Theme.text.opacity(framed ? 0.12 : 0), lineWidth: 1))
     }
 

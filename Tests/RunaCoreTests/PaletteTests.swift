@@ -61,7 +61,51 @@ final class PaletteTests: XCTestCase {
     }
 
     func testEachLookComesWithItsOwnAccent() {
-        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red])
+        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red, .moss])
+        XCTAssertEqual(Set(Look.allCases.map(\.accent)).count, Look.allCases.count, "two looks bring the same accent")
         XCTAssertEqual(Shade(0xEDEBE4, 0x121110).light.0, 0xED / 255.0, accuracy: 0.0001)
+    }
+
+    /// Text and secondary text stay readable on every look's cards, not only its page.
+    /// (Carbon's top-lit sheen is left out: it's a gradient, lightest along the top edge.)
+    func testTextReadsOnCards() {
+        for look in Look.allCases {
+            let card = look.surface(look.card.fill)
+            XCTAssertGreaterThanOrEqual(ratio(look.text.light, card.light), 7, "\(look.name) text on a card by day")
+            XCTAssertGreaterThanOrEqual(ratio(look.text.dark, card.dark), 7, "\(look.name) text on a card at night")
+            XCTAssertGreaterThanOrEqual(ratio(look.muted.light, card.light), 4.5, "\(look.name) secondary text on a card by day")
+            XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, card.dark), 4.5, "\(look.name) secondary text on a card at night")
+        }
+    }
+
+    /// Clay lifts its cards toward white by day and toward cream at night, and every
+    /// accent still reads on them. This is what sets Clay's colours: its night can't be
+    /// lighter, or cobalt falls below 4.5:1 on a card. (The other looks darken their
+    /// cards by day, which takes some day accents just under 4.5:1 on a card, apricot
+    /// 4.2 in Soft and 4.0 in Carbon; Clay's lift is one way to fix that.)
+    func testEveryAccentReadsOnClayCards() {
+        let look = Look.clay
+        for amount in [0.02, 0.04, look.card.fill, 0.06] {
+            let surface = look.surface(amount)
+            for accent in Accent.allCases {
+                XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, surface.light), 4.5, "\(accent.name) on a Clay surface (\(amount)) by day")
+                XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, surface.dark), 4.5, "\(accent.name) on a Clay surface (\(amount)) at night")
+            }
+        }
+    }
+
+    /// Clay's cards sit lighter than its page by day and by night (depth by lightness);
+    /// every other look's are darker by day.
+    func testClayCardsAreLighterThanThePage() {
+        func luminance(_ c: RGB) -> Double { Contrast.ratio(c, (0, 0, 0)) }
+        for look in Look.allCases {
+            let card = look.surface(look.card.fill)
+            if look == .clay {
+                XCTAssertGreaterThan(luminance(card.light), luminance(look.background.light))
+                XCTAssertGreaterThan(luminance(card.dark), luminance(look.background.dark))
+            } else if look.card.fill > 0 {
+                XCTAssertLessThan(luminance(card.light), luminance(look.background.light), look.name)
+            }
+        }
     }
 }

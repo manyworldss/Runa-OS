@@ -6,7 +6,7 @@ Send this on day 14, by form or by text. It has six questions, plus your tester 
    *Optional, for us:* note the build they were on at the end (TestFlight shows it), and whether they were signed into iCloud.
 
 0b. **Which look did you use most?** (Settings → Look)
-   Soft / Graphite / Steel / Volt / Carbon
+   Soft / Graphite / Steel / Volt / Carbon / Clay (Clay from build 17)
 
 0c. **How was your day drawn at the end of the two weeks?** (Settings → Look)
    Bar / Ring / Line / Not sure

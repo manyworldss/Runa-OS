@@ -36,7 +36,7 @@ struct Shade {
 /// pick yours in setup, with the screen changing as you tap. Soft is Runa as it was
 /// until build 13, and what anyone who set up earlier keeps.
 enum Look: String, CaseIterable, Identifiable {
-    case soft, graphite, steel, volt, carbon
+    case soft, graphite, steel, volt, carbon, clay
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -49,6 +49,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: "Cool, technical, cobalt"
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
+        case .clay: "Earthy brown and cream, moss"
         }
     }
 
@@ -61,6 +62,13 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: Shade(0xEDF0F3, 0x0E1116)     // blue-grey / blue-black
         case .volt: Shade(0xFFFFFF, 0x000000)      // white / black
         case .carbon: Shade(0xEAEBED, 0x141517)    // brushed aluminium / gunmetal black
+        // Warm sand / dark clay. Soft's night is warm on paper but reads as near-neutral
+        // black; Clay's has eight times the colour (Oklch chroma 0.025 against 0.003) at
+        // the same darkness. It can't be lighter: cobalt, the darkest night accent, has
+        // to reach 4.5:1 on Clay's cards as well as its background (see `dayLift`), and
+        // that caps the card at a luminance of about 0.0125. By day it can't be darker
+        // than Soft's for the same reason with apricot.
+        case .clay: Shade(0xF6EBDB, 0x1A0E07)
         }
     }
 
@@ -71,6 +79,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: Shade(0x0E1116, 0xE7EAEE)
         case .volt: Shade(0x000000, 0xFFFFFF)
         case .carbon: Shade(0x111214, 0xECECEA)
+        case .clay: Shade(0x2C2019, 0xF2E4D1)      // dark brown by day, cream (not white) at night
         }
     }
 
@@ -82,6 +91,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: Shade(0x535D6B, 0x8792A1)
         case .volt: Shade(0x5E5E5E, 0x8A8A8A)
         case .carbon: Shade(0x54575C, 0x8E9298)
+        case .clay: Shade(0x766559, 0x9B8A7B)
         }
     }
 
@@ -93,6 +103,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: .cobalt
         case .volt: .volt
         case .carbon: .red
+        case .clay: .moss
         }
     }
 
@@ -117,6 +128,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: 1.05
         case .volt: 1.3
         case .carbon: 1.2
+        case .clay: 1.1
         }
     }
 
@@ -129,6 +141,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: "Inter-SemiBold"
         case .volt: "Inter-ExtraBold"
         case .carbon: "Inter-Bold"
+        case .clay: "Inter-SemiBold"
         }
     }
 
@@ -145,12 +158,32 @@ enum Look: String, CaseIterable, Identifiable {
         case .steel: (0.05, 0.16, 1)
         case .volt: (0, 1, 1.5)
         case .carbon: (0.07, 0.2, 1)
+        case .clay: (0.05, 0.08, 1)
         }
     }
 
     /// Framed surfaces lit from above, like brushed metal: a little lighter along the
     /// top edge, fading down. Carbon only; the others are flat.
     var sheen: Bool { self == .carbon }
+
+    /// Raised surfaces (cards, rows, chips) lifted toward white by day, this many times
+    /// the share of the page they'd otherwise take, so a card always sits a step lighter
+    /// than the page instead of darker. Depth by lightness, as Apple's own grouped
+    /// lists do by day and its elevated surfaces do in Dark Mode. Clay only; nil keeps a
+    /// wash of the text colour, which darkens by day. At night every look already
+    /// lifts: the wash is the light text colour.
+    var dayLift: Double? { self == .clay ? 12 : nil }
+
+    /// The colour a raised surface with `amount` of wash makes on this look's
+    /// background, by day and by night (what `Theme.wash` draws).
+    func surface(_ amount: Double) -> Shade {
+        func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB {
+            let t = min(max(t, 0), 1)
+            return (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
+        }
+        let day = dayLift.map { mix(background.light, (1, 1, 1), amount * $0) } ?? mix(background.light, text.light, amount)
+        return Shade(day, mix(background.dark, text.dark, amount))
+    }
 }
 
 /// The colour you choose for "now". Runa still has one accent with one meaning (the

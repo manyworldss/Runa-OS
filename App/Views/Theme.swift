@@ -53,12 +53,23 @@ enum Theme {
         (soft * look.cornerScale).rounded()
     }
 
-    /// Framed surfaces (the day card and the like): a wash of the text colour. In
+    /// A raised surface (a card, a row, an unpicked chip) taking `amount` of the page:
+    /// a wash of the text colour, so darker than the page by day and lighter at night.
+    /// In Clay it lifts toward white by day instead (`Look.dayLift`), so it's lighter
+    /// by day and by night. Translucent either way, so surfaces inside surfaces still
+    /// step. `Look.surface` gives the colour this makes, for the contrast tests.
+    static func wash(_ amount: Double) -> Color {
+        guard let lift = look.dayLift else { return text.opacity(amount) }
+        return Color(light: (1, 1, 1), lightAlpha: min(amount * lift, 1),
+                     dark: look.text.dark, darkAlpha: amount)
+    }
+
+    /// Framed surfaces (the day card and the like): `wash` at the look's strength. In
     /// Carbon it's lit from above, lighter along the top and fading down, so panels
     /// read as grey metal on black rather than flat grey.
     static var cardFill: AnyShapeStyle {
         let fill = look.card.fill
-        guard look.sheen else { return AnyShapeStyle(text.opacity(fill)) }
+        guard look.sheen else { return AnyShapeStyle(wash(fill)) }
         return AnyShapeStyle(LinearGradient(colors: [text.opacity(fill * 1.6), text.opacity(fill * 0.5)],
                                             startPoint: .top, endPoint: .bottom))
     }
@@ -241,16 +252,22 @@ extension Color {
 
     /// A colour that follows light and dark mode, on both iOS and macOS.
     init(light: (Double, Double, Double), dark: (Double, Double, Double)) {
+        self.init(light: light, lightAlpha: 1, dark: dark, darkAlpha: 1)
+    }
+
+    /// The same, with its own opacity by day and by night.
+    init(light: (Double, Double, Double), lightAlpha: Double, dark: (Double, Double, Double), darkAlpha: Double) {
         #if os(iOS)
         self.init(UIColor { traits in
-            let c = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            let isDark = traits.userInterfaceStyle == .dark
+            let c = isDark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: isDark ? darkAlpha : lightAlpha)
         })
         #else
         self.init(NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             let c = isDark ? dark : light
-            return NSColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+            return NSColor(red: c.0, green: c.1, blue: c.2, alpha: isDark ? darkAlpha : lightAlpha)
         })
         #endif
     }

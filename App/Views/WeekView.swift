@@ -429,7 +429,7 @@ private struct LookingBackButton: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.text.opacity(0.04)))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.wash(0.04)))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
                 .strokeBorder(Theme.accent, lineWidth: 1.5))
             .contentShape(Rectangle())

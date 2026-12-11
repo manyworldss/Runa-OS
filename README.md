@@ -62,13 +62,14 @@ The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, how th
 
 ### Looks
 
-Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 16), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass.
+Runa comes in six looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 16), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass.
 
 - **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium. How Runa first looked, and what anyone who set up before build 13 keeps.
 - **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, a heavier line.
 - **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold.
 - **Volt:** black or white, acid green, Inter ExtraBold, outlined cards. By day the acid green is too light to read on white, so Volt is a deep olive by day (text, lines and buttons alike) and acid green by night.
 - **Carbon:** gunmetal black or brushed aluminium, red, Inter Bold, panels lit from the top like machined metal. Red was kept out of Runa until build 14 because it reads as a warning; here it's only ever the colour you picked for "now", never a sign that something is wrong.
+- **Clay:** warm sand or dark clay, cream text at night, moss, Inter SemiBold. Cards sit a step lighter than the page by day as well as by night (every other look darkens them by day), so depth comes from lightness, not shadows or glass. Clay's night is as dark as Soft's but eight times as colourful; it can't be lighter, because every accent has to stay readable on its cards too (cobalt is the limit).
 
 A look changes colours and weight, never the shape of your day or its controls: position is time in every form and every look. (Until build 15 each look drew the line with its own mark: pulses, arcs or spikes. Switching looks then reshaped your day, which read as something broken, so the line is loops in every look now.)
 

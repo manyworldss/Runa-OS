@@ -193,7 +193,7 @@ private struct Example: View {
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.text.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.wash(0.05)))
     }
 }
 

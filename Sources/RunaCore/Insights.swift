@@ -392,10 +392,19 @@ public enum Insights {
                 .reduce(0) { $0 + $1.duration / 60 }
         }
 
-        let dated = week.todos
-            .compactMap { todo in todo.due.map { (todo: todo, dueDay: calendar.startOfDay(for: $0)) } }
+        // Spelled out with types: as one chained expression the compiler could give up
+        // type-checking it ("unable to type-check this expression in reasonable time").
+        typealias Dated = (todo: Todo, dueDay: Date)
+        let withDue: [Dated] = week.todos.compactMap { todo -> Dated? in
+            guard let due = todo.due else { return nil }
+            return (todo: todo, dueDay: calendar.startOfDay(for: due))
+        }
+        let dated: [Dated] = withDue
             .filter { $0.dueDay <= lastDay }
-            .sorted { $0.dueDay != $1.dueDay ? $0.dueDay < $1.dueDay : $0.todo.difficulty.rawValue > $1.todo.difficulty.rawValue }
+            .sorted { a, b in
+                if a.dueDay != b.dueDay { return a.dueDay < b.dueDay }
+                return a.todo.difficulty.rawValue > b.todo.difficulty.rawValue
+            }
         var found: [Insight] = []
 
         // The crunch: the first due day where what's due by then needs more than the free time before it.
