@@ -372,7 +372,7 @@ private struct WeekDayLine: View {
             }
             for stretch in free {
                 let rect = CGRect(x: x(stretch.start), y: size.height - 4, width: max(x(stretch.end) - x(stretch.start), 3), height: 3)
-                canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(ink.accent.opacity(0.7)))
+                canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(ink.accent))
             }
             if graphic != .line {
                 let track = CGRect(x: 4, y: (size.height - 12) / 2 - 2, width: max(size.width - 8, 1), height: 12)
@@ -429,9 +429,9 @@ private struct LookingBackButton: View {
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.accent.opacity(0.1)))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.text.opacity(0.04)))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
-                .strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1))
+                .strokeBorder(Theme.accent, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -17,6 +17,9 @@ struct TitleReading: Codable, Equatable {
     /// It overrides the word lists and the model, and isn't shown as the model's (no ✦).
     var userPrivate: Bool? = nil
     var userDeadline: Bool? = nil
+    /// Whether the model read it as taking medicine (build 15 on; nil for titles read
+    /// before). Medicine is private and takes no time (`CalendarItem.isMedicine`).
+    var medicine: Bool? = nil
 }
 
 /// Runa's on-device intelligence: Apple's Foundation Models, on iPhones and Macs with
@@ -166,9 +169,11 @@ final class Intelligence {
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = LanguageModelSession(instructions: """
                 You classify calendar event titles for a personal planning app. For each title, \
-                decide two things. personal: is it a health, medical, dental, therapy, counseling \
-                or similarly private personal appointment? deadline: is something due, submitted, \
-                examined, tested or presented at it? Judge from the title alone. If unsure about \
+                decide three things. personal: is it a health, medical, dental, therapy, counseling \
+                or similarly private personal appointment, or about medicine? deadline: is something \
+                due, submitted, examined, tested or presented at it? medicine: is it a reminder to \
+                take medicine, such as pills, insulin, an inhaler or a drug by name (not an \
+                appointment, a class or a shift)? Judge from the title alone. If unsure about \
                 personal, answer true.
                 """)
             let list = titles.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
@@ -181,7 +186,8 @@ final class Intelligence {
                 var result: [String: TitleReading] = [:]
                 for (index, title) in titles.enumerated() where index < response.content.items.count {
                     let item = response.content.items[index]
-                    result[title] = TitleReading(personal: item.personal, deadline: item.deadline)
+                    result[title] = TitleReading(personal: item.personal || item.medicine, deadline: item.deadline,
+                                                 medicine: item.medicine)
                 }
                 return result
             } catch {
@@ -275,6 +281,8 @@ struct TitleJudgement {
     var personal: Bool
     @Guide(description: "True if something is due, submitted, examined or presented at it")
     var deadline: Bool
+    @Guide(description: "True if it's a reminder to take medicine (pills, insulin, an inhaler, a drug by name), not an appointment or a class")
+    var medicine: Bool
 }
 
 @available(iOS 26.0, macOS 26.0, *)

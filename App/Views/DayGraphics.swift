@@ -62,7 +62,7 @@ struct DayInk {
     var muted: Color
     var accent: Color
     var background: Color
-    /// The bar's corners: rounded in Soft, nearly square in Volt.
+    /// The bar's corners (rounded in every look).
     var corner: CGFloat
     var lineScale: CGFloat
     var label: Font
@@ -134,8 +134,8 @@ enum DayDrawing {
         if marker, let nowX {
             let reach: CGFloat = compact ? 4 : 6
             let width: CGFloat = compact ? 1.5 : 2
-            canvas.fill(Path(CGRect(x: nowX - width / 2, y: track.minY - reach, width: width, height: track.height + 2 * reach)),
-                        with: .color(ink.accent))
+            canvas.fill(Path(roundedRect: CGRect(x: nowX - width / 2, y: track.minY - reach, width: width, height: track.height + 2 * reach),
+                             cornerRadius: width / 2), with: .color(ink.accent))
             let dot: CGFloat = compact ? 3 : 4
             let top = track.minY - reach - 2
             canvas.fill(Path(ellipseIn: CGRect(x: nowX - dot, y: top - dot, width: 2 * dot, height: 2 * dot)), with: .color(ink.accent))

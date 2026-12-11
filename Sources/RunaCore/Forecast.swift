@@ -11,13 +11,16 @@ public struct CalendarItem: Equatable, Sendable {
     /// only add to what the word lists catch, never clear them: when in doubt, private.
     public var flaggedPrivate: Bool
     public var flaggedDeadline: Bool
+    /// Set when the on-device model read the title as taking medicine (it catches drug
+    /// names, which no word list can).
+    public var flaggedMedicine: Bool
     /// Set when *you* said it isn't private or isn't a deadline. Your word beats the
     /// word lists and the model ("Doctor Who night" is not an appointment).
     public var notPrivate: Bool
     public var notDeadline: Bool
 
     public init(title: String, start: Date, end: Date, isAllDay: Bool = false,
-                flaggedPrivate: Bool = false, flaggedDeadline: Bool = false,
+                flaggedPrivate: Bool = false, flaggedDeadline: Bool = false, flaggedMedicine: Bool = false,
                 notPrivate: Bool = false, notDeadline: Bool = false) {
         self.title = title
         self.start = start
@@ -25,6 +28,7 @@ public struct CalendarItem: Equatable, Sendable {
         self.isAllDay = isAllDay
         self.flaggedPrivate = flaggedPrivate
         self.flaggedDeadline = flaggedDeadline
+        self.flaggedMedicine = flaggedMedicine
         self.notPrivate = notPrivate
         self.notDeadline = notDeadline
     }
@@ -50,10 +54,36 @@ public struct CalendarItem: Equatable, Sendable {
         "checkup", "surgery", "vaccine", "vaccination", "bloodwork",
     ]
 
-    /// Health and other personal appointments. Their time still counts as busy (you
-    /// can't be elsewhere), but Runa never names them, asks about them, or learns from them.
+    /// Words for taking medicine. Not "medicine" or "med" on their own: "Internal
+    /// Medicine" and "Med-Surg lecture" are a rotation and a class, so "medicine" counts
+    /// only as "take medicine" or "medicine time".
+    static let medicineWords: Set<String> = [
+        "meds", "medication", "medications", "pill", "pills", "insulin", "inhaler", "dose", "doses",
+    ]
+
+    private var mentionsMedicine: Bool {
+        flaggedMedicine || words.contains { Self.medicineWords.contains($0) }
+            || (words.contains("medicine") && words.contains { ["take", "taking", "time"].contains($0) })
+    }
+
+    /// Health and other personal appointments, and anything about medicine. Their time
+    /// still counts as busy (you can't be elsewhere), but Runa never names them, asks
+    /// about them, or learns from them.
     public var isPrivate: Bool {
-        !notPrivate && (flaggedPrivate || words.contains { Self.privateWords.contains($0) })
+        !notPrivate && (flaggedPrivate || mentionsMedicine || words.contains { Self.privateWords.contains($0) })
+    }
+
+    /// Taking medicine ("Meds", "Take pills", "Insulin"): private, and it takes no time.
+    /// It isn't counted as busy or as load and doesn't split free time, because a
+    /// calendar's default hour-long event for a pill would otherwise take an hour of
+    /// free time every day. Runa never moves it, suggests around it, reminds you of it
+    /// or asks whether you took it: that's a medical job, and the Health app's.
+    ///
+    /// Only up to an hour, so a class or a shift with one of these words ("Medication
+    /// lab", 2–5 PM) still counts as busy (and stays private); never when you've said
+    /// the event isn't private.
+    public var isMedicine: Bool {
+        !notPrivate && !isAllDay && end.timeIntervalSince(start) <= 60 * 60 && mentionsMedicine
     }
 
     /// The title reduced to a stable key, so "Stats Lecture" each week is the same
@@ -163,9 +193,11 @@ public struct DayForecast: Equatable, Sendable {
         var windowEnd = calendar.date(byAdding: .hour, value: dayEndHour, to: midnight) ?? midnight
         if windowEnd <= windowStart { windowEnd = windowStart.addingTimeInterval(16 * 3600) }
         if let notBefore { windowStart = min(max(windowStart, notBefore), windowEnd) }
+        // Taking medicine takes no time (`CalendarItem.isMedicine`).
+        let counted = items.filter { !$0.isMedicine }
 
         // Each event's time inside the window.
-        let timed: [(item: CalendarItem, interval: DateInterval)] = items.filter { !$0.isAllDay }.compactMap { item in
+        let timed: [(item: CalendarItem, interval: DateInterval)] = counted.filter { !$0.isAllDay }.compactMap { item in
             let start = max(item.start, windowStart), end = min(item.end, windowEnd)
             return end > start ? (item: item, interval: DateInterval(start: start, end: end)) : nil
         }
@@ -205,7 +237,7 @@ public struct DayForecast: Equatable, Sendable {
             cursor = max(cursor, interval.end)
         }
 
-        let deadlines = items.filter(\.looksLikeDeadline)
+        let deadlines = counted.filter(\.looksLikeDeadline)
         var level = profile.level(for: score)
         if !deadlines.isEmpty { level = level.raised }
 
@@ -225,8 +257,8 @@ public struct DayForecast: Equatable, Sendable {
             backToBack: backToBack,
             shortGaps: shortGaps,
             level: level,
-            eventCount: items.filter { !$0.isAllDay }.count,
-            privateCount: items.filter { !$0.isAllDay && $0.isPrivate }.count,
+            eventCount: counted.filter { !$0.isAllDay }.count,
+            privateCount: counted.filter { !$0.isAllDay && $0.isPrivate }.count,
             deadlines: deadlines,
             longestFree: longest,
             freeBlocks: freeBlocks,

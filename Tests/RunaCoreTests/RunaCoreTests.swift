@@ -131,6 +131,38 @@ final class ForecastTests: XCTestCase {
         XCTAssertTrue(forecast.detail(calendar: calendar).contains("“Essay due”"))
     }
 
+    func testMedicineIsPrivateAndTakesNoTime() {
+        // A pill reminder, an hour long because that's the calendar's default: private,
+        // and it takes no time. The day is as free as if it weren't there.
+        let meds = item("Take meds", 12, 13)
+        XCTAssertTrue(meds.isMedicine)
+        XCTAssertTrue(meds.isPrivate)
+        let forecast = DayForecast.make(day: at(0), items: [meds], records: [], dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        XCTAssertEqual(forecast.bookedMinutes, 0)
+        XCTAssertEqual(forecast.eventCount, 0)
+        XCTAssertEqual(forecast.longestFree, DateInterval(start: at(8), end: at(22)))
+        // It never starts the day, so it's never named in the card or the evening summary.
+        let evening = calendar.date(byAdding: .day, value: -1, to: at(20))!
+        let brief = DayBrief.make(forecast: forecast, items: [meds], todos: [], now: evening,
+                                  dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        XCTAssertFalse(brief.facts.contains { ["STARTS", "NEXT", "NOW"].contains($0.label) })
+
+        XCTAssertTrue(CalendarItem(title: "Take medicine", start: at(9), end: at(9, 15)).isMedicine)
+        XCTAssertTrue(item("Insulin", 8, 8).isMedicine)
+        // A class or a rotation with one of the words still takes its time.
+        XCTAssertFalse(item("Medication lab", 14, 17).isMedicine)
+        XCTAssertTrue(item("Medication lab", 14, 17).isPrivate)
+        XCTAssertFalse(item("Internal Medicine rotation", 8, 17).isMedicine)
+        XCTAssertFalse(item("Internal Medicine rotation", 8, 17).isPrivate)
+        XCTAssertFalse(item("Med-Surg lecture", 9, 10).isMedicine)
+        // A drug name needs the on-device model; your word beats both.
+        XCTAssertFalse(item("Sertraline", 8, 9).isMedicine)
+        XCTAssertTrue(CalendarItem(title: "Sertraline", start: at(8), end: at(9), flaggedMedicine: true).isMedicine)
+        let notMeds = CalendarItem(title: "Pill bottle design review", start: at(10), end: at(11), notPrivate: true)
+        XCTAssertFalse(notMeds.isMedicine)
+        XCTAssertFalse(notMeds.isPrivate)
+    }
+
     func testTheDueLineSaysWhenFromTodayNotFromTheCardsDay() {
         let items = [item("Class", 9, 10)]
         let forecast = DayForecast.make(day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22, calendar: calendar)

@@ -331,7 +331,7 @@ private struct TodoCard: View {
                 Haptic.success.play()
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
             } label: {
-                // A circle in Soft, a square in the harder looks.
+                // A circle, in every look.
                 ZStack {
                     ControlShape.tick.strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
                     if todo.done {
@@ -368,7 +368,7 @@ private struct TodoCard: View {
                     .foregroundStyle(urgent || tight ? Theme.accent : Theme.muted)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
-                    .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent.opacity(0.7) : Theme.muted.opacity(0.4), lineWidth: 1))
+                    .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent : Theme.muted.opacity(0.4), lineWidth: 1))
                     .fixedSize()
                     .accessibilityLabel(tight ? "Tight: due \(due), and little free time before then" : "Due \(due)")
             }
@@ -515,7 +515,7 @@ private struct QuickAddField: View {
             .padding(.vertical, Space.m)
             .padding(.horizontal, Space.m + 2)
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
-                .strokeBorder(focused ? Theme.accent.opacity(0.6) : Theme.muted.opacity(0.35), lineWidth: 1))
+                .strokeBorder(focused ? Theme.accent : Theme.muted.opacity(0.35), lineWidth: 1))
 
             if let draft {
                 ConfirmTodo(draft: draft) { confirmed in

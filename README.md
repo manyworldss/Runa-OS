@@ -62,15 +62,15 @@ The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, how th
 
 ### Looks
 
-Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, corners and line weight together, so no combination looks like a mistake; the accent, Day or Night and how the day is drawn combine with any of them.
+Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 15), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass.
 
-- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium, rounded corners. How Runa first looked, and what anyone who set up before build 13 keeps.
-- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, small corners, a heavier line.
-- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold, near-square corners.
-- **Volt:** black or white, acid green, Inter ExtraBold, hard corners, outlined cards. By day, volt is too light for text, so lines and words use a deep olive and buttons keep the bright green with black text.
-- **Carbon:** gunmetal black or brushed aluminium, red, Inter Bold, small corners, panels lit from the top like machined metal. Red was kept out of Runa until build 14 because it reads as a warning; here it's only ever the colour you picked for "now", never a sign that something is wrong.
+- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium. How Runa first looked, and what anyone who set up before build 13 keeps.
+- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, a heavier line.
+- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold.
+- **Volt:** black or white, acid green, Inter ExtraBold, outlined cards. By day the acid green is too light to read on white, so Volt is a deep olive by day (text, lines and buttons alike) and acid green by night.
+- **Carbon:** gunmetal black or brushed aluminium, red, Inter Bold, panels lit from the top like machined metal. Red was kept out of Runa until build 14 because it reads as a warning; here it's only ever the colour you picked for "now", never a sign that something is wrong.
 
-A look changes colours, corners and weight, never the shape of your day: position is time in every form and every look. (Until build 15 each look drew the line with its own mark: pulses, arcs or spikes. Switching looks then reshaped your day, which read as something broken, so the line is loops in every look now.)
+A look changes colours and weight, never the shape of your day or its controls: position is time in every form and every look. (Until build 15 each look drew the line with its own mark: pulses, arcs or spikes. Switching looks then reshaped your day, which read as something broken, so the line is loops in every look now.)
 
 Every look is tested against every accent, by day and by night, for readable contrast (`PaletteTests`).
 
@@ -97,7 +97,7 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 
 On iPhones and Macs with Apple Intelligence, Apple's on-device model helps with three small jobs:
 
-1. **Reading event titles.** Is "Session with Maya" a private appointment? Is "PSET 4" a deadline?
+1. **Reading event titles.** Is "Session with Maya" a private appointment? Is "PSET 4" a deadline? Is "Sertraline 8am" a reminder to take medicine?
 2. **Reading a to-do line** the rules missed: "econ essay, couple hours, by friday".
 3. **Wording the day** in one sentence on the card.
 
@@ -110,6 +110,10 @@ The rules decide everything else: every number, every insight, every suggested t
 ### Private appointments
 
 Events that look like health or personal appointments (doctor, dentist, therapy…) **count as busy time**, because you can't be anywhere else then. But Runa **never names them, never asks about them, and never learns from them**. Runa makes no medical claims.
+
+**Medicine.** A reminder to take medicine ("Meds", "Take pills", "Insulin", or a drug's name when the on-device model reads it) is private in the same way, and it **takes no time**: it isn't counted as busy or as load and doesn't split your free time, because a calendar makes new events an hour long by default and a pill would otherwise cost an hour of free time every day. It's listed as "Private" among your events, never drawn on the day, never moved, never suggested around, and Runa never reminds you to take it or asks whether you did; that's the Health app's job, not a planner's. Only events up to an hour count as medicine, so a class or a shift with one of those words still takes its time. Long-press → **Not private** if Runa got it wrong.
+
+**No calendar events named on the lock screen.** The evening summary says when tomorrow starts, not with what ("Starts 9 AM"), and "Something's due tomorrow" rather than the deadline's name, because notifications show where other people can see them, and no word list catches every private title. To-dos you typed into Runa can be named. The card in the app still names everything.
 
 ---
 

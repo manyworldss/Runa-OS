@@ -61,17 +61,20 @@ final class CalendarService {
     }
 
     /// Events on one day, from every calendar except the ones you turned off.
-    func items(on day: Date, excluding excluded: Set<String>) -> [CalendarItem] {
+    /// Reminders to take medicine take no time, so they're left out unless you ask for
+    /// them (the lists of events, which show them as "Private"); see
+    /// `CalendarItem.isMedicine`.
+    func items(on day: Date, excluding excluded: Set<String>, includingMedicine: Bool = false) -> [CalendarItem] {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
-        return items(from: start, to: end, excluding: excluded)
+        return items(from: start, to: end, excluding: excluded, includingMedicine: includingMedicine)
     }
 
     /// Events between two dates (for the week ahead and the past month), from every
     /// calendar except the ones you turned off. A calendar that's new since you chose,
     /// or that came back from a sync with a new identifier, counts.
-    func items(from start: Date, to end: Date, excluding excluded: Set<String>) -> [CalendarItem] {
+    func items(from start: Date, to end: Date, excluding excluded: Set<String>, includingMedicine: Bool = false) -> [CalendarItem] {
         guard hasAccess, end > start else { return [] }
         var chosen: [EKCalendar]?  // nil: every calendar
         if !excluded.isEmpty {
@@ -79,7 +82,8 @@ final class CalendarService {
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map(item(from:)).filter { !hiddenKinds.contains($0.kindKey) }
+        return store.events(matching: predicate).map(item(from:))
+            .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) }
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
@@ -197,6 +201,7 @@ final class CalendarService {
         if let reading = readings[item.kindKey] {
             item.flaggedPrivate = reading.userPrivate ?? reading.personal
             item.flaggedDeadline = reading.userDeadline ?? reading.deadline
+            item.flaggedMedicine = reading.medicine ?? false
             // Your word overrides the word lists too.
             if reading.userPrivate == false { item.notPrivate = true }
             if reading.userDeadline == false { item.notDeadline = true }

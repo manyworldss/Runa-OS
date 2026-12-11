@@ -38,6 +38,28 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// One accent, one colour: a button is the same colour as the accent's text and
+    /// lines, by day and by night. (Until build 15 Volt's buttons stayed bright green
+    /// by day next to olive text, so one screen showed two greens.)
+    func testButtonsAreTheAccentItself() {
+        for accent in Accent.allCases {
+            for (fill, shade, when) in [(accent.fill.light, accent.shade.light, "day"), (accent.fill.dark, accent.shade.dark, "night")] {
+                XCTAssertEqual(fill.0, shade.0, accuracy: 0.0001, "\(accent.name) by \(when)")
+                XCTAssertEqual(fill.1, shade.1, accuracy: 0.0001, "\(accent.name) by \(when)")
+                XCTAssertEqual(fill.2, shade.2, accuracy: 0.0001, "\(accent.name) by \(when)")
+            }
+        }
+    }
+
+    /// Every look has the same rounded shapes: capsule buttons, round ticks, Soft's corners.
+    func testEveryLookIsRounded() {
+        for look in Look.allCases {
+            XCTAssertEqual(look.cornerScale, 1, look.name)
+            XCTAssertNil(look.controlCorner, look.name)
+            XCTAssertNil(look.tickCorner, look.name)
+        }
+    }
+
     func testEachLookComesWithItsOwnAccent() {
         XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red])
         XCTAssertEqual(Shade(0xEDEBE4, 0x121110).light.0, 0xED / 255.0, accuracy: 0.0001)

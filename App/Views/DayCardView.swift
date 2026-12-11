@@ -328,7 +328,10 @@ struct PillButton: View {
                 .frame(minHeight: 44 - Metrics.chipPadding * 1.5)
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
-                .chromeGlass(tint: Theme.accentFill, fallback: Theme.accentFill)
+                // Solid, not accent-tinted glass: the same accent as everywhere else,
+                // and the words on it keep their contrast.
+                .background(ControlShape().fill(Theme.accentFill))
+                .contentShape(ControlShape())
         }
         .buttonStyle(.plain)
     }

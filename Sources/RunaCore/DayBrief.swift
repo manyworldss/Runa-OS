@@ -92,7 +92,8 @@ public struct DayBrief: Equatable, Sendable {
         if dayEnd <= dayStart { dayEnd = dayStart.addingTimeInterval(16 * 3600) }
         let isToday = calendar.isDate(midnight, inSameDayAs: now)
         let from = isToday ? min(max(dayStart, now), dayEnd) : dayStart
-        let timed = items.filter { !$0.isAllDay && $0.end > dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
+        // Taking medicine takes no time and never starts the day (`CalendarItem.isMedicine`).
+        let timed = items.filter { !$0.isAllDay && !$0.isMedicine && $0.end > dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
         let ahead = timed.filter { $0.end > from }
         func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
         func name(_ item: CalendarItem) -> String { item.isPrivate ? "a private appointment" : "“\(item.title)”" }

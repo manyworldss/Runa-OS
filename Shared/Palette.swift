@@ -47,7 +47,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .soft: "Warm, rounded, pastel"
         case .graphite: "Neutral, bold, signal orange"
         case .steel: "Cool, technical, cobalt"
-        case .volt: "Black and white, hard edges"
+        case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
         }
     }
@@ -96,39 +96,18 @@ enum Look: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Corners, as a share of Soft's: a 22 pt card is 10 pt in Graphite, 8 in Steel, 7 in
-    /// Carbon, 2 in Volt.
-    var cornerScale: Double {
-        switch self {
-        case .soft: 1
-        case .graphite: 0.45
-        case .steel: 0.36
-        case .volt: 0.1
-        case .carbon: 0.3
-        }
-    }
+    /// Corners, as a share of Soft's. Rounded in every look since build 15: until then
+    /// the harder looks squared everything off (a 22 pt card was 2 pt in Volt), and
+    /// square buttons felt wrong for Runa. Looks now differ in palette, type weight,
+    /// line weight and surface (Carbon's lit panels, Volt's outlined cards), never in
+    /// shape. To bring the old corners back, return them here and in the two below.
+    var cornerScale: Double { 1 }
 
-    /// Buttons, chips and tags: nil is a capsule (Soft), otherwise this corner.
-    var controlCorner: Double? {
-        switch self {
-        case .soft: nil
-        case .graphite: 6
-        case .steel: 4
-        case .volt: 2
-        case .carbon: 5
-        }
-    }
+    /// Buttons, chips and tags: nil is a capsule, in every look.
+    var controlCorner: Double? { nil }
 
-    /// The to-do tick: nil is a circle (Soft), otherwise a square with this corner.
-    var tickCorner: Double? {
-        switch self {
-        case .soft: nil
-        case .graphite: 4
-        case .steel: 3
-        case .volt: 0
-        case .carbon: 2
-        }
-    }
+    /// The to-do tick: nil is a circle, in every look.
+    var tickCorner: Double? { nil }
 
     /// The day line's strokes, as a share of Soft's.
     var lineScale: Double {
@@ -219,18 +198,16 @@ enum Accent: String, CaseIterable, Identifiable {
     /// The same as `shade`, as the tuples the views were written against.
     var rgb: (light: RGB, dark: RGB) { (shade.light, shade.dark) }
 
-    /// Filled controls (Block it, Continue). Usually the accent itself, with the
-    /// background colour for the words on it. Volt is the exception: its bright green
-    /// is too light for text on a light background, so by day the text and line use a
-    /// deep olive while buttons keep the bright fill, with black words on it.
-    var fill: Shade {
-        self == .volt ? Shade(0xC8F23C, 0xC8F23C) : shade
-    }
+    /// Filled controls (Plan it, Continue): the accent itself, with the background
+    /// colour for the words on it. One accent, one colour, by day and by night: until
+    /// build 15 Volt's buttons stayed bright green by day while its text and line were
+    /// a deep olive (bright green is unreadable as text on white), so one screen showed
+    /// two greens. Now Volt is olive by day and bright green by night, everywhere.
+    var fill: Shade { shade }
 
     /// The words on a filled control, when they aren't simply the background colour.
-    var inkOnFill: Shade? {
-        self == .volt ? Shade(0x000000, 0x000000) : nil
-    }
+    /// None now; kept so a future accent can ask for black words.
+    var inkOnFill: Shade? { nil }
 }
 
 /// WCAG 2.1 contrast ratio between two colours, 1 to 21.

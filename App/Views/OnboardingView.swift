@@ -142,7 +142,7 @@ struct IntroStep: View {
                 Theme.label("What it touches")
                 Fact(label: "Reads", text: "your calendar, on this device")
                 Fact(label: "Writes", text: "a focus block, only when you tap a time")
-                Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about")
+                Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about. Medicine reminders: kept private, and they take no time")
                 Fact(label: "Thinks", text: "on this device, with Apple's on-device model where available (marked ✦)")
                 Fact(label: "Never", text: "email, your screen, other apps")
                 Fact(label: "Leaves", text: "nothing, except iCloud sync to your own account")
@@ -246,7 +246,7 @@ private struct CalendarStep: View {
                 CalendarDeniedNote()
             } else {
                 SampleCardView()
-                Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac. Doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them, or learns from them.")
+                Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac. Doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them, or learns from them. Reminders to take medicine are kept private too, and take none of your free time.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 PillButton(title: "Connect calendar") {
@@ -367,7 +367,7 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("One quiet summary").font(Theme.sans(.title2))
-            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, light afternoon. First break 12:30 PM, 30 min. Starts 9 AM Stats lecture.\" At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
+            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, light afternoon. First break 12:30 PM, 30 min. Starts 9 AM.\" It never names an event from your calendar, since others can see your lock screen. At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening summary", isOn: $settings.eveningNudge)

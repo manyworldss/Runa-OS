@@ -233,10 +233,14 @@ extension RunaModel {
         let calendar = Calendar.current
         if calendar.component(.hour, from: now) >= settings.eveningHour,
            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) {
-            let items = calendarService.items(on: tomorrow, excluding: settings.excludedCalendarIDs).filter { !$0.isAllDay }
+            let items = calendarService.items(on: tomorrow, excluding: settings.excludedCalendarIDs, includingMedicine: true)
+                .filter { !$0.isAllDay }
             return ("Tomorrow's events", tomorrow, items.sorted { $0.start < $1.start })
         }
-        return ("Still to come", now, todayItems.filter { $0.end > now }.sorted { $0.start < $1.start })
+        // Medicine is listed (as "Private"), though it's left out of the day's load and drawing.
+        let today = calendarService.items(on: now, excluding: settings.excludedCalendarIDs, includingMedicine: true)
+            .filter { !$0.isAllDay && $0.end > now }
+        return ("Still to come", now, today.sorted { $0.start < $1.start })
     }
 
     /// From your evening hour, until you've rated or skipped today.
@@ -531,10 +535,25 @@ extension RunaModel {
             // notification never just says "packed".
             var parts: [String] = brief.relief.map { [$0] } ?? []
             if let insight = tomorrowInsights.first {
-                parts.append(insight.title.replacingOccurrences(of: "Tomorrow: ", with: "").capitalizedFirst + ".")
+                // A deadline is named in the app, not on the lock screen (see below).
+                switch insight.kind {
+                case .deadlineNoTime: parts.append("Something's due tomorrow, with no free hour before it.")
+                case .deadlineBestTime: parts.append("Something's due tomorrow. Runa has times to work on it.")
+                default: parts.append(insight.title.replacingOccurrences(of: "Tomorrow: ", with: "").capitalizedFirst + ".")
+                }
             } else {
-                for fact in brief.facts where fact.label == "STARTS" || (fact.label == "FREE" && brief.relief == nil) {
-                    parts.append("\(fact.label.capitalized) \(fact.text).")
+                // When it starts, never with what: this shows on the lock screen, where
+                // others can see it, and no word list catches every private title (a
+                // drug's name, say). So no event from your calendar is named here; to-dos
+                // you typed into Runa can be. The card in the app still says what.
+                if brief.facts.contains(where: { $0.label == "STARTS" }),
+                   let first = week.itemsByDay[offset + 1]
+                       .filter({ !$0.isAllDay && !$0.isMedicine && $0.end > brief.windowStart && $0.start < brief.windowEnd })
+                       .min(by: { $0.start < $1.start }) {
+                    parts.append("Starts \(Formats.time(first.start, calendar: calendar)).")
+                }
+                for fact in brief.facts where fact.label == "FREE" && brief.relief == nil {
+                    parts.append("Free \(fact.text).")
                 }
             }
             if let question = brief.plan?.question, brief.plan?.todo != nil {

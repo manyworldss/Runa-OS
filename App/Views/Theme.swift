@@ -16,10 +16,10 @@ enum Theme {
         Color(accent.shade)
     }
 
-    /// Filled controls (Block it, Continue): the accent, except Volt's bright green.
+    /// Filled controls (Plan it, Continue): the accent, solid, never tinted glass.
     static var accentFill: Color { Color(AccentStore.shared.accent.fill) }
 
-    /// The words on a filled control: the background colour, or black on Volt.
+    /// The words on a filled control: the background colour.
     static var onAccent: Color {
         AccentStore.shared.accent.inkOnFill.map { Color($0) } ?? background
     }
@@ -47,7 +47,8 @@ enum Theme {
             (look, (background: Color(look.background), text: Color(look.text), muted: Color(look.muted)))
         })
 
-    /// A corner, given as Soft's: 22 stays 22 in Soft, becomes 10 in Graphite and 2 in Volt.
+    /// A corner, given as Soft's (the same in every look since build 15; see
+    /// `Look.cornerScale`).
     static func corner(_ soft: CGFloat) -> CGFloat {
         (soft * look.cornerScale).rounded()
     }
@@ -97,8 +98,8 @@ final class LookStore: @unchecked Sendable {
     var look: Look = Look.current { didSet { Look.current = look } }
 }
 
-/// Buttons, chips and tags: a capsule in Soft, a small-cornered rectangle in the
-/// harder looks. `corner` nil means a capsule (and a circle when it's square).
+/// Buttons, chips and tags: a capsule in every look. `corner` nil means a capsule
+/// (and a circle when it's square).
 struct ControlShape: InsettableShape {
     var corner: CGFloat? = Theme.look.controlCorner.map { CGFloat($0) }
     var insetAmount: CGFloat = 0
@@ -115,7 +116,7 @@ struct ControlShape: InsettableShape {
         return shape
     }
 
-    /// The to-do tick: a circle in Soft, a square in the harder looks.
+    /// The to-do tick: a circle.
     static var tick: ControlShape { ControlShape(corner: Theme.look.tickCorner.map { CGFloat($0) }) }
 }
 
@@ -126,8 +127,8 @@ extension Look {
     /// something broken. To bring them back, return them here: every line asks this.
     var mark: DayLine.Mark { .loops }
 
-    /// Corners where the line turns: sharp in Volt, rounded in the others.
-    var lineJoin: CGLineJoin { self == .volt ? .miter : .round }
+    /// Corners where the line turns: rounded in every look (sharp in Volt until build 15).
+    var lineJoin: CGLineJoin { .round }
 }
 
 extension View {
@@ -211,17 +212,24 @@ struct Chip: View {
 
     var body: some View {
         Button(action: { Haptic.choice.play(); action() }) {
-            Text(title)
+            let label = Text(title)
                 .font(Theme.mono(.subheadline))
                 .padding(.horizontal, Metrics.chipPadding)
                 .padding(.vertical, Metrics.chipPadding / 2)
-                .chromeGlass(
-                    tint: selected ? Theme.accent.opacity(0.35) : nil,
-                    fallback: selected ? Theme.accent.opacity(0.2) : .clear,
-                    outline: selected ? Theme.accent : Theme.muted.opacity(0.4)
-                )
+            // Picked: solid accent with the background colour for the words, the same
+            // accent as everywhere else. (A 20–35% accent tint read as a paler, second
+            // version of the colour, and as a weak "selected".)
+            if selected {
+                label
+                    .foregroundStyle(Theme.onAccent)
+                    .background(ControlShape().fill(Theme.accentFill))
+                    .contentShape(ControlShape())
+            } else {
+                label.chromeGlass(fallback: .clear, outline: Theme.muted.opacity(0.4))
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -268,15 +276,19 @@ struct ProgressLine: View {
 }
 
 extension View {
-    /// Liquid Glass for controls only (buttons, chips) on iOS 26 and macOS 26; content
-    /// such as the day card and the loop field stays matte. Controls float, content
-    /// stays solid, the same split Apple uses. Older systems get the flat capsule.
-    /// Reduce Transparency is handled by the system.
+    /// Liquid Glass for plain controls (unpicked chips, secondary buttons) on iOS 26
+    /// and macOS 26; content such as the day card and the day graphic stays matte.
+    /// Controls float, content stays solid, the same split Apple uses. Older systems
+    /// get the flat capsule. Reduce Transparency is handled by the system.
+    ///
+    /// Never tinted with the accent: tinted glass shows the accent through the
+    /// backdrop, a different, lighter shade of it on every screen, and the words on it
+    /// lose contrast. Accent controls are solid (`PillButton`, a picked `Chip`).
     @ViewBuilder
-    func chromeGlass(tint: Color?, fallback: Color, outline: Color? = nil) -> some View {
+    func chromeGlass(fallback: Color, outline: Color? = nil) -> some View {
         if #available(iOS 26, macOS 26, *) {
             self
-                .glassEffect(.regular.tint(tint).interactive(), in: ControlShape())
+                .glassEffect(.regular.interactive(), in: ControlShape())
                 .contentShape(ControlShape())
         } else {
             self

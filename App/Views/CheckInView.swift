@@ -45,7 +45,7 @@ private struct Prompt: View {
                             .font(Theme.mono(.subheadline))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Metrics.chipPadding / 2)
-                            .chromeGlass(tint: nil, fallback: .clear, outline: Theme.muted.opacity(0.4))
+                            .chromeGlass(fallback: .clear, outline: Theme.muted.opacity(0.4))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(value) of 5")

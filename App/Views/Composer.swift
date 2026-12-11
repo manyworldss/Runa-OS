@@ -367,8 +367,8 @@ private struct EventButton: View {
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.accent.opacity(0.22)))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.text.opacity(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -386,13 +386,15 @@ private struct DifficultyButtons: View {
             ForEach(Todo.Difficulty.allCases, id: \.self) { level in
                 Button { action(level) } label: {
                     HStack(spacing: Space.xs + 2) {
-                        Bars(level: level.rawValue)
+                        Bars(level: level.rawValue, ink: selected == level ? Theme.onAccent : nil)
                         Text(level.label)
                     }
                     .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(selected == level ? Theme.onAccent : Theme.text)
                     .frame(maxWidth: .infinity, minHeight: 44)
+                    // Picked: the solid accent, the same colour as everywhere else.
                     .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
-                        .fill(selected == level ? Theme.accent.opacity(0.25) : Theme.text.opacity(0.06)))
+                        .fill(selected == level ? Theme.accentFill : Theme.text.opacity(0.06)))
                     .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
                         .strokeBorder(selected == level ? Theme.accent : Theme.muted.opacity(0.3), lineWidth: 1))
                     .contentShape(Rectangle())
@@ -406,12 +408,14 @@ private struct DifficultyButtons: View {
 
 private struct Bars: View {
     let level: Int
+    /// The colour for filled bars on a filled (picked) button; ink otherwise.
+    var ink: Color? = nil
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 1.5) {
             ForEach(1...3, id: \.self) { bar in
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(bar <= level ? Theme.text.opacity(0.8) : Theme.muted.opacity(0.3))
+                RoundedRectangle(cornerRadius: 1.25)
+                    .fill(bar <= level ? (ink ?? Theme.text.opacity(0.8)) : (ink?.opacity(0.35) ?? Theme.muted.opacity(0.3)))
                     .frame(width: 2.5, height: CGFloat(4 + bar * 2))
             }
         }
@@ -572,7 +576,7 @@ private struct Listening: View {
 /// underneath say exactly what was heard.
 ///
 /// It takes your look: soft-edged and glowing in Soft, crisper in Graphite and Steel,
-/// rimmed like metal in Carbon, flat with square beads in Volt. Replaces the voice
+/// rimmed like metal in Carbon, flat in Volt. Replaces the voice
 /// line of builds 11 to 13, which read as a chart rather than as listening.
 ///
 /// - Reduce Motion: nothing moves on its own; the orb's size still follows your
@@ -667,7 +671,7 @@ private struct VoiceOrb: View {
             let x = cx + distance * cos(angle), y = cy + distance * sin(angle)
             let bead = 3.5 * beadScale + (newest ? 2 * (1 - landed) : 0)
             let rect = CGRect(x: x - bead, y: y - bead, width: 2 * bead, height: 2 * bead)
-            let shape = style.squareBeads ? Path(rect) : Path(ellipseIn: rect)
+            let shape = Path(ellipseIn: rect)
             if newest {
                 canvas.fill(shape, with: .color(colors.accent.opacity(1 - landed)))
                 canvas.fill(shape, with: .color(colors.ink.opacity(0.85 * landed)))
@@ -700,17 +704,16 @@ private struct OrbStyle {
     var lit: Bool
     /// A thin ink rim, 0 for none.
     var rim: Double
-    var squareBeads: Bool
 }
 
 private extension Look {
     var orb: OrbStyle {
         switch self {
-        case .soft: OrbStyle(glow: 0.35, wobble: 1, lit: true, rim: 0, squareBeads: false)
-        case .graphite: OrbStyle(glow: 0.2, wobble: 0.6, lit: true, rim: 0, squareBeads: false)
-        case .steel: OrbStyle(glow: 0.22, wobble: 0.5, lit: true, rim: 0.2, squareBeads: false)
-        case .carbon: OrbStyle(glow: 0.18, wobble: 0.5, lit: true, rim: 0.35, squareBeads: false)
-        case .volt: OrbStyle(glow: 0, wobble: 0.35, lit: false, rim: 0, squareBeads: true)
+        case .soft: OrbStyle(glow: 0.35, wobble: 1, lit: true, rim: 0)
+        case .graphite: OrbStyle(glow: 0.2, wobble: 0.6, lit: true, rim: 0)
+        case .steel: OrbStyle(glow: 0.22, wobble: 0.5, lit: true, rim: 0.2)
+        case .carbon: OrbStyle(glow: 0.18, wobble: 0.5, lit: true, rim: 0.35)
+        case .volt: OrbStyle(glow: 0, wobble: 0.35, lit: false, rim: 0)
         }
     }
 }
