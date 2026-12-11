@@ -13,6 +13,7 @@ struct RunaApp: App {
     @State private var model: RunaModel
 
     init() {
+        Opening.started = Date()
         Typography.register()
         let (container, syncNote) = Self.makeContainer()
         let model = RunaModel(container: container, syncNote: syncNote)
@@ -39,6 +40,7 @@ struct RunaApp: App {
         #else
         WindowGroup {
             PhoneView(model: model)
+                .overlay { OpeningCover() }
                 .preferredColorScheme(model.settings.colorScheme)
                 #if DEBUG && targetEnvironment(simulator)
                 .task { await model.seedIfAsked() }

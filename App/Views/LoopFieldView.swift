@@ -39,8 +39,9 @@ struct LoopFieldView: View {
     /// When the line was first shown since Runa opened, for the draw-in. It plays once,
     /// not every time the screen reappears: coming back from Settings after picking a
     /// look replayed it, and the solid part of the line (the day you've had so far)
-    /// redrawing from the left read as your progress starting over.
-    private static let firstShown = Date()
+    /// redrawing from the left read as your progress starting over. On a fresh start it
+    /// waits for the opening to hand over, so it draws in where you can see it.
+    private static let firstShown = Opening.drawInStart
 
     /// How long the line takes to draw itself in.
     private static let drawIn: TimeInterval = 0.9

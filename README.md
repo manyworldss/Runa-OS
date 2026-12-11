@@ -74,6 +74,12 @@ A look changes colours and weight, never the shape of your day or its controls: 
 
 Every look is tested against every accent, by day and by night, for readable contrast (`PaletteTests`).
 
+### The icon and the opening
+
+The icon is the ribbon R: one ribbon that folds into the letter, its salmon side showing after the twist, and a bead where it crosses. Since build 16 it sits on Soft's background (warm near-black at night, warm off-white by day, one icon for each on iOS 18 and later) and its salmon is the app's salmon, so the icon, the opening and the app read as one surface and one colour.
+
+Opening Runa from scratch shows the R on that background for about a second, then fades into the home screen, where the day draws itself in. Coming back to Runa from another app shows nothing first: iOS keeps Runa in memory, so most opens are returns, and a pause on every one would be a wait in an app you open to glance at (Apple's guidance is the same: a launch screen isn't a splash screen). The R is on the system launch screen, which shows while Runa loads anyway, and the app takes over from it in the same place, so the second is mostly time that was being spent loading. With Reduce Motion on it only fades. The Mac has no opening.
+
 ---
 
 ## How it's built, and why
@@ -178,6 +184,8 @@ Shared/              code shared with the widget
 Widgets/             Home Screen and Lock Screen widgets (iPhone)
 Tests/RunaCoreTests/ tests for RunaCore
 Runa/                the Xcode project
+Design/AppIcon/      the icon: the original ribbon renders, and refresh.py, which makes
+                     every icon size and the opening screen's R from them
 ```
 
 The Xcode project compiles `App/`, `Sources/RunaCore/` and `Shared/` directly. `Package.swift` exists only for `swift test` (it also builds `Shared/Palette.swift`, so the colours can be tested). Targets: iOS 17 and macOS 14.
@@ -240,6 +248,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683.
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press.
 - Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140.
+- Nielsen, J. (1993). *Usability Engineering* (ch. 5, response times: 0.1 s, 1 s, 10 s). Academic Press.
 - Norman, D. A. (2013). *The Design of Everyday Things* (Revised ed.). Basic Books.
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
