@@ -84,8 +84,12 @@ struct PhoneView: View {
         .onChange(of: scenePhase) { _, phase in
             // Pick up anything you did on the Mac as soon as you open the phone app.
             if phase == .active { model.refreshNow() }
-            // Ask iOS to wake Runa later, to keep tonight's summary current.
-            if phase == .background { BackgroundRefresh.schedule() }
+            // Ask iOS to wake Runa later, to keep tonight's summary current. And note
+            // when you left, so the opening plays only after a few hours away.
+            if phase == .background {
+                BackgroundRefresh.schedule()
+                Opening.left()
+            }
         }
     }
 }
