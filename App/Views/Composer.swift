@@ -54,8 +54,11 @@ struct Composer: View {
                         setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let recent = model.recentTodo {
-                UndoLine(text: recent.summary) { withAnimation(.snappy) { model.undoRecentTodo() } }
-                    .transition(.opacity)
+                UndoLine(text: recent.summary,
+                         freeUp: recent.freeUp.map { block in (block.label(now: model.now), { model.freeUp(block) }) }) {
+                    withAnimation(.snappy) { model.undoRecentTodo() }
+                }
+                .transition(.opacity)
             }
             if case .unavailable(let note) = dictation.state {
                 Note(text: note) { dictation.dismissNote() }
@@ -904,16 +907,28 @@ private struct PlaceRow: View {
 /// "Added “essay” · Undo" (or Deleted, or Done), for a few seconds after each change.
 private struct UndoLine: View {
     let text: String
+    /// "Free up Thu 2 PM": a finished to-do's focus block, still on the calendar.
+    var freeUp: (label: String, action: () -> Void)? = nil
     let undo: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: Space.m) {
             Text(text).font(Theme.sans(.subheadline)).lineLimit(1)
             Spacer()
+            if let freeUp {
+                Button("Free up \(freeUp.label)") { Haptic.soft.play(); freeUp.action() }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityHint("Takes its focus block off your calendar, so the time is free again.")
+            }
             Button("Undo", action: undo)
                 .buttonStyle(.plain)
                 .font(Theme.sans(.subheadline, .semibold))
                 .foregroundStyle(Theme.accent)
+                .fixedSize()
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)

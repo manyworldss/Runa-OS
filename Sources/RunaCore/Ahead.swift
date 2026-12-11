@@ -106,6 +106,50 @@ extension Insights {
     }
 }
 
+extension Insights {
+    /// Words that only say it's a deadline. Dropped from a deadline's name for its
+    /// focus block ("Problem set due" → "Focus · Problem set") and ignored when
+    /// matching it to a to-do. "exam", "quiz" and the like stay: they're the subject.
+    static let deadlineOnlyWords: Set<String> = ["due", "deadline", "submit", "submission"]
+    /// Ignored when matching only.
+    static let fillerWords: Set<String> = ["the", "a", "an", "for", "to", "of", "and", "my", "on", "at", "by", "do",
+                                           "is", "it", "be", "me", "up", "go", "so", "or", "as", "if", "no", "we", "us",
+                                           "finish", "work", "turn", "in", "start", "study"]
+
+    /// A calendar deadline's name without "due": what its focus block is called.
+    public static func deadlineName(_ title: String) -> String {
+        let kept = title.split(separator: " ").filter { word in
+            !deadlineOnlyWords.contains(word.lowercased().trimmingCharacters(in: .punctuationCharacters))
+        }
+        let name = kept.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        return name.isEmpty ? title : name
+    }
+
+    /// Whether a to-do is the work for a calendar deadline: they share a word that
+    /// names the subject ("econ essay" and "Econ essay due"; "HW 3" and "hw 3 due"),
+    /// and if the to-do has a due date, it's within a day of the deadline. So
+    /// finishing the to-do, or planning it, answers the deadline too, instead of Runa
+    /// still telling you about it.
+    public static func covers(_ todo: Todo, deadline: CalendarItem, calendar: Calendar) -> Bool {
+        func subjectWords(_ text: String) -> Set<String> {
+            Set(text.lowercased()
+                .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+                .map(String.init)
+                .filter { !deadlineOnlyWords.contains($0) && !fillerWords.contains($0) }
+                .filter { $0.count >= 2 || $0.contains(where: \.isNumber) })
+        }
+        let shared = subjectWords(todo.name).intersection(subjectWords(deadline.title))
+        // A number alone ("3") is too weak; it needs a word with it.
+        guard shared.contains(where: { $0.contains(where: \.isLetter) }) else { return false }
+        if let due = todo.due {
+            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: due),
+                                               to: calendar.startOfDay(for: deadline.start)).day ?? 0
+            return abs(days) <= 1
+        }
+        return true
+    }
+}
+
 /// Did planning a to-do make it more likely to get done? Counts finished to-dos that
 /// had a time on the calendar against those that didn't. Deciding when and where makes
 /// follow-through more likely (implementation intentions; Gollwitzer, 1999); this shows

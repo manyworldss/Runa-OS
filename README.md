@@ -29,6 +29,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 - **Then pick a time.** Runa offers up to three free times before each one is due. A hard to-do gets the roomiest free stretch that day; an easy one the shortest gap it fits in, saving long stretches for harder work. Tap one and it goes on your calendar as "Focus · Essay". Planned it and the day changed? Long-press → **Push to…** a later free time.
 - **TIGHT.** A to-do whose free time before it's due is less than twice what it needs is tagged **TIGHT**, and to-dos are listed tightest first. Runa works this out from your calendar instead of asking how urgent things are.
 - **Everything can be undone** for a few seconds: adding, deleting, ticking off, and placing on the calendar.
+- **Finishing one closes what was about it.** Tick off "econ essay" and a calendar deadline like "Econ essay due" stops being flagged, its focus block stops counting as a plan (on the day line, on Week, and in the morning note), and "what's next" stops counting down to it. If that block is still ahead, the receipt offers **Free up Thu 14:00** to take it off your calendar, with Undo.
 
 ### Week
 
@@ -38,6 +39,8 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 - **Tap a day** to see its line and its free time in detail.
 - **Coming up:** a heavy week one or two weeks out, while there's still time to start early, with one tap to plan each thing that's due.
 - **Worth knowing:** Runa compares the coming week with your last four weeks, so it's useful from the first day without you logging anything. It points out a heavier or lighter week than usual, not enough free time before something's due, deadlines, long stretches with no break, several heavy days in a row, no free hour for focus, and short nights.
+  - **Every row can be answered.** Pick a time (a deadline offers up to three, and blocking one quiets it), tap **Got it**, or **Done** for a deadline you've handled. It goes at once, with Undo, and doesn't come back while it's about the same thing. Say Got it to the same kind three times in two weeks and Runa asks whether to stop showing it; Settings can turn it back on.
+  - **It follows the calendar as it changes.** An event added in the Calendar app, or a sync from another device, reaches Worth knowing and Week straight away.
 - **Looking back,** on Sundays (folded away the rest of the week): of the to-dos you gave a time to, and the ones you didn't, how many got done; and which kinds of events you've said are hard.
 
 ### Notifications (optional)
@@ -60,6 +63,7 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 - **It suggests; you decide.** Runa finds the time, but nothing goes on your calendar until you tap. That's a deliberate level of automation (Parasuraman, Sheridan & Wickens, 2000).
 - **Planning is the point.** Deciding *when* you'll do something makes you much more likely to do it (Gollwitzer, 1999), and planning an unfinished task stops it nagging at you (Masicampo & Baumeister, 2011).
 - **Undo instead of "Are you sure?"** Making mistakes cheap to reverse costs less than confirming every action (Norman, 2013).
+- **Your answers change what it says next.** An assistant should be easy to dismiss, remember what you just did, learn from it, and let you decide how it adapts (Amershi et al., 2019, guidelines 8, 12, 13 and 17). So every insight can be answered, finishing a to-do closes what was about it, and Runa asks before it stops showing a kind of insight instead of deciding for you.
 - **Calm by default.** Few notifications, nothing flashing, no streaks or rewards (Weiser & Brown, 1996; Ancker et al., 2017; Deci, Koestner & Ryan, 1999).
 - **You say how hard something is, and Runa believes you.** No checking back afterwards.
 - **A line, not a ring.** Position along a straight line is the easiest kind of chart to read accurately (Cleveland & McGill, 1984). The Week screen stacks seven of them on one clock for the same reason.

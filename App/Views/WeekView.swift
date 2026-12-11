@@ -40,7 +40,7 @@ struct WeekView: View {
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
                     if sunday { LookingBack(model: model, followThrough: followThrough) }
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
-                    InsightList(insights: model.insights, title: "Worth knowing", onBlock: model.block(_:at:))
+                    WorthKnowing(model: model, insights: model.insights)
                     if !sunday {
                         Button {
                             withAnimation(.snappy) { lookingBack.toggle() }
@@ -276,7 +276,7 @@ private struct DayRow: View {
                     }
                     .frame(width: 36, alignment: .leading)
                     WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
-                                free: todo == nil ? [] : fitting)
+                                free: todo == nil ? [] : fitting, done: model.finishedNames)
                         .frame(height: 38)
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(Insights.hours(Double(day.bookedMinutes) / 60))
@@ -345,6 +345,8 @@ private struct WeekDayLine: View {
     let to: Date
     let now: Date?
     let free: [DateInterval]
+    /// Finished to-dos: their blocks draw in plain ink, not the accent.
+    var done: Set<String> = []
 
     var body: some View {
         let accent = Theme.accent
@@ -370,7 +372,7 @@ private struct WeekDayLine: View {
             }
             canvas.stroke(path(points), with: .color(text.opacity(now == nil ? 0.7 : 0.9)),
                           style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-            for (index, event) in line.events.enumerated() where event.title.hasPrefix("Focus · ") {
+            for (index, event) in line.events.enumerated() where LoopFieldView.isPlan(event.title, done: done) {
                 canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
                               style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
@@ -478,28 +480,74 @@ private struct TuningRing: View {
     }
 }
 
+/// Worth knowing, answerable. Every row can be acted on (Block it, or a time) or
+/// answered ("Got it", or "Done" for a deadline), and the answer shows underneath with
+/// Undo. Before, rows only went away when the calendar changed, so a deadline you'd
+/// finished kept telling you about itself.
+struct WorthKnowing: View {
+    let model: RunaModel
+    let insights: [Insight]
+    var empty = "Nothing stands out this week."
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            InsightList(insights: insights, title: "Worth knowing", empty: empty,
+                        onBlock: model.block(_:at:), onDismiss: model.dismiss(_:))
+            InsightReceipt(model: model)
+        }
+        .animation(.snappy, value: model.recentInsight)
+    }
+}
+
 /// Insight rows: title, then the numbers behind it. Used on the Week screen and,
 /// shortened, on Today.
 struct InsightList: View {
     let insights: [Insight]
     let title: String
+    var empty = "Nothing stands out this week."
     /// Adds the stretch you picked to the calendar. Rows with options show them as
     /// choices ("Tue 14:00"); with a single option, "Block it".
     var onBlock: (@MainActor (Insight, DateInterval) -> Void)?
+    /// "Got it" (or "Done", for a deadline): this one goes, and Runa remembers you
+    /// answered it rather than showing it again on the next refresh.
+    var onDismiss: (@MainActor (Insight) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: title)
             if insights.isEmpty {
-                Text("Nothing stands out this week.")
+                Text(empty)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+                    .transition(.opacity)
             }
             ForEach(insights) { insight in
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(insight.title).font(Theme.sans(.body, .medium))
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text(insight.title).font(Theme.sans(.body, .medium))
+                        Spacer(minLength: 0)
+                        if let onDismiss {
+                            Button {
+                                Haptic.soft.play()
+                                withAnimation(.snappy) { onDismiss(insight) }
+                            } label: {
+                                // A 44 pt target without pushing the row's text around.
+                                Text(insight.kind.isDeadline ? "Done" : "Got it")
+                                    .padding(Space.m)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .font(Theme.sans(.subheadline, .medium))
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                            .padding(-Space.m)
+                            .accessibilityHint(insight.kind.isDeadline
+                                ? "Says it's handled. Runa stops showing it."
+                                : "Hides this one. Runa remembers you've seen it.")
+                        }
+                    }
                     Text(insight.detail)
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(.secondary)
@@ -522,7 +570,62 @@ struct InsightList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                 .accessibilityElement(children: .contain)
+                .transition(.opacity)
             }
+        }
+        // Rows come and go as you answer them and as the calendar changes: a short
+        // fade, not a slide, so a changed list reads as the same list, updated.
+        .animation(.snappy, value: insights.map(\.id))
+    }
+}
+
+/// "Done: “Essay due” Friday. Undo" for a few seconds after you answer an insight,
+/// and, after the third "Got it" for one kind in two weeks, an offer to stop showing
+/// that kind. Runa suggests; you switch it off (and Settings can switch it back).
+struct InsightReceipt: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let answered = model.recentInsight {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(answered.summary)
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer()
+                    Button { Haptic.soft.play(); withAnimation(.snappy) { model.undoDismiss() } } label: {
+                        Text("Undo").padding(Space.m).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.caption, .medium))
+                    .foregroundStyle(Theme.accent)
+                    .padding(-Space.m)
+                }
+                if let group = answered.offerToStop,
+                   let name = Insight.groups.first(where: { $0.id == group })?.title {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("That's three times for “\(name)” lately. Stop showing it?")
+                            .font(Theme.sans(.caption))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button { Haptic.soft.play(); withAnimation(.snappy) { model.stopShowing(group) } } label: {
+                            Text("Stop showing").padding(Space.m).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.caption, .medium))
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize()
+                        .padding(-Space.m)
+                        .accessibilityHint("You can turn it back on in Settings, under What Runa watches for.")
+                    }
+                }
+            }
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+            .transition(.opacity)
         }
     }
 }

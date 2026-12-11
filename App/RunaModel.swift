@@ -46,6 +46,12 @@ final class RunaModel {
     var todoFits: [String: Date] = [:]
     /// Hours of slack for each open to-do due this week (see `Insights.slack`).
     var todoSlack: [UUID: Double] = [:]
+    /// Names of to-dos you finished in the last two weeks: their focus blocks aren't
+    /// plans any more, so the day line and Week draw them as ordinary events.
+    var finishedNames: Set<String> = []
+    @ObservationIgnored var finishedTodos: [Todo] = []
+    /// The insight you just answered, while it can still be undone.
+    var recentInsight: RecentInsight?
     let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
@@ -82,6 +88,9 @@ final class RunaModel {
         }
         // Every stored property is set by here, so self can be used.
         calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
+        // Anything that changes the calendar (an event added in the Calendar app, the
+        // event sheet, a sync) is worked into the week at once, not on the next tick.
+        calendarService.onChange = { [weak self] in self?.scheduleInsightsUpdate() }
 
         #if os(macOS)
         if !UserDefaults.standard.bool(forKey: Self.importedKey) {

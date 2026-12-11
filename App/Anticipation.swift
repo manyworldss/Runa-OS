@@ -32,6 +32,12 @@ final class RunaSettings {
     /// Event names you've hidden from Runa (`CalendarItem.kindKey`), with the title as
     /// you saw it, for the list in Settings.
     var hiddenEvents: [String: String] { didSet { defaults.set(hiddenEvents, forKey: "hiddenEvents") } }
+    /// Insights you answered with "Got it" or "Done" (by `Insight.id`), and until when.
+    /// The same insight doesn't come back before then; a new fact is a new insight.
+    var dismissedInsights: [String: Date] { didSet { defaults.set(dismissedInsights, forKey: "dismissedInsights") } }
+    /// When you said "Got it", by insight group, for the last two weeks: the third
+    /// time, Runa asks whether to stop showing that kind.
+    var dismissals: [String: [Date]] { didSet { defaults.set(dismissals, forKey: "dismissals") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
     /// The colour for "now" (see `Accent`). Kept in the App Group so the widget matches.
@@ -56,6 +62,9 @@ final class RunaSettings {
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
         hiddenEvents = defaults.dictionary(forKey: "hiddenEvents") as? [String: String] ?? [:]
+        let now = Date()
+        dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
+        dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
         accent = Accent.current
     }
 
@@ -405,13 +414,21 @@ extension RunaModel {
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
         let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
         week = newWeek
-        let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
+        // What you've finished and what you've answered: deadlines you've done, blocks
+        // for finished to-dos and insights you've said "Got it" to stop being shown.
+        let finished = recentlyFinished()
+        finishedTodos = finished
+        let finishedNames = Set(finished.map(\.name)).subtracting(todos.filter { !$0.done }.map(\.name))
+        if finishedNames != self.finishedNames { self.finishedNames = finishedNames }
+        let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
+                                  hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished)
         if found != insights { insights = found }
         // To-dos that already have a focus block ahead, and where the others would fit.
+        // A finished to-do's block isn't a plan any more, even while it's still on the calendar.
         var planned: [String: Date] = [:]
         for item in upcoming.sorted(by: { $0.start < $1.start }) where item.title.hasPrefix("Focus · ") {
             let name = String(item.title.dropFirst("Focus · ".count))
-            if planned[name] == nil { planned[name] = item.start }
+            if planned[name] == nil, !finishedNames.contains(name) { planned[name] = item.start }
         }
         if planned != plannedTodos { plannedTodos = planned }
         var fits: [String: Date] = [:]
@@ -453,7 +470,8 @@ extension RunaModel {
                                               of: calendar.date(byAdding: .day, value: offset, to: now) ?? now),
                   evening > now, offset + 1 < week.days.count else { continue }
             let tomorrow = week.days[offset + 1]
-            let tomorrowInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: 6, hidden: settings.hiddenInsights)
+            let tomorrowInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
+                                                 hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finishedTodos)
                 .filter { $0.day.map { calendar.isDate($0, inSameDayAs: tomorrow.day) } ?? false }
             // The same brief as the card: its shape as the title, then the one thing worth
             // knowing (or when it starts and where the free time is), then the plan.

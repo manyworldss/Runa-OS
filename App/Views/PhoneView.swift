@@ -29,8 +29,9 @@ struct PhoneView: View {
                         BlockedNote(model: model)
                         TodoListView(model: model)
                         let worth = model.homeInsights
-                        if !worth.isEmpty {
-                            InsightList(insights: worth, title: "Worth knowing", onBlock: model.block(_:at:))
+                        // Stays up after you answer the last one, so the Undo has a place.
+                        if !worth.isEmpty || model.recentInsight != nil {
+                            WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
                         }
                         if model.calendarService.hasAccess {
                             ScheduleView(model: model)
@@ -46,6 +47,7 @@ struct PhoneView: View {
                 // Finishing setup fades into the home screen, where the day line then
                 // draws itself in, instead of a hard cut.
                 .animation(.easeInOut(duration: 0.45), value: model.settings.onboarded)
+                .animation(.snappy, value: model.recentInsight == nil)
                 .padding(.horizontal, Space.l + Space.xs)
                 .padding(.top, Space.xs)  // plus Space.m from statusBarFade
                 .padding(.bottom, Space.l)

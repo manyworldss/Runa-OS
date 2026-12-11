@@ -747,6 +747,65 @@ final class AheadTests: XCTestCase {
         XCTAssertEqual(Insights.slots(for: hard, in: week, now: now, calendar: calendar).first?.start, at(1, 14))
     }
 
+    // MARK: Insights that answer to what you do
+
+    func testAToDoCoversItsCalendarDeadline() {
+        let essay = CalendarItem(title: "Econ essay due", start: at(2, 17), end: at(2, 18))
+        XCTAssertTrue(Insights.covers(Todo(name: "econ essay", difficulty: .hard, size: .large, due: at(2, 0)), deadline: essay, calendar: calendar))
+        XCTAssertTrue(Insights.covers(Todo(name: "finish the essay", difficulty: .hard, size: .large, due: nil), deadline: essay, calendar: calendar))
+        XCTAssertFalse(Insights.covers(Todo(name: "econ essay", difficulty: .hard, size: .large, due: at(6, 0)), deadline: essay, calendar: calendar),
+                       "an essay due a different day is a different essay")
+        XCTAssertFalse(Insights.covers(Todo(name: "groceries", difficulty: .easy, size: .small, due: at(2, 0)), deadline: essay, calendar: calendar))
+
+        let homework = CalendarItem(title: "HW 3 due", start: at(1, 23), end: at(1, 23, 59))
+        XCTAssertTrue(Insights.covers(Todo(name: "hw 3", difficulty: .medium, size: .medium, due: nil), deadline: homework, calendar: calendar))
+        XCTAssertFalse(Insights.covers(Todo(name: "read ch 3", difficulty: .medium, size: .medium, due: nil), deadline: homework, calendar: calendar),
+                       "a shared number alone isn't a match")
+
+        XCTAssertEqual(Insights.deadlineName("Problem set due"), "Problem set")
+        XCTAssertEqual(Insights.deadlineName("Stats midterm"), "Stats midterm")
+    }
+
+    func testFinishingTheToDoForADeadlineQuietsIt() {
+        let now = at(0, 9)
+        let deadline = CalendarItem(title: "Econ essay due", start: at(2, 17), end: at(2, 18))
+        let week = Insights.week(upcoming: [deadline], past: [], now: now, window: window, calendar: calendar)
+        let before = Insights.find(in: week, upcoming: [deadline], now: now, calendar: calendar, limit: 10)
+        XCTAssertTrue(before.contains { $0.kind == .deadlineBestTime })
+
+        let finished = Todo(name: "econ essay", difficulty: .hard, size: .large, due: at(2, 0), done: true)
+        let after = Insights.find(in: week, upcoming: [deadline], now: now, calendar: calendar, limit: 10, finished: [finished])
+        XCTAssertFalse(after.contains { $0.kind == .deadlineBestTime || $0.kind == .deadlineNoTime })
+    }
+
+    func testTimeBlockedForADeadlineQuietsIt() {
+        let now = at(0, 9)
+        let deadline = CalendarItem(title: "Problem set due", start: at(2, 17), end: at(2, 18))
+        let week = Insights.week(upcoming: [deadline], past: [], now: now, window: window, calendar: calendar)
+        let offer = Insights.find(in: week, upcoming: [deadline], now: now, calendar: calendar, limit: 10)
+            .first { $0.kind == .deadlineBestTime }
+        XCTAssertEqual(offer?.blockTitle, "Problem set")
+        XCTAssertFalse(offer?.options.isEmpty ?? true, "a deadline can be acted on: pick a time")
+
+        let block = CalendarItem(title: "Focus · Problem set", start: at(1, 14), end: at(1, 16))
+        let planned = Insights.week(upcoming: [deadline, block], past: [], now: now, window: window, calendar: calendar)
+        let after = Insights.find(in: planned, upcoming: [deadline, block], now: now, calendar: calendar, limit: 10)
+        XCTAssertFalse(after.contains { $0.kind == .deadlineBestTime })
+    }
+
+    func testGotItHidesThatInsightAndNoOther() {
+        let now = at(0, 9)
+        let items = [CalendarItem(title: "Econ essay due", start: at(2, 17), end: at(2, 18)),
+                     CalendarItem(title: "Lab report due", start: at(2, 20), end: at(2, 21))]
+        let week = Insights.week(upcoming: items, past: [], now: now, window: window, calendar: calendar)
+        let all = Insights.find(in: week, upcoming: items, now: now, calendar: calendar, limit: 10)
+            .filter { $0.kind == .deadlineBestTime }
+        XCTAssertEqual(all.count, 2, "two deadlines on one day are two insights")
+        let after = Insights.find(in: week, upcoming: items, now: now, calendar: calendar, limit: 10, dismissed: [all[0].id])
+            .filter { $0.kind == .deadlineBestTime }
+        XCTAssertEqual(after.map(\.id), [all[1].id])
+    }
+
     func testFollowThroughOnlyCountsSettledToDos() {
         let done = Todo(name: "a", difficulty: .easy, size: .small, due: nil, done: true)
         let missed = Todo(name: "b", difficulty: .easy, size: .small, due: at(-1, 17))

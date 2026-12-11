@@ -191,6 +191,7 @@ struct TodoListView: View {
             SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))")
             #if os(macOS)
             QuickAddField(model: model)
+            TodoReceipt(model: model)
             #else
             if open.isEmpty && done.isEmpty {
                 Text("Nothing yet. Type one below, or tap the mic and say a few: “essay due friday, it's hard. groceries tomorrow, easy.”")
@@ -392,6 +393,43 @@ private struct PlanStatus: View {
         }
     }
 }
+
+#if os(macOS)
+/// The Mac's version of the iPhone composer's receipt: "Done: Econ essay", with Undo,
+/// and Free up when the finished to-do still has a focus block ahead.
+private struct TodoReceipt: View {
+    let model: RunaModel
+
+    var body: some View {
+        Group {
+            if let recent = model.recentTodo {
+                HStack(spacing: Space.m) {
+                    Text(recent.summary)
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                    if let block = recent.freeUp {
+                        Button("Free up \(block.label(now: model.now))") { model.freeUp(block) }
+                            .buttonStyle(.plain)
+                            .font(Theme.sans(.caption, .medium))
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                            .help("Takes its focus block off your calendar, so the time is free again.")
+                    }
+                    Button("Undo") { withAnimation(.snappy) { model.undoRecentTodo() } }
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.caption, .medium))
+                        .foregroundStyle(Theme.accent)
+                        .fixedSize()
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: model.recentTodo)
+    }
+}
+#endif
 
 /// One line to add a to-do: "essay due fri, hard, big". Runa reads it (rules, plus the
 /// on-device model where available) and shows what it understood as chips to confirm

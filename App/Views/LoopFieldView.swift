@@ -41,6 +41,8 @@ struct LoopFieldView: View {
         let line = model.todayLine()
         let finished = model.now >= line.end
         let accent = Theme.accent
+        // To-dos you've ticked off: their blocks stop being "what you picked".
+        let done = model.finishedNames
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
             let elapsed = min(1, max(0, context.date.timeIntervalSince(appeared) / Self.drawIn))
@@ -49,7 +51,7 @@ struct LoopFieldView: View {
                 if finished {
                     drawFan(in: &canvas, size: size, phase: phase)
                 } else {
-                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, reveal: reveal)
+                    drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, done: done, reveal: reveal)
                 }
             }
         }
@@ -97,7 +99,7 @@ struct LoopFieldView: View {
 
     private func drawLine(_ line: (events: [DayLine.Event], start: Date, end: Date),
                           in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date, accent: Color,
-                          reveal: Double = 1) {
+                          done: Set<String> = [], reveal: Double = 1) {
         // The draw-in: only the part of the line left of `reveal` is drawn yet.
         let cutoff = size.width * reveal
         let points = DayLine.points(line.events, from: line.start, to: line.end, phase: phase,
@@ -119,8 +121,9 @@ struct LoopFieldView: View {
             canvas.stroke(path(points.filter { $0.event == live && $0.time <= now }), with: .color(Theme.text),
                           style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
         }
-        // Your planned to-dos ("Focus · …" blocks) in the accent: what you picked.
-        for (index, event) in line.events.enumerated() where event.title.hasPrefix("Focus · ") {
+        // Your planned to-dos ("Focus · …" blocks) in the accent: what you picked. Once
+        // the to-do is done, its block goes back to plain ink: it isn't a plan any more.
+        for (index, event) in line.events.enumerated() where Self.isPlan(event.title, done: done) {
             canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
                           style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
@@ -204,15 +207,28 @@ struct LoopFieldView: View {
         func name(_ event: DayLine.Event) -> String {
             event.title.hasPrefix("Focus · ") ? String(event.title.dropFirst("Focus · ".count)) : event.title
         }
-        if let current = line.events.first(where: { $0.start <= now && now < $0.end }) {
+        // A block for a to-do you've already finished is free time now, not "Essay in 40 min".
+        let done = model.finishedNames
+        let events = line.events.filter { !Self.isFinishedBlock($0.title, done: done) }
+        if let current = events.first(where: { $0.start <= now && now < $0.end }) {
             return "\(name(current)) until \(Formats.time(current.end, calendar: calendar))"
         }
-        if let next = line.events.first(where: { $0.start > now }) {
+        if let next = events.first(where: { $0.start > now }) {
             let minutes = Int(next.start.timeIntervalSince(now) / 60)
             if minutes < 120 { return "\(name(next)) in \(minutes < 60 ? "\(max(minutes, 1)) min" : "\(minutes / 60)h \(minutes % 60)m")" }
             return "Free until \(Formats.time(next.start, calendar: calendar))"
         }
         return "Free for the rest of the day"
+    }
+
+    /// A focus block for a to-do that's still open: drawn in the accent.
+    static func isPlan(_ title: String, done: Set<String>) -> Bool {
+        title.hasPrefix("Focus · ") && !isFinishedBlock(title, done: done)
+    }
+
+    /// A focus block whose to-do you've ticked off.
+    static func isFinishedBlock(_ title: String, done: Set<String>) -> Bool {
+        title.hasPrefix("Focus · ") && done.contains(String(title.dropFirst("Focus · ".count)))
     }
 
     // MARK: Reading it with a finger

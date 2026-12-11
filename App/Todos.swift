@@ -64,7 +64,7 @@ extension RunaModel {
         let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
         context.insert(TodoEntry(todo))
         saveTodos()
-        offerUndo(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
+        showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
     }
 
     /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
@@ -81,7 +81,7 @@ extension RunaModel {
         }
         guard !added.isEmpty else { return [] }
         saveTodos()
-        offerUndo(RecentTodo(change: .added(added.map(\.id)), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
+        showReceipt(RecentTodo(change: .added(added.map(\.id)), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
         return added
     }
 
@@ -112,12 +112,20 @@ extension RunaModel {
         scheduleInsightsUpdate()
     }
 
-    private func offerUndo(_ added: RecentTodo) {
+    /// The receipt above the add bar: what just changed, with Undo. A little longer
+    /// when it also offers to free up a finished to-do's block.
+    func showReceipt(_ added: RecentTodo) {
         recentTodo = added
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(added.freeUp == nil ? 6 : 9))
             if self?.recentTodo == added { self?.recentTodo = nil }
         }
+    }
+
+    /// A to-do's focus block still ahead, to offer freeing up once it's done or gone.
+    private func blockAhead(for todo: Todo) -> FreeUp? {
+        guard let start = plannedTodos[todo.name], start > now else { return nil }
+        return FreeUp(title: Todo.blockTitle(for: todo.name), start: start)
     }
 
     /// Takes back the last change: removes what was just added (all of it, if several
@@ -134,6 +142,10 @@ extension RunaModel {
             for todo in todos { context.insert(TodoEntry(todo)) }
         case .done(let id):
             if let entry = todoEntry(id) { entry.done = false; entry.doneAt = nil }
+        case .freed(let title, let interval):
+            do { try calendarService.protect(interval, title: title) } catch {
+                noteError("Couldn't put it back: \(error.localizedDescription)")
+            }
         }
         saveTodos()
     }
@@ -174,10 +186,11 @@ extension RunaModel {
     /// Ticking one off moves it out of the list, so it's undoable like adding.
     func toggleDone(_ todo: Todo) {
         guard let entry = todoEntry(todo.id) else { return }
+        let block = blockAhead(for: todo)  // before the recompute drops it from the plan
         entry.done.toggle()
         entry.doneAt = entry.done ? Date() : nil
         saveTodos()
-        if entry.done { offerUndo(RecentTodo(change: .done(todo.id), summary: "Done: “\(todo.name)”")) }
+        if entry.done { showReceipt(RecentTodo(change: .done(todo.id), summary: "Done: “\(todo.name)”", freeUp: block)) }
     }
 
     /// Deletes without asking, then offers Undo for a few seconds: a confirm dialog
@@ -185,9 +198,10 @@ extension RunaModel {
     func deleteTodo(_ todo: Todo, offeringUndo: Bool = true) {
         guard let entry = todoEntry(todo.id) else { return }
         let removed = entry.todo
+        let block = blockAhead(for: todo)
         context.delete(entry)
         saveTodos()
-        if offeringUndo { offerUndo(RecentTodo(change: .deleted([removed]), summary: "Deleted “\(todo.name)”")) }
+        if offeringUndo { showReceipt(RecentTodo(change: .deleted([removed]), summary: "Deleted “\(todo.name)”", freeUp: block)) }
     }
 
     /// Adds the stretch you picked to your calendar. Undoable for a few seconds, like
@@ -295,11 +309,15 @@ struct RecentTodo: Equatable {
         case added([UUID])
         case deleted([Todo])
         case done(UUID)
+        /// A finished to-do's block, taken off the calendar.
+        case freed(title: String, interval: DateInterval)
     }
 
     let id = UUID()
     let change: Change
     let summary: String
+    /// Its focus block still ahead, offered as "Free up Thu 2 PM".
+    var freeUp: FreeUp? = nil
 }
 
 /// A block you just added from an insight, undoable for 8 seconds.

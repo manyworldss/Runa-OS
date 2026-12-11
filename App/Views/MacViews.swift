@@ -27,8 +27,9 @@ struct PanelView: View {
                         CheckInView(model: model)
                         BlockedNote(model: model)
                         TodoListView(model: model)
-                        if !model.homeInsights.isEmpty {
-                            InsightList(insights: model.homeInsights, title: "Worth knowing", onBlock: model.block(_:at:))
+                        let worth = model.homeInsights
+                        if !worth.isEmpty || model.recentInsight != nil {
+                            WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
                         }
                         if model.calendarService.hasAccess {
                             ScheduleView(model: model)

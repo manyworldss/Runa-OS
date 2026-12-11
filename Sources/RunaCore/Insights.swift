@@ -60,7 +60,9 @@ public struct Insight: Equatable, Sendable, Identifiable {
         ("busiest", "Busiest day", "Which day has the most going on"),
     ]
 
-    public var id: String { "\(kind.rawValue)|\(day.map { Int($0.timeIntervalSince1970) } ?? 0)" }
+    /// Stable across refreshes (the wording can change, "tomorrow" becomes "today"),
+    /// and distinct for two deadlines on one day: what "Got it" remembers.
+    public var id: String { "\(kind.rawValue)|\(day.map { Int($0.timeIntervalSince1970) } ?? 0)|\(blockTitle ?? "")" }
 }
 
 /// Finds patterns in the calendar that a person would want to know about ahead of time.
@@ -170,7 +172,9 @@ public enum Insights {
         now: Date,
         calendar: Calendar,
         limit: Int = 3,
-        hidden: Set<String> = []
+        hidden: Set<String> = [],
+        dismissed: Set<String> = [],
+        finished: [Todo] = []
     ) -> [Insight] {
         let forecasts = week.days
         let byDay = week.itemsByDay
@@ -200,25 +204,41 @@ public enum Insights {
             }
         }
 
-        // 2. Deadlines: is there time before them?
-        let deadlines = upcoming.filter { $0.looksLikeDeadline && $0.start > now }
+        // 2. Deadlines: is there time before them? Each one stops being worth knowing
+        // once you've acted on it: a to-do for it (finished, or open and covered by
+        // the to-do rules below), or time already blocked for it.
+        let booked = Set(upcoming.map(\.title))
+        let deadlines = upcoming
+            .filter { $0.looksLikeDeadline && $0.start > now }
+            .filter { deadline in
+                // Finished: done. Open with a due date: the to-do rules speak for it.
+                !finished.contains { covers($0, deadline: deadline, calendar: calendar) }
+                    && !week.todos.contains { $0.due != nil && covers($0, deadline: deadline, calendar: calendar) }
+            }
+            .filter { !booked.contains(Todo.blockTitle(for: deadlineName($0.title))) }
         for deadline in deadlines.prefix(2) {
             let before = forecasts.filter { $0.day < calendar.startOfDay(for: deadline.start) || calendar.isDate($0.day, inSameDayAs: deadline.start) }
             let blocks = before.compactMap(\.longestFree).filter { $0.duration >= 60 * 60 && $0.end <= deadline.start }
             let dayText = name(calendar.startOfDay(for: deadline.start))
             if let best = blocks.max(by: { $0.duration < $1.duration }) {
+                // Up to three times to work on it, longest first, two hours at most each.
+                let options = blocks.sorted { $0.duration > $1.duration }.prefix(3)
+                    .map { DateInterval(start: $0.start, duration: min($0.duration, 2 * 3600)) }
                 found.append(Insight(
                     kind: .deadlineBestTime, day: calendar.startOfDay(for: deadline.start),
                     title: "“\(deadline.title)” \(dayText)",
-                    detail: "Your best open time before it: \(name(calendar.startOfDay(for: best.start))) \(Formats.range(best.start, best.end, calendar: calendar)).",
-                    priority: 0.6
+                    detail: "Your best open time before it: \(name(calendar.startOfDay(for: best.start))) \(Formats.range(best.start, best.end, calendar: calendar)). Pick a time and Runa blocks it.",
+                    priority: 0.6,
+                    options: Array(options),
+                    blockTitle: deadlineName(deadline.title)
                 ))
             } else {
                 found.append(Insight(
                     kind: .deadlineNoTime, day: calendar.startOfDay(for: deadline.start),
                     title: "“\(deadline.title)” \(dayText), and no free hour before it",
                     detail: "Every day until then is booked in stretches under an hour. Worth moving something or starting earlier.",
-                    priority: 0.85
+                    priority: 0.85,
+                    blockTitle: deadlineName(deadline.title)
                 ))
             }
         }
@@ -295,7 +315,10 @@ public enum Insights {
         // 8. To-dos: enough time before they're due, and when to do them.
         found += todoInsights(week: week, now: now, calendar: calendar)
 
-        return Array(found.filter { !hidden.contains($0.kind.group) }.sorted { $0.priority > $1.priority }.prefix(limit))
+        return Array(found
+            .filter { !hidden.contains($0.kind.group) && !dismissed.contains($0.id) }
+            .sorted { $0.priority > $1.priority }
+            .prefix(limit))
     }
 
     // MARK: To-dos

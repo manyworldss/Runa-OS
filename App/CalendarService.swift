@@ -27,6 +27,8 @@ final class CalendarService {
 
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var observer: NSObjectProtocol?
+    /// Called after the calendar changes, so the week is worked out again right away.
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     init() {
         loadCalendars()
@@ -36,6 +38,7 @@ final class CalendarService {
             Task { @MainActor [weak self] in
                 self?.loadCalendars()
                 self?.version += 1
+                self?.onChange?()
             }
         }
     }
@@ -163,6 +166,20 @@ final class CalendarService {
         try store.save(event, span: .thisEvent)
         version += 1
         return true
+    }
+
+    /// Removes the event with this title that starts at `start` (a finished to-do's
+    /// focus block), only when you tap Free up. Returns its time, for Undo, or nil if
+    /// it's no longer there.
+    func removeEvent(titled title: String, startingAt start: Date) throws -> DateInterval? {
+        let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-60),
+                                                 end: start.addingTimeInterval(86_400), calendars: nil)
+        guard let event = store.events(matching: predicate)
+            .first(where: { $0.title == title && abs($0.startDate.timeIntervalSince(start)) < 60 }) else { return nil }
+        let interval = DateInterval(start: event.startDate, end: event.endDate)
+        try store.remove(event, span: .thisEvent)
+        version += 1
+        return interval
     }
 
     /// Removes an event Runa added (only used to undo Block it).
