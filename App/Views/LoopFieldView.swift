@@ -124,7 +124,10 @@ struct LoopFieldView: View {
         let done = model.finishedNames
         let now = model.now
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
-            let shown = reveal(at: context.date)
+            // Once settled, drawn in whatever the timeline's date: a paused timeline keeps
+            // the last frame's date, which during a busy launch can be early in the
+            // draw-in, and the bar stayed cut off partway (the ring stayed empty).
+            let shown = settled ? 1 : reveal(at: context.date)
             Canvas { canvas, size in
                 let track = CGRect(x: 8, y: 28, width: size.width - 16, height: 18)
                 DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
@@ -154,7 +157,7 @@ struct LoopFieldView: View {
         let now = model.now
         let free = model.freeStretches(on: now).reduce(0.0) { $0 + $1.duration }
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
-            let shown = reveal(at: context.date)
+            let shown = settled ? 1 : reveal(at: context.date)  // see `bar`
             Canvas { canvas, size in
                 DayDrawing.ring(line, in: &canvas, rect: CGRect(origin: .zero, size: size), now: finished ? line.end : now,
                                 marker: !finished, done: done, ink: ink, reveal: shown, scrub: scrub)

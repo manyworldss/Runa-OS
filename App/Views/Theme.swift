@@ -47,7 +47,7 @@ enum Theme {
             (look, (background: Color(look.background), text: Color(look.text), muted: Color(look.muted)))
         })
 
-    /// A corner, given as Soft's (the same in every look since build 15; see
+    /// A corner, given as Soft's (the same in every look since build 16; see
     /// `Look.cornerScale`).
     static func corner(_ soft: CGFloat) -> CGFloat {
         (soft * look.cornerScale).rounded()
@@ -127,7 +127,7 @@ extension Look {
     /// something broken. To bring them back, return them here: every line asks this.
     var mark: DayLine.Mark { .loops }
 
-    /// Corners where the line turns: rounded in every look (sharp in Volt until build 15).
+    /// Corners where the line turns: rounded in every look (sharp in Volt until build 16).
     var lineJoin: CGLineJoin { .round }
 }
 

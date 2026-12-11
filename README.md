@@ -62,7 +62,7 @@ The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, how th
 
 ### Looks
 
-Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 15), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass.
+Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 16), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass.
 
 - **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium. How Runa first looked, and what anyone who set up before build 13 keeps.
 - **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, a heavier line.

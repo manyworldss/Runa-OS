@@ -39,7 +39,7 @@ final class PaletteTests: XCTestCase {
     }
 
     /// One accent, one colour: a button is the same colour as the accent's text and
-    /// lines, by day and by night. (Until build 15 Volt's buttons stayed bright green
+    /// lines, by day and by night. (Until build 16 Volt's buttons stayed bright green
     /// by day next to olive text, so one screen showed two greens.)
     func testButtonsAreTheAccentItself() {
         for accent in Accent.allCases {

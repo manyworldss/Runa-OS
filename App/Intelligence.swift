@@ -17,7 +17,7 @@ struct TitleReading: Codable, Equatable {
     /// It overrides the word lists and the model, and isn't shown as the model's (no ✦).
     var userPrivate: Bool? = nil
     var userDeadline: Bool? = nil
-    /// Whether the model read it as taking medicine (build 15 on; nil for titles read
+    /// Whether the model read it as taking medicine (build 16 on; nil for titles read
     /// before). Medicine is private and takes no time (`CalendarItem.isMedicine`).
     var medicine: Bool? = nil
 }

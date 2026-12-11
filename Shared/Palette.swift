@@ -96,7 +96,7 @@ enum Look: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Corners, as a share of Soft's. Rounded in every look since build 15: until then
+    /// Corners, as a share of Soft's. Rounded in every look since build 16: until then
     /// the harder looks squared everything off (a 22 pt card was 2 pt in Volt), and
     /// square buttons felt wrong for Runa. Looks now differ in palette, type weight,
     /// line weight and surface (Carbon's lit panels, Volt's outlined cards), never in
@@ -200,7 +200,7 @@ enum Accent: String, CaseIterable, Identifiable {
 
     /// Filled controls (Plan it, Continue): the accent itself, with the background
     /// colour for the words on it. One accent, one colour, by day and by night: until
-    /// build 15 Volt's buttons stayed bright green by day while its text and line were
+    /// build 16 Volt's buttons stayed bright green by day while its text and line were
     /// a deep olive (bright green is unreadable as text on white), so one screen showed
     /// two greens. Now Volt is olive by day and bright green by night, everywhere.
     var fill: Shade { shade }
