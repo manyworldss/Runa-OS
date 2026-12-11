@@ -164,16 +164,8 @@ struct DayPeek: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                // The hours sit on the line's own frame, as on the home screen.
-                PeekLine(line: line, now: calendar.isDate(day, inSameDayAs: model.now) ? model.now : nil)
-                    .overlay(alignment: .bottom) {
-                        HStack {
-                            Text(Formats.time(line.start, calendar: calendar))
-                            Spacer()
-                            Text(Formats.time(line.end, calendar: calendar))
-                        }
-                        .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
-                    }
+                PeekLine(line: line, now: isToday ? model.now : nil, done: model.finishedNames,
+                         free: stretches.reduce(0.0) { $0 + $1.duration })
 
                 if let placed {
                     HStack {
@@ -320,40 +312,54 @@ private struct FocusBlockRow: View {
     }
 }
 
-/// The day's line, still (no breathing): past solid, ahead dashed, a dot at now if
-/// it's today. Drawn like the home screen's so it reads the same.
+/// The day, still (no breathing), in the form you picked: past darker, a mark at now
+/// if it's today, drawn like the home screen's so it reads the same.
 private struct PeekLine: View {
-    let line: (events: [DayLine.Event], start: Date, end: Date)
+    let line: DayWindow
     let now: Date?
+    var done: Set<String> = []
+    /// Free time in stretches of half an hour or more (from now, if it's today), for
+    /// the middle of the ring.
+    var free: TimeInterval = 0
 
     var body: some View {
-        let accent = Theme.accent
-        let text = Theme.text
-        let muted = Theme.muted
-        let background = Theme.background
-        let look = Theme.look
-        Canvas { canvas, size in
-            let points = DayLine.points(line.events, from: line.start, to: line.end, phase: 0,
-                                        width: size.width, height: size.height, mark: look.mark)
-            guard !points.isEmpty else { return }
-            func path(_ slice: ArraySlice<DayLine.Point>) -> Path {
-                var path = Path()
-                path.addLines(slice.map { CGPoint(x: $0.x, y: $0.y) })
-                return path
-            }
-            let split = now.map { now in points.firstIndex { $0.time > now } ?? points.count } ?? 0
-            canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(muted),
-                          style: StrokeStyle(lineWidth: 1.5 * look.lineScale, lineCap: .round, lineJoin: look.lineJoin, dash: [3, 4]))
-            if split > 0 {
-                canvas.stroke(path(points[..<split]), with: .color(text.opacity(0.9)),
-                              style: StrokeStyle(lineWidth: 2 * look.lineScale, lineCap: .round, lineJoin: look.lineJoin))
-            }
-            if let now, let bead = DayLine.bead(in: points, at: now) {
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(background))
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))
+        let ink = DayInk.current
+        let calendar = Calendar.current
+        Group {
+            switch Theme.graphic {
+            case .bar:
+                Canvas { canvas, size in
+                    let track = CGRect(x: 8, y: 14, width: size.width - 16, height: 18)
+                    DayDrawing.bar(line, in: &canvas, track: track, now: now, marker: now != nil, done: done, ink: ink)
+                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
+                }
+                .frame(height: 58)
+            case .ring:
+                Canvas { canvas, size in
+                    DayDrawing.ring(line, in: &canvas, rect: CGRect(origin: .zero, size: size), now: now,
+                                    marker: now != nil, done: done, ink: ink)
+                }
+                .frame(height: 188)
+                .overlay {
+                    RingCentre(big: DayForecast.duration(Int(free / 60)), small: now == nil ? "FREE" : "FREE LEFT")
+                }
+            case .line:
+                Canvas { canvas, size in
+                    DayDrawing.line(line, in: &canvas, size: size, now: now, done: done, ink: ink)
+                }
+                .aspectRatio(1 / 0.34, contentMode: .fit)
+                // The hours sit on the line's own frame, as on the home screen.
+                .overlay(alignment: .bottom) {
+                    HStack {
+                        Text(Formats.time(line.start, calendar: calendar))
+                        Spacer()
+                        Text(Formats.time(line.end, calendar: calendar))
+                    }
+                    .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                }
             }
         }
-        .aspectRatio(1 / 0.34, contentMode: .fit)
+        .accessibilityElement()
         .accessibilityLabel(DayLine.summary(line.events, now: now ?? line.start, from: line.start, to: line.end, calendar: .current))
     }
 }

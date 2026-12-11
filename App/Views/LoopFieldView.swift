@@ -1,6 +1,11 @@
 import SwiftUI
 
-/// Runa's signature at the top of the screen: today as one line, drawn like handwriting.
+/// Today at the top of the screen, in the form you picked (`DayGraphic`): a bar that
+/// fills in as the day goes (the default), a ring with the free time you have left in
+/// the middle, or Runa's line. Each draws itself in once when Runa opens, says what's
+/// next, and can be read with a finger. The rest of this comment is about the line.
+///
+/// Runa's signature: today as one line, drawn like handwriting.
 ///
 /// - The line runs from your day start (left) to your day end (right). Each event is a
 ///   loop at its real time; free time is the line running flat (`DayLine`).
@@ -26,8 +31,11 @@ struct LoopFieldView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrub: Date?
     @State private var lastStretch: DayLine.Stretch?
-    /// The drawn width, for turning a finger's position into a time.
-    @State private var width: Double = 360
+    /// The drawn size, for turning a finger's position into a time.
+    @State private var size = CGSize(width: 360, height: 120)
+    /// Set once the draw-in has played, so the bar and ring stop redrawing every frame
+    /// (they don't breathe; only the line does).
+    @State private var settled = false
     /// When the line was first shown since Runa opened, for the draw-in. It plays once,
     /// not every time the screen reappears: coming back from Settings after picking a
     /// look replayed it, and the solid part of the line (the day you've had so far)
@@ -43,6 +51,49 @@ struct LoopFieldView: View {
     var body: some View {
         let line = model.todayLine()
         let finished = model.now >= line.end
+        // Read here, not in a Canvas, so picking another form or look redraws it.
+        let graphic = Theme.graphic
+        Group {
+            switch graphic {
+            case .line: loops(line, finished: finished)
+            case .bar: bar(line, finished: finished)
+            case .ring: ring(line, finished: finished)
+            }
+        }
+        .overlay(alignment: .topLeading) { scrubLabel(line) }
+        .background {
+            GeometryReader { geometry in
+                Color.clear
+                    .onAppear { size = geometry.size }
+                    .onChange(of: geometry.size) { _, new in size = new }
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(scrubbing(line, graphic: graphic), including: finished ? .none : .all)
+        .animation(.easeInOut(duration: 0.6), value: finished)
+        .animation(.easeInOut(duration: 0.3), value: graphic)
+        .task {
+            // The bar and ring stop animating once drawn in.
+            let left = Self.drawIn - Date().timeIntervalSince(Self.firstShown)
+            if left > 0 { try? await Task.sleep(for: .seconds(left + 0.05)) }
+            settled = true
+        }
+        .accessibilityElement()
+        .accessibilityLabel(finished ? "Today is done." : DayLine.summary(line.events, now: model.now, from: line.start, to: line.end, calendar: .current))
+    }
+
+    /// How much of the day is drawn yet: 0 to 1 over the draw-in, eased out.
+    private func reveal(at date: Date) -> Double {
+        if reduceMotion { return 1 }
+        let elapsed = min(1, max(0, date.timeIntervalSince(Self.firstShown) / Self.drawIn))
+        return 1 - pow(1 - elapsed, 3)
+    }
+
+    // MARK: The three forms
+
+    /// The line: breathing loops, the fan once the day is over.
+    @ViewBuilder
+    private func loops(_ line: DayWindow, finished: Bool) -> some View {
         let accent = Theme.accent
         // To-dos you've ticked off: their blocks stop being "what you picked".
         let done = model.finishedNames
@@ -51,59 +102,77 @@ struct LoopFieldView: View {
         let look = Theme.look
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate * 2 * .pi / LoopField.breathPeriod
-            let elapsed = min(1, max(0, context.date.timeIntervalSince(Self.firstShown) / Self.drawIn))
-            let reveal = reduceMotion ? 1 : 1 - pow(1 - elapsed, 3)  // ease out
+            let shown = reveal(at: context.date)
             Canvas { canvas, size in
                 if finished {
                     drawFan(in: &canvas, size: size, phase: phase)
                 } else {
                     drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, done: done, scale: scale,
-                             mark: look.mark, join: look.lineJoin, reveal: reveal)
+                             mark: look.mark, join: look.lineJoin, reveal: shown)
                 }
             }
         }
         .aspectRatio(1 / aspect, contentMode: .fit)
         .overlay(alignment: .bottom) { ends(line, finished: finished) }
-        .overlay(alignment: .topLeading) { scrubLabel(line) }
+        .overlay { if scrub == nil && !finished { nextUpLabel(line) } }
+    }
+
+    /// The bar: a timeline that fills in as the day goes, with hours under it.
+    @ViewBuilder
+    private func bar(_ line: DayWindow, finished: Bool) -> some View {
+        let ink = DayInk.current
+        let done = model.finishedNames
+        let now = model.now
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
+            let shown = reveal(at: context.date)
+            Canvas { canvas, size in
+                let track = CGRect(x: 8, y: 28, width: size.width - 16, height: 18)
+                DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
+                canvas.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * shown, height: size.height)))
+                // A finished day is all behind you, with no tick for now.
+                DayDrawing.bar(line, in: &canvas, track: track, now: finished ? line.end : now, marker: !finished,
+                               done: done, ink: ink, scrub: scrub)
+            }
+        }
+        .frame(height: 72)
+        .overlay(alignment: .topTrailing) {
+            if finished {
+                Text("TODAY, DONE")
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(Theme.muted.opacity(0.8))
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay { if scrub == nil && !finished { nextUpLabel(line) } }
+    }
+
+    /// The ring: the day on a 24-hour dial, free time left in the middle.
+    @ViewBuilder
+    private func ring(_ line: DayWindow, finished: Bool) -> some View {
+        let ink = DayInk.current
+        let done = model.finishedNames
+        let now = model.now
+        let free = model.freeStretches(on: now).reduce(0.0) { $0 + $1.duration }
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
+            let shown = reveal(at: context.date)
+            Canvas { canvas, size in
+                DayDrawing.ring(line, in: &canvas, rect: CGRect(origin: .zero, size: size), now: finished ? line.end : now,
+                                marker: !finished, done: done, ink: ink, reveal: shown, scrub: scrub)
+            }
+        }
+        .frame(height: 188)
         .overlay {
-            if scrub == nil && !finished {
-                GeometryReader { geometry in
-                    // Anchored at the now dot: reads rightward from it in the first half
-                    // of the day, leftward in the second, and truncates rather than
-                    // running off the edge with a long event name.
-                    let w = geometry.size.width
-                    let x = xPosition(of: model.now, line, width: w)
-                    let leftHalf = x < w / 2
-                    Text(nextUp(line))
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(maxWidth: max(leftHalf ? w - x : x, 60), alignment: leftHalf ? .leading : .trailing)
-                        .padding(leftHalf ? .leading : .trailing, leftHalf ? max(x - 4, 0) : max(w - x - 4, 0))
-                        .frame(maxWidth: .infinity, alignment: leftHalf ? .leading : .trailing)
-                        .transition(.opacity)
-                }
-                .accessibilityHidden(true)
+            if finished {
+                RingCentre(big: "Done", small: "TODAY")
+            } else {
+                RingCentre(big: DayForecast.duration(Int(free / 60)), small: "FREE LEFT", note: nextUp(line))
             }
         }
-        .background {
-            GeometryReader { geometry in
-                Color.clear
-                    .onAppear { width = geometry.size.width }
-                    .onChange(of: geometry.size.width) { _, new in width = new }
-            }
-        }
-        .contentShape(Rectangle())
-        .gesture(scrubbing(line), including: finished ? .none : .all)
-        .animation(.easeInOut(duration: 0.6), value: finished)
-        .accessibilityElement()
-        .accessibilityLabel(finished ? "Today is done." : DayLine.summary(line.events, now: model.now, from: line.start, to: line.end, calendar: .current))
     }
 
     // MARK: Drawing
 
-    private func drawLine(_ line: (events: [DayLine.Event], start: Date, end: Date),
+    private func drawLine(_ line: DayWindow,
                           in canvas: inout GraphicsContext, size: CGSize, phase: Double, now: Date, accent: Color,
                           done: Set<String> = [], scale: CGFloat = 1, mark: DayLine.Mark = .loops,
                           join: CGLineJoin = .round, reveal: Double = 1) {
@@ -166,7 +235,7 @@ struct LoopFieldView: View {
         return path
     }
 
-    private func xPosition(of time: Date, _ line: (events: [DayLine.Event], start: Date, end: Date), width: Double) -> Double {
+    private func xPosition(of time: Date, _ line: DayWindow, width: Double) -> Double {
         let inset = 8.0
         let fraction = time.timeIntervalSince(line.start) / max(line.end.timeIntervalSince(line.start), 60)
         return inset + fraction * (width - 2 * inset)
@@ -175,7 +244,7 @@ struct LoopFieldView: View {
     // MARK: Labels
 
     @ViewBuilder
-    private func ends(_ line: (events: [DayLine.Event], start: Date, end: Date), finished: Bool) -> some View {
+    private func ends(_ line: DayWindow, finished: Bool) -> some View {
         let calendar = Calendar.current
         HStack {
             if finished {
@@ -192,7 +261,7 @@ struct LoopFieldView: View {
     }
 
     @ViewBuilder
-    private func scrubLabel(_ line: (events: [DayLine.Event], start: Date, end: Date)) -> some View {
+    private func scrubLabel(_ line: DayWindow) -> some View {
         if let scrub {
             Text(DayLine.describe(DayLine.stretch(at: scrub, in: line.events, from: line.start, to: line.end), calendar: .current))
                 .font(Theme.mono(.caption))
@@ -205,10 +274,31 @@ struct LoopFieldView: View {
         }
     }
 
-    /// The line's one sentence: what's next, said briefly. "Lab in 40 min" when
+    /// "Lab in 40 min" over the line or bar, anchored at now: it reads rightward from
+    /// there in the first half of the day, leftward in the second, and truncates rather
+    /// than running off the edge with a long event name.
+    private func nextUpLabel(_ line: DayWindow) -> some View {
+        GeometryReader { geometry in
+            let w = geometry.size.width
+            let x = xPosition(of: model.now, line, width: w)
+            let leftHalf = x < w / 2
+            Text(nextUp(line))
+                .font(Theme.mono(.caption2))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: max(leftHalf ? w - x : x, 60), alignment: leftHalf ? .leading : .trailing)
+                .padding(leftHalf ? .leading : .trailing, leftHalf ? max(x - 4, 0) : max(w - x - 4, 0))
+                .frame(maxWidth: .infinity, alignment: leftHalf ? .leading : .trailing)
+                .transition(.opacity)
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The one sentence: what's next, said briefly. "Lab in 40 min" when
     /// something starts within two hours, "Lab until 3 PM" during it, otherwise
     /// "Free until 3 PM" or "Free for the rest of the day".
-    private func nextUp(_ line: (events: [DayLine.Event], start: Date, end: Date)) -> String {
+    private func nextUp(_ line: DayWindow) -> String {
         let calendar = Calendar.current
         let now = model.now
         func name(_ event: DayLine.Event) -> String {
@@ -242,13 +332,20 @@ struct LoopFieldView: View {
 
     /// Touch and hold, then slide. Holding first leaves an ordinary swipe to the scroll
     /// view, so the header never gets in the way of scrolling.
-    private func scrubbing(_ line: (events: [DayLine.Event], start: Date, end: Date)) -> some Gesture {
+    private func scrubbing(_ line: DayWindow, graphic: DayGraphic) -> some Gesture {
         LongPressGesture(minimumDuration: 0.2)
             .sequenced(before: DragGesture(minimumDistance: 0))
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
-                let x = drag?.location.x ?? width / 2
-                let time = DayLine.time(atX: x, from: line.start, to: line.end, width: width)
+                let location = drag?.location ?? CGPoint(x: size.width / 2, y: 0)
+                let time: Date
+                if graphic == .ring {
+                    // Straight up from the middle until the finger moves.
+                    let ring = DayDrawing.Ring(in: CGRect(origin: .zero, size: size), day: line.start)
+                    time = drag == nil ? model.now : ring.time(at: location, from: line.start, to: line.end)
+                } else {
+                    time = DayLine.time(atX: location.x, from: line.start, to: line.end, width: size.width)
+                }
                 let stretch = DayLine.stretch(at: time, in: line.events, from: line.start, to: line.end)
                 if stretch != lastStretch {
                     Haptic.choice.play()

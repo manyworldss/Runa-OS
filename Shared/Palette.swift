@@ -27,9 +27,9 @@ struct Shade {
 }
 
 /// How Runa looks: the surface, the text, the type weight, the corners, and the
-/// day line's mark and thickness (the mark is set in the app, `Look.mark`, since it
-/// belongs to the day line's code). Separate from the accent (which colour means "now") and from
-/// Day / Night, so the three combine. Each look comes as a whole (its palette, weight
+/// day line's thickness. Separate from the accent (which colour means "now"), from
+/// Day / Night, and from how the day is drawn (bar, ring or line, `DayGraphic` in the
+/// app), so they all combine. Each look comes as a whole (its palette, weight
 /// and shapes together), so no combination looks like a mistake.
 ///
 /// People customise partly to say who they are (Marathe & Sundar, CHI 2011), so you
@@ -44,11 +44,11 @@ enum Look: String, CaseIterable, Identifiable {
     /// A few words for the picker.
     var summary: String {
         switch self {
-        case .soft: "Warm, rounded, pastel. Loops"
-        case .graphite: "Neutral, bold, signal orange. Pulses"
-        case .steel: "Cool, technical, cobalt. Arcs"
-        case .volt: "Black and white, hard edges. Spikes"
-        case .carbon: "Gunmetal and black, red. Pulses"
+        case .soft: "Warm, rounded, pastel"
+        case .graphite: "Neutral, bold, signal orange"
+        case .steel: "Cool, technical, cobalt"
+        case .volt: "Black and white, hard edges"
+        case .carbon: "Gunmetal and black, red"
         }
     }
 

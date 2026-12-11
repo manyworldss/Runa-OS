@@ -126,7 +126,7 @@ struct IntroStep: View {
             }
 
             HowStep(number: 1, title: "It reads your calendar",
-                    text: "Your day becomes one line: a loop for each event, flat where you're free. Taller loops are the events you say are hard.") {
+                    text: "Your day is drawn as it falls: each event at its time, the gaps are your free time, and the ones you say are hard stand out. You pick how it's drawn in a moment.") {
                 SampleLine()
             }
             HowStep(number: 2, title: "You tell it what needs doing",
@@ -197,44 +197,15 @@ private struct Example: View {
     }
 }
 
-/// The day line, drawn from a sample day: a lecture, a hard lab, a short call, an
-/// evening out, with "now" early in the afternoon.
+/// A sample day (a lecture, a hard lab, a planned to-do, an evening call, with now
+/// early in the afternoon) in the form currently picked: Bar until you choose.
 private struct SampleLine: View {
     var body: some View {
-        let calendar = Calendar.current
-        let day = calendar.startOfDay(for: Date())
-        let at = { (h: Double) in day.addingTimeInterval(h * 3600) }
-        let events = DayLine.arrange([
-            .init(start: at(9), end: at(10.5), difficulty: 3, title: "Lecture"),
-            .init(start: at(13), end: at(15), difficulty: 5, title: "Lab"),
-            .init(start: at(16), end: at(16.5), difficulty: 2, title: "Call"),
-            .init(start: at(19), end: at(20), difficulty: 1, title: "Climbing"),
-        ], from: at(8), to: at(23))
-        let now = at(14)
-        let accent = Theme.accent
-        let scale = Theme.lineScale
-        let look = Theme.look
-        Canvas { canvas, size in
-            let points = DayLine.points(events, from: at(8), to: at(23), phase: 0, width: size.width, height: size.height, mark: look.mark)
-            let split = points.firstIndex { $0.time > now } ?? points.count
-            func path(_ slice: ArraySlice<DayLine.Point>) -> Path {
-                var path = Path()
-                path.addLines(slice.map { CGPoint(x: $0.x, y: $0.y) })
-                return path
-            }
-            canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(Theme.muted),
-                          style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, dash: [3, 4]))
-            canvas.stroke(path(points[..<split]), with: .color(Theme.text.opacity(0.9)),
-                          style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: look.lineJoin))
-            canvas.stroke(path(points.filter { $0.event == 1 && $0.time <= now }[...]), with: .color(Theme.text),
-                          style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: look.lineJoin))
-            if let bead = DayLine.bead(in: points, at: now) {
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(Theme.background))
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))
-            }
-        }
-        .frame(height: 64)
-        .accessibilityLabel("Example: a day drawn as a line with four loops.")
+        let graphic = Theme.graphic
+        SampleDay(graphic: graphic, detailed: true)
+            .frame(height: graphic == .ring ? 156 : graphic == .bar ? 52 : 64)
+            .accessibilityElement()
+            .accessibilityLabel("Example: a day with a lecture, a hard lab, a planned to-do and an evening call.")
     }
 }
 
@@ -365,7 +336,7 @@ private struct LookStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Make it yours").font(Theme.sans(.title2))
-            Text("Pick a look. Runa changes as you tap, so you can see it before you go on.")
+            Text("Pick a look, then how your day is drawn. Runa changes as you tap, so you can see it before you go on.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             LookPicker(selection: picked) { look in
@@ -377,6 +348,8 @@ private struct LookStep: View {
                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
             } else {
                 AccentChoice(settings: settings)
+                    .transition(.opacity)
+                DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     .transition(.opacity)
                 AppearancePicker(settings: settings)
                     .transition(.opacity)

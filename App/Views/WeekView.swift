@@ -348,11 +348,12 @@ private struct DayRow: View {
     }
 }
 
-/// One day's line, small, on the week's shared clock. Planned to-dos in the accent,
-/// like the home line; with a to-do picked, the free stretches it fits show as marks
-/// under the line.
+/// One day, small, on the week's shared clock, in the form you picked: a compact bar
+/// for Bar and Ring (a ring per row would be too small to read and couldn't line the
+/// days up hour for hour), the line for Line. Planned to-dos in the accent, like the
+/// home screen; with a to-do picked, the free stretches it fits show as marks under it.
 private struct WeekDayLine: View {
-    let line: (events: [DayLine.Event], start: Date, end: Date)
+    let line: DayWindow
     let from: Date
     let to: Date
     let now: Date?
@@ -361,12 +362,24 @@ private struct WeekDayLine: View {
     var done: Set<String> = []
 
     var body: some View {
-        let accent = Theme.accent
-        let text = Theme.text
-        let background = Theme.background
-        let scale = Theme.lineScale
+        let ink = DayInk.current
+        let graphic = Theme.graphic
         let look = Theme.look
         Canvas { canvas, size in
+            func x(_ time: Date) -> Double {
+                let span = max(to.timeIntervalSince(from), 60)
+                return 4 + time.timeIntervalSince(from) / span * max(size.width - 8, 1)
+            }
+            for stretch in free {
+                let rect = CGRect(x: x(stretch.start), y: size.height - 4, width: max(x(stretch.end) - x(stretch.start), 3), height: 3)
+                canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(ink.accent.opacity(0.7)))
+            }
+            if graphic != .line {
+                let track = CGRect(x: 4, y: (size.height - 12) / 2 - 2, width: max(size.width - 8, 1), height: 12)
+                DayDrawing.bar((line.events, from, to), in: &canvas, track: track, now: now, marker: now != nil,
+                               done: done, ink: ink, compact: true)
+                return
+            }
             let points = DayLine.points(line.events, from: from, to: to, phase: 0,
                                         width: size.width, height: size.height, inset: 4, mark: look.mark)
             guard !points.isEmpty else { return }
@@ -375,23 +388,15 @@ private struct WeekDayLine: View {
                 path.addLines(slice.map { CGPoint(x: $0.x, y: $0.y) })
                 return path
             }
-            func x(_ time: Date) -> Double {
-                let span = max(to.timeIntervalSince(from), 60)
-                return 4 + time.timeIntervalSince(from) / span * max(size.width - 8, 1)
-            }
-            for stretch in free {
-                let rect = CGRect(x: x(stretch.start), y: size.height - 4, width: max(x(stretch.end) - x(stretch.start), 3), height: 3)
-                canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(accent.opacity(0.7)))
-            }
-            canvas.stroke(path(points), with: .color(text.opacity(now == nil ? 0.7 : 0.9)),
-                          style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: look.lineJoin))
+            canvas.stroke(path(points), with: .color(ink.text.opacity(now == nil ? 0.7 : 0.9)),
+                          style: StrokeStyle(lineWidth: 1.5 * ink.lineScale, lineCap: .round, lineJoin: look.lineJoin))
             for (index, event) in line.events.enumerated() where LoopFieldView.isPlan(event.title, done: done) {
-                canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
-                              style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: look.lineJoin))
+                canvas.stroke(path(points.filter { $0.event == index }), with: .color(ink.accent),
+                              style: StrokeStyle(lineWidth: 2 * ink.lineScale, lineCap: .round, lineJoin: look.lineJoin))
             }
             if let now, let bead = DayLine.bead(in: points, at: now) {
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(background))
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(accent))
+                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(ink.background))
+                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(ink.accent))
             }
         }
         .accessibilityHidden(true)

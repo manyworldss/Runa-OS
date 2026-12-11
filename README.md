@@ -14,10 +14,15 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 
 ### Your day at a glance
 
-- **The day line.** Today drawn as one line from your day start to your day end. Each event is a mark at its real time: wider for longer, taller for harder. The mark comes with your look: loops (Soft), pulses (Graphite and Carbon), arcs (Steel) or spikes (Volt). Free time is the line running flat. The past is solid, what's ahead is dashed, and a coloured dot marks now. To-dos you've given a time are marks in your accent colour. A small label by the dot says what's next ("Lab in 40 min", "Free until 3 PM"), and the line draws itself in once when you open the app (not again each time you come back to the home screen). Touch and slide along it to read it ("Lab · 1–3 PM", "Free · 3–7 PM"). When the day is over, the loops gather into Runa's fan mark.
+- **Your day, drawn.** Today across the top of the home screen, from your day start to your day end, in the form you pick in setup or Settings:
+  - **Bar** (the default): a timeline that fills in like a progress bar as the day goes. Events sit where they fall; hard ones are taller and darker; free time is the empty track; the hours are underneath.
+  - **Ring:** the day on a 24-hour dial, noon at the top, with the free time you have left in the middle. Hard events are thicker arcs.
+  - **Line:** Runa's original line, a loop for each event, wider for longer and taller for harder, breathing slowly. Free time is the line running flat. When the day is over, the loops gather into Runa's fan mark.
+
+  In every form what's behind you is darker, to-dos you've given a time are in your accent colour, and an accent dot marks now. A small label says what's next ("Lab in 40 min", "Free until 3 PM"), and it draws itself in once when you open the app (not again each time you come back to the home screen). Touch and slide along it (or around the ring) to read it ("Lab · 1–3 PM", "Free · 3–7 PM"). Week and the day sheet follow the form you picked; tomorrow's day card always shows the bar.
 - **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **The day card.** The rest of today, or tomorrow once it's evening. It describes the day in words, and never stops at "packed": it goes on to where the day gives, like "Packed morning, light afternoon. First break 12:30 PM, 30 min." or "Packed morning, then free from 12 PM." Then up to four facts (when it starts, any long stretch with no break, the longest free time, what's due) and **one plan**: "Put 'Essay' in 2–3:50 PM? It's due Fri." Tap **Plan it** and it goes on your calendar. Tap the card's header to open the whole day.
-- **Still to come.** The next three events, each with how hard you've said it is, as a card. Tap it, or **See the day**, for the day sheet: the day in a sentence, its line, your focus blocks (mark the to-do **Done** or **Free up** the time), the free time to plan into, and every event. The card stays the same size on a full day.
+- **Still to come.** The next three events, each with how hard you've said it is, as a card. Tap it, or **See the day**, for the day sheet: the day in a sentence, the day drawn, your focus blocks (mark the to-do **Done** or **Free up** the time), the free time to plan into, and every event. The card stays the same size on a full day.
 - **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) and the week.
 
 ### To-dos
@@ -53,19 +58,19 @@ At most one of each a day. Runa keeps them up to date even when it's closed, by 
 
 ### Settings
 
-The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, Day or Night, fourteen accent colours, which calendars count (every calendar counts unless you turn it off, including ones you add later), your usual hours, notifications, what Runa watches for, and on-device intelligence.
+The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, how the day is drawn (bar, ring or line), Day or Night, fourteen accent colours, which calendars count (every calendar counts unless you turn it off, including ones you add later), your usual hours, notifications, what Runa watches for, and on-device intelligence.
 
 ### Looks
 
-Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, corners and line together, so no combination looks like a mistake; the accent and Day or Night combine with any of them.
+Runa comes in five looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, corners and line weight together, so no combination looks like a mistake; the accent, Day or Night and how the day is drawn combine with any of them.
 
-- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium, rounded corners, loops. How Runa first looked, and what anyone who set up before build 13 keeps.
-- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, small corners, square pulses on a heavier line.
-- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold, near-square corners, smooth arcs.
-- **Volt:** black or white, acid green, Inter ExtraBold, hard corners, outlined cards, sharp spikes. By day, volt is too light for text, so lines and words use a deep olive and buttons keep the bright green with black text.
-- **Carbon:** gunmetal black or brushed aluminium, red, Inter Bold, small corners, panels lit from the top like machined metal, pulses. Red was kept out of Runa until build 14 because it reads as a warning; here it's only ever the colour you picked for "now", never a sign that something is wrong.
+- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium, rounded corners. How Runa first looked, and what anyone who set up before build 13 keeps.
+- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, small corners, a heavier line.
+- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold, near-square corners.
+- **Volt:** black or white, acid green, Inter ExtraBold, hard corners, outlined cards. By day, volt is too light for text, so lines and words use a deep olive and buttons keep the bright green with black text.
+- **Carbon:** gunmetal black or brushed aluminium, red, Inter Bold, small corners, panels lit from the top like machined metal. Red was kept out of Runa until build 14 because it reads as a warning; here it's only ever the colour you picked for "now", never a sign that something is wrong.
 
-Only the mark's shape changes between looks: position is time, width is how long, height is how hard, so the line reads the same in every look (tested in `DayLineTests`). At the end of the day every look's line gathers into Runa's loop fan, the mark from the icon.
+A look changes colours, corners and weight, never the shape of your day: position is time in every form and every look. (Until build 15 each look drew the line with its own mark: pulses, arcs or spikes. Switching looks then reshaped your day, which read as something broken, so the line is loops in every look now.)
 
 Every look is tested against every accent, by day and by night, for readable contrast (`PaletteTests`).
 

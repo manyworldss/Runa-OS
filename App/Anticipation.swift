@@ -54,6 +54,8 @@ final class RunaSettings {
             #endif
         }
     }
+    /// How the day is drawn: bar, ring or line (see `DayGraphic`).
+    var dayGraphic: DayGraphic { didSet { GraphicStore.shared.graphic = dayGraphic } }
     /// The colour for "now" (see `Accent`). Kept in the App Group so the widget matches.
     var accent: Accent {
         didSet {
@@ -81,6 +83,7 @@ final class RunaSettings {
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
         look = Look.current
         accent = Accent.current
+        dayGraphic = DayGraphic.current
     }
 
     /// Picking a look brings its accent with it (Volt in salmon would look like a

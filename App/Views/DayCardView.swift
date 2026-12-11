@@ -86,7 +86,7 @@ private struct CardBody: View {
             // line. About
             // tomorrow (from your evening hour), it's the only picture of that day.
             let today = Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
-            if !today { DayStrip(brief: brief) }
+            if !today { DayStrip(line: model.line(for: card.forecast.day), done: model.finishedNames, headline: brief.headline) }
 
             VStack(alignment: .leading, spacing: Space.s) {
                 ForEach(brief.facts.filter { !(today && ["NOW", "NEXT"].contains($0.label)) }, id: \.label) { fact in
@@ -148,55 +148,26 @@ private struct CardBody: View {
     }
 }
 
-/// The day's waking hours as one line: events filled, hard ones and deadlines in
-/// salmon, private ones faint, free stretches still ahead as outlines, now as a tick.
+/// Tomorrow as a timeline bar, the same bar as the home screen's (whichever form you
+/// picked there, the card has room for this one only): events where they fall, hard
+/// ones taller and darker, your planned to-dos in the accent, the hours underneath.
+/// It replaces the thin strip of build 14, whose two-point track and ten-point blocks
+/// were hard to read and looked nothing like the rest of Runa.
 private struct DayStrip: View {
-    let brief: DayBrief
+    let line: DayWindow
+    var done: Set<String> = []
+    let headline: String
 
     var body: some View {
-        VStack(spacing: Space.xs) {
-            GeometryReader { geometry in
-                let width = geometry.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.muted.opacity(0.18)).frame(height: 2)
-                    ForEach(Array(brief.segments.enumerated()), id: \.offset) { _, segment in
-                        let x = width * segment.from
-                        let w = max(3, width * (segment.to - segment.from))
-                        shape(segment.kind)
-                            .frame(width: w, height: segment.kind == .free ? 12 : 10)
-                            .offset(x: x)
-                    }
-                    if let now = brief.nowFraction {
-                        Rectangle().fill(Theme.accent).frame(width: 1.5, height: 18).offset(x: width * now)
-                    }
-                }
-                .frame(height: 18)
-            }
-            .frame(height: 18)
-            // The ends only, like the day line. (A centred "12 PM" sat at the middle of
-            // the strip whatever the hours, which put noon in the wrong place.)
-            HStack {
-                Text(Formats.time(brief.windowStart, calendar: .current))
-                Spacer()
-                Text(Formats.time(brief.windowEnd, calendar: .current))
-            }
-            .font(Theme.mono(.caption2))
-            .foregroundStyle(Theme.muted.opacity(0.8))
+        let ink = DayInk.current
+        Canvas { canvas, size in
+            let track = CGRect(x: 0, y: 6, width: size.width, height: 16)
+            DayDrawing.bar(line, in: &canvas, track: track, now: nil, marker: false, done: done, ink: ink)
+            DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
         }
+        .frame(height: 46)
         .accessibilityElement()
-        .accessibilityLabel("Timeline of the day. \(brief.headline)")
-    }
-
-    @ViewBuilder
-    private func shape(_ kind: DayBrief.SegmentKind) -> some View {
-        switch kind {
-        case .event: RoundedRectangle(cornerRadius: 3).fill(Theme.text.opacity(0.55))
-        case .hard: RoundedRectangle(cornerRadius: 3).fill(Theme.accent)
-        case .personal: RoundedRectangle(cornerRadius: 3).fill(Theme.muted.opacity(0.35))
-        case .free:
-            RoundedRectangle(cornerRadius: 4)
-                .strokeBorder(Theme.text.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-        }
+        .accessibilityLabel("Timeline of the day. \(headline)")
     }
 }
 

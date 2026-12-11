@@ -120,17 +120,11 @@ struct ControlShape: InsettableShape {
 }
 
 extension Look {
-    /// The shape events take on the day line (see `DayLine.Mark`): it changes with the
-    /// look, so the line matches the rest of the screen.
-    var mark: DayLine.Mark {
-        switch self {
-        case .soft: .loops
-        case .graphite: .pulses
-        case .steel: .arcs
-        case .volt: .spikes
-        case .carbon: .pulses
-        }
-    }
+    /// The shape events take on the day line (see `DayLine.Mark`). Loops in every look
+    /// since build 15. Until then each look had its own (Graphite and Carbon pulses,
+    /// Steel arcs, Volt spikes), and switching looks reshaped your day, which read as
+    /// something broken. To bring them back, return them here: every line asks this.
+    var mark: DayLine.Mark { .loops }
 
     /// Corners where the line turns: sharp in Volt, rounded in the others.
     var lineJoin: CGLineJoin { self == .volt ? .miter : .round }

@@ -27,6 +27,7 @@ struct SettingsView: View {
 
                 SettingsGroup("Look") {
                     LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
+                    DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     AppearancePicker(settings: settings)
                     AccentChoice(settings: settings)
                 }
@@ -341,7 +342,7 @@ struct AppearancePicker: View {
     }
 }
 
-/// The looks as small previews, each drawn in its own colours and line (by day
+/// The looks as small previews, each drawn in its own colours and corners (by day
 /// or by night, following yours), so you see what you get before you pick. Picking one
 /// changes the whole app at once and brings the look's accent with it.
 struct LookPicker: View {
@@ -399,42 +400,13 @@ private struct LookTile: View {
     }
 }
 
-/// A few marks of a day line in a look's own colours, weight and mark (loops, arcs,
-/// pulses or spikes): what the home screen's line will look like.
+/// The day in a look's own colours and corners, in the form you picked (bar, ring or
+/// line): what the home screen will look like.
 private struct LookSample: View {
     let look: Look
 
     var body: some View {
-        let text = Color(look.text), muted = Color(look.muted)
-        let accent = Color(look.accent.shade), background = Color(look.background)
-        let width = 1.6 * look.lineScale
-        let join = look.lineJoin, mark = look.mark
-        Canvas { canvas, size in
-            let base = size.height * 0.85, tall = size.height * 0.75, w = size.width
-            func add(_ path: inout Path, at x: CGFloat, width span: CGFloat, height: CGFloat) {
-                for point in DayLine.outline(mark, x: x, width: span, height: height, base: base, samples: 24) {
-                    path.addLine(to: CGPoint(x: point.x, y: point.y))
-                }
-            }
-            let now = w * 0.55
-            var past = Path()
-            past.move(to: CGPoint(x: 2, y: base))
-            add(&past, at: w * 0.06, width: w * 0.16, height: tall * 0.7)
-            add(&past, at: w * 0.28, width: w * 0.2, height: tall)
-            past.addLine(to: CGPoint(x: now, y: base))
-            canvas.stroke(past, with: .color(text), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: join))
-            var ahead = Path()
-            ahead.move(to: CGPoint(x: now, y: base))
-            ahead.addLine(to: CGPoint(x: w - 2, y: base))
-            canvas.stroke(ahead, with: .color(muted), style: StrokeStyle(lineWidth: width * 0.8, lineCap: .round, dash: [3, 4]))
-            var plan = Path()
-            plan.move(to: CGPoint(x: w * 0.66, y: base))
-            add(&plan, at: w * 0.66, width: w * 0.2, height: tall * 0.8)
-            canvas.stroke(plan, with: .color(accent), style: StrokeStyle(lineWidth: width * 1.25, lineCap: .round, lineJoin: join))
-            canvas.fill(Path(ellipseIn: CGRect(x: now - 5, y: base - 5, width: 10, height: 10)), with: .color(background))
-            canvas.fill(Path(ellipseIn: CGRect(x: now - 3.5, y: base - 3.5, width: 7, height: 7)), with: .color(accent))
-        }
-        .accessibilityHidden(true)
+        SampleDay(ink: DayInk(look: look))
     }
 }
 
