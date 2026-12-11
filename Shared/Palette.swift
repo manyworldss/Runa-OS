@@ -169,10 +169,22 @@ enum Look: String, CaseIterable, Identifiable {
     /// Raised surfaces (cards, rows, chips) lifted toward white by day, this many times
     /// the share of the page they'd otherwise take, so a card always sits a step lighter
     /// than the page instead of darker. Depth by lightness, as Apple's own grouped
-    /// lists do by day and its elevated surfaces do in Dark Mode. Clay only; nil keeps a
-    /// wash of the text colour, which darkens by day. At night every look already
-    /// lifts: the wash is the light text colour.
-    var dayLift: Double? { self == .clay ? 12 : nil }
+    /// lists do by day and its elevated surfaces do in Dark Mode. At night every look
+    /// already lifts: the wash is the light text colour.
+    ///
+    /// Clay came with it; the other looks got it in build 17. Until then they darkened
+    /// their cards by day with a wash of the text colour, which took the darker day
+    /// accents under 4.5:1 on a card (apricot 4.2 in Soft, 4.3 in Steel, 4.0 in Carbon).
+    /// Carbon lifts a little less: its panels are the most filled, and lit from above
+    /// they'd otherwise go nearly white. Volt doesn't lift: its page is already white
+    /// and its cards are outlined, not filled. nil keeps the darkening wash.
+    var dayLift: Double? {
+        switch self {
+        case .soft, .graphite, .steel, .clay: 12
+        case .carbon: 9
+        case .volt: nil
+        }
+    }
 
     /// The colour a raised surface with `amount` of wash makes on this look's
     /// background, by day and by night (what `Theme.wash` draws).

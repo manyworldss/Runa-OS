@@ -54,10 +54,11 @@ enum Theme {
     }
 
     /// A raised surface (a card, a row, an unpicked chip) taking `amount` of the page:
-    /// a wash of the text colour, so darker than the page by day and lighter at night.
-    /// In Clay it lifts toward white by day instead (`Look.dayLift`), so it's lighter
-    /// by day and by night. Translucent either way, so surfaces inside surfaces still
-    /// step. `Look.surface` gives the colour this makes, for the contrast tests.
+    /// lifted toward white by day (`Look.dayLift`) and washed with the light text
+    /// colour at night, so it's a step lighter than the page either way. Volt keeps a
+    /// wash of the text colour by day (its page is already white). Translucent, so
+    /// surfaces inside surfaces still step. `Look.surface` gives the colour this makes,
+    /// for the contrast tests.
     static func wash(_ amount: Double) -> Color {
         guard let lift = look.dayLift else { return text.opacity(amount) }
         return Color(light: (1, 1, 1), lightAlpha: min(amount * lift, 1),
@@ -70,7 +71,7 @@ enum Theme {
     static var cardFill: AnyShapeStyle {
         let fill = look.card.fill
         guard look.sheen else { return AnyShapeStyle(wash(fill)) }
-        return AnyShapeStyle(LinearGradient(colors: [text.opacity(fill * 1.6), text.opacity(fill * 0.5)],
+        return AnyShapeStyle(LinearGradient(colors: [wash(fill * 1.6), wash(fill * 0.5)],
                                             startPoint: .top, endPoint: .bottom))
     }
 
