@@ -3,6 +3,8 @@ import PackageDescription
 
 // RunaCore is the shared logic used by the Mac and iPhone app (in App/, built with the
 // Xcode project). Run its tests with `swift test` or ⌘U on the package in Xcode.
+// RunaPalette is Runa's colours (Shared/Palette.swift, also compiled into the app and
+// the widget), here only so the tests can check every look and accent for contrast.
 let package = Package(
     name: "RunaCore",
     platforms: [.macOS(.v14), .iOS(.v17)],
@@ -11,6 +13,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "RunaCore"),
-        .testTarget(name: "RunaCoreTests", dependencies: ["RunaCore"]),
+        .target(name: "RunaPalette", path: "Shared",
+                exclude: ["SavedStyle.swift", "RunaSnapshot.swift"], sources: ["Palette.swift"]),
+        .testTarget(name: "RunaCoreTests", dependencies: ["RunaCore", "RunaPalette"]),
     ]
 )

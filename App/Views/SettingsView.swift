@@ -26,6 +26,7 @@ struct SettingsView: View {
                     .tracking(-0.8)
 
                 SettingsGroup("Look") {
+                    LookPicker(selection: settings.look) { settings.choose($0) }
                     AppearancePicker(settings: settings)
                     AccentChoice(settings: settings)
                 }
@@ -342,6 +343,102 @@ struct AppearancePicker: View {
     }
 }
 
+/// The four looks as small previews, each drawn in its own colours (by day or by
+/// night, following yours), so you see what you get before you pick. Picking one
+/// changes the whole app at once and brings the look's accent with it.
+struct LookPicker: View {
+    /// The look marked as picked: yours in Settings; none in setup until you tap one.
+    let selection: Look?
+    let pick: (Look) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs + 2) {
+            Theme.label("Look")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
+                      alignment: .leading, spacing: Space.s) {
+                ForEach(Look.allCases) { look in
+                    LookTile(look: look, selected: selection == look) {
+                        Haptic.choice.play()
+                        withAnimation(.easeInOut(duration: 0.3)) { pick(look) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct LookTile: View {
+    let look: Look
+    let selected: Bool
+    let pick: () -> Void
+
+    var body: some View {
+        let corner = (14 * look.cornerScale).rounded()
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        Button(action: pick) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                LookSample(look: look)
+                    .frame(height: 30)
+                Text(look.name)
+                    .font(.custom(look.emphasisFont, size: Typography.size(.subheadline), relativeTo: .subheadline))
+                    .foregroundStyle(Color(look.text))
+                Text(look.summary)
+                    .font(.custom("Inter-Regular", size: Typography.size(.caption2), relativeTo: .caption2))
+                    .foregroundStyle(Color(look.muted))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+            .background(shape.fill(Color(look.background)))
+            .overlay(shape.strokeBorder(selected ? Theme.text : Theme.muted.opacity(0.35), lineWidth: selected ? 2 : 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(look.name): \(look.summary)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A few loops of a day line in a look's own colours and weight: what the home
+/// screen's line will look like.
+private struct LookSample: View {
+    let look: Look
+
+    var body: some View {
+        let text = Color(look.text), muted = Color(look.muted)
+        let accent = Color(look.accent.shade), background = Color(look.background)
+        let width = 1.6 * look.lineScale
+        Canvas { canvas, size in
+            let base = size.height * 0.85, tall = size.height * 0.75, w = size.width
+            func loop(_ path: inout Path, at x: CGFloat, width span: CGFloat, height: CGFloat) {
+                path.addLine(to: CGPoint(x: x, y: base))
+                path.addCurve(to: CGPoint(x: x + span * 0.5, y: base - height),
+                              control1: CGPoint(x: x + span * 0.95, y: base), control2: CGPoint(x: x + span * 0.95, y: base - height))
+                path.addCurve(to: CGPoint(x: x + span, y: base),
+                              control1: CGPoint(x: x + span * 0.05, y: base - height), control2: CGPoint(x: x + span * 0.05, y: base))
+            }
+            let now = w * 0.55
+            var past = Path()
+            past.move(to: CGPoint(x: 2, y: base))
+            loop(&past, at: w * 0.08, width: w * 0.16, height: tall * 0.7)
+            loop(&past, at: w * 0.30, width: w * 0.18, height: tall)
+            past.addLine(to: CGPoint(x: now, y: base))
+            canvas.stroke(past, with: .color(text), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            var ahead = Path()
+            ahead.move(to: CGPoint(x: now, y: base))
+            ahead.addLine(to: CGPoint(x: w - 2, y: base))
+            canvas.stroke(ahead, with: .color(muted), style: StrokeStyle(lineWidth: width * 0.8, lineCap: .round, dash: [3, 4]))
+            var plan = Path()
+            plan.move(to: CGPoint(x: w * 0.68, y: base))
+            loop(&plan, at: w * 0.68, width: w * 0.18, height: tall * 0.8)
+            canvas.stroke(plan, with: .color(accent), style: StrokeStyle(lineWidth: width * 1.25, lineCap: .round, lineJoin: .round))
+            canvas.fill(Path(ellipseIn: CGRect(x: now - 5, y: base - 5, width: 10, height: 10)), with: .color(background))
+            canvas.fill(Path(ellipseIn: CGRect(x: now - 3.5, y: base - 3.5, width: 7, height: 7)), with: .color(accent))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct AccentChoice: View {
     @Bindable var settings: RunaSettings
 
@@ -362,7 +459,7 @@ struct AccentPicker: View {
     @Binding var selection: Accent
 
     var body: some View {
-        // Two rows of five: ten swatches don't fit one row at a 44 pt touch size.
+        // Rows of five: more don't fit one row at a 44 pt touch size.
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(Metrics.dot + 4), spacing: Space.s), count: 5),
                   alignment: .leading, spacing: Space.s) {
             ForEach(Accent.allCases) { accent in

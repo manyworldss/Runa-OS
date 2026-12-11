@@ -336,13 +336,13 @@ struct PillButton: View {
         Button(action: action) {
             Text(title)
                 .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(Theme.background)
+                .foregroundStyle(Theme.onAccent)
                 .lineLimit(1)
                 .fixedSize()
                 .frame(minHeight: 44 - Metrics.chipPadding * 1.5)
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.75)
-                .chromeGlass(tint: Theme.accent, fallback: Theme.accent)
+                .chromeGlass(tint: Theme.accentFill, fallback: Theme.accentFill)
         }
         .buttonStyle(.plain)
     }
@@ -354,8 +354,9 @@ extension View {
     func cardFrame() -> some View {
         padding(Space.l + Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.text.opacity(0.05)))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous).fill(Theme.text.opacity(Theme.look.card.fill)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous)
+                .strokeBorder(Theme.text.opacity(Theme.look.card.edge), lineWidth: Theme.look.card.edgeWidth))
     }
 }
 

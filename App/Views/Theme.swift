@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Instrument style: monospaced readings, thin lines, one accent colour that
-/// appears only on the thing that matters right now.
+/// Instrument style: monospaced readings, a line for the day, one accent colour that
+/// appears only on the thing that matters right now. How heavy, how rounded and in
+/// which palette comes from the look you pick (`Look`).
 enum Theme {
     /// Runa's only accent. It means "now": the running task and what you've picked.
-    /// You choose the colour in Settings (salmon by default, see `Accent`); each has a
+    /// You choose the colour in setup or Settings (each look brings one, see `Accent`); each has a
     /// lighter night shade and a deeper day shade to keep contrast. Read through
     /// `AccentStore`, which SwiftUI observes, so every screen repaints the moment it
     /// changes. Canvas drawings read it in `body` and pass it in, since a Canvas's
@@ -12,18 +13,47 @@ enum Theme {
     static var accent: Color { color(for: AccentStore.shared.accent) }
 
     static func color(for accent: Accent) -> Color {
-        Color(light: accent.rgb.light, dark: accent.rgb.dark)
+        Color(accent.shade)
     }
 
-    // The canvas palette. Night: warm matte near-black with khaki text.
-    // Day: warm off-white, a touch below paper white so it never glares, with
-    // near-black text. Both stay in one warm family (it was sage until build 12).
-    /// #121110 at night, #EDEBE4 by day.
-    static let background = Color(light: (0.929, 0.922, 0.894), dark: (0.071, 0.067, 0.063))
-    /// #D8CCA6 at night, #1C1B19 by day (14:1 on the day background).
-    static let text = Color(light: (0.110, 0.106, 0.098), dark: (0.847, 0.800, 0.651))
-    /// #8F876F at night, #5F5C54 by day (5.6:1): labels, details, anything secondary.
-    static let muted = Color(light: (0.373, 0.361, 0.329), dark: (0.561, 0.529, 0.435))
+    /// Filled controls (Block it, Continue): the accent, except Volt's bright green.
+    static var accentFill: Color { Color(AccentStore.shared.accent.fill) }
+
+    /// The words on a filled control: the background colour, or black on Volt.
+    static var onAccent: Color {
+        AccentStore.shared.accent.inkOnFill.map { Color($0) } ?? background
+    }
+
+    /// The look you picked (see `Look`): palette, type weight, corners, line. Read
+    /// through `LookStore`, which SwiftUI observes, so the whole app changes the
+    /// moment you pick another, setup included.
+    static var look: Look { LookStore.shared.look }
+
+    // The canvas palette, from the look. Soft (Runa until build 13): warm matte
+    // near-black with khaki text at night, warm off-white by day. The others are
+    // neutral, blue-grey, and black and white; numbers in `Palette.swift`.
+    static var background: Color { palette.background }
+    static var text: Color { palette.text }
+    /// Labels, details, anything secondary.
+    static var muted: Color { palette.muted }
+
+    private static var palette: (background: Color, text: Color, muted: Color) {
+        palettes[look] ?? palettes[.soft]!
+    }
+
+    /// Made once per look: views read these many times a frame.
+    private static let palettes: [Look: (background: Color, text: Color, muted: Color)] = Dictionary(
+        uniqueKeysWithValues: Look.allCases.map { look in
+            (look, (background: Color(look.background), text: Color(look.text), muted: Color(look.muted)))
+        })
+
+    /// A corner, given as Soft's: 22 stays 22 in Soft, becomes 10 in Graphite and 2 in Volt.
+    static func corner(_ soft: CGFloat) -> CGFloat {
+        (soft * look.cornerScale).rounded()
+    }
+
+    /// How much thicker the day line is drawn in this look.
+    static var lineScale: CGFloat { look.lineScale }
 
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
@@ -41,10 +71,39 @@ final class AccentStore: @unchecked Sendable {
     var accent: Accent = Accent.current { didSet { Accent.current = accent } }
 }
 
+/// The chosen look, observable the same way.
+@Observable
+final class LookStore: @unchecked Sendable {
+    static let shared = LookStore()
+    var look: Look = Look.current { didSet { Look.current = look } }
+}
+
+/// Buttons, chips and tags: a capsule in Soft, a small-cornered rectangle in the
+/// harder looks. `corner` nil means a capsule (and a circle when it's square).
+struct ControlShape: InsettableShape {
+    var corner: CGFloat? = Theme.look.controlCorner.map { CGFloat($0) }
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let rect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let round = min(rect.width, rect.height) / 2
+        return RoundedRectangle(cornerRadius: min(corner ?? round, round), style: .continuous).path(in: rect)
+    }
+
+    func inset(by amount: CGFloat) -> ControlShape {
+        var shape = self
+        shape.insetAmount += amount
+        return shape
+    }
+
+    /// The to-do tick: a circle in Soft, a square in the harder looks.
+    static var tick: ControlShape { ControlShape(corner: Theme.look.tickCorner.map { CGFloat($0) }) }
+}
+
 extension View {
-    /// Puts a screen on Runa's own surface: the matte background edge to edge, khaki
-    /// (or near-black) text, salmon controls, Inter by default. `.secondary` text then
-    /// derives from the khaki, so the whole screen stays in one warm family.
+    /// Puts a screen on Runa's own surface: the look's background edge to edge, its
+    /// text colour, accent controls, Inter by default. `.secondary` text then derives
+    /// from the text colour, so the whole screen stays in one family.
     func runaSurface() -> some View {
         self
             .font(Theme.sans())
@@ -98,11 +157,11 @@ struct DifficultyPicker: View {
                     value = level
                 } label: {
                     ZStack {
-                        Circle().fill(value == level ? Theme.accent : Color.clear)
+                        Circle().fill(value == level ? Theme.accentFill : Color.clear)
                         Circle().strokeBorder(Theme.accent, lineWidth: 1)
                         Text("\(level)")
                             .font(.custom("MartianMono-Regular", fixedSize: Metrics.dot * 0.4))
-                            .foregroundStyle(value == level ? Theme.background : Theme.muted)
+                            .foregroundStyle(value == level ? Theme.onAccent : Theme.muted)
                     }
                     .frame(width: Metrics.dot, height: Metrics.dot)
                     .contentShape(Circle())
@@ -137,6 +196,11 @@ struct Chip: View {
 }
 
 extension Color {
+    /// A palette colour (see `Palette.swift`), following light and dark mode.
+    init(_ shade: Shade) {
+        self.init(light: shade.light, dark: shade.dark)
+    }
+
     /// A colour that follows light and dark mode, on both iOS and macOS.
     init(light: (Double, Double, Double), dark: (Double, Double, Double)) {
         #if os(iOS)
@@ -182,13 +246,13 @@ extension View {
     func chromeGlass(tint: Color?, fallback: Color, outline: Color? = nil) -> some View {
         if #available(iOS 26, macOS 26, *) {
             self
-                .glassEffect(.regular.tint(tint).interactive(), in: Capsule())
-                .contentShape(Capsule())
+                .glassEffect(.regular.tint(tint).interactive(), in: ControlShape())
+                .contentShape(ControlShape())
         } else {
             self
-                .background(Capsule().fill(fallback))
-                .overlay(Capsule().strokeBorder(outline ?? .clear, lineWidth: 1))
-                .contentShape(Capsule())
+                .background(ControlShape().fill(fallback))
+                .overlay(ControlShape().strokeBorder(outline ?? .clear, lineWidth: 1))
+                .contentShape(ControlShape())
         }
     }
 }

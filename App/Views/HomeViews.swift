@@ -164,7 +164,7 @@ private struct DifficultyMenu: View {
                 .foregroundStyle(current == .hard ? Theme.accent : (current == nil ? Theme.muted : Theme.text))
                 .padding(.horizontal, Space.s + 2)
                 .padding(.vertical, Space.xs)
-                .overlay(Capsule().strokeBorder(Theme.muted.opacity(current == nil ? 0.35 : 0.7), lineWidth: 1))
+                .overlay(ControlShape().strokeBorder(Theme.muted.opacity(current == nil ? 0.35 : 0.7), lineWidth: 1))
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -280,14 +280,15 @@ private struct TodoCard: View {
                 Haptic.success.play()
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
             } label: {
+                // A circle in Soft, a square in the harder looks.
                 ZStack {
-                    Circle().strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2)
+                    ControlShape.tick.strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
                     if todo.done {
-                        Circle().fill(Theme.accent).padding(4)
+                        ControlShape.tick.fill(Theme.accent).padding(4)
                     }
                 }
                 .frame(width: 22, height: 22)
-                .contentShape(Circle())
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(todo.done ? "Mark \(todo.name) not done" : "Mark \(todo.name) done")
@@ -316,15 +317,15 @@ private struct TodoCard: View {
                     .foregroundStyle(urgent || tight ? Theme.accent : Theme.muted)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
-                    .overlay(Capsule().strokeBorder(urgent || tight ? Theme.accent.opacity(0.7) : Theme.muted.opacity(0.4), lineWidth: 1))
+                    .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent.opacity(0.7) : Theme.muted.opacity(0.4), lineWidth: 1))
                     .fixedSize()
                     .accessibilityLabel(tight ? "Tight: due \(due), and little free time before then" : "Due \(due)")
             }
         }
         .padding(.vertical, Space.m)
         .padding(.horizontal, Space.m + 2)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.text.opacity(todo.done ? 0.02 : 0.04)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.text.opacity(todo.done ? 0.02 : 0.04)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
         #if os(iOS)
@@ -462,7 +463,7 @@ private struct QuickAddField: View {
             }
             .padding(.vertical, Space.m)
             .padding(.horizontal, Space.m + 2)
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
                 .strokeBorder(focused ? Theme.accent.opacity(0.6) : Theme.muted.opacity(0.35), lineWidth: 1))
 
             if let draft {
@@ -546,8 +547,8 @@ private struct ConfirmTodo: View {
             }
         }
         .padding(framed ? Space.l : 0)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.text.opacity(framed ? 0.05 : 0)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.text.opacity(framed ? 0.12 : 0), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).fill(Theme.text.opacity(framed ? 0.05 : 0)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).strokeBorder(Theme.text.opacity(framed ? 0.12 : 0), lineWidth: 1))
     }
 
     private var canAdd: Bool {

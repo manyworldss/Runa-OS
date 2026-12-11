@@ -52,7 +52,18 @@ At most one of each a day. Runa keeps them up to date even when it's closed, by 
 
 ### Settings
 
-The gear on the home screen (or **Settings**, ⌘, on the Mac): Day or Night look, ten accent colours, which calendars count, your usual hours, notifications, what Runa watches for, and on-device intelligence.
+The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, Day or Night, thirteen accent colours, which calendars count, your usual hours, notifications, what Runa watches for, and on-device intelligence.
+
+### Looks
+
+Runa comes in four looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, corners and line together, so no combination looks like a mistake; the accent and Day or Night combine with any of them.
+
+- **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium, rounded corners. How Runa first looked, and what anyone who set up before build 13 keeps.
+- **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, small corners, a heavier line.
+- **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold, near-square corners.
+- **Volt:** black or white, acid green, Inter ExtraBold, hard corners, outlined cards. By day, volt is too light for text, so lines and words use a deep olive and buttons keep the bright green with black text.
+
+Every look is tested against every accent, by day and by night, for readable contrast (`PaletteTests`).
 
 ---
 
@@ -64,7 +75,8 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 - **Planning is the point.** Deciding *when* you'll do something makes you much more likely to do it (Gollwitzer, 1999), and planning an unfinished task stops it nagging at you (Masicampo & Baumeister, 2011).
 - **Undo instead of "Are you sure?"** Making mistakes cheap to reverse costs less than confirming every action (Norman, 2013).
 - **Your answers change what it says next.** An assistant should be easy to dismiss, remember what you just did, learn from it, and let you decide how it adapts (Amershi et al., 2019, guidelines 8, 12, 13 and 17). So every insight can be answered, finishing a to-do closes what was about it, and Runa asks before it stops showing a kind of insight instead of deciding for you.
-- **Calm by default.** Few notifications, nothing flashing, no streaks or rewards (Weiser & Brown, 1996; Ancker et al., 2017; Deci, Koestner & Ryan, 1999).
+- **Calm by default.** Few notifications, nothing flashing, no streaks or rewards (Weiser & Brown, 1996; Ancker et al., 2017; Deci, Koestner & Ryan, 1999). Calm isn't pastel: in every look, one accent colour on a neutral screen marks only what's happening now and what you've picked, which is what makes it stand out at a glance (Treisman & Gelade, 1980).
+- **It's yours.** People customise partly to express who they are, not only for control (Marathe & Sundar, 2011), so setup asks you to pick a look instead of handing you one.
 - **You say how hard something is, and Runa believes you.** No checking back afterwards.
 - **A line, not a ring.** Position along a straight line is the easiest kind of chart to read accurately (Cleveland & McGill, 1984). The Week screen stacks seven of them on one clock for the same reason.
 - **Show the week, not a score of it.** What helps you plan is seeing where your days are heading (situation awareness; Endsley, 1995), so Week shows the days themselves and lets you act on them, rather than reporting numbers about them.
@@ -155,7 +167,7 @@ Tests/RunaCoreTests/ tests for RunaCore
 Runa/                the Xcode project
 ```
 
-The Xcode project compiles `App/` and `Sources/RunaCore/` directly. `Package.swift` exists only for `swift test`. Targets: iOS 17 and macOS 14.
+The Xcode project compiles `App/`, `Sources/RunaCore/` and `Shared/` directly. `Package.swift` exists only for `swift test` (it also builds `Shared/Palette.swift`, so the colours can be tested). Targets: iOS 17 and macOS 14.
 
 ### First-time setup
 
@@ -210,6 +222,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
+- Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683.
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press.
@@ -218,6 +231,8 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
 - Reeves, B., & Nass, C. (1996). *The Media Equation*. Cambridge University Press.
+- Tractinsky, N., Katz, A. S., & Ikar, D. (2000). What is beautiful is usable. *Interacting with Computers, 13*(2), 127–145.
+- Treisman, A. M., & Gelade, G. (1980). A feature-integration theory of attention. *Cognitive Psychology, 12*(1), 97–136.
 - Weiser, M., & Brown, J. S. (1996). Designing calm technology. *PowerGrid Journal, 1*(1).
 
 ### Type

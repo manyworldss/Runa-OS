@@ -84,7 +84,7 @@ struct RunaWidgetView: View {
             }
         }
         .containerBackground(for: .widget) {
-            if family == .systemSmall || family == .systemMedium { Palette.background } else { Color.clear }
+            if family == .systemSmall || family == .systemMedium { WidgetPalette.background } else { Color.clear }
         }
     }
 }
@@ -106,7 +106,7 @@ private struct SmallView: View {
             Spacer(minLength: 2)
             Text(day.level.capitalized)
                 .font(.system(size: 28, weight: .regular))
-                .foregroundStyle(day.level == "heavy" ? Palette.accent : Palette.text)
+                .foregroundStyle(day.level == "heavy" ? WidgetPalette.accent : WidgetPalette.text)
             Reading(text: "\(duration(day.bookedMinutes)) booked")
             if day.todoMinutes >= 15 {
                 Reading(text: "+\(duration(day.todoMinutes)) to-dos")
@@ -131,7 +131,7 @@ private struct MediumView: View {
                     Caps(title)
                     Text(day.level.capitalized)
                         .font(.system(size: 26))
-                        .foregroundStyle(day.level == "heavy" ? Palette.accent : Palette.text)
+                        .foregroundStyle(day.level == "heavy" ? WidgetPalette.accent : WidgetPalette.text)
                     Reading(text: "\(duration(day.bookedMinutes)) booked" + (day.todoMinutes >= 15 ? " +\(duration(day.todoMinutes))" : ""))
                     FreeLine(snapshot: snapshot, day: day, date: date, isToday: title == "Today")
                 }
@@ -140,7 +140,7 @@ private struct MediumView: View {
                     WeekBars(snapshot: snapshot, focus: day)
                     Text(snapshot.weekLine)
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Palette.muted)
+                        .foregroundStyle(WidgetPalette.muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -148,7 +148,7 @@ private struct MediumView: View {
             if let line = day.line ?? snapshot.topInsight {
                 Text(line)
                     .font(.system(size: 13))
-                    .foregroundStyle(Palette.text)
+                    .foregroundStyle(WidgetPalette.text)
                     .lineLimit(1)
                     .privacySensitive()
             }
@@ -216,12 +216,12 @@ private struct WeekBars: View {
             ForEach(Array(snapshot.days.enumerated()), id: \.offset) { index, day in
                 VStack(spacing: 3) {
                     Capsule()
-                        .fill(day == focus ? (day.level == "heavy" ? Palette.accent : Palette.text) : Color.clear)
-                        .overlay(Capsule().strokeBorder(Palette.muted, lineWidth: 1))
+                        .fill(day == focus ? (day.level == "heavy" ? WidgetPalette.accent : WidgetPalette.text) : Color.clear)
+                        .overlay(Capsule().strokeBorder(WidgetPalette.muted, lineWidth: 1))
                         .frame(width: 7, height: 8 + 44 * CGFloat(loads[index]) / CGFloat(top))
                     Text(initial(day.date))
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(Palette.muted)
+                        .foregroundStyle(WidgetPalette.muted)
                 }
             }
         }
@@ -259,7 +259,7 @@ private struct Stale: View {
         if date.timeIntervalSince(snapshot.generatedAt) > 12 * 3600 {
             Text("as of \(snapshot.generatedAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
                 .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(WidgetPalette.muted)
         }
     }
 }
@@ -275,7 +275,7 @@ private struct EmptyStateView: View {
                 Caps("Runa")
                 Text("Open Runa to see your day.")
                     .font(.system(size: 13))
-                    .foregroundStyle(family == .systemSmall || family == .systemMedium ? Palette.text : Color.primary)
+                    .foregroundStyle(family == .systemSmall || family == .systemMedium ? WidgetPalette.text : Color.primary)
             }
         }
     }
@@ -289,7 +289,7 @@ private struct Caps: View {
         Text(text.uppercased())
             .font(.system(size: 10, weight: .medium, design: .monospaced))
             .kerning(1.2)
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(WidgetPalette.muted)
     }
 }
 
@@ -299,7 +299,7 @@ private struct Reading: View {
     var body: some View {
         Text(text)
             .font(.system(size: 12, design: .monospaced))
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(WidgetPalette.muted)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
     }
@@ -314,7 +314,7 @@ private struct Dots: View {
         HStack(spacing: 3) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
-                    .fill(index < filled ? Palette.accent : Palette.muted.opacity(0.3))
+                    .fill(index < filled ? WidgetPalette.accent : WidgetPalette.muted.opacity(0.3))
                     .frame(width: 5, height: 5)
             }
         }
@@ -334,14 +334,17 @@ private func time(_ date: Date) -> String {
         : date.formatted(.dateTime.hour().minute())
 }
 
-/// Runa's palette, following the phone's appearance like the app does: matte
-/// near-black with khaki text at night, warm off-white with near-black text by day.
-private enum Palette {
-    static let background = dynamic(light: (0.929, 0.922, 0.894), dark: (0.071, 0.067, 0.063))  // #EDEBE4 / #121110
-    static let text = dynamic(light: (0.110, 0.106, 0.098), dark: (0.847, 0.800, 0.651))        // #1C1B19 / #D8CCA6
-    static let muted = dynamic(light: (0.373, 0.361, 0.329), dark: (0.561, 0.529, 0.435))       // #5F5C54 / #8F876F
-    /// The colour you chose in the app (salmon unless you changed it).
-    static var accent: Color { let rgb = Accent.saved.rgb; return dynamic(light: rgb.light, dark: rgb.dark) }
+/// Runa's palette, from the look you picked in the app (see `Look`), following the
+/// phone's appearance like the app does. Read fresh each time: the widget's process
+/// can outlive a change made in the app.
+private enum WidgetPalette {
+    static var background: Color { dynamic(Look.saved.background) }
+    static var text: Color { dynamic(Look.saved.text) }
+    static var muted: Color { dynamic(Look.saved.muted) }
+    /// The colour you chose in the app.
+    static var accent: Color { dynamic(Accent.saved.shade) }
+
+    private static func dynamic(_ shade: Shade) -> Color { dynamic(light: shade.light, dark: shade.dark) }
 
     private static func dynamic(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
         Color(UIColor { traits in

@@ -1,16 +1,19 @@
 import EventKit
 import SwiftUI
 
-/// First launch, about a minute: what Runa is, what it reads, your calendars, your day,
-/// and whether you want an evening nudge. Everything here can be changed later in
-/// Settings; "Show the intro again" there replays it.
+/// First launch, about a minute: what Runa is, how you want it to look, what it reads,
+/// your calendars, your day, and whether you want an evening nudge. Everything here
+/// can be changed later in Settings.
 struct OnboardingView: View {
     let model: RunaModel
     @State private var step = 0
     /// Which way the last move went, so Back slides the other way.
     @State private var forward = true
+    /// The look you picked. None until you tap one: setup asks rather than defaulting.
+    @State private var pickedLook: Look?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let lastStep = 4
+    private let lastStep = 5
+    private let lookStep = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
@@ -23,9 +26,10 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case 0: IntroStep()
-                case 1: CalendarStep(model: model)
-                case 2: DayStep(settings: model.settings)
-                case 3: WatchStep(model: model, settings: model.settings)
+                case 1: LookStep(settings: model.settings, picked: $pickedLook)
+                case 2: CalendarStep(model: model)
+                case 3: DayStep(settings: model.settings)
+                case 4: WatchStep(model: model, settings: model.settings)
                 default: NudgeStep(settings: model.settings)
                 }
             }
@@ -44,7 +48,11 @@ struct OnboardingView: View {
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 Spacer()
+                let waiting = step == lookStep && pickedLook == nil
                 PillButton(title: step == lastStep ? "Start using Runa" : "Continue") { next() }
+                    .disabled(waiting)
+                    .opacity(waiting ? 0.35 : 1)
+                    .accessibilityHint(waiting ? "Pick a look first." : "")
             }
         }
     }
@@ -172,7 +180,7 @@ private struct Example: View {
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.text.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.text.opacity(0.05)))
     }
 }
 
@@ -191,6 +199,7 @@ private struct SampleLine: View {
         ], from: at(8), to: at(23))
         let now = at(14)
         let accent = Theme.accent
+        let scale = Theme.lineScale
         Canvas { canvas, size in
             let points = DayLine.points(events, from: at(8), to: at(23), phase: 0, width: size.width, height: size.height)
             let split = points.firstIndex { $0.time > now } ?? points.count
@@ -200,11 +209,11 @@ private struct SampleLine: View {
                 return path
             }
             canvas.stroke(path(points[max(split - 1, 0)...]), with: .color(Theme.muted),
-                          style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
+                          style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, dash: [3, 4]))
             canvas.stroke(path(points[..<split]), with: .color(Theme.text.opacity(0.9)),
-                          style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: .round))
             canvas.stroke(path(points.filter { $0.event == 1 && $0.time <= now }[...]), with: .color(Theme.text),
-                          style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+                          style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: .round))
             if let bead = DayLine.bead(in: points, at: now) {
                 canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 7, y: bead.y - 7, width: 14, height: 14)), with: .color(Theme.background))
                 canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(accent))
@@ -325,12 +334,43 @@ private struct WatchStep: View {
             InsightToggles(settings: settings)
             Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1).padding(.vertical, Space.xs)
             IntelligenceToggle(model: model, settings: settings)
-            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1).padding(.vertical, Space.xs)
-            AppearancePicker(settings: settings)
-            AccentChoice(settings: settings)
             Text("You can change all of this later in Settings.")
                 .font(Theme.sans(.caption)).foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Make it yours. Runa asks for a look instead of picking one: the screen changes as
+/// you tap, so you choose by seeing it, and the colour and Day or Night follow once
+/// you've picked (one choice at a time). Before you tap, setup shows Soft, how Runa
+/// first looked, but nothing is selected.
+private struct LookStep: View {
+    @Bindable var settings: RunaSettings
+    @Binding var picked: Look?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Make it yours").font(Theme.sans(.title2))
+            Text("Pick a look. Runa changes as you tap, so you can see it before you go on.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            LookPicker(selection: picked) { look in
+                picked = look
+                settings.choose(look)
+            }
+            if picked == nil {
+                Text("Pick one to continue.")
+                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+            } else {
+                AccentChoice(settings: settings)
+                    .transition(.opacity)
+                AppearancePicker(settings: settings)
+                    .transition(.opacity)
+                Text("You can change all of this later in Settings.")
+                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: picked)
     }
 }
 

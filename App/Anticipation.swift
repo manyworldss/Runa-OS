@@ -40,6 +40,16 @@ final class RunaSettings {
     var dismissals: [String: [Date]] { didSet { defaults.set(dismissals, forKey: "dismissals") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
+    /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
+    /// widget matches.
+    var look: Look {
+        didSet {
+            LookStore.shared.look = look
+            #if os(iOS)
+            WidgetCenter.shared.reloadTimelines(ofKind: RunaSnapshot.widgetKind)
+            #endif
+        }
+    }
     /// The colour for "now" (see `Accent`). Kept in the App Group so the widget matches.
     var accent: Accent {
         didSet {
@@ -65,7 +75,15 @@ final class RunaSettings {
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
+        look = Look.current
         accent = Accent.current
+    }
+
+    /// Picking a look brings its accent with it (Volt in salmon would look like a
+    /// mistake). The accent can be changed after.
+    func choose(_ look: Look) {
+        self.look = look
+        accent = look.accent
     }
 
     /// For `.preferredColorScheme`: nil follows the system.

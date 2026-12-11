@@ -367,8 +367,8 @@ private struct EventButton: View {
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.22)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.accent.opacity(0.22)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -391,9 +391,9 @@ private struct DifficultyButtons: View {
                     }
                     .font(Theme.sans(.subheadline, .medium))
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
                         .fill(selected == level ? Theme.accent.opacity(0.25) : Theme.text.opacity(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
                         .strokeBorder(selected == level ? Theme.accent : Theme.muted.opacity(0.3), lineWidth: 1))
                     .contentShape(Rectangle())
                 }
@@ -472,8 +472,8 @@ private struct MenuChip: View {
         .foregroundStyle(Theme.text.opacity(0.85))
         .padding(.horizontal, Space.s + 2)
         .padding(.vertical, 6)
-        .background(Capsule().fill(Theme.text.opacity(0.07)))
-        .contentShape(Capsule())
+        .background(ControlShape().fill(Theme.text.opacity(0.07)))
+        .contentShape(ControlShape())
     }
 }
 
@@ -771,7 +771,7 @@ private struct HeardRow: View {
             }
         }
         .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.text.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.text.opacity(0.04)))
     }
 }
 
@@ -896,7 +896,7 @@ private struct PlaceRow: View {
             }
         }
         .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.text.opacity(0.04)))
+        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.text.opacity(0.04)))
     }
 
     private func label(_ date: Date) -> String {
@@ -981,7 +981,7 @@ extension View {
     /// A floating panel: Liquid Glass on iOS 26, a material with a hairline before.
     @ViewBuilder
     func panelGlass(cornerRadius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(cornerRadius), style: .continuous)
         if #available(iOS 26, *) {
             self.glassEffect(.regular, in: shape)
         } else {

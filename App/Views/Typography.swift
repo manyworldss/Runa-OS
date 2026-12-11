@@ -2,7 +2,8 @@ import CoreText
 import SwiftUI
 
 /// Runa's two typefaces, bundled in Runa/Runa/Fonts (both SIL Open Font License):
-/// Inter for sentences (Rasmus Andersson) and Martian Mono for readings: times,
+/// Inter for sentences (Rasmus Andersson; 3.19, Regular to ExtraBold, cut to the same
+/// characters as the original two) and Martian Mono for readings: times,
 /// counts, labels (Evil Martians). Both follow Dynamic Type through `relativeTo:`.
 /// If a font ever fails to load, SwiftUI falls back to the system font.
 enum Typography {
@@ -49,9 +50,14 @@ enum Typography {
 }
 
 extension Theme {
-    /// Inter, for sentences.
+    /// Inter, for sentences. Emphasis (and, outside Soft, titles) takes the look's
+    /// weight: Medium in Soft, SemiBold in Steel, Bold in Graphite, ExtraBold in Volt.
+    /// Running text stays Regular in every look.
     static func sans(_ style: Font.TextStyle = .body, _ weight: Font.Weight = .regular) -> Font {
-        let name = weight == .medium || weight == .semibold || weight == .bold ? "Inter-Medium" : "Inter-Regular"
+        let look = Theme.look
+        let emphasis = weight == .medium || weight == .semibold || weight == .bold || weight == .heavy || weight == .black
+        let title = style == .largeTitle || style == .title || style == .title2 || style == .title3
+        let name = emphasis || (title && look.heavyTitles) ? look.emphasisFont : "Inter-Regular"
         return .custom(name, size: Typography.size(style), relativeTo: style)
     }
 

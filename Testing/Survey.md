@@ -1,9 +1,12 @@
 # Runa: end-of-test survey
 
-Send this on day 14, by form or by text. It has six questions and takes about three minutes. Keep the wording the same for everyone so the answers can be compared.
+Send this on day 14, by form or by text. It has six questions, plus your tester code and look, and takes about three minutes. Keep the wording the same for everyone so the answers can be compared.
 
 0. **Your tester code** (from your invite, like T04): ______
    *Optional, for us:* note the build they were on at the end (TestFlight shows it), and whether they were signed into iCloud.
+
+0b. **Which look did you use most?** (Settings → Look)
+   Soft / Graphite / Steel / Volt
 
 1. **Over the two weeks, did Runa tell you something about your schedule you didn't already know?**
    Never / Once or twice / Several times / Most days
@@ -32,6 +35,7 @@ Send this on day 14, by form or by text. It has six questions and takes about th
 ## Why these questions (notes for us, not for testers)
 
 - **Q0** links answers to the roster in Plan.md (build, calendar kind, iCloud) without collecting names or emails. Keep the roster off anything you share.
+- **Q0b** records the look, because how something looks changes how usable people rate it (Tractinsky, Katz & Ikar, 2000). Testers pick their own look, so it differs between them: compare answers with it in mind rather than letting it hide in the results. Runa sends nothing back, so asking is the only way to know.
 - **Q1** tests the main claim: the insights tell people something new. A tool that only tells people what they already know has nothing to offer them.
 - **Q2** checks calibration. People trust and rely on automation when it's accurate, and stop using it after it's visibly wrong (Lee & See, 2004). One example of a wrong day helps more than a score.
 - **Q3** collects the exact words people quote back. That's how we fix the voice.
