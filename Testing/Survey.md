@@ -1,12 +1,16 @@
 # Runa: end-of-test survey
 
-Send this on day 14, by form or by text. It has six questions, plus your tester code and look, and takes about three minutes. Keep the wording the same for everyone so the answers can be compared.
+Send this on day 14, by form or by text. It has six questions, plus your tester code, look and how your day was drawn, and takes about three minutes. Keep the wording the same for everyone so the answers can be compared.
 
 0. **Your tester code** (from your invite, like T04): ______
    *Optional, for us:* note the build they were on at the end (TestFlight shows it), and whether they were signed into iCloud.
 
 0b. **Which look did you use most?** (Settings → Look)
    Soft / Graphite / Steel / Volt / Carbon
+
+0c. **How was your day drawn at the end of the two weeks?** (Settings → Look)
+   Bar / Ring / Line / Not sure
+   *Why that one? If you changed it, what made you change?*
 
 1. **Over the two weeks, did Runa tell you something about your schedule you didn't already know?**
    Never / Once or twice / Several times / Most days
@@ -36,6 +40,7 @@ Send this on day 14, by form or by text. It has six questions, plus your tester 
 
 - **Q0** links answers to the roster in Plan.md (build, calendar kind, iCloud) without collecting names or emails. Keep the roster off anything you share.
 - **Q0b** records the look, because how something looks changes how usable people rate it (Tractinsky, Katz & Ikar, 2000). Testers pick their own look, so it differs between them: compare answers with it in mind rather than letting it hide in the results. Runa sends nothing back, so asking is the only way to know.
+- **Q0c** records which form each tester kept (Bar, Ring or Line) and why. Runa sends nothing back, so, as with the look, asking is the only way to know. Read it with two cautions. Bar is the default and most people never change a default (Johnson & Goldstein, 2003), so a tester on Bar may simply never have looked; anyone who switched made a real choice, and their "why" is the useful part. And what people prefer isn't always what they read best (Nielsen & Levy, 1994): a tester who loves the ring may still misjudge their free time on it. Don't conclude a form is better because the people who kept it liked Runa more.
 - **Q1** tests the main claim: the insights tell people something new. A tool that only tells people what they already know has nothing to offer them.
 - **Q2** checks calibration. People trust and rely on automation when it's accurate, and stop using it after it's visibly wrong (Lee & See, 2004). One example of a wrong day helps more than a score.
 - **Q3** collects the exact words people quote back. That's how we fix the voice.
