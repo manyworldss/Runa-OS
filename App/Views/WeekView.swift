@@ -351,7 +351,6 @@ private struct WeekDayLine: View {
     var body: some View {
         let accent = Theme.accent
         let text = Theme.text
-        let muted = Theme.muted
         let background = Theme.background
         let scale = Theme.lineScale
         let look = Theme.look

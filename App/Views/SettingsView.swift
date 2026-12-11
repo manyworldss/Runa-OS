@@ -26,7 +26,7 @@ struct SettingsView: View {
                     .tracking(-0.8)
 
                 SettingsGroup("Look") {
-                    LookPicker(selection: settings.look) { settings.choose($0) }
+                    LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
                     AppearancePicker(settings: settings)
                     AccentChoice(settings: settings)
                 }
@@ -349,11 +349,13 @@ struct AppearancePicker: View {
 struct LookPicker: View {
     /// The look marked as picked: yours in Settings; none in setup until you tap one.
     let selection: Look?
+    /// Its own label in setup; none in Settings, where the group is already "Look".
+    var labeled = true
     let pick: (Look) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs + 2) {
-            Theme.label("Look")
+            if labeled { Theme.label("Look") }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
                       alignment: .leading, spacing: Space.s) {
                 ForEach(Look.allCases) { look in

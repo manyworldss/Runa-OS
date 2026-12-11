@@ -55,6 +55,19 @@ struct OnboardingView: View {
                     .accessibilityHint(waiting ? "Pick a look first." : "")
             }
         }
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        // -RunaOpen setup:<step> opens that step; setup:<look> opens the look step with it picked.
+        .task {
+            guard let value = DebugTour.argument("setup") else { return }
+            if let look = Look(rawValue: value) {
+                step = lookStep
+                pickedLook = look
+                model.settings.choose(look)
+            } else if let index = Int(value) {
+                step = min(max(index, 0), lastStep)
+            }
+        }
+        #endif
     }
 
     private func go(_ delta: Int) {

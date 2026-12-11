@@ -131,6 +131,24 @@ final class ForecastTests: XCTestCase {
         XCTAssertTrue(forecast.detail(calendar: calendar).contains("“Essay due”"))
     }
 
+    func testTheDueLineSaysWhenFromTodayNotFromTheCardsDay() {
+        let items = [item("Class", 9, 10)]
+        let forecast = DayForecast.make(day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        func due(_ todos: [Todo], now: Date) -> String? {
+            DayBrief.make(forecast: forecast, items: items, todos: todos, now: now,
+                          dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+                .facts.first { $0.label == "DUE" }?.text
+        }
+        let today = Todo(name: "Groceries", difficulty: .easy, size: .small, due: at(18))
+        let dayAfter = Todo(name: "Essay", difficulty: .hard, size: .large, due: at(18).addingTimeInterval(86_400))
+        // Today's card (Dec 9, seen that morning).
+        XCTAssertEqual(due([today, dayAfter], now: at(7)), "Groceries · today +1 more")
+        // Tomorrow's card (Dec 9, seen the evening before): the day after is Thursday, not "tomorrow".
+        let eveningBefore = at(20).addingTimeInterval(-86_400)
+        XCTAssertEqual(due([dayAfter], now: eveningBefore), "Essay · Thu")
+        XCTAssertEqual(due([today], now: eveningBefore), "Groceries · tomorrow")
+    }
+
     func testTheHeadlineSaysWhenToDosMakeALightCalendarHeavy() {
         // A light calendar (one hour of class) but 8 hours of to-dos: the level is not
         // light, so the headline must not just say the day is light or open.

@@ -32,7 +32,7 @@ extension RunaModel {
 ///
 ///     bottom (Home scrolled to the end) · week · settings · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
 ///     editor:<to-do name> · compose:<text> (the add bar, typed) · voice (listening,
-///     with a fake voice). For setup, launch with `-onboarded NO` instead.
+///     with a fake voice). For setup, launch with `-onboarded NO`, plus `-RunaOpen setup:<step>` (0–5) or `setup:<look>` (the look step with that look picked).
 ///
 /// Debug builds in the simulator only, like the seed.
 enum DebugTour {

@@ -146,10 +146,13 @@ public struct DayBrief: Equatable, Sendable {
         }.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
         let deadlines = ahead.filter(\.looksLikeDeadline)
         if let todo = dueSoon.first {
-            let more = dueSoon.count + deadlines.count > 1 ? " +\(dueSoon.count + deadlines.count - 1)" : ""
-            let when = TodoLoad.dayText(todo.due ?? midnight, now: midnight, calendar: calendar)
-            facts.append(Fact(label: "DUE", text: "\(todo.name) · \(when == "today" ? "this day" : when)\(more)"))
-            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) is due \(when == "today" ? "that day" : "the day after").")
+            let more = dueSoon.count + deadlines.count > 1 ? " +\(dueSoon.count + deadlines.count - 1) more" : ""
+            // Said from where you are, not from the card's day: on tomorrow's card a to-do
+            // due the day after reads "Sun", not "tomorrow", and today's reads "today".
+            let when = TodoLoad.dayText(todo.due ?? midnight, now: now, calendar: calendar)
+            facts.append(Fact(label: "DUE", text: "\(todo.name) · \(when)\(more)"))
+            let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: todo.due ?? midnight)).day ?? 0
+            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) is \(gap < 0 ? "overdue" : gap == 0 ? "due that day" : "due the day after").")
         } else if let deadline = deadlines.first {
             facts.append(Fact(label: "DUE", text: "\(deadline.title) · \(time(deadline.start))"))
             modelFacts.append("Calendar deadline: “\(deadline.title)” at \(time(deadline.start)).")

@@ -972,9 +972,11 @@ private struct RoundButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(filled ? Theme.background : Theme.text)
+                // Filled like every other filled control (Plan it, Continue): Volt's
+                // bright green with black by day, not the olive it uses for lines.
+                .foregroundStyle(filled ? Theme.onAccent : Theme.text)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(filled ? Theme.accent : Theme.text.opacity(0.08)))
+                .background(Circle().fill(filled ? Theme.accentFill : Theme.text.opacity(0.08)))
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
