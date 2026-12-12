@@ -140,17 +140,19 @@ private struct SmallView: View {
                 .overlay {
                     VStack(spacing: 1) {
                         Text(duration(day.freeMinutes(after: now ?? day.date)))
-                            .font(WidgetType.sans(17, emphasis: true))
+                            .font(WidgetType.sans(15, emphasis: true))
                             .foregroundStyle(WidgetPalette.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         Text(now == nil ? "FREE" : "FREE LEFT")
                             .font(WidgetType.mono(7.5))
-                            .kerning(0.8)
+                            .kerning(0.6)
                             .foregroundStyle(WidgetPalette.muted)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
-                    // Inside the ring on the smallest phone (about 64 pt across).
-                    .frame(maxWidth: 60)
+                    // Clear of the ring on the smallest phone (about 64 pt inside).
+                    .frame(maxWidth: 54)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Group {
@@ -181,8 +183,9 @@ private struct MediumView: View {
         VStack(alignment: .leading, spacing: 0) {
             DaySummary(snapshot: snapshot, title: title, day: day, now: now)
             Spacer(minLength: 6)
+            // Tall enough that the tick at now ends above the hour labels.
             DayBar(day: day, now: now)
-                .frame(height: 26)
+                .frame(height: 28)
             HourLabels(day: day)
                 .frame(height: 12)
             FootLine(snapshot: snapshot, day: day, date: date)
