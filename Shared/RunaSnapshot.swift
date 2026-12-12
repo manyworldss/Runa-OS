@@ -16,6 +16,16 @@ struct RunaSnapshot: Codable, Equatable {
         var end: Date
     }
 
+    /// Something booked, with no name: enough to draw the day, nothing to read.
+    struct Block: Codable, Equatable {
+        var start: Date
+        var end: Date
+        /// You've said this kind of event is hard: drawn heavier, as in the app.
+        var hard: Bool
+        /// A to-do you've planned (Runa's focus block, not yet done): in the accent.
+        var plan: Bool
+    }
+
     struct Day: Codable, Equatable {
         /// Start of the day.
         var date: Date
@@ -31,6 +41,11 @@ struct RunaSnapshot: Codable, Equatable {
         var free: [Interval]
         /// The one thing worth knowing about this day, if anything.
         var line: String?
+        /// Your day start to your day end (stretched to fit an early or late event) and
+        /// what's booked in it, for drawing the day. Nil in a snapshot from before
+        /// build 17, until the app next opens.
+        var window: Interval?
+        var blocks: [Block]?
     }
 
     var generatedAt: Date
@@ -84,6 +99,13 @@ struct RunaSnapshot: Codable, Equatable {
             .first { $0.end.timeIntervalSince($0.start) >= 30 * 60 }
     }
 
+    /// Where a time sits on a 24-hour dial: 0 at midnight, 0.5 at noon, 1 at the next
+    /// midnight. The widget's ring, like the app's, puts noon at the top.
+    static func dial(_ time: Date, day: Date, calendar: Calendar = .current) -> Double {
+        let midnight = calendar.startOfDay(for: day)
+        return min(max(time.timeIntervalSince(midnight) / 86_400, 0), 1)
+    }
+
     /// For the widget gallery and previews. Clearly made up.
     static var sample: RunaSnapshot {
         let calendar = Calendar.current
@@ -103,12 +125,51 @@ struct RunaSnapshot: Codable, Equatable {
                     percent: minutes * 100 / 900,
                     eventCount: minutes / 60,
                     free: [Interval(start: day.addingTimeInterval(14 * 3600), end: day.addingTimeInterval(16 * 3600))],
-                    line: offset == 0 ? "3h with no break from 10 AM" : nil
+                    line: offset == 0 ? "3h with no break from 10 AM" : nil,
+                    window: Interval(start: day.addingTimeInterval(8 * 3600), end: day.addingTimeInterval(22 * 3600)),
+                    blocks: sampleBlocks(on: day, offset: offset)
                 )
             },
             weekLine: "1.3× your usual week",
             topInsight: "A heavier week than usual",
             openTodos: 2
         )
+    }
+
+    /// A made-up day for the gallery: lecture, seminar, a hard lab, a planned to-do,
+    /// the gym; lighter later in the week.
+    private static func sampleBlocks(on day: Date, offset: Int) -> [Block] {
+        func block(_ from: Double, _ to: Double, hard: Bool = false, plan: Bool = false) -> Block {
+            Block(start: day.addingTimeInterval(from * 3600), end: day.addingTimeInterval(to * 3600), hard: hard, plan: plan)
+        }
+        let full = [block(9, 10.5), block(10.75, 12), block(13, 15, hard: true), block(16.5, 18, plan: true), block(18.5, 19.5)]
+        let light = [block(10, 11.5), block(14, 15)]
+        return offset == 5 ? [block(11, 12)] : offset == 6 ? [] : offset % 2 == 0 ? full : light
+    }
+}
+
+extension RunaSnapshot.Day {
+    /// The day window, or 8 AM to 10 PM if the snapshot is too old to have one.
+    func window(calendar: Calendar = .current) -> RunaSnapshot.Interval {
+        if let window, window.end > window.start { return window }
+        let midnight = calendar.startOfDay(for: date)
+        return RunaSnapshot.Interval(start: midnight.addingTimeInterval(8 * 3600), end: midnight.addingTimeInterval(22 * 3600))
+    }
+
+    /// Where a time falls across the day window: 0 at its start, 1 at its end.
+    func position(of time: Date, calendar: Calendar = .current) -> Double {
+        let window = window(calendar: calendar)
+        let span = max(window.end.timeIntervalSince(window.start), 60)
+        return min(max(time.timeIntervalSince(window.start) / span, 0), 1)
+    }
+
+    /// Free time left from `date`, in minutes: the rest of each free stretch, counted
+    /// only while half an hour or more of it remains (as the app counts it).
+    func freeMinutes(after date: Date) -> Int {
+        let seconds = free.reduce(0.0) { total, stretch in
+            let left = stretch.end.timeIntervalSince(max(stretch.start, date))
+            return left >= 30 * 60 ? total + left : total
+        }
+        return Int(seconds / 60)
     }
 }

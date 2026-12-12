@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The pieces of the home screen, shared by the iPhone and the Mac panel. Every section
 /// has the same shape: a small label, then hairline rows. One rhythm down the screen is
-/// what makes it feel balanced; the day card is the only filled surface.
+/// what makes it feel balanced.
 
 /// A section label with an optional reading on the right ("3 open").
 struct SectionHeader: View {
@@ -256,7 +256,7 @@ struct TodoListView: View {
                 VStack(alignment: .leading, spacing: Space.s) {
                     Text(section.title)
                         .font(Theme.mono(.caption2))
-                        .foregroundStyle(Theme.muted.opacity(0.8))
+                        .foregroundStyle(Theme.muted)
                         .padding(.top, Space.xs)
                     ForEach(section.todos) { todo in
                         TodoCard(model: model, todo: todo)

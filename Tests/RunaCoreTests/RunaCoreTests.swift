@@ -256,6 +256,23 @@ final class ForecastTests: XCTestCase {
         let profile = LoadProfile.learn(days: days, events: [])
         XCTAssertEqual(profile.steadyFrom, LoadProfile.generalSteadyFrom)
         XCTAssertEqual(profile.heavyFrom, LoadProfile.generalHeavyFrom)
+        // Four days rated, but nothing learned: the card mustn't say it's tuned.
+        XCTAssertEqual(profile.ratedDays, 4)
+        XCTAssertFalse(profile.isPersonal)
+        XCTAssertEqual(profile.tuning, .general)
+    }
+
+    func testTuningIsOnlyClaimedWhenTheCutOffsMoved() {
+        XCTAssertEqual(LoadProfile.general.tuning, .general)
+        // Two days: too few to fit anything.
+        XCTAssertEqual(LoadProfile.learn(days: [(0.2, 1), (0.6, 5)], events: []).tuning, .general)
+        let week: [(score: Double, rating: Int)] = [(0.10, 1), (0.18, 2), (0.26, 3), (0.34, 4), (0.42, 5)]
+        let five = LoadProfile.learn(days: week, events: [])
+        XCTAssertTrue(five.isPersonal)
+        XCTAssertEqual(five.tuning, .tuning)
+        let fifteen = LoadProfile.learn(days: Array(repeating: week, count: 3).flatMap { $0 }, events: [])
+        XCTAssertGreaterThanOrEqual(fifteen.ratedDays, LoadProfile.tunedAfter)
+        XCTAssertEqual(fifteen.tuning, .tuned)
     }
 
     func testMultiplierStartsAtTheGeneralAssumptionAndMovesTowardYourData() {

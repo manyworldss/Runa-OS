@@ -55,6 +55,7 @@ xcrun simctl ui booted content_size large         # the default
 | Day peek | tap a day row on Week | Line, times under it, free-time rows with **Plan…**. |
 | Settings | gear | Every group; the accent grid (5 across) on the small phone. |
 | To-do editor | tap a to-do | Push-to chips, difficulty and size rows. |
+| Widgets | long-press the Home Screen, **+**, Runa; add small, medium and large (or use the `#Preview`s in `Widgets/RunaWidgets.swift`) | Small: the free time fits inside the ring, the free line on one line. Medium: the level and its readings on one row (the level shrinks before anything cuts off). Large: seven week rows, none clipped. The fonts are Inter and Martian Mono, not the system font (if not, the fonts in `Runa/RunaWidgets/Fonts` aren't in the widget's bundle). |
 
 ## 3. What counts as a spacing problem
 

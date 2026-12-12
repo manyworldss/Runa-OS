@@ -29,22 +29,30 @@ private struct Prompt: View {
             HStack {
                 Theme.label(label)
                 Spacer()
-                Button("Skip") { Haptic.soft.play(); onRate(0) }
-                    .buttonStyle(.plain)
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
+                Button { Haptic.soft.play(); onRate(0) } label: {
+                    Text("Skip")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
+                        // 44 pt to tap without making the label row taller: the
+                        // extra reaches into the card's padding and the gap below.
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -Space.m - 2)
+                }
+                .buttonStyle(.plain)
             }
             Text(question).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 ForEach(1...5, id: \.self) { value in
                     Button {
                         Haptic.choice.play()
                         onRate(value)
                     } label: {
+                        // As tall as the add bar's easy / medium / hard (44 pt on
+                        // iPhone); they were about 30.
                         Text("\(value)")
                             .font(Theme.mono(.subheadline))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Metrics.chipPadding / 2)
+                            .frame(maxWidth: .infinity, minHeight: Metrics.target)
                             .chromeGlass(fallback: .clear, outline: Theme.muted.opacity(0.4))
                     }
                     .buttonStyle(.plain)

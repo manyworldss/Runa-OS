@@ -23,7 +23,7 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 - **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **The day card.** The rest of today, or tomorrow once it's evening. It describes the day in words, and never stops at "packed": it goes on to where the day gives, like "Packed morning, light afternoon. First break 12:30 PM, 30 min." or "Packed morning, then free from 12 PM." Then up to four facts (when it starts, any long stretch with no break, the longest free time, what's due) and **one plan**: "Put 'Essay' in 2–3:50 PM? It's due Fri." Tap **Plan it** and it goes on your calendar. Tap the card's header to open the whole day.
 - **Still to come.** The next three events, each with how hard you've said it is, as a card. Tap it, or **See the day**, for the day sheet: the day in a sentence, the day drawn, your focus blocks (mark the to-do **Done** or **Free up** the time), the free time to plan into, and every event. The card stays the same size on a full day.
-- **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) and the week.
+- **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) the way the app draws it, in your look and accent: small is the day on a ring with the free time left in the middle; medium is the day as a bar with its hours and what's booked; large adds the week as seven bars. The widget gets no event names: each block is only a time, whether it's hard, and whether it's a to-do you planned.
 
 ### To-dos
 
@@ -62,14 +62,14 @@ The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, how th
 
 ### Looks
 
-Runa comes in six looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 16), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass.
+Runa comes in six looks, picked in setup (the screen changes as you tap, so you choose by seeing) and changeable in Settings. Each sets the palette, type weight, line weight and surface together, so no combination looks like a mistake. The accent, Day or Night and how the day is drawn combine with any of them. Every look has the same rounded buttons and corners (the harder looks were squared off until build 16), and the accent is one solid colour wherever it appears: never a paler tint of itself, and never tinted glass. Cards, rows and unpicked chips sit a step lighter than the page, by day as well as at night. Until build 17 every look but Clay darkened them by day, which took the darker day accents just under readable contrast on a card (apricot 4.2:1 in Soft); Volt's page is already white, so its cards stay outlined.
 
 - **Soft:** warm off-white or warm near-black, pastel accents, Inter Medium. How Runa first looked, and what anyone who set up before build 13 keeps.
 - **Graphite:** neutral near-black or off-white, signal orange, Inter Bold, a heavier line.
 - **Steel:** blue-black or blue-grey, cobalt, Inter SemiBold.
 - **Volt:** black or white, acid green, Inter ExtraBold, outlined cards. By day the acid green is too light to read on white, so Volt is a deep olive by day (text, lines and buttons alike) and acid green by night.
 - **Carbon:** gunmetal black or brushed aluminium, red, Inter Bold, panels lit from the top like machined metal. Red was kept out of Runa until build 14 because it reads as a warning; here it's only ever the colour you picked for "now", never a sign that something is wrong.
-- **Clay:** warm sand or dark clay, cream text at night, moss, Inter SemiBold. Cards sit a step lighter than the page by day as well as by night (every other look darkens them by day), so depth comes from lightness, not shadows or glass. Clay's night is as dark as Soft's but eight times as colourful; it can't be lighter, because every accent has to stay readable on its cards too (cobalt is the limit).
+- **Clay:** warm sand or dark clay, cream text at night, moss, Inter SemiBold. Depth comes from lightness, not shadows or glass (the lifted cards started here). Clay's night is as dark as Soft's but eight times as colourful; it can't be lighter, because every accent has to stay readable on its cards too (cobalt is the limit).
 
 A look changes colours and weight, never the shape of your day or its controls: position is time in every form and every look. (Until build 15 each look drew the line with its own mark: pulses, arcs or spikes. Switching looks then reshaped your day, which read as something broken, so the line is loops in every look now.)
 

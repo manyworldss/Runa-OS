@@ -1,6 +1,6 @@
 # Runa: end-of-test survey
 
-Send this on day 14, by form or by text. It has six questions, plus your tester code, look and how your day was drawn, and takes about three minutes. Keep the wording the same for everyone so the answers can be compared.
+Send this on day 14, by form or by text. It has seven questions, plus your tester code, look and how your day was drawn, and takes about three minutes. Keep the wording the same for everyone so the answers can be compared. (5b is about something new in build 17: if the first build sent out is older, leave 5b out.)
 
 0. **Your tester code** (from your invite, like T04): ______
    *Optional, for us:* note the build they were on at the end (TestFlight shows it), and whether they were signed into iCloud.
@@ -30,6 +30,10 @@ Send this on day 14, by form or by text. It has six questions, plus your tester 
    Put something on my calendar / Said how hard something was / Both / Neither
    *If neither, why not?*
 
+5b. **Did Runa ever ask you how hard an event was, in Worth knowing?**
+   No, it never asked / Yes, and I answered / Yes, and I said Not now / Not sure
+   *If it asked: was it worth answering, and did the reason it gave (which day your answer would change) make sense?*
+
 6. **If Runa disappeared from your phone tomorrow, how would you feel?**
    Very disappointed / Somewhat disappointed / Not disappointed
    *What's the one thing that would make it worth keeping?*
@@ -46,6 +50,7 @@ Send this on day 14, by form or by text. It has six questions, plus your tester 
 - **Q3** collects the exact words people quote back. That's how we fix the voice.
 - **Q4** tells us whether the evening summary was read or just tolerated.
 - **Q5** tells us whether the optional actions get used at all. If nobody rates anything, the tuning to each person never happens, and that's worth knowing early.
+- **Q5b** checks Runa's one question of its own, which it asks only when an answer would change how a day reads (README, "When Runa asks"). Read three things. Whether it came up at all: "never asked" from everyone means testers' days rarely sit near a cut-off, or the rule is too strict. Answered against Not now: mostly Not now means the question costs more than it gives, the trade-off Horvitz (1999) describes. And whether the reason made sense: saying why is what lets someone check the question (Amershi et al., 2019, guideline 11). "Not sure" is a real answer: a question people don't remember being asked didn't cost them much, but didn't register either.
 - **Q6** is Sean Ellis's "very disappointed" question, a common product-market-fit check. With 10 people it isn't a statistic. Read it as a conversation starter.
 
 With 10 testers, treat every answer as a story to follow up on, not a percentage. A two-minute call with anyone who answers "Never" to Q1 is worth more than the whole form.

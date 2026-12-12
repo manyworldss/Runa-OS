@@ -143,7 +143,7 @@ struct LoopFieldView: View {
             if finished {
                 Text("TODAY, DONE")
                     .font(Theme.mono(.caption2))
-                    .foregroundStyle(Theme.muted.opacity(0.8))
+                    .foregroundStyle(Theme.muted)
                     .accessibilityHidden(true)
             }
         }
@@ -260,7 +260,7 @@ struct LoopFieldView: View {
             }
         }
         .font(Theme.mono(.caption2))
-        .foregroundStyle(Theme.muted.opacity(0.8))
+        .foregroundStyle(Theme.muted)
         .accessibilityHidden(true)
     }
 
@@ -316,7 +316,11 @@ struct LoopFieldView: View {
         }
         if let next = events.first(where: { $0.start > now }) {
             let minutes = Int(next.start.timeIntervalSince(now) / 60)
-            if minutes < 120 { return "\(name(next)) in \(minutes < 60 ? "\(max(minutes, 1)) min" : "\(minutes / 60)h \(minutes % 60)m")" }
+            if minutes < 120 {
+                // "in 40 min", "in 1h", "in 1h 20m" (it said "1h 0m").
+                let wait = minutes < 60 ? "\(max(minutes, 1)) min" : minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(minutes % 60)m"
+                return "\(name(next)) in \(wait)"
+            }
             return "Free until \(Formats.time(next.start, calendar: calendar))"
         }
         return "Free for the rest of the day"
