@@ -64,10 +64,14 @@ final class CalendarService {
     /// Reminders to take medicine take no time, so they're left out unless you ask for
     /// them (the lists of events, which show them as "Private"); see
     /// `CalendarItem.isMedicine`.
-    func items(on day: Date, excluding excluded: Set<String>, includingMedicine: Bool = false) -> [CalendarItem] {
+    ///
+    /// `dayEndHour` past 24 (a day that ends at 1 or 2 AM) reaches into the night after,
+    /// so a 12:30 AM event counts on the evening it belongs to. Without it the card said
+    /// "free 11:30 PM–2 AM" over a 12:30 AM plan.
+    func items(on day: Date, excluding excluded: Set<String>, dayEndHour: Int = 24, includingMedicine: Bool = false) -> [CalendarItem] {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: day)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        guard let end = calendar.date(byAdding: .hour, value: max(24, dayEndHour), to: start) else { return [] }
         return items(from: start, to: end, excluding: excluded, includingMedicine: includingMedicine)
     }
 

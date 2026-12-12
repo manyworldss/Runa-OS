@@ -45,7 +45,8 @@ extension RunaModel {
         insights.removeAll { $0.id == insight.id }  // at once; the recompute follows
         let answered = RecentInsight(
             insight: insight,
-            summary: insight.kind.isDeadline ? "Done: \(insight.title)" : "Got it: \(insight.title)",
+            // A full stop, not a colon: titles like "Today: 6h with no break" have one.
+            summary: insight.kind.isDeadline ? "Done. \(insight.title)" : "Got it. \(insight.title)",
             offerToStop: recent.count >= 3 && !insight.kind.isDeadline ? group : nil
         )
         recentInsight = answered

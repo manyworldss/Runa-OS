@@ -809,7 +809,9 @@ struct BlockedNote: View {
     var body: some View {
         if let added = model.recentBlock {
             HStack {
-                Text("Added “\(added.title)”, \(TodoLoad.dayText(added.start, now: model.now, calendar: .current)) \(Formats.time(added.start, calendar: .current)).")
+                // A block with no to-do is "focus time", not “Focus · protected with Runa”.
+                let what = added.title == Todo.blockTitle(for: Todo.plainFocus) ? "focus time" : "“\(added.title)”"
+                Text("Added \(what), \(TodoLoad.dayText(added.start, now: model.now, calendar: .current)) \(Formats.time(added.start, calendar: .current)).")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

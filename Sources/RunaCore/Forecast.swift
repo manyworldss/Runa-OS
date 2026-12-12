@@ -41,8 +41,11 @@ public struct CalendarItem: Equatable, Sendable {
     ]
 
     /// Whole words only, so "contest" or "latest" don't count as a test.
+    /// Runa's own focus blocks never are: "Focus · Test Runa" is time you set aside,
+    /// not a test (it was counted as one more thing due, Dec 12).
     public var looksLikeDeadline: Bool {
-        !isPrivate && !notDeadline && (flaggedDeadline || words.contains { Self.deadlineWords.contains($0) })
+        !isPrivate && !notDeadline && !title.hasPrefix("Focus · ")
+            && (flaggedDeadline || words.contains { Self.deadlineWords.contains($0) })
     }
 
     /// Words that mark health and other personal appointments.
@@ -210,7 +213,9 @@ public struct DayForecast: Equatable, Sendable {
         let booked = busy.reduce(0) { $0 + $1.duration }
         let required = max(0, booked + adjustment + max(0, todoMinutes) * 60)
         let available = windowEnd.timeIntervalSince(windowStart)
-        let ratio = available > 0 ? required / available : 1
+        // Nothing left of the day (it's past its end): nothing left to carry. It used to
+        // count as full, so late at night an empty today read heavy on Week.
+        let ratio = available > 0 ? required / available : 0
 
         // Switching: events with no break between them, and free gaps too short to use.
         let sorted = timed.map { $0.interval }.sorted { $0.start < $1.start }

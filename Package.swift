@@ -6,6 +6,8 @@ import PackageDescription
 // RunaPalette is Runa's colours (Shared/Palette.swift, also compiled into the app and
 // the widget), here so the tests can check every look and accent for contrast, and the
 // widget's snapshot (Shared/RunaSnapshot.swift), so the maths it draws with is tested.
+// RunaAudit (Tools/RunaAudit) prints what Runa would say on a set of realistic days:
+// `swift run RunaAudit`.
 let package = Package(
     name: "RunaCore",
     platforms: [.macOS(.v14), .iOS(.v17)],
@@ -17,5 +19,6 @@ let package = Package(
         .target(name: "RunaPalette", path: "Shared",
                 exclude: ["SavedStyle.swift"], sources: ["Palette.swift", "RunaSnapshot.swift"]),
         .testTarget(name: "RunaCoreTests", dependencies: ["RunaCore", "RunaPalette"]),
+        .executableTarget(name: "RunaAudit", dependencies: ["RunaCore"], path: "Tools/RunaAudit"),
     ]
 )

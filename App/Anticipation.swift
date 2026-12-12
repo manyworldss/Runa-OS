@@ -212,7 +212,7 @@ extension RunaModel {
             : now
         let forecast = DayForecast.make(
             day: day,
-            items: calendarService.items(on: day, excluding: settings.excludedCalendarIDs),
+            items: calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour),
             records: records,
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
@@ -269,7 +269,7 @@ extension RunaModel {
 
     func rateDay(_ day: Date, _ rating: Int) {
         // The whole day's score, not just what was left of it when you answered.
-        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs)
+        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour)
         let forecast = DayForecast.make(
             day: day,
             items: items,
@@ -372,7 +372,7 @@ extension RunaModel {
     func brief(for card: DayCard) -> DayBrief {
         DayBrief.make(
             forecast: card.forecast,
-            items: calendarService.items(on: card.forecast.day, excluding: settings.excludedCalendarIDs),
+            items: calendarService.items(on: card.forecast.day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour),
             todos: todos,
             planned: Set(plannedTodos.keys),
             profile: profile,

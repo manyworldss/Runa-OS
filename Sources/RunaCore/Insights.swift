@@ -128,7 +128,12 @@ public enum Insights {
     ) -> Week {
         let today = calendar.startOfDay(for: now)
         let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        let byDay = days.map { day in upcoming.filter { calendar.isDate($0.start, inSameDayAs: day) && !$0.isAllDay } }
+        // With a day that ends after midnight (up to 2 AM), an event at 12:30 AM belongs
+        // to the evening before, not to the next morning.
+        let lateShift = TimeInterval(max(0, window.dayEndHour - 24) * 3600)
+        let byDay = days.map { day in
+            upcoming.filter { calendar.isDate($0.start.addingTimeInterval(-lateShift), inSameDayAs: day) && !$0.isAllDay }
+        }
         let planned = Todo.planned(in: upcoming)
         let forecasts = zip(days, byDay).map { day, items in
             DayForecast.make(
@@ -219,16 +224,28 @@ public enum Insights {
             .filter { !booked.contains(Todo.blockTitle(for: deadlineName($0.title))) }
         for deadline in deadlines.prefix(2) {
             let before = forecasts.filter { $0.day < calendar.startOfDay(for: deadline.start) || calendar.isDate($0.day, inSameDayAs: deadline.start) }
-            let blocks = before.compactMap(\.longestFree).filter { $0.duration >= 60 * 60 && $0.end <= deadline.start }
+            // Each day's longest free stretch, cut off at the deadline. Uncut, a day free
+            // 10 AM–11 PM with "Problem set due" at 5 PM had "no free hour before it".
+            let blocks: [DateInterval] = before.compactMap { day -> DateInterval? in
+                day.freeBlocks.compactMap { block -> DateInterval? in
+                    let end = min(block.end, deadline.start)
+                    return end.timeIntervalSince(block.start) >= 60 * 60 ? DateInterval(start: block.start, end: end) : nil
+                }.max { $0.duration < $1.duration }
+            }
             let dayText = name(calendar.startOfDay(for: deadline.start))
+            // "“Lab report” due Thursday", not "“Lab report due” Thursday"; an exam keeps its name.
+            let named = deadlineName(deadline.title)
+            let heading = named == deadline.title ? "“\(named)” \(dayText)" : "“\(named)” due \(dayText)"
             if let best = blocks.max(by: { $0.duration < $1.duration }) {
                 // Up to three times to work on it, longest first, two hours at most each.
                 let options = blocks.sorted { $0.duration > $1.duration }.prefix(3)
                     .map { DateInterval(start: $0.start, duration: min($0.duration, 2 * 3600)) }
                 found.append(Insight(
                     kind: .deadlineBestTime, day: calendar.startOfDay(for: deadline.start),
-                    title: "“\(deadline.title)” \(dayText)",
-                    detail: "Your best open time before it: \(name(calendar.startOfDay(for: best.start))) \(Formats.range(best.start, best.end, calendar: calendar)). Pick a time and Runa blocks it.",
+                    title: heading,
+                    // The stretch is the most room; what Runa blocks is up to two hours of
+                    // it. "Your best open time: Wednesday 8 AM–11 PM" read as a 15-hour block.
+                    detail: "Most free time before it: \(name(calendar.startOfDay(for: best.start))), \(Formats.range(best.start, best.end, calendar: calendar)). Pick a time and Runa blocks up to 2 hours.",
                     priority: 0.6,
                     options: Array(options),
                     blockTitle: deadlineName(deadline.title)
@@ -236,7 +253,7 @@ public enum Insights {
             } else {
                 found.append(Insight(
                     kind: .deadlineNoTime, day: calendar.startOfDay(for: deadline.start),
-                    title: "“\(deadline.title)” \(dayText), and no free hour before it",
+                    title: "\(heading), and no free hour before it",
                     detail: "Every day until then is booked in stretches under an hour. Worth moving something or starting earlier.",
                     priority: 0.85,
                     blockTitle: deadlineName(deadline.title)
@@ -295,7 +312,7 @@ public enum Insights {
             if gap > 0, gap < 10 * 3600, calendar.component(.hour, from: lastEnd) >= 21 || calendar.isDate(lastEnd, inSameDayAs: days[index + 1]) {
                 found.append(Insight(
                     kind: .shortNight, day: days[index],
-                    title: "Short turnaround \(name(days[index])) night",
+                    title: "Short turnaround \(index == 0 ? "tonight" : "\(name(days[index])) night")",
                     detail: "Last thing ends \(Formats.time(lastEnd, calendar: calendar)), first thing starts \(Formats.time(firstStart, calendar: calendar)) \(name(days[index + 1])).",
                     priority: 0.5
                 ))
@@ -337,7 +354,7 @@ public enum Insights {
                              avoiding: [DateInterval] = []) -> [DateInterval] {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
-        let wanted = max(30, min(todo.plannedMinutes, 120)) * 60
+        let wanted = max(30, min(todo.blockMinutes, 120)) * 60
         // Start on the next quarter hour, so a slot never begins in the past.
         let quarter = 15.0 * 60
         let earliest = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
@@ -352,11 +369,15 @@ public enum Insights {
             }
             .flatMap { day -> [DateInterval] in
                 let fitting = day.freeBlocks.compactMap { block -> (slot: DateInterval, room: Double)? in
-                    let start = max(block.start, earliest)
+                    // After any time already offered for another to-do, instead of giving
+                    // up on the whole stretch: a free day isn't used up by 45 minutes.
+                    var start = max(block.start, earliest)
+                    while let taken = avoiding.first(where: { $0.start < start + wanted && $0.end > start }) {
+                        start = taken.end
+                    }
                     let room = block.end.timeIntervalSince(start) - wanted
                     guard room >= 0 else { return nil }
-                    let slot = DateInterval(start: start, duration: wanted)
-                    return avoiding.contains(where: { $0.intersects(slot) }) ? nil : (slot, room)
+                    return (DateInterval(start: start, duration: wanted), room)
                 }
                 switch todo.difficulty {
                 case .hard: return fitting.sorted { $0.room > $1.room }.map(\.slot)
@@ -416,11 +437,15 @@ public enum Insights {
             let free = freeMinutes(before: dueDay)
             guard need > free else { continue }
             let count = dueBy.count
-            let what = count == 1 ? "“\(dueBy[0].todo.name)”" : "\(count) to-dos"
+            let what = count == 1 ? "“\(dueBy[0].todo.name)” needs" : "\(count) to-dos need"
+            // Overdue isn't "due Friday" when Friday was yesterday.
+            let overdue = dueDay < calendar.startOfDay(for: now)
+            let left = free < 15 ? "There's no free time" : "You have \(hours(free / 60)) free"
             found.append(Insight(
                 kind: .todoCrunch, day: dueDay,
-                title: "Not enough free time for what's due \(name(dueDay))",
-                detail: "\(what) need about \(hours(need / 60)) of work. You have \(hours(free / 60)) free before then. Worth starting early or moving something.",
+                title: overdue ? "Not enough free time today for what's overdue" : "Not enough free time for what's due \(name(dueDay))",
+                detail: "\(what) about \(hours(need / 60)) of work. \(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "before then"). "
+                    + (overdue ? "Worth moving something, or giving it a new date." : "Worth starting early or moving something."),
                 priority: 0.85
             ))
             crunched = Set(dueBy.map(\.todo.id))
@@ -431,11 +456,20 @@ public enum Insights {
         // three choices on different days (earliest first). Two to-dos at most.
         var used: [DateInterval] = []
         let booked = Set(week.itemsByDay.joined().map(\.title))
+        func fits(_ dueDay: Date, choices: Int) -> String {
+            let day = TodoLoad.dayText(dueDay, now: now, calendar: calendar)
+            switch (day == "overdue", choices > 1) {
+            case (true, false): return "It's overdue."
+            case (true, true): return "It's overdue. Pick a time today and Runa adds it to your calendar."
+            case (false, false): return "It fits before it's due \(day)."
+            case (false, true): return "Free times before it's due \(day). Pick one and Runa adds it to your calendar."
+            }
+        }
         for entry in dated where !crunched.contains(entry.todo.id) {
             // Already blocked from an earlier suggestion: nothing more to say.
             if booked.contains(Todo.blockTitle(for: entry.todo.name)) { continue }
             guard found.filter({ $0.kind == .todoBestTime }).count < 2 else { break }
-            let wanted = max(30, min(entry.todo.plannedMinutes, 120)) * 60
+            let wanted = max(30, min(entry.todo.blockMinutes, 120)) * 60
             let options = slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used)
             guard let block = options.first else { continue }
             used.append(block)
@@ -446,9 +480,9 @@ public enum Insights {
                 title: options.count == 1
                     ? "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.range(block.start, block.end, calendar: calendar))"
                     : "When to do “\(entry.todo.name)”",
-                detail: (options.count == 1
-                    ? "Your only free stretch that fits before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar))."
-                    : "Free stretches that fit before it's due \(TodoLoad.dayText(entry.dueDay, now: now, calendar: calendar)). Pick one and Runa adds it to your calendar.") + " \(part)",
+                // Not "your only free stretch": one option often means one long free
+                // stretch, or the rest offered for another to-do. And not "due overdue".
+                detail: "\(fits(entry.dueDay, choices: options.count)) \(part)",
                 priority: entry.todo.difficulty == .hard ? 0.66 : 0.6,
                 options: options,
                 blockTitle: entry.todo.name
@@ -475,21 +509,23 @@ public enum Insights {
         return total / 3600
     }
 
-    /// The longest run of events with gaps of 10 minutes or less between them.
+    /// The longest run of two or more events with gaps of 10 minutes or less between
+    /// them. One long event isn't "no break": a 9-hour wedding read as "9h with no
+    /// break. Even 10 minutes between meetings helps."
     static func longestUnbroken(_ items: [CalendarItem], notBefore: Date?) -> DateInterval? {
         let intervals = items.compactMap { item -> DateInterval? in
             let start = max(item.start, notBefore ?? item.start)
             return item.end > start ? DateInterval(start: start, end: item.end) : nil
         }.sorted { $0.start < $1.start }
-        var runs: [DateInterval] = []
+        var runs: [(interval: DateInterval, count: Int)] = []
         for interval in intervals {
-            if let last = runs.last, interval.start.timeIntervalSince(last.end) <= 10 * 60 {
-                runs[runs.count - 1] = DateInterval(start: last.start, end: max(last.end, interval.end))
+            if let last = runs.last, interval.start.timeIntervalSince(last.interval.end) <= 10 * 60 {
+                runs[runs.count - 1] = (DateInterval(start: last.interval.start, end: max(last.interval.end, interval.end)), last.count + 1)
             } else {
-                runs.append(interval)
+                runs.append((interval, 1))
             }
         }
-        return runs.max { $0.duration < $1.duration }
+        return runs.filter { $0.count >= 2 }.map(\.interval).max { $0.duration < $1.duration }
     }
 
     static func dayName(_ day: Date, now: Date, calendar: Calendar) -> String {

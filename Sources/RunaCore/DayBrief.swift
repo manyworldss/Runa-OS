@@ -113,7 +113,7 @@ public struct DayBrief: Equatable, Sendable {
 
         // The headline: the shape of the day, part by part, and the way through.
         var (gist, relief, bookedUntil) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd,
-                                                        isToday: isToday, calendar: calendar)
+                                                        isToday: isToday, bookedEarlier: !timed.isEmpty, calendar: calendar)
         // The level counts to-dos as well as events. When the calendar alone reads
         // light or open but the level doesn't, say why, so the two never disagree
         // ("heavy" beside "Light from here on").
@@ -133,6 +133,7 @@ public struct DayBrief: Equatable, Sendable {
         // The facts, at most four, most useful first.
         var facts: [Fact] = []
         var modelFacts: [String] = [headline]
+        var freeStart: Date?
         if let first = ahead.first {
             let label = isToday ? (first.start <= now ? "NOW" : "NEXT") : "STARTS"
             let text = first.start <= now ? "\(first.isPrivate ? "Private" : first.title) until \(time(first.end))" : "\(time(first.start)) \(first.isPrivate ? "Private" : first.title)"
@@ -149,6 +150,7 @@ public struct DayBrief: Equatable, Sendable {
             let start = max(longest.start, from)
             let length = DayForecast.duration(Int(longest.end.timeIntervalSince(start) / 60))
             facts.append(Fact(label: "FREE", text: "\(Formats.range(start, longest.end, calendar: calendar)) · \(length)"))
+            freeStart = start
             modelFacts.append("Longest free stretch: \(time(start)) to \(time(longest.end)), \(length).")
         } else if !ahead.isEmpty, bookedUntil == nil {
             // "Nothing longer than 45 minutes" read as if there were a 45-minute gap.
@@ -171,12 +173,17 @@ public struct DayBrief: Equatable, Sendable {
             let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: todo.due ?? midnight)).day ?? 0
             modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) is \(gap < 0 ? "overdue" : gap == 0 ? "due that day" : "due the day after").")
         } else if let deadline = deadlines.first {
-            facts.append(Fact(label: "DUE", text: "\(deadline.title) · \(time(deadline.start))"))
+            // "Problem set 4 · 5 PM" beside DUE, not "Problem set 4 due · 5 PM".
+            facts.append(Fact(label: "DUE", text: "\(Insights.deadlineName(deadline.title)) · \(time(deadline.start))"))
             modelFacts.append("Calendar deadline: “\(deadline.title)” at \(time(deadline.start)).")
         }
-        if let last = ahead.last, facts.count < 4, !saidInHeadline(last.end) {
-            facts.append(Fact(label: "ENDS", text: "\(time(last.end))"))
-            modelFacts.append("Last thing ends at \(time(last.end)).")
+        // When the last thing ends. Not a deadline (a 5 PM "Problem set due" doesn't end
+        // the day), and not when the FREE row or the headline already starts there:
+        // "then free from 4 PM", "FREE 4–11 PM" and "ENDS 4 PM" said it three times.
+        if let lastEnd = ahead.filter({ !$0.looksLikeDeadline }).map(\.end).max(), facts.count < 4,
+           !saidInHeadline(lastEnd), freeStart.map({ time($0) != time(lastEnd) }) ?? true {
+            facts.append(Fact(label: "ENDS", text: "\(time(lastEnd))"))
+            modelFacts.append("Last thing ends at \(time(lastEnd)).")
         }
 
         // The plan: the most pressing open to-do in the longest free stretch.
@@ -186,7 +193,14 @@ public struct DayBrief: Equatable, Sendable {
             let candidates = todos.filter { todo in
                 guard !todo.done, !planned.contains(todo.name) else { return false }
                 guard let due = todo.due else { return true }
-                return calendar.startOfDay(for: due) >= midnight
+                // A date with no time is due by the end of that day.
+                let by = due == calendar.startOfDay(for: due) ? (calendar.date(byAdding: .day, value: 1, to: due) ?? due) : due
+                // Overdue: still worth doing today, the most pressing of all (it used to
+                // be left out, so the card offered "Clean room" over overdue taxes).
+                if by <= now { return isToday }
+                // Otherwise only before it's due: tomorrow's card offered "Study for exam"
+                // at 9 PM, after the 9 AM exam.
+                return by >= start.addingTimeInterval(max(minimumPlan, todo.blockMinutes * 60))
             }.sorted { a, b in
                 switch (a.due, b.due) {
                 case let (x?, y?): return x != y ? x < y : a.difficulty.rawValue > b.difficulty.rawValue
@@ -196,9 +210,14 @@ public struct DayBrief: Equatable, Sendable {
                 }
             }
             if let todo = candidates.first {
-                let length = min(slot.end.timeIntervalSince(start), max(minimumPlan, min(todo.plannedMinutes * 60, 2 * 3600)))
+                let length = min(slot.end.timeIntervalSince(start), max(minimumPlan, min(todo.blockMinutes * 60, 2 * 3600)))
                 let block = DateInterval(start: start, duration: length)
-                let due = todo.due.map { " It's due \(TodoLoad.dayText($0, now: isToday ? now : midnight, calendar: calendar))." } ?? ""
+                // Said from where you are, like the DUE row: on tomorrow's card a to-do due
+                // tomorrow is "due tomorrow" (it said "due today" beside DUE "tomorrow").
+                let due = todo.due.map { due -> String in
+                    let day = TodoLoad.dayText(due, now: now, calendar: calendar)
+                    return day == "overdue" ? " It's overdue." : " It's due \(day)."
+                } ?? ""
                 plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")
                 modelFacts.append("Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end)).")
@@ -237,8 +256,9 @@ public struct DayBrief: Equatable, Sendable {
     /// Returns the first sentence and, when there is one, the second; and, when the
     /// second is "Booked until…", that time, so the facts don't repeat it.
     static func headline(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool,
-                         calendar: Calendar) -> (gist: String, relief: String?, until: Date?) {
-        let gist = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+                         bookedEarlier: Bool = true, calendar: Calendar) -> (gist: String, relief: String?, until: Date?) {
+        let gist = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday,
+                         bookedEarlier: bookedEarlier, calendar: calendar)
         let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
         guard let heavy = words.first(where: { $0.word == "packed" || $0.word == "busy" }) else { return (gist, nil, nil) }
         let busy = Self.booked(ahead, from: from, until: dayEnd).filter { $0.end > heavy.start }
@@ -264,15 +284,20 @@ public struct DayBrief: Equatable, Sendable {
         }
         if rest >= shortest { return (gist, "First break \(time(end)), \(Int(rest / 60)) min.", nil) }
         // Booked to (nearly) the end of the day. "No break before 10:52 PM" read as if a
-        // break came at 10:52, eight minutes before the day ended.
-        return (gist, "Booked until \(time(end)).", end)
+        // break came at 10:52, eight minutes before the day ended. Said to when the last
+        // thing really ends, past the day's end too: a 6 PM–2 AM shift said "Booked
+        // until 11 PM" beside NO BREAK "6 PM–2 AM".
+        let last = max(end, ahead.filter { $0.start < end }.map(\.end).max() ?? end)
+        return (gist, "Booked until \(time(last)).", last)
     }
 
     /// "Packed morning, open afternoon." Each part of the day that's still ahead gets a
     /// word for how much of it is booked: packed (70%+), busy (40%+), light (10%+),
     /// open. The cut-offs are our choice.
-    static func shape(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool, calendar: Calendar) -> String {
-        if ahead.isEmpty { return isToday ? "Nothing else booked today." : "Nothing booked. A free day." }
+    static func shape(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool,
+                      bookedEarlier: Bool = true, calendar: Calendar) -> String {
+        // "else" only if something was booked earlier today.
+        if ahead.isEmpty { return isToday ? (bookedEarlier ? "Nothing else booked today." : "Nothing booked today.") : "Nothing booked. A free day." }
         let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
         guard !words.isEmpty else { return isToday ? "Almost done for today." : "Nothing booked. A free day." }
         if Set(words.map(\.word)).count == 1, words.count > 1 {

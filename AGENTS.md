@@ -46,7 +46,8 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 | `Widgets/` | The widget extension's views. |
 | `Runa/Runa.xcodeproj` | Xcode project with synchronized folders. |
 | `Tests/RunaCoreTests/` | Tests for RunaCore, palette contrast and the widget snapshot. |
-| `Testing/` | `Plan.md` (test plan, log of every build, planned builds), `Survey.md`, `SpacingCheck.md`, `TesterBrief.md`. |
+| `Testing/` | `Plan.md` (test plan, log of every build, planned builds), `Survey.md`, `SpacingCheck.md`, `TesterBrief.md`, `Audit.md` (what Runa says on realistic days, and the owner's open calls from it). |
+| `Tools/RunaAudit/` | Prints every sentence Runa would show on 28 realistic days. |
 | `Design/` | `Voice.md`, `Positioning.md`, icon sources. |
 
 ## Building and testing
@@ -54,6 +55,7 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 - **The app itself only builds on a Mac** with Xcode. `Testing/SpacingCheck.md` has the `xcodebuild` and simulator commands and the debug-only `-RunaSeed` / `-RunaOpen` launch arguments.
 - **Anywhere with a Swift 6 toolchain** (Linux included): `swift test` runs `Tests/RunaCoreTests`. `Package.swift` exists only for this.
 - **SwiftUI files can't compile off a Mac.** There, check syntax with `swiftc -parse <file>`.
+- **After changing anything Runa says**, run `swift run RunaAudit` and read the output as someone who just opened the app. Tests check what you thought of; this shows what real days produce.
 - In your summary, say exactly what you ran and what you couldn't check.
 
 ## Code rules

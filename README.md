@@ -160,12 +160,13 @@ These are our starting values, not figures from the research. They're what testi
 | To-do padding | +25% |
 | Heavier / lighter week | 1.25× / 0.7× your usual |
 | Coming up | 1.3× your usual and 4 h over it, or 3+ things due |
-| No break | 3 h of events with gaps of 10 min or less |
+| No break | 3 h of two or more events with gaps of 10 min or less (one long event isn't "no break") |
 | Packed / busy / light part of the day | 70% / 40% / 10% booked |
 | TIGHT | free time before it's due < 2× the time it needs |
 | Where a to-do goes in a day | hard: the roomiest free stretch; easy: the shortest gap it fits; medium: the first |
 | "at 7" with no am/pm | 7–11 morning, 12–6 afternoon |
 | New event length | 1 hour, or the size you said (2 hours at most) |
+| Focus block length | the to-do's padded time, up to the next quarter hour (45 min, 2 h; 2 h at most at a time) |
 
 ---
 

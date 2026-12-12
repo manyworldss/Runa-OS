@@ -469,9 +469,11 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(slots.first?.start, at(0, 11))
         XCTAssertTrue(slots.allSatisfy { $0.start >= now })
         XCTAssertEqual(Set(slots.map { calendar.startOfDay(for: $0.start) }).count, 3, "three different days")
-        // A slot already picked for another to-do in the same list is skipped.
+        // A slot already picked for another to-do in the same list isn't offered again;
+        // the same free stretch is still used, after it (a free day isn't used up by it).
         let next = Insights.slots(for: laundry, in: week, now: now, calendar: calendar, avoiding: [slots[0]])
-        XCTAssertFalse(next.contains { $0.intersects(slots[0]) })
+        XCTAssertFalse(next.contains { $0.start < slots[0].end && $0.end > slots[0].start })
+        XCTAssertEqual(next.first?.start, slots[0].end)
         // Due tomorrow: only today counts.
         let essay = todo("Essay", .hard, .medium, dueDay: 1)
         XCTAssertTrue(Insights.slots(for: essay, in: week, now: now, calendar: calendar)
@@ -733,6 +735,113 @@ final class InsightTests: XCTestCase {
         XCTAssertTrue(BriefCheck.isGrounded("Lab until 3 PM, then 4:30–6 PM booked.",
                                             facts: ["Lab until 3 PM.", "Booked 4:30–6 PM."]))
         XCTAssertTrue(BriefCheck.isGrounded("Shift from 10 PM to 12 AM.", facts: ["Shift 10 PM to 12 AM."]))
+    }
+
+    // MARK: The audit of Dec 12: sentences that were false or misleading on real days
+
+    func testAFreeDayBeforeADeadlineHasAFreeHour() {
+        // Free 10 AM–10 PM, "Problem set 4 due" at 5 PM. It said "no free hour before it".
+        let items = [event("Seminar", day: 0, 9, 10), CalendarItem(title: "Problem set 4 due", start: at(0, 17), end: at(0, 17))]
+        let found = Insights.find(upcoming: items, past: [], now: at(0, 8), window: window, calendar: calendar, limit: 10)
+        XCTAssertFalse(found.contains { $0.kind == .deadlineNoTime })
+        let best = found.first { $0.kind == .deadlineBestTime }
+        XCTAssertEqual(best?.title, "“Problem set 4” due today")
+        XCTAssertEqual(best?.options.first, DateInterval(start: at(0, 10), duration: 2 * 3600))
+        XCTAssertTrue(best?.detail.contains("10 AM–5 PM") ?? false, "cut off at the deadline")
+    }
+
+    func testOverdueIsNeverDueOnAPastDay() {
+        // Due yesterday, nothing free today. It said "what's due Sunday ... before then".
+        let items = [event("Shift", day: 0, 8, 22)]
+        let late = todo("Taxes", .hard, .medium, dueDay: -1)
+        let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: [late], calendar: calendar, limit: 10)
+        let crunch = found.first { $0.kind == .todoCrunch }
+        XCTAssertEqual(crunch?.title, "Not enough free time today for what's overdue")
+        XCTAssertTrue(crunch?.detail.hasPrefix("“Taxes” needs about") ?? false)
+        XCTAssertTrue(crunch?.detail.contains("There's no free time today") ?? false)
+        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "hard · 1–2h · overdue")
+    }
+
+    func testOneLongFreeStretchIsntCalledYourOnlyOne() {
+        let week = Insights.week(upcoming: [], past: [], now: at(0, 9), window: window,
+                                 todos: [todo("Groceries", .easy, .small, dueDay: 1), todo("Essay", .hard, .large, dueDay: 2)],
+                                 calendar: calendar)
+        let found = Insights.find(in: week, upcoming: [], now: at(0, 9), calendar: calendar, limit: 10)
+        XCTAssertFalse(found.contains { $0.detail.contains("only") })
+        // Groceries takes 9–9:45 today; Essay still gets today, after it, not just tomorrow.
+        let essay = found.first { $0.blockTitle == "Essay" }
+        XCTAssertEqual(essay?.options.first?.start, at(0, 9, 45))
+        // Blocks run to the quarter hour: 45 minutes, not 37.
+        XCTAssertEqual(found.first { $0.blockTitle == "Groceries" }?.options.first?.duration, 45 * 60)
+    }
+
+    func testOneLongEventIsntNoBreak() {
+        let wedding = [event("Wedding", day: 0, 14, 22)]
+        XCTAssertNil(Insights.longestUnbroken(wedding, notBefore: nil))
+        let found = Insights.find(upcoming: wedding, past: [], now: at(0, 10), window: window, calendar: calendar, limit: 10)
+        XCTAssertFalse(found.contains { $0.kind == .noBreak })
+        let chained = [event("Shift", day: 0, 9, 13), event("Class", day: 0, 13, 16)]
+        XCTAssertEqual(Insights.longestUnbroken(chained, notBefore: nil)?.duration, 7 * 3600)
+    }
+
+    func testTodayIsLightOnceItsOver() {
+        let late = DayForecast.make(day: at(0, 0), items: [], records: [], dayStartHour: 8, dayEndHour: 22,
+                                    notBefore: at(0, 23, 40), calendar: calendar)
+        XCTAssertEqual(late.level, .light)
+    }
+
+    func testAFocusBlockIsntADeadline() {
+        XCTAssertFalse(CalendarItem(title: "Focus · Test Runa", start: at(0, 21), end: at(0, 22)).looksLikeDeadline)
+        XCTAssertTrue(CalendarItem(title: "Stats test", start: at(0, 9), end: at(0, 10)).looksLikeDeadline)
+    }
+
+    func testANightShiftIsBookedUntilItEnds() {
+        // Day ends 10 PM, shift 6 PM–2 AM. It said "Booked until 10 PM" beside NO BREAK 6 PM–2 AM.
+        let shift = CalendarItem(title: "Night shift", start: at(0, 18), end: at(1, 2))
+        let card = brief(day: 0, now: at(0, 15), items: [shift, event("Prep", day: 0, 17, 18)])
+        XCTAssertEqual(card.relief, "Booked until 2 AM.")
+        XCTAssertFalse(card.facts.contains { $0.label == "NO BREAK" || $0.label == "ENDS" })
+    }
+
+    func testTheCardSaysEachThingOnce() {
+        // "then free from 4 PM", FREE 4–10 PM and ENDS 4 PM: ENDS goes.
+        let tomorrow = brief(day: 1, now: at(0, 20), items: [event("Lecture", day: 1, 9, 10), event("Lab", day: 1, 13, 16)])
+        XCTAssertFalse(tomorrow.facts.contains { $0.label == "ENDS" })
+        // A deadline isn't when the day ends, and DUE doesn't say "due" twice.
+        let deadline = brief(day: 0, now: at(0, 8), items: [event("Seminar", day: 0, 9, 10),
+                                                           CalendarItem(title: "Problem set 4 due", start: at(0, 17), end: at(0, 17))])
+        XCTAssertEqual(deadline.facts.first { $0.label == "DUE" }?.text, "Problem set 4 · 5 PM")
+        XCTAssertNil(deadline.facts.first { $0.label == "ENDS" && $0.text == "5 PM" })
+        // Nothing at all today isn't "nothing else".
+        XCTAssertEqual(brief(day: 0, now: at(0, 9), items: []).headline, "Nothing booked today.")
+    }
+
+    func testTheCardNeverPlansSomethingAfterItsDue() {
+        // Tomorrow's card: exam at 9 AM tomorrow, free only in the evening after it.
+        let examPrep = Todo(name: "Study for exam", difficulty: .hard, size: .medium, due: at(1, 9))
+        let items = [event("Exam", day: 1, 9, 11), event("Shift", day: 1, 11, 19)]
+        let card = brief(day: 1, now: at(0, 20), items: items, todos: [examPrep])
+        XCTAssertNotEqual(card.plan?.todo?.name, "Study for exam")
+        // An overdue to-do is the one offered today, said as overdue.
+        let taxes = todo("Taxes", .hard, .medium, dueDay: -2)
+        let chore = todo("Clean room", .easy, .small, dueDay: nil)
+        let today = brief(day: 0, now: at(0, 10), items: [event("Class", day: 0, 13, 14)], todos: [chore, taxes])
+        XCTAssertEqual(today.plan?.todo?.name, "Taxes")
+        XCTAssertTrue(today.plan?.question.hasSuffix("It's overdue.") ?? false)
+        // Said from where you are: due tomorrow on tomorrow's card is "due tomorrow".
+        let essay = todo("Essay", .medium, .small, dueDay: 2)
+        let next = brief(day: 1, now: at(0, 20), items: [event("Lecture", day: 1, 9, 10)], todos: [essay])
+        XCTAssertTrue(next.plan?.question.hasSuffix("It's due Fri.") ?? false, next.plan?.question ?? "")
+    }
+
+    func testAWeekWithALateDayEndKeepsAfterMidnightOnTheEvening() {
+        let late = Insights.Window(dayStartHour: 8, dayEndHour: 26)
+        let items = [event("Band", day: 0, 22, 23), CalendarItem(title: "Gaming", start: at(1, 0, 30), end: at(1, 1, 30))]
+        let week = Insights.week(upcoming: items, past: [], now: at(0, 21), window: late, calendar: calendar)
+        XCTAssertEqual(week.itemsByDay[0].map(\.title), ["Band", "Gaming"])
+        XCTAssertTrue(week.itemsByDay[1].isEmpty)
+        let found = Insights.find(in: week, upcoming: items, now: at(0, 21), calendar: calendar, limit: 10)
+        XCTAssertFalse(found.contains { $0.title.contains("today night") })
     }
 
     /// A to-do with a focus block is booked time already. Its effort used to be added

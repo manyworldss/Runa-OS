@@ -18,7 +18,7 @@ extension RunaModel {
             let full = index == 0
                 ? DayForecast.make(
                     day: forecast.day,
-                    items: calendarService.items(on: forecast.day, excluding: settings.excludedCalendarIDs),
+                    items: calendarService.items(on: forecast.day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour),
                     records: [],
                     dayStartHour: settings.dayStartHour,
                     dayEndHour: settings.dayEndHour,

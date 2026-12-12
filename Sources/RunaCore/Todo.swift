@@ -89,6 +89,10 @@ public struct Todo: Equatable, Sendable, Identifiable {
     /// Time it will probably take: the size, padded.
     public var plannedMinutes: Double { Double(size.minutes) * Self.planningPadding }
 
+    /// How long a block for it is: the planned time, up to the next quarter hour. Padded
+    /// minutes made blocks like 9–10:52 PM, which read as machine-made.
+    public var blockMinutes: Double { (plannedMinutes / 15).rounded(.up) * 15 }
+
     /// What it adds to the days before it's due: planned time, weighted by difficulty.
     public var effortMinutes: Double { plannedMinutes * difficulty.weight }
 
@@ -96,7 +100,8 @@ public struct Todo: Equatable, Sendable, Identifiable {
     public func summary(now: Date, calendar: Calendar) -> String {
         var parts = [difficulty.label, size.label]
         if let due {
-            parts.append("due " + TodoLoad.dayText(due, now: now, calendar: calendar))
+            let day = TodoLoad.dayText(due, now: now, calendar: calendar)
+            parts.append(day == "overdue" ? day : "due " + day)  // not "due overdue"
         }
         return parts.joined(separator: " · ")
     }

@@ -138,7 +138,8 @@ struct DayPeek: View {
         // Read so the sheet redraws the moment the calendar changes (a block freed up).
         let _ = model.calendarService.version
         // Medicine is listed here (as "Private"), though the line leaves it out: it takes no time.
-        let items = model.calendarService.items(on: day, excluding: model.settings.excludedCalendarIDs, includingMedicine: true)
+        let items = model.calendarService.items(on: day, excluding: model.settings.excludedCalendarIDs,
+                                                dayEndHour: model.settings.dayEndHour, includingMedicine: true)
             .filter { !$0.isAllDay && (!isToday || $0.end > model.now) }
             .sorted { $0.start < $1.start }
         let blocks = items.filter { $0.title.hasPrefix("Focus · ") }

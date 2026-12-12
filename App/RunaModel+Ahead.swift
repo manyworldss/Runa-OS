@@ -54,7 +54,8 @@ extension RunaModel {
         let midnight = calendar.startOfDay(for: day)
         var start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight) ?? midnight
         var end = calendar.date(byAdding: .hour, value: settings.dayEndHour, to: midnight) ?? midnight.addingTimeInterval(86_400)
-        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs).filter { !$0.isAllDay }
+        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour)
+            .filter { !$0.isAllDay }
         let events = items.map { item in
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
             return DayLine.Event(start: item.start, end: item.end,
