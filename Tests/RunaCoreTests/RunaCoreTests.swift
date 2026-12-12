@@ -174,7 +174,7 @@ final class ForecastTests: XCTestCase {
         let today = Todo(name: "Groceries", difficulty: .easy, size: .small, due: at(18))
         let dayAfter = Todo(name: "Essay", difficulty: .hard, size: .large, due: at(18).addingTimeInterval(86_400))
         // Today's card (Dec 9, seen that morning).
-        XCTAssertEqual(due([today, dayAfter], now: at(7)), "Groceries · today +1 more")
+        XCTAssertEqual(due([today, dayAfter], now: at(7)), "Groceries · today · 1 more due")
         // Tomorrow's card (Dec 9, seen the evening before): the day after is Thursday, not "tomorrow".
         let eveningBefore = at(20).addingTimeInterval(-86_400)
         XCTAssertEqual(due([dayAfter], now: eveningBefore), "Essay · Thu")
@@ -522,11 +522,38 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(allDay.relief, "First break 12–1 PM.")
         // No gap at all: at least when it ends.
         let solid = brief(day: 0, now: at(0, 13), items: [span(0, 13, 0, 17, 0), span(0, 17, 0, 22, 0)])
-        XCTAssertEqual(solid.headline, "Packed from here on. No break before 10 PM.")
+        XCTAssertEqual(solid.headline, "Packed from here on. Booked until 10 PM.")
         // A light day needs no way through.
         let light = brief(day: 1, now: at(0, 20), items: [event("Call", day: 1, 9, 10)])
         XCTAssertNil(light.relief)
         XCTAssertFalse(light.headline.contains("break"))
+    }
+
+    /// A tester's card at 4:51 PM, Dec 12: Work Out until 5, an event until 7, then two
+    /// focus blocks to 10:52 (day ends 11). It said the end time three times and "Nothing
+    /// longer than 45 minutes" besides.
+    func testABookedEveningSaysSoOnce() {
+        func span(_ title: String, _ h1: Int, _ m1: Int, _ h2: Int, _ m2: Int) -> CalendarItem {
+            CalendarItem(title: title, start: at(0, h1, m1), end: at(0, h2, m2))
+        }
+        let items = [span("Work Out", 16, 30, 17, 0), span("Dinner", 17, 0, 19, 0),
+                     span(Todo.blockTitle(for: Todo.plainFocus), 19, 0, 21, 0), span("Focus · Test Runa", 21, 0, 22, 52)]
+        let now = at(0, 16, 51)
+        let forecast = DayForecast.make(day: at(0, 0), items: items, records: [], dayStartHour: 8, dayEndHour: 23,
+                                        notBefore: now, calendar: calendar)
+        let card = DayBrief.make(forecast: forecast, items: items, todos: [], now: now,
+                                 dayStartHour: 8, dayEndHour: 23, calendar: calendar)
+        XCTAssertEqual(card.headline, "Packed evening. Booked until 10:52 PM.")
+        let labels = card.facts.map(\.label)
+        XCTAssertFalse(labels.contains("NO BREAK"))
+        XCTAssertFalse(labels.contains("ENDS"))
+        XCTAssertFalse(labels.contains("FREE"))
+        // Without the end in the headline the rows stay, worded so they can't be misread.
+        let gaps = [span("Shift", 12, 30, 14, 0), span("Lab", 14, 30, 16, 0), span("Call", 16, 30, 18, 0),
+                    span("Gym", 18, 30, 20, 0), span("Study", 20, 30, 22, 0)]
+        let open = brief(day: 0, now: at(0, 12, 30), items: gaps)
+        XCTAssertEqual(open.headline, "Packed from here on. First break 2 PM, 30 min.")
+        XCTAssertEqual(open.facts.first { $0.label == "FREE" }?.text, "No stretch of 45 min or more left")
     }
 
     func testTodaysBriefOnlyLooksAhead() {
@@ -690,6 +717,39 @@ final class InsightTests: XCTestCase {
         XCTAssertFalse(BriefCheck.isGrounded("Free from 2 PM.", facts: facts), "2 PM isn't 12 PM")
         XCTAssertFalse(BriefCheck.isGrounded("A packed morning: try to rest after “Stats lecture”.", facts: facts))
         XCTAssertFalse(BriefCheck.isGrounded("“Team sync” at 9 AM.", facts: facts))
+    }
+
+    /// Every time in it can be real and the sentence still wrong. This one reached a
+    /// tester's card on Dec 12.
+    func testASentenceWhoseTimesDontAddUpIsThrownAway() {
+        let facts = ["Packed evening. No break before 10:52 PM.", "Right now: “Work Out”, until 5 PM.",
+                     "6h with no break, 4:51 PM to 10:52 PM.", "No free stretch longer than 45 minutes."]
+        XCTAssertFalse(BriefCheck.isGrounded("Work Out, 5 PM to 5 PM. Then 6 hours, 4:51 PM to 10:52 PM, packed.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("Work Out until 5 PM, then 4:51 PM to 10:52 PM with no break.", facts: facts),
+                       "times go back")
+        XCTAssertFalse(BriefCheck.isGrounded("Booked 5 PM to 5 PM.", facts: facts), "a range that ends where it starts")
+        XCTAssertTrue(BriefCheck.isGrounded("Work Out until 5 PM, then packed with no break until 10:52 PM.", facts: facts))
+        // A bare start reads forward ("4:30–6 PM" after 3 PM), and a range may cross midnight.
+        XCTAssertTrue(BriefCheck.isGrounded("Lab until 3 PM, then 4:30–6 PM booked.",
+                                            facts: ["Lab until 3 PM.", "Booked 4:30–6 PM."]))
+        XCTAssertTrue(BriefCheck.isGrounded("Shift from 10 PM to 12 AM.", facts: ["Shift 10 PM to 12 AM."]))
+    }
+
+    /// A to-do with a focus block is booked time already. Its effort used to be added
+    /// on top, so a planned evening read twice as heavy (Dec 12).
+    func testAPlannedToDoCountsOnceAsItsBlock() {
+        let essay = Todo(name: "Essay", difficulty: .hard, size: .large, due: at(0, 18))
+        XCTAssertGreaterThan(TodoLoad.minutes(on: at(0, 0), todos: [essay], now: at(0, 7), calendar: calendar), 0)
+        XCTAssertEqual(TodoLoad.minutes(on: at(0, 0), todos: [essay], planned: ["Essay"], now: at(0, 7), calendar: calendar), 0)
+        let block = CalendarItem(title: Todo.blockTitle(for: "Essay"), start: at(0, 14), end: at(0, 16))
+        XCTAssertEqual(Todo.planned(in: [block, event("Class", day: 0, 9, 10)]), ["Essay"])
+        let planned = Insights.week(upcoming: [block], past: [], now: at(0, 7), window: window, todos: [essay], calendar: calendar)
+        XCTAssertEqual(planned.days[0].todoMinutes, 0)
+        let unplanned = Insights.week(upcoming: [], past: [], now: at(0, 7), window: window, todos: [essay], calendar: calendar)
+        XCTAssertGreaterThan(unplanned.days[0].todoMinutes, 0)
+        // A block kept for focus with no to-do in it isn't shown by its calendar title's tail.
+        XCTAssertEqual(Todo.shownName(Todo.plainFocus), "Focus time")
+        XCTAssertEqual(Todo.shownName("Essay"), "Essay")
     }
 
     // MARK: Times

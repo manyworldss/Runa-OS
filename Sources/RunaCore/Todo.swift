@@ -74,6 +74,18 @@ public struct Todo: Equatable, Sendable, Identifiable {
     /// The title of the calendar block Runa adds when you protect time for a to-do.
     public static func blockTitle(for name: String) -> String { "Focus · \(name)" }
 
+    /// What follows "Focus · " on a block kept for focus with no to-do in it ("Keep it"
+    /// on the card). It reads fine in the Calendar app; inside Runa it isn't a name.
+    public static let plainFocus = "protected with Runa"
+
+    /// A planned block's name as Runa shows it: the to-do's name, or "Focus time".
+    public static func shownName(_ planned: String) -> String { planned == plainFocus ? "Focus time" : planned }
+
+    /// To-dos that already have a focus block among `items`, by name.
+    public static func planned(in items: [CalendarItem]) -> Set<String> {
+        Set(items.compactMap { $0.title.hasPrefix("Focus · ") ? String($0.title.dropFirst("Focus · ".count)) : nil })
+    }
+
     /// Time it will probably take: the size, padded.
     public var plannedMinutes: Double { Double(size.minutes) * Self.planningPadding }
 
@@ -107,9 +119,12 @@ public enum TodoLoad {
         return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    /// Weighted to-do minutes that land on `day`.
-    public static func minutes(on day: Date, todos: [Todo], now: Date, calendar: Calendar) -> Double {
+    /// Weighted to-do minutes that land on `day`. A to-do in `planned` has a focus block
+    /// on the calendar, and that block already counts as booked time; counting its
+    /// effort here as well made a planned evening read twice as heavy (seen Dec 12).
+    public static func minutes(on day: Date, todos: [Todo], planned: Set<String> = [], now: Date, calendar: Calendar) -> Double {
         todos.reduce(0) { sum, todo in
+            guard !planned.contains(todo.name) else { return sum }
             let spread = days(for: todo, now: now, calendar: calendar)
             guard spread.contains(where: { calendar.isDate($0, inSameDayAs: day) }) else { return sum }
             return sum + todo.effortMinutes / Double(spread.count)

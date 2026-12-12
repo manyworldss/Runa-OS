@@ -125,7 +125,8 @@ public enum WorthAsking {
                 dayStartHour: window.dayStartHour, dayEndHour: window.dayEndHour,
                 notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
                 profile: trial,
-                todoMinutes: TodoLoad.minutes(on: day, todos: week.todos, now: now, calendar: calendar),
+                todoMinutes: TodoLoad.minutes(on: day, todos: week.todos, planned: Todo.planned(in: week.itemsByDay.flatMap { $0 }),
+                                              now: now, calendar: calendar),
                 calendar: calendar
             ).level
         }

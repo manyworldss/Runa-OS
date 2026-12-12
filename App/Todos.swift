@@ -208,7 +208,7 @@ extension RunaModel {
     /// every change Runa makes to your calendar.
     func block(_ insight: Insight, at slot: DateInterval) {
         do {
-            let title = insight.blockTitle.map(Todo.blockTitle(for:)) ?? "Focus · protected with Runa"
+            let title = insight.blockTitle.map(Todo.blockTitle(for:)) ?? Todo.blockTitle(for: Todo.plainFocus)
             let eventID = try calendarService.protect(slot, title: title)
             updateInsights()
             let added = RecentBlock(eventID: eventID, title: title, start: slot.start)

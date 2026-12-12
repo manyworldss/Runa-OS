@@ -306,7 +306,7 @@ struct LoopFieldView: View {
         let calendar = Calendar.current
         let now = model.now
         func name(_ event: DayLine.Event) -> String {
-            event.title.hasPrefix("Focus · ") ? String(event.title.dropFirst("Focus · ".count)) : event.title
+            event.title.hasPrefix("Focus · ") ? Todo.shownName(String(event.title.dropFirst("Focus · ".count))) : event.title
         }
         // A block for a to-do you've already finished is free time now, not "Essay in 40 min".
         let done = model.finishedNames

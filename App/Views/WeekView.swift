@@ -332,7 +332,7 @@ private struct DayRow: View {
     private func summary(calendar: Calendar) -> String {
         let events = line.events.sorted { $0.start < $1.start }
         let shown = events.prefix(3).map { event in
-            let name = event.title.hasPrefix("Focus · ") ? String(event.title.dropFirst("Focus · ".count)) : event.title
+            let name = event.title.hasPrefix("Focus · ") ? Todo.shownName(String(event.title.dropFirst("Focus · ".count))) : event.title
             return Formats.time(event.start, calendar: calendar) + " " + name
         }
         return shown.joined(separator: " · ") + (events.count > 3 ? " · +\(events.count - 3)" : "")

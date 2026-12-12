@@ -286,7 +286,7 @@ private struct FocusBlockRow: View {
         let finished = todo == nil && model.finishedNames.contains(name)
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(name)
+                Text(Todo.shownName(name))
                     .font(Theme.sans(.body, .medium))
                     .foregroundStyle(finished ? Theme.muted : Theme.accent)
                     .strikethrough(finished)

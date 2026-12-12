@@ -112,7 +112,8 @@ public struct DayBrief: Equatable, Sendable {
         segments += free.map { Segment(kind: .free, from: fraction(max($0.start, from)), to: fraction($0.end)) }
 
         // The headline: the shape of the day, part by part, and the way through.
-        var (gist, relief) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
+        var (gist, relief, bookedUntil) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd,
+                                                        isToday: isToday, calendar: calendar)
         // The level counts to-dos as well as events. When the calendar alone reads
         // light or open but the level doesn't, say why, so the two never disagree
         // ("heavy" beside "Light from here on").
@@ -121,8 +122,13 @@ public struct DayBrief: Equatable, Sendable {
            gist.hasSuffix(".") {
             gist = String(gist.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
             relief = nil
+            bookedUntil = nil
         }
         let headline = relief.map { gist + " " + $0 } ?? gist
+        // When the headline already says "Booked until 10:52 PM", a NO BREAK row, an
+        // ENDS row or "no free stretch" says it again. A tester's card said the same
+        // thing three times (headline, model sentence, NO BREAK), Dec 12.
+        func saidInHeadline(_ end: Date) -> Bool { bookedUntil.map { time($0) == time(end) } ?? false }
 
         // The facts, at most four, most useful first.
         var facts: [Fact] = []
@@ -133,7 +139,8 @@ public struct DayBrief: Equatable, Sendable {
             facts.append(Fact(label: label, text: text))
             modelFacts.append(first.start <= now ? "Right now: \(name(first)), until \(time(first.end))." : "First thing: \(name(first)) at \(time(first.start)).")
         }
-        if let stretch = Insights.longestUnbroken(ahead, notBefore: isToday ? now : nil), stretch.duration >= 3 * 3600 {
+        if let stretch = Insights.longestUnbroken(ahead, notBefore: isToday ? now : nil), stretch.duration >= 3 * 3600,
+           !saidInHeadline(stretch.end) {
             let length = Insights.hours(stretch.duration / 3600)
             facts.append(Fact(label: "NO BREAK", text: "\(Formats.range(stretch.start, stretch.end, calendar: calendar)) · \(length)"))
             modelFacts.append("\(length) with no break, \(time(stretch.start)) to \(time(stretch.end)).")
@@ -143,9 +150,10 @@ public struct DayBrief: Equatable, Sendable {
             let length = DayForecast.duration(Int(longest.end.timeIntervalSince(start) / 60))
             facts.append(Fact(label: "FREE", text: "\(Formats.range(start, longest.end, calendar: calendar)) · \(length)"))
             modelFacts.append("Longest free stretch: \(time(start)) to \(time(longest.end)), \(length).")
-        } else if !ahead.isEmpty {
-            facts.append(Fact(label: "FREE", text: "Nothing longer than 45 minutes"))
-            modelFacts.append("No free stretch longer than 45 minutes.")
+        } else if !ahead.isEmpty, bookedUntil == nil {
+            // "Nothing longer than 45 minutes" read as if there were a 45-minute gap.
+            facts.append(Fact(label: "FREE", text: isToday ? "No stretch of 45 min or more left" : "No stretch of 45 min or more"))
+            modelFacts.append("No free stretch of 45 minutes or more.")
         }
         let dueSoon = todos.filter { todo in
             guard !todo.done, let due = todo.due else { return false }
@@ -154,7 +162,8 @@ public struct DayBrief: Equatable, Sendable {
         }.sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
         let deadlines = ahead.filter(\.looksLikeDeadline)
         if let todo = dueSoon.first {
-            let more = dueSoon.count + deadlines.count > 1 ? " +\(dueSoon.count + deadlines.count - 1) more" : ""
+            // "+3 more" didn't say more of what.
+            let more = dueSoon.count + deadlines.count > 1 ? " · \(dueSoon.count + deadlines.count - 1) more due" : ""
             // Said from where you are, not from the card's day: on tomorrow's card a to-do
             // due the day after reads "Sun", not "tomorrow", and today's reads "today".
             let when = TodoLoad.dayText(todo.due ?? midnight, now: now, calendar: calendar)
@@ -165,7 +174,7 @@ public struct DayBrief: Equatable, Sendable {
             facts.append(Fact(label: "DUE", text: "\(deadline.title) · \(time(deadline.start))"))
             modelFacts.append("Calendar deadline: “\(deadline.title)” at \(time(deadline.start)).")
         }
-        if let last = ahead.last, facts.count < 4 {
+        if let last = ahead.last, facts.count < 4, !saidInHeadline(last.end) {
             facts.append(Fact(label: "ENDS", text: "\(time(last.end))"))
             modelFacts.append("Last thing ends at \(time(last.end)).")
         }
@@ -223,16 +232,17 @@ public struct DayBrief: Equatable, Sendable {
     /// - "Packed morning, then free from 12 PM." (nothing booked after)
     /// - "Packed morning, busy afternoon." + "First break 10:30 AM, 15 min."
     /// - "Busy all day." + "First break 1–2:30 PM."
-    /// - "Packed from here on." + "No break before 9 PM."
+    /// - "Packed from here on." + "Booked until 9 PM."
     ///
-    /// Returns the first sentence and, when there is one, the second.
+    /// Returns the first sentence and, when there is one, the second; and, when the
+    /// second is "Booked until…", that time, so the facts don't repeat it.
     static func headline(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool,
-                         calendar: Calendar) -> (gist: String, relief: String?) {
+                         calendar: Calendar) -> (gist: String, relief: String?, until: Date?) {
         let gist = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday, calendar: calendar)
         let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
-        guard let heavy = words.first(where: { $0.word == "packed" || $0.word == "busy" }) else { return (gist, nil) }
+        guard let heavy = words.first(where: { $0.word == "packed" || $0.word == "busy" }) else { return (gist, nil, nil) }
         let busy = Self.booked(ahead, from: from, until: dayEnd).filter { $0.end > heavy.start }
-        guard var end = busy.first?.end else { return (gist, nil) }
+        guard var end = busy.first?.end else { return (gist, nil, nil) }
         func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
         let shortest: TimeInterval = 15 * 60  // anything shorter isn't a break
         for next in busy.dropFirst() {
@@ -240,20 +250,22 @@ public struct DayBrief: Equatable, Sendable {
             // "First break", not "Free": the card's FREE row is the longest stretch,
             // often a different one, and "Free 12–1 PM" over "FREE 4:30–7 PM" read
             // as a contradiction.
-            if gap >= minimumPlan { return (gist, "First break \(Formats.range(end, next.start, calendar: calendar)).") }
-            if gap >= shortest { return (gist, "First break \(time(end)), \(Int(gap / 60)) min.") }
+            if gap >= minimumPlan { return (gist, "First break \(Formats.range(end, next.start, calendar: calendar)).", nil) }
+            if gap >= shortest { return (gist, "First break \(time(end)), \(Int(gap / 60)) min.", nil) }
             end = max(end, next.end)
         }
         // Nothing booked after `end`.
         let rest = dayEnd.timeIntervalSince(end)
         if rest >= minimumPlan {
-            if Set(words.map(\.word)).count == 1 { return ("\(words[0].word.capitalizedFirst) until \(time(end)), then free.", nil) }
+            if Set(words.map(\.word)).count == 1 { return ("\(words[0].word.capitalizedFirst) until \(time(end)), then free.", nil, nil) }
             var kept = words
             while kept.last?.word == "open" { kept.removeLast() }
-            return (phrase(kept).capitalizedFirst + ", then free from \(time(end)).", nil)
+            return (phrase(kept).capitalizedFirst + ", then free from \(time(end)).", nil, nil)
         }
-        if rest >= shortest { return (gist, "First break \(time(end)), \(Int(rest / 60)) min.") }
-        return (gist, "No break before \(time(end)).")
+        if rest >= shortest { return (gist, "First break \(time(end)), \(Int(rest / 60)) min.", nil) }
+        // Booked to (nearly) the end of the day. "No break before 10:52 PM" read as if a
+        // break came at 10:52, eight minutes before the day ended.
+        return (gist, "Booked until \(time(end)).", end)
     }
 
     /// "Packed morning, open afternoon." Each part of the day that's still ahead gets a
@@ -375,6 +387,49 @@ public enum BriefCheck {
         for quoted in trimmed.components(separatedBy: "“").dropFirst() {
             guard let name = quoted.components(separatedBy: "”").first, source.contains(name) else { return false }
         }
+        // And the times have to make sense together. Each one above can be real while
+        // the sentence still isn't: "Work Out, 5 PM to 5 PM. Then 6 hours, 4:51 PM to
+        // 10:52 PM, packed." (a tester's phone, Dec 12; the model was told only that
+        // Work Out runs until 5 PM).
+        return timesGoForward(in: trimmed, matches: regex.matches(in: trimmed, range: range))
+    }
+
+    /// A day read out loud goes forward in time, and a range ends after it starts. So
+    /// the times in a sentence may never go back, and "5 PM to 5 PM" is out.
+    static func timesGoForward(in text: String, matches: [NSTextCheckingResult]) -> Bool {
+        var last: (minutes: Int, end: String.Index)?
+        for match in matches {
+            guard let r = Range(match.range, in: text), let time = clock(text[r]) else { continue }
+            var minutes = time.minutes
+            if let previous = last {
+                // A bare "4:30" (as in "4:30–6 PM") has no AM or PM: read it forward.
+                if time.bare, minutes < 12 * 60, minutes < previous.minutes, minutes + 12 * 60 >= previous.minutes {
+                    minutes += 12 * 60
+                }
+                // Past midnight: "10 PM to 12 AM".
+                if minutes < previous.minutes, minutes < 5 * 60, previous.minutes >= 18 * 60 { minutes += 24 * 60 }
+                if minutes < previous.minutes { return false }
+                if minutes == previous.minutes {
+                    let between = text[previous.end..<r.lowerBound].trimmingCharacters(in: .whitespaces).lowercased()
+                    if ["to", "–", "-", "until", "till"].contains(between) { return false }
+                }
+            }
+            last = (minutes, r.upperBound)
+        }
         return true
+    }
+
+    /// Minutes after midnight for a time like "9am", "2:30 PM" or "14:30", and whether
+    /// it had no AM or PM. Nil for a duration ("2h", "45m").
+    static func clock(_ token: some StringProtocol) -> (minutes: Int, bare: Bool)? {
+        let text = token.lowercased().filter { !$0.isWhitespace && $0 != "." }
+        let pm = text.hasSuffix("pm"), am = text.hasSuffix("am")
+        let digits = pm || am ? String(text.dropLast(2)) : text
+        guard pm || am || digits.contains(":") else { return nil }
+        let parts = digits.split(separator: ":")
+        guard let first = parts.first, let hour = Int(first), hour <= 23 else { return nil }
+        let minute = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+        let hour24 = pm ? hour % 12 + 12 : am ? hour % 12 : hour
+        return (hour24 * 60 + minute, !(pm || am))
     }
 }

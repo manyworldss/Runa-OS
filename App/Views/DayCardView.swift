@@ -275,12 +275,15 @@ private struct PlannedLine: View {
                 Text("Nothing else to plan for this day.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(.secondary)
             } else {
+                // Labelled, because two bare times and names under the facts didn't say
+                // what they were (a tester, Dec 12); lined up with the facts' column.
+                Theme.label("Planned")
                 ForEach(planned, id: \.key) { name, start in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                         Text(Formats.time(start, calendar: calendar))
                             .font(Theme.mono(.footnote)).foregroundStyle(Theme.accent)
-                            .frame(minWidth: 56, alignment: .leading)
-                        Text(name).font(Theme.sans(.subheadline)).lineLimit(1)
+                            .frame(minWidth: 70, alignment: .leading)
+                        Text(Todo.shownName(name)).font(Theme.sans(.subheadline)).lineLimit(1)
                     }
                 }
             }

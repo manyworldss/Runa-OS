@@ -108,7 +108,7 @@ On iPhones and Macs with Apple Intelligence, Apple's on-device model helps with 
 2. **Reading a to-do line** the rules missed: "econ essay, couple hours, by friday".
 3. **Wording the day** in one sentence on the card.
 
-The rules decide everything else: every number, every insight, every suggested time. The model only reads and words. Its sentence is checked before it's shown and thrown away if it mentions a time, name or length that isn't in the facts.
+The rules decide everything else: every number, every insight, every suggested time. The model only reads and words. Its sentence is checked before it's shown and thrown away if it mentions a time, name or length that isn't in the facts, or if its times don't add up (they go backwards, or a range ends where it starts).
 
 - **You can always see where it was used.** Anything the model did is marked **✦**. Tap the mark to see what it did, and fix it in one tap if it's wrong (Amershi et al., 2019; Dietvorst, Simmons & Massey, 2015).
 - **Nothing leaves the device.** There's no cloud model, even as a fallback.

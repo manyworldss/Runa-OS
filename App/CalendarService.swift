@@ -89,7 +89,7 @@ final class CalendarService {
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
     /// Returns the new event's identifier, so the block can be undone.
     @discardableResult
-    func protect(_ interval: DateInterval, title: String = "Focus · protected with Runa") throws -> String? {
+    func protect(_ interval: DateInterval, title: String = Todo.blockTitle(for: Todo.plainFocus)) throws -> String? {
         guard let target = store.defaultCalendarForNewEvents else { throw CalendarError.noDefaultCalendar }
         let event = EKEvent(eventStore: store)
         event.title = title

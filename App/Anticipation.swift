@@ -218,7 +218,7 @@ extension RunaModel {
             dayEndHour: settings.dayEndHour,
             notBefore: evening ? nil : now,
             profile: profile,
-            todoMinutes: TodoLoad.minutes(on: day, todos: todos, now: now, calendar: calendar),
+            todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys), now: now, calendar: calendar),
             calendar: calendar
         )
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
@@ -269,14 +269,19 @@ extension RunaModel {
 
     func rateDay(_ day: Date, _ rating: Int) {
         // The whole day's score, not just what was left of it when you answered.
+        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs)
         let forecast = DayForecast.make(
             day: day,
-            items: calendarService.items(on: day, excluding: settings.excludedCalendarIDs),
+            items: items,
             records: records,
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
             profile: profile,
-            todoMinutes: TodoLoad.minutes(on: day, todos: todos, now: now, calendar: .current),
+            // A to-do with a focus block (today's, even one that's over, or a later one)
+            // is booked time already, as on the card; counted twice, the score would
+            // teach the cut-offs a heavier day than the one you rated.
+            todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys).union(Todo.planned(in: items)),
+                                          now: now, calendar: .current),
             calendar: .current
         )
         context.insert(DayRating(day: day, rating: rating, score: forecast.score))
@@ -382,7 +387,7 @@ extension RunaModel {
     /// focus time, goes into that free stretch on your calendar. Undoable.
     func acceptPlan(_ slot: DateInterval, todo: Todo?, card: DayCard) {
         do {
-            let title = todo.map { Todo.blockTitle(for: $0.name) } ?? "Focus · protected with Runa"
+            let title = todo.map { Todo.blockTitle(for: $0.name) } ?? Todo.blockTitle(for: Todo.plainFocus)
             let eventID = try calendarService.protect(slot, title: title)
             respond(to: card, with: todo == nil ? "blocked" : "planned", focusEventID: eventID)
         } catch {
@@ -605,11 +610,11 @@ extension RunaModel {
                 list.count <= 2 ? list.joined(separator: " and ") : "\(list[0]), \(list[1]) and \(list.count - 2) more"
             }
             let title = due.isEmpty
-                ? "Planned today: " + names(planned.map(\.key))
+                ? "Planned today: " + names(planned.map { Todo.shownName($0.key) })
                 : "Due today: " + names(due.map(\.name))
             var parts: [String] = []
             for (name, start) in planned.prefix(2) {
-                parts.append("\(name) at \(Formats.time(start, calendar: calendar)).")
+                parts.append("\(Todo.shownName(name)) at \(Formats.time(start, calendar: calendar)).")
             }
             if planned.isEmpty, let free = forecast.longestFree, free.duration >= 30 * 60 {
                 parts.append("Free \(Formats.range(free.start, free.end, calendar: calendar)).")

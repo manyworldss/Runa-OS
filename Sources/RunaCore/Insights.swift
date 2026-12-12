@@ -129,13 +129,14 @@ public enum Insights {
         let today = calendar.startOfDay(for: now)
         let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
         let byDay = days.map { day in upcoming.filter { calendar.isDate($0.start, inSameDayAs: day) && !$0.isAllDay } }
+        let planned = Todo.planned(in: upcoming)
         let forecasts = zip(days, byDay).map { day, items in
             DayForecast.make(
                 day: day, items: items, records: [],
                 dayStartHour: window.dayStartHour, dayEndHour: window.dayEndHour,
                 notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
                 profile: profile,
-                todoMinutes: TodoLoad.minutes(on: day, todos: todos, now: now, calendar: calendar),
+                todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: planned, now: now, calendar: calendar),
                 calendar: calendar
             )
         }
