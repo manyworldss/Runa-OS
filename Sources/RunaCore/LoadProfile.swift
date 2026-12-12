@@ -94,12 +94,41 @@ public struct LoadProfile: Equatable, Sendable {
         return LoadProfile(steadyFrom: steady, heavyFrom: heavy, ratedDays: valid.count, eventWeights: weights)
     }
 
+    /// Rated days after which Runa calls the levels tuned to you: by then your own fit
+    /// counts for two thirds (14 / (14 + `thresholdPriorWeight`)). The Week screen's ring
+    /// counts toward the same number.
+    public static let tunedAfter = 14
+
+    /// Whether your ratings have moved the cut-offs at all. They don't with fewer than
+    /// three rated days, or while busier days haven't felt heavier (see `learn`): then
+    /// the levels are still the general ones, however many days you've rated.
+    public var isPersonal: Bool {
+        steadyFrom != Self.generalSteadyFrom || heavyFrom != Self.generalHeavyFrom
+    }
+
+    public enum Tuning: Equatable, Sendable {
+        case general
+        case tuning
+        case tuned
+    }
+
+    /// What the levels are based on right now, said only as strongly as it's true.
+    public var tuning: Tuning {
+        guard isPersonal else { return .general }
+        return ratedDays >= Self.tunedAfter ? .tuned : .tuning
+    }
+
     /// One line for the card, so you know what the level is based on.
     public var note: String {
-        switch ratedDays {
-        case 0: return "Using general thresholds. Rate a few evenings and Runa tunes them to you."
-        case 1..<7: return "Tuning to you: \(ratedDays) days rated so far, mixed with general thresholds."
-        default: return "Tuned to you from \(ratedDays) days you've rated."
+        switch tuning {
+        case .general where ratedDays == 0:
+            return "Using general thresholds. Rate a few evenings and Runa tunes them to you."
+        case .general:
+            return "Using general thresholds. \(ratedDays) day\(ratedDays == 1 ? "" : "s") rated so far."
+        case .tuning:
+            return "Tuning to you: \(ratedDays) of \(Self.tunedAfter) days rated, mixed with general thresholds."
+        case .tuned:
+            return "Tuned to you from \(ratedDays) days you've rated."
         }
     }
 }

@@ -454,7 +454,7 @@ private struct LookingBack: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 Theme.label("What makes your days heavy")
                 Text(hard.isEmpty
-                     ? "Nothing yet. Tap an event on the day line and say how hard it is; Runa counts that kind for more from then on."
+                     ? "Nothing yet. On the home screen, tap “how hard?” next to an event; Runa counts that kind for more from then on."
                      : "You've said these are hard, so Runa counts them for more: " + hard.joined(separator: ", ") + ".")
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(.secondary)
@@ -516,10 +516,11 @@ private struct WeekPill: View {
     }
 }
 
-/// How many evenings you've rated toward a fully tuned Runa (about 14).
+/// How many evenings you've rated toward a tuned Runa (the day card says "tuned" at
+/// the same number).
 private struct TuningRing: View {
     let rated: Int
-    private let target = 14
+    private let target = LoadProfile.tunedAfter
 
     var body: some View {
         ZStack {

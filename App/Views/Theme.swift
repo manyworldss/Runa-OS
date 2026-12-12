@@ -180,9 +180,13 @@ enum Metrics {
     #if os(iOS)
     static let dot: CGFloat = 40
     static let chipPadding: CGFloat = 12
+    /// The smallest a tap target should be (Apple: 44 pt on iPhone).
+    static let target: CGFloat = 44
     #else
     static let dot: CGFloat = 20
     static let chipPadding: CGFloat = 8
+    /// A click target in the menu bar panel.
+    static let target: CGFloat = 28
     #endif
 }
 

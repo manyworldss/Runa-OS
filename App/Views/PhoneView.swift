@@ -128,11 +128,14 @@ private struct HomeHeader: View {
             NavigationLink {
                 SettingsView(model: model)
             } label: {
+                // 40 pt to see, 44 pt to tap (like the add bar's round buttons).
                 Image(systemName: "gearshape")
                     .font(Theme.sans(.subheadline, .medium))
                     .frame(width: 40, height: 40)
                     .chromeGlass(fallback: Theme.wash(0.06), outline: Theme.muted.opacity(0.4))
                     .clipShape(Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
@@ -145,8 +148,12 @@ private struct HomeHeader: View {
                 }
                 .font(Theme.sans(.subheadline, .medium))
                 .padding(.horizontal, Space.m + 2)
-                .padding(.vertical, Space.s)
+                // As tall as the gear beside it (it was 34 pt next to the gear's 40),
+                // and 44 pt to tap.
+                .frame(minHeight: 40)
                 .chromeGlass(fallback: Theme.wash(0.06), outline: Theme.muted.opacity(0.4))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
     }

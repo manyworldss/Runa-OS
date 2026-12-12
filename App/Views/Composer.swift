@@ -967,7 +967,14 @@ private struct Note: View {
             Text(text).font(Theme.sans(.caption)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button(action: dismiss) { Image(systemName: "xmark").font(.caption2) }
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.caption2)
+                    // 44 pt to tap, reaching into the note's padding so the note
+                    // stays the same size.
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .padding(-Space.m)
+            }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.muted)
                 .accessibilityLabel("Dismiss")

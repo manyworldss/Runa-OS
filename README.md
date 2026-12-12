@@ -23,7 +23,7 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 - **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **The day card.** The rest of today, or tomorrow once it's evening. It describes the day in words, and never stops at "packed": it goes on to where the day gives, like "Packed morning, light afternoon. First break 12:30 PM, 30 min." or "Packed morning, then free from 12 PM." Then up to four facts (when it starts, any long stretch with no break, the longest free time, what's due) and **one plan**: "Put 'Essay' in 2–3:50 PM? It's due Fri." Tap **Plan it** and it goes on your calendar. Tap the card's header to open the whole day.
 - **Still to come.** The next three events, each with how hard you've said it is, as a card. Tap it, or **See the day**, for the day sheet: the day in a sentence, the day drawn, your focus blocks (mark the to-do **Done** or **Free up** the time), the free time to plan into, and every event. The card stays the same size on a full day.
-- **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) and the week.
+- **Widgets** for the Home Screen and Lock Screen, showing today (or tomorrow, from the evening) the way the app draws it, in your look and accent: small is the day on a ring with the free time left in the middle; medium is the day as a bar with its hours and what's booked; large adds the week as seven bars. The widget gets no event names: each block is only a time, whether it's hard, and whether it's a to-do you planned.
 
 ### To-dos
 

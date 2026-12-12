@@ -6,23 +6,11 @@ struct DayCardView: View {
     let model: RunaModel
 
     var body: some View {
+        // No card without the calendar (`currentCard` is nil only then). The
+        // calendar note at the top of the screen already says why and fixes it; a
+        // second card here asked for the same thing twice.
         if let card = model.currentCard {
             CardBody(model: model, card: card)
-        } else {
-            VStack(alignment: .leading, spacing: Space.m) {
-                Theme.label("Your day")
-                if model.calendarService.wasDenied {
-                    Text("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars.")
-                        .font(Theme.sans(.callout)).foregroundStyle(.secondary)
-                } else {
-                    Text("Connect your calendar so Runa can see what's coming. It reads events on this device only.")
-                        .font(Theme.sans(.callout)).foregroundStyle(.secondary)
-                    PillButton(title: "Connect calendar") {
-                        Task { await model.calendarService.requestAccess() }
-                    }
-                }
-            }
-            .cardFrame()
         }
     }
 }
@@ -125,7 +113,7 @@ private struct CardBody: View {
 
             Text(tuning)
                 .font(Theme.mono(.caption2))
-                .foregroundStyle(Theme.muted.opacity(0.8))
+                .foregroundStyle(Theme.muted)
         }
         .animation(.snappy(duration: 0.3), value: answerState(answered: answered, plan: brief.plan))
         .cardFrame()
@@ -137,13 +125,17 @@ private struct CardBody: View {
         "\(answered)|\(model.lastAnswer?.cardKey == card.key)|\(model.answer(for: card) ?? "")|\(plan?.slot.start.timeIntervalSince1970 ?? 0)"
     }
 
-    /// One quiet line on what light / steady / heavy are based on.
+    /// One quiet line on what light / steady / heavy are based on, said only as
+    /// strongly as it's true: "tuned" once your ratings have moved the cut-offs and
+    /// there are as many as the Week screen's ring counts to (`LoadProfile.tuning`).
     private var tuning: String {
-        let days = model.profile.ratedDays
-        switch days {
-        case 0: return "LEVELS: GENERAL · RATE A FEW EVENINGS TO TUNE"
-        case 1..<7: return "LEVELS: TUNING · \(days) DAY\(days == 1 ? "" : "S") RATED"
-        default: return "LEVELS: TUNED TO YOU · \(days) DAYS"
+        let profile = model.profile
+        let days = profile.ratedDays
+        switch profile.tuning {
+        case .general where days == 0: return "LEVELS: GENERAL · RATE A FEW EVENINGS TO TUNE"
+        case .general: return "LEVELS: GENERAL · \(days) DAY\(days == 1 ? "" : "S") RATED"
+        case .tuning: return "LEVELS: TUNING · \(days) OF \(LoadProfile.tunedAfter) DAYS RATED"
+        case .tuned: return "LEVELS: TUNED TO YOU · \(days) DAYS"
         }
     }
 }

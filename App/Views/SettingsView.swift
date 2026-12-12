@@ -468,8 +468,9 @@ struct CalendarAccessNote: View {
                 if service.wasDenied {
                     CalendarDeniedNote()
                 } else {
-                    Text("Runa needs your calendar to see your day.")
+                    Text("Connect your calendar so Runa can see what's coming. It reads events on this device only.")
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     PillButton(title: "Connect calendar") {
                         Task { await service.requestAccess(); model.scheduleInsightsUpdate() }
                     }

@@ -168,7 +168,7 @@ enum DayDrawing {
         for label in labels {
             let text = canvas.resolve(Text(Formats.time(label.time, calendar: calendar))
                 .font(ink.label)
-                .foregroundStyle(ink.muted.opacity(0.9)))
+                .foregroundStyle(ink.muted))
             canvas.draw(text, at: CGPoint(x: x(label.time), y: y), anchor: label.anchor)
         }
     }
@@ -249,10 +249,14 @@ enum DayDrawing {
         let dial = CGRect(x: ring.center.x - ring.radius, y: ring.center.y - ring.radius, width: 2 * ring.radius, height: 2 * ring.radius)
         canvas.stroke(Path(ellipseIn: dial), with: .color(ink.text.opacity(0.05)), lineWidth: ring.width)
         if labels {
-            let out = ring.radius + ring.width / 2 + 12
-            for (hour, name) in [(12.0, "12"), (18.0, "6"), (6.0, "6")] {
-                let text = canvas.resolve(Text(name).font(ink.label).foregroundStyle(ink.muted.opacity(0.8)))
-                canvas.draw(text, at: ring.point(ring.angle(ring.midnight.addingTimeInterval(hour * 3600)), radius: out))
+            // "6 AM", "12 PM", "6 PM" (or 06:00, 12:00, 18:00): it said "6" on both
+            // sides, which left you to work out which was morning. Each is anchored by
+            // its edge nearest the ring, so a wider label grows away from it.
+            let out = ring.radius + ring.width / 2 + 6
+            for (hour, anchor) in [(6.0, UnitPoint.trailing), (12.0, .bottom), (18.0, .leading)] {
+                let time = ring.midnight.addingTimeInterval(hour * 3600)
+                let text = canvas.resolve(Text(Formats.time(time, calendar: .current)).font(ink.label).foregroundStyle(ink.muted))
+                canvas.draw(text, at: ring.point(ring.angle(time), radius: out), anchor: anchor)
             }
         }
 

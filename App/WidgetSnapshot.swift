@@ -27,6 +27,10 @@ extension RunaModel {
                     calendar: calendar)
                 : forecast
             let line = dayInsights.first { $0.day.map { calendar.isDate($0, inSameDayAs: forecast.day) } ?? false }?.title
+            // The day as the app draws it, without names: when, how hard, and whether
+            // it's a to-do you planned (a private appointment is just a block).
+            let drawn = self.line(for: forecast.day)
+            let done = finishedNames
             return RunaSnapshot.Day(
                 date: full.day,
                 level: full.level.rawValue,
@@ -35,7 +39,12 @@ extension RunaModel {
                 percent: Int((full.ratio * 100).rounded()),
                 eventCount: full.eventCount,
                 free: full.freeBlocks.map { RunaSnapshot.Interval(start: $0.start, end: $0.end) },
-                line: line
+                line: line,
+                window: RunaSnapshot.Interval(start: drawn.start, end: drawn.end),
+                blocks: drawn.events.map { event in
+                    RunaSnapshot.Block(start: event.start, end: event.end, hard: DayDrawing.isHard(event),
+                                       plan: LoopFieldView.isPlan(event.title, done: done))
+                }
             )
         }
         let weekLine = week.change.map { String(format: "%.1f× your usual week", $0) }
