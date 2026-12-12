@@ -124,8 +124,10 @@ struct RunaSnapshot: Codable, Equatable {
                     todoMinutes: offset < 2 ? 45 : 0,
                     percent: minutes * 100 / 900,
                     eventCount: minutes / 60,
-                    free: [Interval(start: day.addingTimeInterval(14 * 3600), end: day.addingTimeInterval(16 * 3600))],
-                    line: offset == 0 ? "3h with no break from 10 AM" : nil,
+                    // Between the hard lab and the planned to-do, so the gallery's words
+                    // match its drawing (it said "Free 2–4 PM" over a lab until 3 PM).
+                    free: [Interval(start: day.addingTimeInterval(15 * 3600), end: day.addingTimeInterval(16.5 * 3600))],
+                    line: offset == 0 ? "3h with no break from 9 AM" : nil,
                     window: Interval(start: day.addingTimeInterval(8 * 3600), end: day.addingTimeInterval(22 * 3600)),
                     blocks: sampleBlocks(on: day, offset: offset)
                 )
