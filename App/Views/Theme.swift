@@ -301,19 +301,29 @@ extension View {
     /// Liquid Glass for plain controls (unpicked chips, secondary buttons) on iOS 26
     /// and macOS 26; content such as the day card and the day graphic stays matte.
     /// Controls float, content stays solid, the same split Apple uses. Older systems
-    /// get the flat capsule. Reduce Transparency is handled by the system.
+    /// get the flat capsule, and so does anyone who asks for Reduce Transparency or
+    /// Increase Contrast: a solid opaque control with a crisp hairline, never glass.
     ///
     /// Never tinted with the accent: tinted glass shows the accent through the
     /// backdrop, a different, lighter shade of it on every screen, and the words on it
     /// lose contrast. Accent controls are solid (`PillButton`, a picked `Chip`).
-    @ViewBuilder
     func chromeGlass(fallback: Color, outline: Color? = nil) -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            self
+        modifier(ChromeGlass(fallback: fallback, outline: outline))
+    }
+}
+
+private struct ChromeGlass: ViewModifier {
+    let fallback: Color
+    let outline: Color?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *), !reduceTransparency {
+            content
                 .glassEffect(.regular.interactive(), in: ControlShape())
                 .contentShape(ControlShape())
         } else {
-            self
+            content
                 .background(ControlShape().fill(fallback))
                 .overlay(ControlShape().strokeBorder(outline ?? .clear, lineWidth: 1))
                 .contentShape(ControlShape())

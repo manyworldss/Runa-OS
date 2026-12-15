@@ -61,8 +61,10 @@ final class PaletteTests: XCTestCase {
     }
 
     func testEachLookComesWithItsOwnAccent() {
-        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red, .moss])
-        XCTAssertEqual(Set(Look.allCases.map(\.accent)).count, Look.allCases.count, "two looks bring the same accent")
+        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red, .moss, .cobalt])
+        // Slate is Steel's architectural sibling and shares its cobalt; every other
+        // look brings a distinct accent.
+        XCTAssertEqual(Set(Look.allCases.map(\.accent)).count, Look.allCases.count - 1)
         XCTAssertEqual(Shade(0xEDEBE4, 0x121110).light.0, 0xED / 255.0, accuracy: 0.0001)
     }
 

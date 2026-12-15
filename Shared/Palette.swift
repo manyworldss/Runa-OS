@@ -36,7 +36,7 @@ struct Shade {
 /// pick yours in setup, with the screen changing as you tap. Soft is Runa as it was
 /// until build 13, and what anyone who set up earlier keeps.
 enum Look: String, CaseIterable, Identifiable {
-    case soft, graphite, steel, volt, carbon, clay
+    case soft, graphite, steel, volt, carbon, clay, slate
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -50,6 +50,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
         case .clay: "Earthy brown and cream, moss"
+        case .slate: "Studio grey, architectural, cobalt"
         }
     }
 
@@ -69,6 +70,9 @@ enum Look: String, CaseIterable, Identifiable {
         // that caps the card at a luminance of about 0.0125. By day it can't be darker
         // than Soft's for the same reason with apricot.
         case .clay: Shade(0xF6EBDB, 0x1A0E07)
+        // Studio light grey by day so white cards lift cleanly; true obsidian at night
+        // with graphite cards. Matte, like the rest of Runa: depth by lightness.
+        case .slate: Shade(0xF1F2F4, 0x0A0B0D)
         }
     }
 
@@ -80,6 +84,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: Shade(0x000000, 0xFFFFFF)
         case .carbon: Shade(0x111214, 0xECECEA)
         case .clay: Shade(0x2C2019, 0xF2E4D1)      // dark brown by day, cream (not white) at night
+        case .slate: Shade(0x0D0F12, 0xF5F6F8)     // near-black / near-white, ≥15:1
         }
     }
 
@@ -92,6 +97,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: Shade(0x5E5E5E, 0x8A8A8A)
         case .carbon: Shade(0x54575C, 0x8E9298)
         case .clay: Shade(0x766559, 0x9B8A7B)
+        case .slate: Shade(0x555961, 0x9498A0)
         }
     }
 
@@ -104,6 +110,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: .volt
         case .carbon: .red
         case .clay: .moss
+        case .slate: .cobalt
         }
     }
 
@@ -129,6 +136,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: 1.3
         case .carbon: 1.2
         case .clay: 1.1
+        case .slate: 1.05
         }
     }
 
@@ -142,6 +150,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: "Inter-ExtraBold"
         case .carbon: "Inter-Bold"
         case .clay: "Inter-SemiBold"
+        case .slate: "Inter-SemiBold"
         }
     }
 
@@ -159,6 +168,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: (0, 1, 1.5)
         case .carbon: (0.07, 0.2, 1)
         case .clay: (0.05, 0.08, 1)
+        case .slate: (0.05, 0.10, 1)
         }
     }
 
@@ -180,7 +190,7 @@ enum Look: String, CaseIterable, Identifiable {
     /// and its cards are outlined, not filled. nil keeps the darkening wash.
     var dayLift: Double? {
         switch self {
-        case .soft, .graphite, .steel, .clay: 12
+        case .soft, .graphite, .steel, .clay, .slate: 12
         case .carbon: 9
         case .volt: nil
         }

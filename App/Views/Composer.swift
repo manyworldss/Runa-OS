@@ -888,6 +888,7 @@ private extension Look {
         case .carbon: OrbStyle(glow: 0.18, wobble: 0.5, lit: true, rim: 0.35)
         case .volt: OrbStyle(glow: 0, wobble: 0.35, lit: false, rim: 0)
         case .clay: OrbStyle(glow: 0.3, wobble: 0.8, lit: true, rim: 0)
+        case .slate: OrbStyle(glow: 0.18, wobble: 0.4, lit: true, rim: 0.25)
         }
     }
 }

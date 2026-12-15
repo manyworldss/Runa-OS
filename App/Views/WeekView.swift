@@ -487,11 +487,7 @@ private struct WeekPill: View {
 
     var body: some View {
         HStack(spacing: Space.m + 2) {
-            Text(multiple)
-                .font(Theme.mono(.largeTitle, .light))
-                .tracking(-1)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            TightFigure(text: multiple, style: .largeTitle, fillsWidth: false)
             Text(sentence)
                 .font(Theme.sans(.subheadline))
                 .fixedSize(horizontal: false, vertical: true)

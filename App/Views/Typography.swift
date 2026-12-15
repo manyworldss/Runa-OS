@@ -74,6 +74,40 @@ extension Theme {
     }
 }
 
+/// A display figure or time that never clips its last digit. iOS 26's TextKit 2
+/// mismeasures a custom monospace font under negative per-character kerning and slices
+/// the trailing glyph on real iPhones. So this builds the figure from plain Text pieces
+/// (no AttributedString, no negative kerning): digits in Martian Mono, punctuation and
+/// units in Inter at the same size (naturally narrow), with tightening as the safety net.
+struct TightFigure: View {
+    let text: String
+    var style: Font.TextStyle = .largeTitle
+    /// Fill the width (a hero figure) or sit compact beside other content.
+    var fillsWidth = true
+    var alignment: Alignment = .leading
+
+    var body: some View {
+        figure
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .allowsTightening(true)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: alignment)
+            .fixedSize(horizontal: !fillsWidth, vertical: false)
+    }
+
+    private var figure: Text {
+        let size = Typography.size(style) * 0.88
+        let digits = Font.custom("MartianMono-Medium", size: size, relativeTo: style)
+        let marks = Font.custom("Inter-SemiBold", size: size, relativeTo: style)
+        var result = Text("")
+        for character in text {
+            let piece = Text(String(character))
+            result = result + piece.font(character.isNumber ? digits : marks)
+        }
+        return result
+    }
+}
+
 /// One spacing scale for the whole app (a 4-point grid), instead of one-off numbers.
 enum Space {
     static let xs: CGFloat = 4
