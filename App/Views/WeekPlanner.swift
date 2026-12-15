@@ -170,6 +170,7 @@ private struct DayColumn: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
+                if isToday { Theme.wash(0.05).allowsHitTesting(false) }
                 gridLines
                 Color.clear
                     .contentShape(Rectangle())
@@ -217,8 +218,11 @@ private struct DayColumn: View {
     }
 }
 
-/// One event on the grid: a small block, named unless it's private. Runa's own focus
-/// blocks are the accent; other events a raised surface. Narrow blocks show no name.
+/// One event on the grid, as a mark rather than a label: a column this narrow can't
+/// hold a readable name, and a truncated one ("Stat…") reads as broken. The shape is
+/// the point (where the week is busy and free); the name is a tap away, and VoiceOver
+/// hears it. Runa's own focus blocks are the accent, other events a raised ink, private
+/// time a quiet dashed mark: busy, but never named.
 private struct EventBlock: View {
     let block: Planner.Block
     let calendar: Calendar
@@ -226,19 +230,11 @@ private struct EventBlock: View {
     var body: some View {
         let focus = block.item.title.hasPrefix("Focus · ")
         let name = block.isPrivate ? "Private" : (focus ? Todo.shownName(String(block.item.title.dropFirst("Focus · ".count))) : block.item.title)
-        RoundedRectangle(cornerRadius: Theme.corner(5), style: .continuous)
-            .fill(focus ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.wash(0.10)))
-            .overlay(
-                Text(name)
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(focus ? Theme.onAccent : Theme.text)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.horizontal, 3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            )
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner(5), style: .continuous)
-                .strokeBorder(Theme.text.opacity(0.12), lineWidth: 0.5))
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(5), style: .continuous)
+        shape
+            .fill(focus ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.wash(block.isPrivate ? 0.05 : 0.12)))
+            .overlay(shape.strokeBorder(Theme.text.opacity(block.isPrivate ? 0.10 : 0.14),
+                                        style: StrokeStyle(lineWidth: 0.5, dash: block.isPrivate ? [2, 2] : [])))
             .accessibilityLabel("\(name), \(Formats.range(block.interval.start, block.interval.end, calendar: calendar))")
     }
 }
