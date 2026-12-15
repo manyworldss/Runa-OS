@@ -563,14 +563,31 @@ private struct QuickAddField: View {
 
 /// What Runa understood, as chips to confirm or change. Difficulty must be chosen if
 /// you didn't say it: it's never pre-filled (a default would nudge every answer).
-private struct ConfirmTodo: View {
+private struct ConfirmTodo<Trailing: View>: View {
     @State var draft: QuickAdd
     var actionTitle = "Add"
     /// A card of its own when it sits in a list (the Mac's add field); plain in the
     /// editor sheet, which is already a surface, so it isn't a box inside a box.
     var framed = true
+    /// Plan actions and the like, shown above Cancel and the button that finishes:
+    /// people stop at the button that finishes the task, so below it they were missed.
+    @ViewBuilder var trailing: () -> Trailing
     let done: (QuickAdd?) -> Void
     @State private var picking = false
+
+    init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true,
+         done: @escaping (QuickAdd?) -> Void) where Trailing == EmptyView {
+        self.init(draft: draft, actionTitle: actionTitle, framed: framed, trailing: { EmptyView() }, done: done)
+    }
+
+    init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true,
+         @ViewBuilder trailing: @escaping () -> Trailing, done: @escaping (QuickAdd?) -> Void) {
+        _draft = State(initialValue: draft)
+        self.actionTitle = actionTitle
+        self.framed = framed
+        self.trailing = trailing
+        self.done = done
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -601,6 +618,7 @@ private struct ConfirmTodo: View {
                            in: Date()..., displayedComponents: .date)
                     .font(Theme.sans(.callout))
             }
+            trailing()
             HStack {
                 Button("Cancel") { done(nil) }
                     .buttonStyle(.plain)
@@ -650,7 +668,48 @@ private struct TodoEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 ConfirmTodo(draft: QuickAdd(name: todo.name, difficulty: todo.difficulty, size: todo.size, due: todo.due),
-                            actionTitle: "Save", framed: false) { edited in
+                            actionTitle: "Save", framed: false, trailing: {
+                    // Planned, but the time no longer suits: Runa offers the next free
+                    // times and moves the block in one tap.
+                    if !todo.done, let start = model.plannedTodos[todo.name] {
+                        let options = model.pushOptions(for: todo).prefix(3)
+                        ChoiceRow(label: "Planned \(PushTimes.label(start, now: model.now)) · push to") {
+                            if options.isEmpty {
+                                Text("No other free time before it's due")
+                                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                            }
+                            ForEach(Array(options), id: \.start) { slot in
+                                Chip(title: PushTimes.label(slot.start, now: model.now), selected: false) {
+                                    Haptic.success.play()
+                                    model.push(todo, to: slot)
+                                    dismiss()
+                                }
+                            }
+                        }
+                    }
+                    // Your own time, to the minute: plan it, or move it if it's planned.
+                    if !todo.done {
+                        Button(model.plannedTodos[todo.name] == nil ? "Plan it at a time I pick…" : "Move it to a time I pick…") {
+                            Haptic.choice.play()
+                            choosing = true
+                        }
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44)
+                    }
+                    if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
+                        Button("Plan it at the suggested time") {
+                            Haptic.success.play()
+                            model.planTodo(todo)
+                            dismiss()
+                        }
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44)
+                    }
+                }) { edited in
                     if let edited, let difficulty = edited.difficulty {
                         Haptic.success.play()
                         var changed = todo
@@ -662,45 +721,7 @@ private struct TodoEditor: View {
                     }
                     dismiss()
                 }
-                // Planned, but the time no longer suits: Runa offers the next free
-                // times and moves the block in one tap.
-                if !todo.done, let start = model.plannedTodos[todo.name] {
-                    let options = model.pushOptions(for: todo).prefix(3)
-                    ChoiceRow(label: "Planned \(PushTimes.label(start, now: model.now)) · push to") {
-                        if options.isEmpty {
-                            Text("No other free time before it's due")
-                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-                        }
-                        ForEach(Array(options), id: \.start) { slot in
-                            Chip(title: PushTimes.label(slot.start, now: model.now), selected: false) {
-                                Haptic.success.play()
-                                model.push(todo, to: slot)
-                                dismiss()
-                            }
-                        }
-                    }
-                }
-                // Your own time, to the minute: plan it, or move it if it's planned.
-                if !todo.done {
-                    Button(model.plannedTodos[todo.name] == nil ? "Plan it at a time I pick…" : "Move it to a time I pick…") {
-                        Haptic.choice.play()
-                        choosing = true
-                    }
-                    .buttonStyle(.plain)
-                    .font(Theme.sans(.subheadline, .medium))
-                    .foregroundStyle(Theme.accent)
-                    .frame(minHeight: 44)
-                }
                 HStack {
-                    if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
-                        Button("Plan it at the suggested time") {
-                            Haptic.success.play()
-                            model.planTodo(todo)
-                            dismiss()
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.accent)
-                    }
                     Spacer()
                     Button("Delete", role: .destructive) {
                         model.deleteTodo(todo)

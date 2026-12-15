@@ -1247,17 +1247,15 @@ private struct RoundButton: View {
 }
 
 extension View {
-    /// A floating panel: Liquid Glass on iOS 26, a material with a hairline before.
-    @ViewBuilder
+    /// A floating panel: a solid raised surface with a hairline edge, in every look.
+    /// Panels hold words, so they stay matte: clear Liquid Glass bent the day card's
+    /// red Plan it button into a blurred patch right under the to-do's name. Controls
+    /// float (`chromeGlass`); content stays solid.
     func panelGlass(cornerRadius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.corner(cornerRadius), style: .continuous)
-        if #available(iOS 26, *) {
-            self.glassEffect(.regular, in: shape)
-        } else {
-            self
-                .background(shape.fill(.regularMaterial))
-                .overlay(shape.strokeBorder(Theme.text.opacity(0.1), lineWidth: 1))
-        }
+        return self
+            .background(shape.fill(Color(Theme.look.surface(Theme.look.card.fill))))
+            .overlay(shape.strokeBorder(Theme.text.opacity(0.1), lineWidth: 1))
     }
 }
 #endif
