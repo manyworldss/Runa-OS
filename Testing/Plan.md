@@ -63,7 +63,14 @@ Ideas that came up while building 16 and 17, parked here so they aren't lost. Ea
 
 Build 20 became the UX pass above (Dec 14), so the planned builds below moved up one.
 
-**Build 21: small, and safe to ship during the test** (nothing here changes what testers are asked):
+**Decided Dec 15: the Week planner is build 21; difficulty and levels stay.** From the owner's feedback and a cloud session that ran out of usage mid-build (42 files, never pushed):
+
+- **The Week planner (build 21, safe during the test).** Week gains a switch: **By time**, an hour grid with overlapping events in lanes, tap-to-time snapping and fitting a block where you tapped, with the to-do chips above it; and **By task**, the Today / This week / Later groups. The seven-lines view stays as the other mode or goes. Core layout rules (lanes, snapping, fitting) with tests first, then the two views. It changes how people plan, not what they're asked, so it can ship during the test.
+- **Recover, don't rebuild.** The cloud session's branch is resumed when its limit resets (8 PM, Dec 15) and pushed; the work is reconciled with build 20 here (both touched the composer and the editor) and the Week view finished. Rebuilding 42 files blind is the fallback only.
+- **One-tap Add: defer difficulty, keep it (after the test).** Adding goes in with one tap; difficulty stays unset until Runa asks how hard, only when an answer would change the day's reading (the build 17 rule, extended to to-dos). Not dropped, not guessed: it feeds the tuning and survey Q5/Q5b. It changes what testers are asked, so it waits for the test to end.
+- **Keep the level reading.** The light / steady / heavy words are the day card's core insight and what Q1/Q2 measure; the numeric score is already internal. The cloud session's "scores removal" is not adopted. Calmer surfaces continue instead (build 20's More detail). Cleaning unused score fields out of the widget snapshot is fine.
+
+**Also safe during the test (not decided):**
 - **Carbon at night: accents on its panels.** Since build 18 every accent reads on every card by day, and at night in every look but Carbon, whose panels are the most filled and lit from above: cobalt is 4.2:1 on a Carbon card at night, and Carbon's own red 4.2:1 along the lit top. Two fixes, both visible: Carbon's night panels about 60% fainter (they'd barely show), or cobalt's night shade lighter (#6690FF) for every look, which is Steel's colour. Not decided.
 - **A thicker Ring.** It already draws events as rounded segments with gaps; heavier segments would read more solidly (from the Dynamic Island inspiration). Changes the Ring for everyone who uses it.
 
