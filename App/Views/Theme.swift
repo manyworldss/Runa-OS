@@ -190,37 +190,6 @@ enum Metrics {
     #endif
 }
 
-/// Five dots, 1 (easy) to 5 (hard). Starts unselected on purpose: a default
-/// value would nudge every rating toward it.
-struct DifficultyPicker: View {
-    @Binding var value: Int?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("easy").font(Theme.mono(.caption)).foregroundStyle(.secondary)
-            ForEach(1...5, id: \.self) { level in
-                Button {
-                    Haptic.choice.play()
-                    value = level
-                } label: {
-                    ZStack {
-                        Circle().fill(value == level ? Theme.accentFill : Color.clear)
-                        Circle().strokeBorder(Theme.accent, lineWidth: 1)
-                        Text("\(level)")
-                            .font(.custom("MartianMono-Regular", fixedSize: Metrics.dot * 0.4))
-                            .foregroundStyle(value == level ? Theme.onAccent : Theme.muted)
-                    }
-                    .frame(width: Metrics.dot, height: Metrics.dot)
-                    .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Difficulty \(level) of 5")
-            }
-            Text("hard").font(Theme.mono(.caption)).foregroundStyle(.secondary)
-        }
-    }
-}
-
 struct Chip: View {
     let title: String
     let selected: Bool

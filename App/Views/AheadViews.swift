@@ -12,8 +12,10 @@ struct PeekDay: Identifiable {
     var id: Date { day }
 }
 
-/// A heavy week further ahead, while there's still room to move things: what's due
-/// in it, each with the first free time Runa would suggest now.
+/// A week further ahead with three or more things due, while there's still room to
+/// move them: what's due in it, each with the first free time Runa would suggest now.
+/// (Until Dec 15 it also fired when a week looked 1.3× your usual; Runa no longer
+/// compares weeks.)
 struct CrunchCard: View {
     let model: RunaModel
     let crunch: Insights.Crunch
@@ -38,16 +40,12 @@ struct CrunchCard: View {
 
     private func headline(calendar: Calendar) -> String {
         let week = crunch.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        if crunch.change >= 1.3 {
-            return "The week of \(week) looks \(String(format: "%.1f", crunch.change))× your usual."
-        }
         return "\(crunch.due.count) things are due the week of \(week)."
     }
 
     private var detail: String {
-        let booked = Insights.hours(crunch.bookedHours)
-        let todo = crunch.todoHours > 0 ? " plus \(Insights.hours(crunch.todoHours)) of to-dos" : ""
-        return "\(booked) booked\(todo). Doing some of it this week keeps that week from piling up."
+        let size = crunch.todoHours > 0 ? "About \(Insights.hours(crunch.todoHours)) of work, going by their sizes. " : ""
+        return size + "Doing some of it before then keeps that week from piling up."
     }
 }
 
@@ -254,7 +252,7 @@ struct DayPeek: View {
                         Text("Nothing booked.").foregroundStyle(.secondary)
                     }
                     ForEach(Array(events.enumerated()), id: \.offset) { _, item in
-                        EventRow(model: model, item: item, detailed: true)
+                        EventRow(model: model, item: item)
                             .padding(.vertical, Space.s + 2)
                             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                     }

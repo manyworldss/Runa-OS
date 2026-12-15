@@ -4,7 +4,7 @@ import Foundation
 import Observation
 import Speech
 
-/// Saying a list out loud: "essay due friday, it's hard. groceries tomorrow, easy."
+/// Saying a list out loud: "essay due friday. groceries tomorrow. dentist thursday at 3."
 ///
 /// Recognition runs on this phone only (`requiresOnDeviceRecognition`): if the phone
 /// can't do that for your language, voice is off rather than sending audio to a
@@ -220,7 +220,7 @@ extension Dictation {
     /// arrives a piece at a time, so the voice animation can be seen in the simulator.
     func fakeListening() {
         state = .listening
-        let words = ["essay due friday, it's hard.", " groceries tomorrow, easy.", " then call the bank"]
+        let words = ["essay due friday.", " groceries tomorrow.", " then call the bank"]
         Task { @MainActor in
             let start = Date()
             while state == .listening {

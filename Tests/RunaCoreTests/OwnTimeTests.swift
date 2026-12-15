@@ -31,7 +31,7 @@ final class OwnTimeTests: XCTestCase {
         let parsed = pieces.map { QuickAdd.parse($0, now: at(0, 9), calendar: calendar) }
         XCTAssertEqual(parsed.map(\.name), ["Laundry", "Call the bank", "Dentist"])
         XCTAssertEqual(parsed.map { $0.time != nil }, [false, false, true], "only the dentist is a place to be")
-        XCTAssertEqual(parsed[0].difficulty, .easy)
+        XCTAssertFalse(parsed[0].name.contains("easy"), "said out of habit, it's dropped from the name")
     }
 
     func testDictatedSentencesAreToldFromATypedLine() {
@@ -84,8 +84,8 @@ final class OwnTimeTests: XCTestCase {
     }
 
     func testTheLengthStartsFromTheToDo() {
-        let essay = Todo(name: "Essay", difficulty: .hard, size: .large, due: nil)
-        let call = Todo(name: "Call", difficulty: .easy, size: .small, due: nil)
+        let essay = Todo(name: "Essay", size: .large, due: nil)
+        let call = Todo(name: "Call", size: .small, due: nil)
         XCTAssertEqual(OwnTime.startingLength(for: essay), 120)
         XCTAssertTrue(OwnTime.lengths.contains(OwnTime.startingLength(for: call)))
         XCTAssertEqual(OwnTime.startingLength(for: nil), 60)

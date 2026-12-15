@@ -31,7 +31,7 @@ struct TitleReading: Codable, Equatable {
 ///    deadline? It can only add to what the word lists catch (when in doubt, private).
 ///    Each title is read once and remembered on this device.
 /// 2. **Reading a quick-add line.** "econ essay, couple hours, end of week" → fields,
-///    which you confirm. It fills only what the rules missed, never difficulty.
+///    which you confirm. It fills only what the rules missed.
 /// 3. **Wording the day.** One sentence about the day, written only from the facts the
 ///    rules worked out, and thrown away unless every time, duration and name in it is
 ///    in those facts (`BriefCheck`).
@@ -201,7 +201,6 @@ final class Intelligence {
     // MARK: 2. Quick add
 
     /// The rules' reading of the line, with gaps filled by the model where it can.
-    /// Never fills difficulty: that's yours to say.
     func parse(_ line: String, now: Date) async -> QuickAdd {
         let calendar = Calendar.current
         var result = QuickAdd.parse(line, now: now, calendar: calendar)

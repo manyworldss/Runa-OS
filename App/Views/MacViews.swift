@@ -24,11 +24,10 @@ struct PanelView: View {
                         CalendarAccessNote(model: model)
                         LoopFieldView(model: model)
                         DayCardView(model: model)
-                        CheckInView(model: model)
                         BlockedNote(model: model)
                         TodoListView(model: model)
                         let worth = model.homeInsights
-                        if !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
+                        if !worth.isEmpty || model.recentInsight != nil {
                             WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
                         }
                         if model.calendarService.hasAccess {

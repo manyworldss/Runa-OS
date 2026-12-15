@@ -21,7 +21,7 @@ struct RunaWidgets: WidgetBundle {
 /// - Home Screen small: the day on a ring, the free time left in the middle.
 /// - Home Screen medium: the day as a bar with its hours, and what's booked.
 /// - Home Screen large: the same, then the week as seven bars, like the Week screen.
-/// - Lock Screen: one line, a two-line summary, or a ring of how full the day is.
+/// - Lock Screen: one line, a two-line summary, or the free time left in a circle.
 ///
 /// The ring for the small size whatever form you picked in the app: a square has room
 /// for one number in the middle, and the ring is the form made for that. The bar for
@@ -30,7 +30,8 @@ struct RunaWidgets: WidgetBundle {
 ///
 /// The widget only displays what the app last worked out (`RunaSnapshot`); it does no
 /// maths and reads no calendar. Nothing is named in the drawing: blocks carry a time,
-/// whether they're hard, and whether they're a to-do you planned, never a title.
+/// and whether it's a to-do you planned, never a title. There's no score: the
+/// widget shows what's booked and what's free, as the app does (since Dec 15).
 struct RunaDayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: RunaSnapshot.widgetKind, provider: Provider()) { entry in
@@ -99,9 +100,9 @@ struct RunaWidgetView: View {
                 case .accessoryRectangular:
                     RectangularView(snapshot: snapshot, title: focus.title, day: focus.day, date: entry.date)
                 case .accessoryCircular:
-                    CircularView(day: focus.day)
+                    CircularView(day: focus.day, date: entry.date, isToday: now != nil)
                 case .accessoryInline:
-                    Text("\(focus.title): \(focus.day.level) · \(duration(focus.day.bookedMinutes)) booked")
+                    Text("\(focus.title): \(duration(focus.day.bookedMinutes)) booked")
                 default:
                     SmallView(snapshot: snapshot, title: focus.title, day: focus.day, date: entry.date, now: now)
                 }
@@ -119,7 +120,7 @@ struct RunaWidgetView: View {
     }
 }
 
-/// TODAY        heavy
+/// TODAY       SAT 12
 ///   ( ring: 3h 30m FREE LEFT )
 /// Free 2–4 PM
 private struct SmallView: View {
@@ -134,7 +135,10 @@ private struct SmallView: View {
             HStack(alignment: .firstTextBaseline) {
                 Caps(title)
                 Spacer(minLength: 4)
-                LevelWord(level: day.level)
+                Text(day.date.formatted(.dateTime.weekday(.abbreviated).day()).uppercased())
+                    .font(WidgetType.mono(9))
+                    .foregroundStyle(WidgetPalette.muted)
+                    .lineLimit(1)
             }
             DayRing(day: day, now: now)
                 .overlay {
@@ -167,9 +171,9 @@ private struct SmallView: View {
     }
 }
 
-/// TODAY · SAT 12                        ●●○
-/// Heavy        BOOKED  TO-DOS  FREE LEFT
-///              5h 30m  45m     3h 30m
+/// TODAY · SAT 12
+/// 3h 30m free left         BOOKED  EVENTS
+///                          5h 30m  4
 /// [================ the day ================]
 /// 8 AM        12 PM        4 PM        10 PM
 private struct MediumView: View {
@@ -237,8 +241,8 @@ private struct LargeView: View {
     }
 }
 
-/// The top of the medium and large widgets: the day's label and dots, the level in
-/// big type, and three readings beside it.
+/// The top of the medium and large widgets: the day's label, the free time left in
+/// big type (the same number as the small widget's ring), and what's booked beside it.
 private struct DaySummary: View {
     let snapshot: RunaSnapshot
     let title: String
@@ -247,25 +251,23 @@ private struct DaySummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Caps("\(title) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day()))")
-                Spacer(minLength: 8)
-                Dots(level: day.level)
-            }
-            // The level gives way first (it shrinks to fit), so the readings never cut
-            // off, even with 10h booked on the smallest phone.
+            Caps("\(title) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day()))")
+            // The big number gives way first (it shrinks to fit), so the readings never
+            // cut off, even with 10h booked on the smallest phone.
             HStack(alignment: .lastTextBaseline, spacing: 12) {
-                Text(day.level.capitalized)
-                    .font(WidgetType.sans(26, emphasis: true))
-                    .foregroundStyle(day.level == "heavy" ? WidgetPalette.accent : WidgetPalette.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    Text(duration(day.freeMinutes(after: now ?? day.date)))
+                        .font(WidgetType.sans(26, emphasis: true))
+                        .foregroundStyle(WidgetPalette.text)
+                    Text(now == nil ? "free" : "free left")
+                        .font(WidgetType.mono(9))
+                        .foregroundStyle(WidgetPalette.muted)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 Reading(label: "Booked", value: duration(day.bookedMinutes))
-                if day.todoMinutes >= 15 {
-                    Reading(label: "To-dos", value: duration(day.todoMinutes))
-                }
-                Reading(label: now == nil ? "Free" : "Free left", value: duration(day.freeMinutes(after: now ?? day.date)))
+                Reading(label: "Events", value: "\(day.eventCount)")
             }
         }
     }
@@ -315,7 +317,7 @@ private struct WeekRow: View {
     }
 }
 
-/// TODAY · HEAVY / the one thing worth knowing / 5h booked · free 14:00
+/// TODAY · SAT 12 / the one thing worth knowing / 5h booked · free 14:00
 private struct RectangularView: View {
     let snapshot: RunaSnapshot
     let title: String
@@ -324,7 +326,7 @@ private struct RectangularView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("\(title) · \(day.level)".uppercased())
+            Text("\(title) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day()))".uppercased())
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .widgetAccentable()
             if let line = day.line {
@@ -344,35 +346,45 @@ private struct RectangularView: View {
     }
 }
 
-/// How full the day is (time required ÷ time available) as a ring, the level's
-/// first letter inside.
+/// The free time left in the day, in a circle. Until Dec 15 this was a gauge of how
+/// full the day was, with its level's letter; Runa doesn't score days any more.
 private struct CircularView: View {
     let day: RunaSnapshot.Day
+    let date: Date
+    let isToday: Bool
 
     var body: some View {
-        Gauge(value: Double(min(max(day.percent, 0), 100)), in: 0...100) {
-            Text("Load")
-        } currentValueLabel: {
-            Text(day.level.prefix(1).uppercased())
-                .font(.system(size: 16, weight: .medium, design: .monospaced))
+        let free = day.freeMinutes(after: isToday ? date : day.date)
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Text(duration(free))
+                    .font(.system(size: 14, weight: .medium, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text("FREE")
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 6)
         }
-        .gaugeStyle(.accessoryCircularCapacity)
         .widgetAccentable()
-        .accessibilityLabel("\(day.level), \(day.percent)% of waking hours")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(duration(free)) free")
     }
 }
 
 // MARK: - The day, drawn
 
 /// What colour a block is, as in the app: a to-do you planned in the accent; the rest
-/// in ink, darkest once it's behind you, darker when it's hard.
+/// in ink, darkest once it's behind you.
 private func ink(_ block: RunaSnapshot.Block, past: Bool) -> Color {
     if block.plan { return WidgetPalette.accent }
-    return WidgetPalette.text.opacity(past ? 0.9 : block.hard ? 0.8 : 0.5)
+    return WidgetPalette.text.opacity(past ? 0.9 : 0.5)
 }
 
 /// The day as a timeline bar, the same as the app's Bar: the day start at the left,
-/// its end at the right, each block where it falls, hard ones taller, the part of the
+/// its end at the right, each block where it falls, the part of the
 /// day behind you darker, and an accent tick at now (today only).
 private struct DayBar: View {
     let day: RunaSnapshot.Day
@@ -422,8 +434,7 @@ private struct DayBar: View {
     private func blockView(_ block: RunaSnapshot.Block, width: CGFloat, midY: CGFloat, nowX: CGFloat?) -> some View {
         let left = x(block.start, width: width)
         let blockWidth = max(x(block.end, width: width) - left - 1.5, 2)
-        let grow: CGFloat = block.hard ? (compact ? 2 : 4) : 0
-        return BarBlock(block: block, width: blockWidth, height: trackHeight + 2 * grow,
+        return BarBlock(block: block, width: blockWidth, height: trackHeight,
                         behind: nowX.map { $0 - left } ?? 0)
             .position(x: left + 0.75 + blockWidth / 2, y: midY)
     }
@@ -504,7 +515,7 @@ private struct HourLabels: View {
 }
 
 /// The day on a 24-hour dial, as in the app: noon at the top, midnight at the
-/// bottom, your day as a lighter arc, each block on it, hard ones thicker, the part
+/// bottom, your day as a lighter arc, each block on it, the part
 /// behind you darker, and an accent dot at now (today only).
 private struct DayRing: View {
     let day: RunaSnapshot.Day
@@ -548,7 +559,7 @@ private struct DayRing: View {
 
     @ViewBuilder
     private func blockArc(_ block: RunaSnapshot.Block, stroke: CGFloat) -> some View {
-        let style = StrokeStyle(lineWidth: block.hard ? stroke * 1.5 : stroke, lineCap: .round)
+        let style = StrokeStyle(lineWidth: stroke, lineCap: .round)
         arc(block.start, block.end)
             .stroke(ink(block, past: false), style: style)
         if let now, now > block.start, !block.plan {
@@ -597,18 +608,6 @@ private struct FreeLine: View {
         .lineLimit(1)
         // "Free 12:30 PM–2:30 PM" is wider than a small widget at full size.
         .minimumScaleFactor(0.75)
-    }
-}
-
-/// light / steady / heavy, the accent only on a heavy day.
-private struct LevelWord: View {
-    let level: String
-
-    var body: some View {
-        Text(level)
-            .font(WidgetType.mono(9, medium: level == "heavy"))
-            .foregroundStyle(level == "heavy" ? WidgetPalette.accent : WidgetPalette.muted)
-            .lineLimit(1)
     }
 }
 
@@ -683,23 +682,6 @@ private struct Caps: View {
             .kerning(1.2)
             .foregroundStyle(WidgetPalette.muted)
             .lineLimit(1)
-    }
-}
-
-/// Three dots, filled to the level, as in the app.
-private struct Dots: View {
-    let level: String
-
-    var body: some View {
-        let filled = ["light": 1, "steady": 2, "heavy": 3][level] ?? 0
-        HStack(spacing: 4) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(index < filled ? WidgetPalette.accent : WidgetPalette.muted.opacity(0.25))
-                    .frame(width: 6, height: 6)
-            }
-        }
-        .accessibilityLabel("Load: \(level)")
     }
 }
 

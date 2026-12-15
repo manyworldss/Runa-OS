@@ -2,7 +2,7 @@ import Foundation
 
 /// What the widgets show, written by the app and read by the widget extension.
 ///
-/// Widgets can't run Runa's load maths or read its database, so each time the app
+/// Widgets can't run Runa's maths or read its database, so each time the app
 /// works out the week it saves this small summary to the shared App Group, and the
 /// widget only displays it. Plain values only, no RunaCore types, so this one file
 /// can be compiled into both targets.
@@ -20,8 +20,6 @@ struct RunaSnapshot: Codable, Equatable {
     struct Block: Codable, Equatable {
         var start: Date
         var end: Date
-        /// You've said this kind of event is hard: drawn heavier, as in the app.
-        var hard: Bool
         /// A to-do you've planned (Runa's focus block, not yet done): in the accent.
         var plan: Bool
     }
@@ -29,13 +27,10 @@ struct RunaSnapshot: Codable, Equatable {
     struct Day: Codable, Equatable {
         /// Start of the day.
         var date: Date
-        /// light, steady or heavy.
-        var level: String
         /// The whole day, not just what's left of it, so the widget stays right all day.
+        /// (Until Dec 15 a day also carried its level, to-do minutes and how full it was
+        /// as a percentage; an older snapshot's extra keys are ignored when it's read.)
         var bookedMinutes: Int
-        var todoMinutes: Int
-        /// Time required ÷ time available, as a percentage.
-        var percent: Int
         var eventCount: Int
         /// Free stretches of 30 minutes or more; the widget shows the next one.
         var free: [Interval]
@@ -53,7 +48,7 @@ struct RunaSnapshot: Codable, Equatable {
     var eveningHour: Int
     /// Today and the next 6 days.
     var days: [Day]
-    /// "1.3× your usual week" or "18h booked over 7 days".
+    /// "18h booked over 7 days".
     var weekLine: String
     /// The top insight of the week, if any.
     var topInsight: String?
@@ -119,12 +114,9 @@ struct RunaSnapshot: Codable, Equatable {
                 let minutes = booked[offset]
                 return Day(
                     date: day,
-                    level: minutes >= 400 ? "heavy" : minutes >= 240 ? "steady" : "light",
                     bookedMinutes: minutes,
-                    todoMinutes: offset < 2 ? 45 : 0,
-                    percent: minutes * 100 / 900,
                     eventCount: minutes / 60,
-                    // Between the hard lab and the planned to-do, so the gallery's words
+                    // Between the lab and the planned to-do, so the gallery's words
                     // match its drawing (it said "Free 2–4 PM" over a lab until 3 PM).
                     free: [Interval(start: day.addingTimeInterval(15 * 3600), end: day.addingTimeInterval(16.5 * 3600))],
                     line: offset == 0 ? "3h with no break from 9 AM" : nil,
@@ -132,19 +124,19 @@ struct RunaSnapshot: Codable, Equatable {
                     blocks: sampleBlocks(on: day, offset: offset)
                 )
             },
-            weekLine: "1.3× your usual week",
-            topInsight: "A heavier week than usual",
+            weekLine: "\(booked.reduce(0, +) / 60)h booked over 7 days",
+            topInsight: "Essay due Friday",
             openTodos: 2
         )
     }
 
-    /// A made-up day for the gallery: lecture, seminar, a hard lab, a planned to-do,
-    /// the gym; lighter later in the week.
+    /// A made-up day for the gallery: lecture, seminar, a lab, a planned to-do, the
+    /// gym; fewer later in the week.
     private static func sampleBlocks(on day: Date, offset: Int) -> [Block] {
-        func block(_ from: Double, _ to: Double, hard: Bool = false, plan: Bool = false) -> Block {
-            Block(start: day.addingTimeInterval(from * 3600), end: day.addingTimeInterval(to * 3600), hard: hard, plan: plan)
+        func block(_ from: Double, _ to: Double, plan: Bool = false) -> Block {
+            Block(start: day.addingTimeInterval(from * 3600), end: day.addingTimeInterval(to * 3600), plan: plan)
         }
-        let full = [block(9, 10.5), block(10.75, 12), block(13, 15, hard: true), block(16.5, 18, plan: true), block(18.5, 19.5)]
+        let full = [block(9, 10.5), block(10.75, 12), block(13, 15), block(16.5, 18, plan: true), block(18.5, 19.5)]
         let light = [block(10, 11.5), block(14, 15)]
         return offset == 5 ? [block(11, 12)] : offset == 6 ? [] : offset % 2 == 0 ? full : light
     }

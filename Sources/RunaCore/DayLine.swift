@@ -4,8 +4,9 @@ import Foundation
 ///
 /// The line runs left to right from your day start to your day end. Each event is a
 /// mark in the line at its real time (a loop, arc, pulse or spike, from your look);
-/// free time is the line running flat. Longer events make wider marks, events you've
-/// said are hard make taller ones, and each breathes slowly, a little out of step. What the
+/// free time is the line running flat. Longer events make wider marks, every mark is
+/// the same height (until Dec 15, events you'd said were hard stood taller), and each
+/// breathes slowly, a little out of step. What the
 /// old field couldn't show, the line does: *when* things are, and where the open
 /// stretches are.
 ///
@@ -16,14 +17,11 @@ public enum DayLine {
     public struct Event: Equatable, Sendable {
         public var start: Date
         public var end: Date
-        /// 1 (easy) to 5 (hard); 3 when you haven't said.
-        public var difficulty: Int
         public var title: String
 
-        public init(start: Date, end: Date, difficulty: Int = 3, title: String) {
+        public init(start: Date, end: Date, title: String) {
             self.start = start
             self.end = end
-            self.difficulty = difficulty
             self.title = title
         }
     }
@@ -40,10 +38,8 @@ public enum DayLine {
     public static let baseline = 0.74
 
     /// The shape each event takes on the line. Only the shape changes: position is
-    /// time, width is how long, height is how hard, in every mark, so the line reads
-    /// the same whichever one your look uses. Pulses and spikes show difficulty as
-    /// plain height above a shared baseline, which people compare well (Cleveland &
-    /// McGill, 1984); a loop's height is mixed with its curl.
+    /// time and width is how long, in every mark, so the line reads the same whichever
+    /// one your look uses.
     public enum Mark: String, CaseIterable, Sendable {
         /// Curls, like Runa's icon (Soft).
         case loops
@@ -139,9 +135,8 @@ public enum DayLine {
         for (index, event) in events.enumerated() {
             flat(to: event.start)
             let w = x(event.end) - x(event.start)
-            let difficulty = Double(min(max(event.difficulty, 1), 5))
             let breath = 0.88 + 0.12 * sin(phase + Double(index) * 1.3)
-            let h = height * (0.14 + difficulty * 0.07) * breath
+            let h = height * 0.35 * breath
             for point in outline(mark, x: x(event.start), width: w, height: h, base: base) {
                 points.append(Point(
                     x: point.x, y: point.y,

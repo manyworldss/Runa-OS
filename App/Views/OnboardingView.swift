@@ -126,12 +126,12 @@ struct IntroStep: View {
             }
 
             HowStep(number: 1, title: "It reads your calendar",
-                    text: "Your day is drawn as it falls: each event at its time, the gaps are your free time, and the ones you say are hard stand out. You pick how it's drawn in a moment.") {
+                    text: "Your day is drawn as it falls: each event at its time, and the gaps are your free time. You pick how it's drawn in a moment.") {
                 SampleLine()
             }
             HowStep(number: 2, title: "You tell it what needs doing",
-                    text: "Type or say it, with how hard it is. Runa shows free times before it's due; tap one and it's on your calendar.") {
-                Example(lines: ["“essay due friday, it's hard”", "→ Wed 2 PM · Thu 9:30 AM · Fri 11 AM"])
+                    text: "Type or say it, with when it's due. Runa shows free times before then; tap one and it's on your calendar.") {
+                Example(lines: ["“essay due friday”", "→ Wed 2 PM · Thu 9:30 AM · Fri 11 AM"])
             }
             HowStep(number: 3, title: "Each evening, tomorrow at a glance",
                     text: "Its shape, what's due, where the free time is, and one plan you can accept with a tap. One quiet notification, if you want it.") {
@@ -197,7 +197,7 @@ private struct Example: View {
     }
 }
 
-/// A sample day (a lecture, a hard lab, a planned to-do, an evening call, with now
+/// A sample day (a lecture, a lab, a planned to-do, an evening call, with now
 /// early in the afternoon) in the form currently picked: Bar until you choose.
 private struct SampleLine: View {
     var body: some View {
@@ -205,7 +205,7 @@ private struct SampleLine: View {
         SampleDay(graphic: graphic, detailed: true)
             .frame(height: graphic == .ring ? 156 : graphic == .bar ? 52 : 64)
             .accessibilityElement()
-            .accessibilityLabel("Example: a day with a lecture, a hard lab, a planned to-do and an evening call.")
+            .accessibilityLabel("Example: a day with a lecture, a lab, a planned to-do and an evening call.")
     }
 }
 
@@ -295,7 +295,7 @@ private struct DayStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Your day").font(Theme.sans(.title2))
-            Text("Runa compares what's booked with the hours you're awake. That's how it tells a light day from a heavy one.")
+            Text("The hours you're usually up. Runa only looks for free time inside them.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             DayHours(settings: settings)
@@ -367,7 +367,7 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("One quiet summary").font(Theme.sans(.title2))
-            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, light afternoon. First break 12:30 PM, 30 min. Starts 9 AM.\" It never names an event from your calendar, since others can see your lock screen. At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
+            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, light afternoon. First break 12:30 PM, 30 min. Starts 9 AM.\" It never names an event from your calendar, since others can see your lock screen. If you use Runa on a Mac too, turn this on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Evening summary", isOn: $settings.eveningNudge)
@@ -378,7 +378,7 @@ private struct NudgeStep: View {
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                 }
             }
-            Text("Nothing to log or check back on. In the evening Runa may ask how heavy the day felt, one tap or skip, so \"heavy\" tunes to you.")
+            Text("Nothing to log, rate or check back on.")
                 .font(Theme.sans(.callout))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

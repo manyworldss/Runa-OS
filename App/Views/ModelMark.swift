@@ -61,10 +61,10 @@ struct ModelMark: View {
 
 extension ModelMark {
     static let daySentence = "Wrote this sentence from the facts on this card. Runa checks it before showing it: every time, length and name has to be in those facts, and it can't talk about health or how you feel. If it fails, you see no sentence."
-    static let readLine = "Read what you typed and filled in what the plain rules missed, like the day or how long it takes. It never picks how hard: that's yours."
+    static let readLine = "Read what you typed and filled in what the plain rules missed, like the day or how long it takes."
 
     static func privateEvent(_ title: String) -> String {
-        "Read the title “\(title)” as a private appointment, so Runa hides the name and never asks how hard it is. Its time still counts toward your day."
+        "Read the title “\(title)” as a private appointment, so Runa hides the name. Its time still counts as busy."
     }
 
     static func deadline(_ title: String) -> String {

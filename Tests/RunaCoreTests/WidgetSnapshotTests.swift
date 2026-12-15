@@ -15,7 +15,7 @@ final class WidgetSnapshotTests: XCTestCase {
     private func day(window: (Double, Double)?, free: [(Double, Double)] = [], blocks: [RunaSnapshot.Block]? = nil) -> RunaSnapshot.Day {
         let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
         return RunaSnapshot.Day(
-            date: midnight, level: "steady", bookedMinutes: 240, todoMinutes: 0, percent: 40, eventCount: 3,
+            date: midnight, bookedMinutes: 240, eventCount: 3,
             free: free.map { RunaSnapshot.Interval(start: at($0.0, on: midnight), end: at($0.1, on: midnight)) },
             line: nil,
             window: window.map { RunaSnapshot.Interval(start: at($0.0, on: midnight), end: at($0.1, on: midnight)) },
@@ -23,7 +23,8 @@ final class WidgetSnapshotTests: XCTestCase {
     }
 
     func testASnapshotFromBeforeBuild17StillLoads() throws {
-        // Written by the old app: no window, no blocks. The new widget must read it.
+        // Written by the old app: no window, no blocks, and the level, to-do minutes and
+        // percent Runa dropped on Dec 15. The new widget must read it.
         let old = """
         {"generatedAt":0,"eveningHour":19,"weekLine":"18h booked over 7 days","openTodos":1,
          "days":[{"date":0,"level":"light","bookedMinutes":60,"todoMinutes":0,"percent":10,
@@ -32,6 +33,19 @@ final class WidgetSnapshotTests: XCTestCase {
         let snapshot = try JSONDecoder().decode(RunaSnapshot.self, from: Data(old.utf8))
         XCTAssertNil(snapshot.days[0].window)
         XCTAssertNil(snapshot.days[0].blocks)
+    }
+
+    func testASnapshotWithHardBlocksStillLoads() throws {
+        // Builds 17–20 marked blocks hard; the key is ignored now, the block kept.
+        let old = """
+        {"generatedAt":0,"eveningHour":19,"weekLine":"1.3× your usual week","openTodos":0,
+         "days":[{"date":0,"level":"heavy","bookedMinutes":300,"todoMinutes":45,"percent":60,
+                  "eventCount":2,"free":[],"window":{"start":0,"end":50400},
+                  "blocks":[{"start":3600,"end":7200,"hard":true,"plan":false}]}]}
+        """
+        let snapshot = try JSONDecoder().decode(RunaSnapshot.self, from: Data(old.utf8))
+        XCTAssertEqual(snapshot.days[0].blocks?.count, 1)
+        XCTAssertEqual(snapshot.days[0].bookedMinutes, 300)
     }
 
     func testTheDialPutsNoonHalfwayRound() {
@@ -73,7 +87,9 @@ final class WidgetSnapshotTests: XCTestCase {
         let sample = RunaSnapshot.sample
         XCTAssertEqual(sample.days.count, 7)
         XCTAssertNotNil(sample.days[0].window)
-        XCTAssertTrue(sample.days[0].blocks?.contains { $0.hard } ?? false)
         XCTAssertTrue(sample.days[0].blocks?.contains { $0.plan } ?? false)
+        // Nothing in the gallery compares the week or scores it.
+        XCTAssertTrue(sample.weekLine.hasSuffix("booked over 7 days"))
+        XCTAssertFalse((sample.topInsight ?? "").localizedCaseInsensitiveContains("heav"))
     }
 }

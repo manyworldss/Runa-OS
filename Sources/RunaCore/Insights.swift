@@ -3,16 +3,14 @@ import Foundation
 /// One thing worth knowing about the days ahead, with the numbers behind it.
 public struct Insight: Equatable, Sendable, Identifiable {
     public enum Kind: String, Sendable {
-        case heavierWeek, lighterWeek, deadlineNoTime, deadlineBestTime
-        case heavyStreak, noBreak, noFocusTime, shortNight, busiestDay
+        case deadlineNoTime, deadlineBestTime
+        case noBreak, noFocusTime, shortNight, busiestDay
         case todoCrunch, todoBestTime
 
         /// The Setup group that switches this kind on or off.
         public var group: String {
             switch self {
-            case .heavierWeek, .lighterWeek: return "week"
             case .deadlineNoTime, .deadlineBestTime: return "deadlines"
-            case .heavyStreak: return "streaks"
             case .noBreak, .noFocusTime: return "breaks"
             case .shortNight: return "nights"
             case .busiestDay: return "busiest"
@@ -51,10 +49,8 @@ public struct Insight: Equatable, Sendable, Identifiable {
 
     /// What people can switch off in Setup, in plain words.
     public static let groups: [(id: String, title: String, detail: String)] = [
-        ("week", "Your week vs. your usual", "When the next 7 days are much heavier or lighter than your past month"),
         ("todos", "Your to-dos", "Whether there's time before each is due, and when to do it"),
         ("deadlines", "Deadlines", "Whether there's open time before something's due"),
-        ("streaks", "Heavy stretches", "Several heavy days in a row, and when you can recover"),
         ("breaks", "No breaks", "Hours booked straight through, or no free hour for focus"),
         ("nights", "Short nights", "A late finish followed by an early start"),
         ("busiest", "Busiest day", "Which day has the most going on"),
@@ -69,19 +65,16 @@ public struct Insight: Equatable, Sendable, Identifiable {
 ///
 /// Every rule is plain and testable, and every insight carries its numbers. Rules, not a
 /// language model: an insight about someone's week has to be true, and a rule can't
-/// invent a meeting. Comparisons are against the person's own past weeks, read from the
-/// same calendar, so Runa has a baseline on day one without anything logged.
+/// invent a meeting. Each is a fact about the calendar (what's booked, what's free,
+/// what's due), never a score of the week: Runa stopped comparing weeks with your usual
+/// and counting heavy days in a row when it stopped measuring days (Dec 15).
 ///
 /// Grounding (see README for full references):
-/// - Heavier week than your own usual: personal baselines beat general norms because
-///   people adapt to their typical load.
-/// - Heavy days in a row: recovery between demanding periods matters (effort–recovery
-///   model; Meijman & Mulder, 1998).
 /// - Long stretches with no break: switching and sustained demand build up strain
 ///   (Mark, Gudith & Klocke, 2008). Breaks between meetings reduce it.
 /// - No time for focus before a deadline: the planning fallacy (Buehler, Griffin & Ross,
 ///   1994); anticipating the crunch is the point of Runa.
-/// The thresholds (25% heavier, 3 hours without a break, …) are our choices.
+/// The thresholds (3 hours without a break, an hour for focus, …) are our choices.
 public enum Insights {
     public struct Window: Sendable {
         public var dayStartHour: Int
@@ -92,89 +85,24 @@ public enum Insights {
         }
     }
 
-    /// The next 7 days at a glance, and how they compare with the person's usual week.
+    /// The next 7 days at a glance.
     public struct Week: Sendable {
         public let days: [DayForecast]
         public let itemsByDay: [[CalendarItem]]
         /// Booked hours over the next 7 days (from now).
         public let upcomingHours: Double
-        /// Your usual week: the middle of your last 4 weeks' booked hours, once at least 3
-        /// of them had time booked (`usualWeek`). Nil until then: no claim without history.
-        public let usualHours: Double?
-        /// Booked hours in each of the last 4 weeks, oldest first: the numbers behind
-        /// "usual", shown when Runa compares.
-        public var pastWeeks: [Double] = []
-        /// How much of a full week the next 7 days still hold: 1 before your day starts,
-        /// about 0.86 late in the evening (the rest of today plus 6 days). The comparison
-        /// scales your usual by it, so a week isn't "lighter" just because today is over.
-        public var coverage: Double = 1
-        /// Booked hours on days 4 to 7 (the far end of the week).
-        public var laterHours: Double = 0
-
-        /// Whether the far end of the week looks planned yet: at least a third of what
-        /// those 4 days usually hold. Calendars fill in as days come closer, so an empty
-        /// end of the week usually means "not planned yet", not "free"; a week isn't
-        /// called lighter on that alone. (Recurring classes and shifts are on the
-        /// calendar weeks ahead, so a real lighter week still shows.)
-        public var laterLooksPlanned: Bool {
-            guard let usual = usualHours else { return false }
-            return laterHours >= usual * 4 / 7 / 3
-        }
         /// Free stretches of an hour or more, one per day at most (the longest).
         public let focusDays: Int
         /// Open to-dos, as passed in.
         public let todos: [Todo]
-        /// Hours of to-do work landing in the next 7 days, weighted by difficulty.
-        public var todoHours: Double { days.reduce(0) { $0 + Double($1.todoMinutes) } / 60 }
-
-        /// Upcoming ÷ usual (for the part of the week still ahead), e.g. 1.3 for a week
-        /// 30% heavier than usual.
-        public var change: Double? {
-            guard let usual = usualHours, usual > 0 else { return nil }
-            return upcomingHours / (usual * max(coverage, 0.5))
-        }
-    }
-
-    /// A week is "heavier" from 25% over your usual and "lighter" from 30% under: our
-    /// choices, used by every screen that compares.
-    public static let heavierFrom = 1.25
-    public static let lighterFrom = 0.7
-
-    /// Your usual week from the last 4: each week's booked hours, oldest first, and the
-    /// middle of them (the median, so one exam week or one holiday doesn't move it).
-    /// Nil unless at least 3 of the 4 weeks had 2 hours or more booked, and the usual is
-    /// 3 hours or more: a calendar you only started using, or barely use, isn't a baseline.
-    public static func usualWeek(_ past: [CalendarItem], today: Date, window: Window, calendar: Calendar) -> (weeks: [Double], usual: Double?) {
-        let weeks: [Double] = (1...4).reversed().map { back in
-            guard let start = calendar.date(byAdding: .day, value: -7 * back, to: today),
-                  let end = calendar.date(byAdding: .day, value: 7, to: start) else { return 0 }
-            return bookedHours(past.filter { !$0.isAllDay && $0.start >= start && $0.start < end }, window: window, calendar: calendar)
-        }
-        guard weeks.filter({ $0 >= 2 }).count >= 3 else { return (weeks, nil) }
-        let sorted = weeks.sorted()
-        let median = (sorted[1] + sorted[2]) / 2
-        return (weeks, median >= 3 ? median : nil)
-    }
-
-    /// The share of a full week from now to the end of the 7th day: the rest of today's
-    /// waking hours plus 6 whole days, over 7 whole days.
-    static func coverage(now: Date, window: Window, calendar: Calendar) -> Double {
-        let today = calendar.startOfDay(for: now)
-        let length = Double(max(1, window.dayEndHour - window.dayStartHour)) * 3600
-        guard let start = calendar.date(byAdding: .hour, value: window.dayStartHour, to: today) else { return 1 }
-        let left = min(length, max(0, start.addingTimeInterval(length).timeIntervalSince(max(now, start))))
-        return (left + 6 * length) / (7 * length)
     }
 
     /// - Parameters:
     ///   - upcoming: events from now through the next 7 days.
-    ///   - past: events from the previous 28 days, for the person's usual week.
     public static func week(
         upcoming: [CalendarItem],
-        past: [CalendarItem],
         now: Date,
         window: Window,
-        profile: LoadProfile = .general,
         todos: [Todo] = [],
         calendar: Calendar
     ) -> Week {
@@ -186,28 +114,18 @@ public enum Insights {
         let byDay = days.map { day in
             upcoming.filter { calendar.isDate($0.start.addingTimeInterval(-lateShift), inSameDayAs: day) && !$0.isAllDay }
         }
-        let planned = Todo.planned(in: upcoming)
         let forecasts = zip(days, byDay).map { day, items in
             DayForecast.make(
                 day: day, items: items, records: [],
                 dayStartHour: window.dayStartHour, dayEndHour: window.dayEndHour,
                 notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
-                profile: profile,
-                todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: planned, now: now, calendar: calendar),
                 calendar: calendar
             )
         }
-        // Calendar time only, so it compares fairly with past weeks (which have no to-dos).
-        let upcomingHours = forecasts.reduce(0) { $0 + Double($1.bookedMinutes) } / 60
-        let usual = usualWeek(past, today: today, window: window, calendar: calendar)
         return Week(
             days: forecasts,
             itemsByDay: byDay,
-            upcomingHours: upcomingHours,
-            usualHours: usual.usual,
-            pastWeeks: usual.weeks,
-            coverage: coverage(now: now, window: window, calendar: calendar),
-            laterHours: forecasts.dropFirst(3).reduce(0) { $0 + Double($1.bookedMinutes) } / 60,
+            upcomingHours: forecasts.reduce(0) { $0 + Double($1.bookedMinutes) } / 60,
             focusDays: forecasts.filter { ($0.longestFree?.duration ?? 0) >= 3600 }.count,
             todos: todos.filter { !$0.done }
         )
@@ -215,15 +133,13 @@ public enum Insights {
 
     public static func find(
         upcoming: [CalendarItem],
-        past: [CalendarItem],
         now: Date,
         window: Window,
-        profile: LoadProfile = .general,
         todos: [Todo] = [],
         calendar: Calendar,
         limit: Int = 3
     ) -> [Insight] {
-        let week = week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
+        let week = week(upcoming: upcoming, now: now, window: window, todos: todos, calendar: calendar)
         return find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: limit)
     }
 
@@ -244,32 +160,7 @@ public enum Insights {
 
         var found: [Insight] = []
 
-        // 1. This week against your usual week.
-        let upcomingHours = week.upcomingHours
-        // Only with weeks of history behind it, and with the weeks it's based on in
-        // the detail, so the claim can be checked (a tester, Dec 15: "lighter than
-        // usual" with nothing to back it up felt made up). Calendars fill in as days
-        // come closer, so the lighter one says "so far".
-        if let change = week.change {
-            let basis = "Your last 4 weeks: " + week.pastWeeks.map { hours($0) }.joined(separator: ", ") + "."
-            if change >= heavierFrom {
-                found.append(Insight(
-                    kind: .heavierWeek, day: nil,
-                    title: "A heavier week than usual",
-                    detail: "\(hours(upcomingHours)) booked over the next 7 days. \(basis)",
-                    priority: min(0.9, 0.55 + (change - heavierFrom) * 0.5)
-                ))
-            } else if change <= lighterFrom, week.laterLooksPlanned {
-                found.append(Insight(
-                    kind: .lighterWeek, day: nil,
-                    title: "A lighter week than usual",
-                    detail: "\(hours(upcomingHours)) booked so far over the next 7 days. \(basis)",
-                    priority: 0.3
-                ))
-            }
-        }
-
-        // 2. Deadlines: is there time before them? Each one stops being worth knowing
+        // 1. Deadlines: is there time before them? Each one stops being worth knowing
         // once you've acted on it: a to-do for it (finished, or open and covered by
         // the to-do rules below), or time already blocked for it.
         let booked = Set(upcoming.map(\.title))
@@ -320,25 +211,7 @@ public enum Insights {
             }
         }
 
-        // 3. Heavy days in a row.
-        var run: [DayForecast] = []
-        var longestRun: [DayForecast] = []
-        for forecast in forecasts {
-            if forecast.level == .heavy { run.append(forecast) } else { run = [] }
-            if run.count > longestRun.count { longestRun = run }
-        }
-        if longestRun.count >= 3, let first = longestRun.first, let last = longestRun.last {
-            let after = forecasts.first { $0.day > last.day && $0.level == .light }
-            let recovery = after.map { " \(name($0.day).capitalizedFirst) looks light: a good day to recover." } ?? ""
-            found.append(Insight(
-                kind: .heavyStreak, day: first.day,
-                title: "\(longestRun.count) heavy days in a row, \(name(first.day)) to \(name(last.day))",
-                detail: "Back-to-back demanding days add up when there's no recovery between them.\(recovery)",
-                priority: 0.7
-            ))
-        }
-
-        // 4. Long stretches with no break (next 3 days).
+        // 2. Long stretches with no break (next 3 days).
         for (index, items) in byDay.prefix(3).enumerated() {
             guard let stretch = longestUnbroken(items, notBefore: index == 0 ? now : nil), stretch.duration >= 3 * 3600 else { continue }
             found.append(Insight(
@@ -350,7 +223,7 @@ public enum Insights {
             break
         }
 
-        // 5. No hour free for focus in the next 3 days.
+        // 3. No hour free for focus in the next 3 days.
         let nextThree = forecasts.prefix(3)
         if nextThree.allSatisfy({ ($0.longestFree?.duration ?? 0) < 60 * 60 }), nextThree.contains(where: { $0.eventCount > 0 }) {
             let open = forecasts.dropFirst(3).first { ($0.longestFree?.duration ?? 0) >= 60 * 60 }
@@ -363,7 +236,7 @@ public enum Insights {
             ))
         }
 
-        // 6. A short night: late finish, early start.
+        // 4. A short night: late finish, early start.
         for index in 0..<(days.count - 1) {
             guard let lastEnd = byDay[index].map(\.end).max(),
                   let firstStart = byDay[index + 1].map(\.start).min() else { continue }
@@ -379,17 +252,17 @@ public enum Insights {
             }
         }
 
-        // 7. The busiest day this week, if it's notably busy.
+        // 5. The busiest day this week, if it's notably busy.
         if let busiest = forecasts.max(by: { $0.eventCount < $1.eventCount }), busiest.eventCount >= 6 {
             found.append(Insight(
                 kind: .busiestDay, day: busiest.day,
                 title: "\(name(busiest.day).capitalizedFirst) is your busiest day this week",
-                detail: "\(busiest.eventCount) events, \(FormatsDuration.string(busiest.requiredMinutes)) booked.",
+                detail: "\(busiest.eventCount) events, \(FormatsDuration.string(busiest.bookedMinutes)) booked.",
                 priority: 0.4
             ))
         }
 
-        // 8. To-dos: enough time before they're due, and when to do them.
+        // 6. To-dos: enough time before they're due, and when to do them.
         found += todoInsights(week: week, now: now, calendar: calendar)
 
         return Array(found
@@ -417,10 +290,11 @@ public enum Insights {
         // Start on the next quarter hour, so a slot never begins in the past.
         let quarter = 15.0 * 60
         let earliest = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
-        // Within each day, difficulty decides which stretch comes first: a hard to-do
-        // gets the roomiest one (room to run over, and not squeezed between things),
-        // an easy one the tightest gap that fits, saving long stretches for harder
-        // work. Days stay in order. Our rule of thumb, not a finding from a paper.
+        // Within each day, size decides which stretch comes first: a big to-do (half a
+        // day) gets the roomiest one (room to run over, and not squeezed between
+        // things), a small one the tightest gap that fits, saving long stretches for
+        // bigger work. Days stay in order. Our rule of thumb, not a finding from a
+        // paper. (Until Dec 15 this went by how hard you'd said it was.)
         let candidates = week.days
             .filter { day in
                 guard let dueDay else { return true }
@@ -438,9 +312,9 @@ public enum Insights {
                     guard room >= 0 else { return nil }
                     return (DateInterval(start: start, duration: wanted), room)
                 }
-                switch todo.difficulty {
-                case .hard: return fitting.sorted { $0.room > $1.room }.map(\.slot)
-                case .easy: return fitting.sorted { $0.room < $1.room }.map(\.slot)
+                switch todo.size {
+                case .large: return fitting.sorted { $0.room > $1.room }.map(\.slot)
+                case .small: return fitting.sorted { $0.room < $1.room }.map(\.slot)
                 case .medium: return fitting.map(\.slot)
                 }
             }
@@ -453,8 +327,8 @@ public enum Insights {
         for slot in candidates where options.count < 3 && !options.contains(where: { $0.start == slot.start }) {
             options.append(slot)
         }
-        // Days in order; within a day keep the difficulty order above (a plain sort by
-        // start time would undo it and hand a hard to-do the short gap).
+        // Days in order; within a day keep the size order above (a plain sort by start
+        // time would undo it and hand a big to-do the short gap).
         let dayIndex = { (slot: DateInterval) in calendar.startOfDay(for: slot.start) }
         return options.enumerated()
             .sorted { dayIndex($0.element) != dayIndex($1.element) ? dayIndex($0.element) < dayIndex($1.element) : $0.offset < $1.offset }
@@ -484,7 +358,7 @@ public enum Insights {
             .filter { $0.dueDay <= lastDay }
             .sorted { a, b in
                 if a.dueDay != b.dueDay { return a.dueDay < b.dueDay }
-                return a.todo.difficulty.rawValue > b.todo.difficulty.rawValue
+                return a.todo.plannedMinutes > b.todo.plannedMinutes
             }
         var found: [Insight] = []
 
@@ -533,7 +407,7 @@ public enum Insights {
             guard let block = options.first else { continue }
             used.append(block)
             let slotDay = calendar.startOfDay(for: block.start)
-            let part = entry.todo.plannedMinutes > 120 ? "A first \(hours(wanted / 3600)) on it; it's about \(hours(entry.todo.plannedMinutes / 60)) in all." : "About \(hours(entry.todo.plannedMinutes / 60)), \(entry.todo.difficulty.label)."
+            let part = entry.todo.plannedMinutes > 120 ? "A first \(hours(wanted / 3600)) on it; it's about \(hours(entry.todo.plannedMinutes / 60)) in all." : "About \(hours(entry.todo.plannedMinutes / 60))."
             found.append(Insight(
                 kind: .todoBestTime, day: slotDay,
                 title: options.count == 1
@@ -542,7 +416,7 @@ public enum Insights {
                 // Not "your only free stretch": one option often means one long free
                 // stretch, or the rest offered for another to-do. And not "due overdue".
                 detail: "\(fits(entry.dueDay, choices: options.count)) \(part)",
-                priority: entry.todo.difficulty == .hard ? 0.66 : 0.6,
+                priority: 0.6,
                 options: options,
                 blockTitle: entry.todo.name
             ))
@@ -596,7 +470,7 @@ public enum Insights {
         return calendar.weekdaySymbols[weekday - 1]
     }
 
-    static func hours(_ value: Double) -> String {
+    public static func hours(_ value: Double) -> String {
         let rounded = (value * 2).rounded() / 2
         return rounded == rounded.rounded() ? "\(Int(rounded))h" : String(format: "%.1fh", rounded)
     }

@@ -24,10 +24,6 @@ final class RunaModel {
 
     /// Cards you've already answered, as "kind|day" keys.
     var answeredCards: Set<String> = []
-    /// Days and events you've rated or skipped, and what Runa learned from the ratings.
-    var ratedDays: Set<Date> = []
-    var ratedEvents: Set<String> = []
-    var profile: LoadProfile = .general
     /// The card answer you just gave, undoable for a few seconds.
     var lastAnswer: LastAnswer?
     /// The next 7 days at a glance, and what's worth knowing about them.
@@ -35,8 +31,6 @@ final class RunaModel {
     var insights: [Insight] = []
     /// Open to-dos, plus any finished today.
     var todos: [Todo] = []
-    /// How hard you've said each kind of event is (by `CalendarItem.kindKey`).
-    var eventDifficulty: [String: Todo.Difficulty] = [:]
     /// The block you just added from an insight, while it can still be undone.
     var recentBlock: RecentBlock?
     /// The latest answer on each card, by card key.
@@ -52,10 +46,6 @@ final class RunaModel {
     @ObservationIgnored var finishedTodos: [Todo] = []
     /// The insight you just answered, while it can still be undone.
     var recentInsight: RecentInsight?
-    /// The question worth asking now, if any (see `WorthAsking`), and the one you just
-    /// answered, while it can still be undone.
-    var question: WorthAsking.EventQuestion?
-    var recentQuestion: RecentQuestion?
     let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []

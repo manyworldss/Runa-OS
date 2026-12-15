@@ -8,7 +8,8 @@ import SwiftData
 final class TodoEntry {
     var uuid: UUID = UUID()
     var name: String = ""
-    /// 1 easy, 2 medium, 3 hard (`Todo.Difficulty`).
+    /// 1 easy, 2 medium, 3 hard, until Runa stopped asking how hard (Dec 15). No longer
+    /// read or written; kept so the iCloud store's shape doesn't change.
     var difficulty: Int = 2
     /// 30, 90 or 240 (`Todo.Size`).
     var sizeMinutes: Int = 90
@@ -20,7 +21,6 @@ final class TodoEntry {
     init(_ todo: Todo) {
         uuid = todo.id
         name = todo.name
-        difficulty = todo.difficulty.rawValue
         sizeMinutes = todo.size.minutes
         due = todo.due
         done = todo.done
@@ -30,7 +30,6 @@ final class TodoEntry {
         Todo(
             id: uuid,
             name: name,
-            difficulty: Todo.Difficulty(rawValue: difficulty) ?? .medium,
             size: Todo.Size(minutes: sizeMinutes),
             due: due,
             done: done
@@ -45,7 +44,7 @@ extension RunaModel {
         let calendar = Calendar.current
         let open = entries.filter { !$0.done }.sorted { a, b in
             switch (a.due, b.due) {
-            case let (x?, y?): return x != y ? x < y : a.difficulty > b.difficulty
+            case let (x?, y?): return x != y ? x < y : a.sizeMinutes > b.sizeMinutes
             case (.some, nil): return true
             case (nil, .some): return false
             case (nil, nil): return a.createdAt < b.createdAt
@@ -60,10 +59,10 @@ extension RunaModel {
     /// so undoing should be too. Cheaper than a confirm step on every add.
     /// Returns what was added, so the composer can offer times for it.
     @discardableResult
-    func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) -> Todo? {
+    func addTodo(name: String, size: Todo.Size, due: Date?) -> Todo? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
+        let todo = Todo(name: trimmed, size: size, due: due)
         context.insert(TodoEntry(todo))
         saveTodos()
         showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
@@ -77,8 +76,8 @@ extension RunaModel {
         var added: [Todo] = []
         for draft in drafts {
             let trimmed = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty, let difficulty = draft.difficulty else { continue }
-            let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
+            guard !trimmed.isEmpty else { continue }
+            let todo = Todo(name: trimmed, size: draft.size ?? .medium, due: draft.due)
             context.insert(TodoEntry(todo))
             added.append(todo)
         }
@@ -195,7 +194,6 @@ extension RunaModel {
         guard let entry = todoEntry(todo.id) else { return }
         let trimmed = todo.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { entry.name = trimmed }
-        entry.difficulty = todo.difficulty.rawValue
         entry.sizeMinutes = todo.size.minutes
         entry.due = todo.due
         saveTodos()

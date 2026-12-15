@@ -15,11 +15,11 @@ extension RunaModel {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         func day(_ n: Int) -> Date? { calendar.date(byAdding: .day, value: n, to: today) }
-        addTodo(name: "Econ essay", difficulty: .hard, size: .large, due: day(3))
-        addTodo(name: "Groceries", difficulty: .easy, size: .small, due: day(1))
-        addTodo(name: "Read chapter 4", difficulty: .medium, size: .medium, due: day(2))
-        addTodo(name: "Apply for the summer research programme", difficulty: .medium, size: .medium, due: day(5))
-        addTodo(name: "Call the bank", difficulty: .easy, size: .small, due: nil)
+        addTodo(name: "Econ essay", size: .large, due: day(3))
+        addTodo(name: "Groceries", size: .small, due: day(1))
+        addTodo(name: "Read chapter 4", size: .medium, due: day(2))
+        addTodo(name: "Apply for the summer research programme", size: .medium, due: day(5))
+        addTodo(name: "Call the bank", size: .small, due: nil)
         recentTodo = nil
         settings.onboarded = true
         defaults.set(true, forKey: "RunaSeeded")

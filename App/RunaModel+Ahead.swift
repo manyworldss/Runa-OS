@@ -18,17 +18,12 @@ extension RunaModel {
     }
 }
 
-/// What the Week screen adds beyond the 7-day view: a heavy week further ahead,
-/// how planned to-dos turned out, and any single day's line with its free stretches.
+/// What the Week screen adds beyond the 7-day view: a week further ahead with a lot
+/// due, how planned to-dos turned out, and any single day's line with its free stretches.
 extension RunaModel {
-    /// The first heavy week in days 7–20, if any (see `Insights.crunch`).
+    /// The first week in days 7–20 with 3 or more to-dos due, if any (see `Insights.crunch`).
     func crunch() -> Insights.Crunch? {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-        guard let start = calendar.date(byAdding: .day, value: 7, to: today),
-              let end = calendar.date(byAdding: .day, value: 21, to: today) else { return nil }
-        let later = calendarService.items(from: start, to: end, excluding: settings.excludedCalendarIDs)
-        return Insights.crunch(later: later, todos: todos, usualHours: week?.usualHours, now: now, calendar: calendar)
+        Insights.crunch(todos: todos, now: now, calendar: .current)
     }
 
     /// The last 4 weeks of to-dos: did the ones with a time on the calendar get done
@@ -57,10 +52,7 @@ extension RunaModel {
         let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour)
             .filter { !$0.isAllDay }
         let events = items.map { item in
-            let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
-            return DayLine.Event(start: item.start, end: item.end,
-                                 difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
-                                 title: item.isPrivate ? "Private" : item.title)
+            DayLine.Event(start: item.start, end: item.end, title: item.isPrivate ? "Private" : item.title)
         }
         if let first = events.map(\.start).min(), first < start { start = max(first, midnight) }
         if let last = events.map(\.end).max(), last > end { end = min(last, midnight.addingTimeInterval(86_400)) }

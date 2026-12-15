@@ -51,12 +51,10 @@ extension RunaModel {
 // MARK: - Coming up
 
 /// What's still to come today (tomorrow's events, from your evening hour) as a card you
-/// can open. It
-/// shows the next three events, each with how hard you've said it is (tap to say; it
-/// counts that way straight away, for every event with that title), so it stays the
-/// same size on a full day. The header and "See the day" open the day sheet
-/// (`DayPeek`): a summary, every event, your focus blocks to finish or free up, and the
-/// free time to plan into. Private appointments show as "Private" and are never asked about.
+/// can open. It shows the next three events, so it stays the same size on a full day.
+/// The header and "See the day" open the day sheet (`DayPeek`): a summary, every event,
+/// your focus blocks to finish or free up, and the free time to plan into. Private
+/// appointments show as "Private".
 struct ScheduleView: View {
     let model: RunaModel
     @State private var peek: PeekDay?
@@ -114,7 +112,7 @@ struct ScheduleView: View {
             if !upcoming.items.isEmpty && model.settings.moreDetail {
                 // Standing instructions made the card busy (testers, Dec 15); with More
                 // detail on, the part you can't see (long-press) is still said.
-                Text("Long-press an event to set how hard it is, hide it, or mark it private or as a deadline.")
+                Text("Long-press an event to hide it, or mark it private or as a deadline.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -140,10 +138,6 @@ struct ScheduleView: View {
 struct EventRow: View {
     let model: RunaModel
     let item: CalendarItem
-    /// In the day sheet: how hard each event is, set or not. On the home screen only
-    /// once you've said (or with More detail), so the list isn't a column of questions;
-    /// Runa asks about the one that matters (`WorthAsking`), and long-press sets any.
-    var detailed = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -169,12 +163,6 @@ struct EventRow: View {
                     .foregroundStyle(Theme.accent)
             }
             Spacer(minLength: Space.s)
-            if !item.isPrivate && (detailed || model.settings.moreDetail || model.eventDifficulty[item.kindKey] != nil) {
-                DifficultyMenu(current: model.eventDifficulty[item.kindKey]) { choice in
-                    Haptic.choice.play()
-                    model.setDifficulty(choice, for: item)
-                }
-            }
         }
         .accessibilityElement(children: .contain)
         // Fix what Runa got wrong, by hand: works on every phone, with or without
@@ -186,11 +174,6 @@ struct EventRow: View {
             if item.isPrivate {
                 Button("Not private: show it") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
             } else {
-                Menu("How hard") {
-                    ForEach(Todo.Difficulty.allCases, id: \.self) { level in
-                        Button(level.label.capitalized) { Haptic.choice.play(); model.setDifficulty(level, for: item) }
-                    }
-                }
                 Button("Mark private") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
                 if item.looksLikeDeadline {
                     Button("Not a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, false, in: service) }
@@ -202,40 +185,11 @@ struct EventRow: View {
     }
 }
 
-/// "easy / medium / hard", or "how hard?" when you haven't said.
-private struct DifficultyMenu: View {
-    let current: Todo.Difficulty?
-    let choose: (Todo.Difficulty?) -> Void
-
-    var body: some View {
-        Menu {
-            ForEach(Todo.Difficulty.allCases, id: \.self) { level in
-                Button(level.label.capitalized) { choose(level) }
-            }
-            if current != nil {
-                Divider()
-                Button("Clear") { choose(nil) }
-            }
-        } label: {
-            Text(current?.label ?? "how hard?")
-                .font(Theme.mono(.caption))
-                .foregroundStyle(current == .hard ? Theme.accent : (current == nil ? Theme.muted : Theme.text))
-                .padding(.horizontal, Space.s + 2)
-                .padding(.vertical, Space.xs)
-                .overlay(ControlShape().strokeBorder(Theme.muted.opacity(current == nil ? 0.35 : 0.7), lineWidth: 1))
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .fixedSize()
-        .accessibilityLabel(current.map { "Difficulty: \($0.label). Change" } ?? "Set how hard this is")
-    }
-}
-
 // MARK: - To-dos
 
-/// What you need to do that isn't on the calendar. One line to add ("essay due fri,
-/// hard"), grouped by when it's due, and each row says how heavy it is and whether it
-/// has a time yet. A to-do with a time is far more likely to get done than one without
+/// What you need to do that isn't on the calendar. One line to add ("essay due fri"),
+/// grouped by when it's due, and each row says how long it is and whether it has a
+/// time yet. A to-do with a time is far more likely to get done than one without
 /// (Gollwitzer, 1999), so "planned" is the state every row is quietly working toward.
 struct TodoListView: View {
     let model: RunaModel
@@ -252,7 +206,7 @@ struct TodoListView: View {
             TodoReceipt(model: model)
             #else
             if open.isEmpty && done.isEmpty {
-                Text("Nothing yet. Type one below, or tap the mic and say a few: “essay due friday, it's hard. groceries tomorrow, easy.”")
+                Text("Nothing yet. Type one below, or tap the mic and say a few: “essay due friday. groceries tomorrow.”")
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -322,8 +276,8 @@ private struct TodoGroups {
     }
 }
 
-/// A to-do as a quiet card: a check, the name, how heavy and how long, its time if it
-/// has one (or where it would fit), and when it's due.
+/// A to-do as a quiet card: a check, the name, its time if it has one (or where it
+/// would fit), and when it's due. How long it is, in words, with More detail.
 private struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
@@ -357,13 +311,12 @@ private struct TodoCard: View {
                     .strikethrough(todo.done, color: Theme.muted)
                     .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityValue("\(todo.difficulty.label), \(todo.size.label)")
-                // The bars say how hard; the words only with More detail (testers found
-                // the list busy, Dec 15). VoiceOver always hears them.
+                    .accessibilityValue(todo.size.label)
+                // How long, in words, only with More detail (testers found the list
+                // busy, Dec 15). VoiceOver always hears it.
                 HStack(spacing: Space.s) {
-                    WeightMark(difficulty: todo.difficulty)
                     if model.settings.moreDetail {
-                        Text("\(todo.difficulty.label) · \(todo.size.label)")
+                        Text(todo.size.label)
                             .font(Theme.mono(.caption2))
                             .foregroundStyle(.secondary)
                     }
@@ -424,22 +377,6 @@ private struct TodoCard: View {
     }
 }
 
-/// Three small bars, filled to how hard it is: weight you can see without reading.
-private struct WeightMark: View {
-    let difficulty: Todo.Difficulty
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: 1.5) {
-            ForEach(1...3, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(level <= difficulty.rawValue ? (difficulty == .hard ? Theme.accent : Theme.text.opacity(0.75)) : Theme.muted.opacity(0.3))
-                    .frame(width: 2.5, height: CGFloat(4 + level * 2))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// "● Tue 14:00" when it's on the calendar; "fits Tue 14:00" when Runa found a time.
 private struct PlanStatus: View {
     let model: RunaModel
@@ -497,7 +434,7 @@ private struct TodoReceipt: View {
 }
 #endif
 
-/// One line to add a to-do: "essay due fri, hard, big". Runa reads it (rules, plus the
+/// One line to add a to-do: "essay due fri, big". Runa reads it (rules, plus the
 /// on-device model where available) and shows what it understood as chips to confirm
 /// or fix. The keyboard's mic makes this voice entry for free.
 private struct QuickAddField: View {
@@ -511,7 +448,7 @@ private struct QuickAddField: View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
                 Text("+").font(Theme.mono(.body)).foregroundStyle(Theme.accent)
-                TextField("Add a to-do: essay due fri, hard", text: $line)
+                TextField("Add a to-do: essay due fri", text: $line)
                     .textFieldStyle(.plain)
                     .font(Theme.sans(.body))
                     .focused($focused)
@@ -533,10 +470,10 @@ private struct QuickAddField: View {
 
             if let draft {
                 ConfirmTodo(draft: draft) { confirmed in
-                    if let confirmed, let difficulty = confirmed.difficulty {
+                    if let confirmed {
                         Haptic.firm.play()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            model.addTodo(name: confirmed.name, difficulty: difficulty, size: confirmed.size ?? .medium, due: confirmed.due)
+                            model.addTodo(name: confirmed.name, size: confirmed.size ?? .medium, due: confirmed.due)
                         }
                         line = ""
                     }
@@ -561,8 +498,8 @@ private struct QuickAddField: View {
     }
 }
 
-/// What Runa understood, as chips to confirm or change. Difficulty must be chosen if
-/// you didn't say it: it's never pre-filled (a default would nudge every answer).
+/// What Runa understood, as chips to confirm or change: the name, how big, and when
+/// it's due. (Until Dec 15 you also had to say how hard.)
 private struct ConfirmTodo: View {
     @State var draft: QuickAdd
     var actionTitle = "Add"
@@ -577,11 +514,6 @@ private struct ConfirmTodo: View {
             TextField("Name", text: $draft.name)
                 .textFieldStyle(.plain)
                 .font(Theme.sans(.title3))
-            ChoiceRow(label: draft.difficulty == nil ? "How hard? (you decide)" : "How hard") {
-                ForEach(Todo.Difficulty.allCases, id: \.self) { level in
-                    Chip(title: level.label, selected: draft.difficulty == level) { draft.difficulty = level }
-                }
-            }
             ChoiceRow(label: "How big") {
                 ForEach(Todo.Size.allCases, id: \.self) { option in
                     Chip(title: option.label, selected: (draft.size ?? .medium) == option) { draft.size = option }
@@ -617,7 +549,7 @@ private struct ConfirmTodo: View {
     }
 
     private var canAdd: Bool {
-        draft.difficulty != nil && !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
+        !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     private var pickedLabel: String {
@@ -649,13 +581,12 @@ private struct TodoEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                ConfirmTodo(draft: QuickAdd(name: todo.name, difficulty: todo.difficulty, size: todo.size, due: todo.due),
+                ConfirmTodo(draft: QuickAdd(name: todo.name, size: todo.size, due: todo.due),
                             actionTitle: "Save", framed: false) { edited in
-                    if let edited, let difficulty = edited.difficulty {
+                    if let edited {
                         Haptic.success.play()
                         var changed = todo
                         changed.name = edited.name
-                        changed.difficulty = difficulty
                         changed.size = edited.size ?? todo.size
                         changed.due = edited.due
                         model.updateTodo(changed)

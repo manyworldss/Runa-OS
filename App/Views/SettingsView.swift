@@ -33,7 +33,7 @@ struct SettingsView: View {
                     Toggle(isOn: $settings.moreDetail) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("More detail")
-                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
+                            Text("Each to-do's size in words, and a tip on what a long-press on an event does.")
                                 .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

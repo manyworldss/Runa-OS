@@ -22,10 +22,10 @@ private struct CardBody: View {
 
     var body: some View {
         let brief = model.brief(for: card)
-        let forecast = card.forecast
         let answered = model.isAnswered(card)
         VStack(alignment: .leading, spacing: Space.l) {
-            // TOMORROW · TUE 9 DEC                      ●●○ heavy
+            // TOMORROW · TUE 9 DEC                                   ›
+            // No level or dots: Runa stopped scoring days (Dec 15).
             // (Today's date is already in the header above the card, so not again.)
             // The header opens the whole day (`DayPeek`), like the events card below.
             Button {
@@ -37,10 +37,6 @@ private struct CardBody: View {
                                 ? card.title
                                 : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
                     Spacer()
-                    LoadDots(level: forecast.level)
-                    Text(forecast.level.rawValue)
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(forecast.level == .heavy ? Theme.accent : Theme.muted)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.accent)
@@ -110,15 +106,6 @@ private struct CardBody: View {
             // Answering resolves in place: the question gives way to "Planned", then
             // to the next suggestion, so you see the card move on rather than jump.
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
-
-            // How the levels are set, for those who want it (Settings → More detail).
-            // Testers found the card busy, and "LEVELS: TUNING" meant nothing to them
-            // (Dec 15); the Week screen's ring says the same thing in a picture.
-            if model.settings.moreDetail {
-                Text(tuning)
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(Theme.muted)
-            }
         }
         .animation(.snappy(duration: 0.3), value: answerState(answered: answered, plan: brief.plan))
         .cardFrame()
@@ -129,25 +116,11 @@ private struct CardBody: View {
     private func answerState(answered: Bool, plan: DayBrief.Plan?) -> String {
         "\(answered)|\(model.lastAnswer?.cardKey == card.key)|\(model.answer(for: card) ?? "")|\(plan?.slot.start.timeIntervalSince1970 ?? 0)"
     }
-
-    /// One quiet line on what light / steady / heavy are based on, said only as
-    /// strongly as it's true: "tuned" once your ratings have moved the cut-offs and
-    /// there are as many as the Week screen's ring counts to (`LoadProfile.tuning`).
-    private var tuning: String {
-        let profile = model.profile
-        let days = profile.ratedDays
-        switch profile.tuning {
-        case .general where days == 0: return "LEVELS: GENERAL · RATE A FEW EVENINGS TO TUNE"
-        case .general: return "LEVELS: GENERAL · \(days) DAY\(days == 1 ? "" : "S") RATED"
-        case .tuning: return "LEVELS: TUNING · \(days) OF \(LoadProfile.tunedAfter) DAYS RATED"
-        case .tuned: return "LEVELS: TUNED TO YOU · \(days) DAYS"
-        }
-    }
 }
 
 /// Tomorrow as a timeline bar, the same bar as the home screen's (whichever form you
-/// picked there, the card has room for this one only): events where they fall, hard
-/// ones taller and darker, your planned to-dos in the accent, the hours underneath.
+/// picked there, the card has room for this one only): events where they fall, your
+/// planned to-dos in the accent, the hours underneath.
 /// It replaces the thin strip of build 14, whose two-point track and ten-point blocks
 /// were hard to read and looked nothing like the rest of Runa.
 private struct DayStrip: View {
@@ -325,23 +298,6 @@ private struct PlannedLine: View {
     }
 }
 
-/// Three dots, filled up to the day's level: readable at a glance without reading words.
-struct LoadDots: View {
-    let level: LoadLevel
-
-    var body: some View {
-        let filled = (LoadLevel.allCases.firstIndex(of: level) ?? 0) + 1
-        HStack(spacing: 4) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(index < filled ? Theme.accent : Theme.muted.opacity(0.25))
-                    .frame(width: 6, height: 6)
-            }
-        }
-        .accessibilityLabel("Load: \(level.rawValue)")
-    }
-}
-
 struct PillButton: View {
     let title: String
     let action: () -> Void
@@ -386,7 +342,6 @@ struct SampleCardView: View {
             HStack {
                 Theme.label("Example · Tomorrow")
                 Spacer()
-                LoadDots(level: .steady)
             }
             Text("Packed morning, light afternoon. First break 12:30 PM, 30 min.")
                 .font(Theme.sans(.title2)).tracking(-0.3)

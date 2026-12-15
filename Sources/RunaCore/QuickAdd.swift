@@ -1,16 +1,14 @@
 import Foundation
 
 /// Turns one typed (or dictated) line into a to-do's fields:
-/// "econ essay due fri, hard, big" → name "econ essay", hard, half a day, due Friday.
+/// "econ essay due fri, big" → name "econ essay", half a day, due Friday.
 ///
 /// Rules first, so it works on every phone and is testable. On phones with Apple
 /// Intelligence the app can also ask the on-device model to read messier lines, and
 /// uses its answer only to fill fields the rules left empty. Either way the person
-/// sees the fields and confirms before anything is saved. Difficulty is never guessed
-/// from the name: if you didn't say how hard, Runa asks (a guess would anchor you).
+/// sees the fields and confirms before anything is saved.
 public struct QuickAdd: Equatable, Sendable {
     public var name: String
-    public var difficulty: Todo.Difficulty?
     public var size: Todo.Size?
     public var due: Date?
     /// A time of day said in the line ("3pm", "at 10:30", "noon"). A line with one is
@@ -27,9 +25,8 @@ public struct QuickAdd: Equatable, Sendable {
         }
     }
 
-    public init(name: String, difficulty: Todo.Difficulty? = nil, size: Todo.Size? = nil, due: Date? = nil, time: Clock? = nil) {
+    public init(name: String, size: Todo.Size? = nil, due: Date? = nil, time: Clock? = nil) {
         self.name = name
-        self.difficulty = difficulty
         self.size = size
         self.due = due
         self.time = time
@@ -45,10 +42,11 @@ public struct QuickAdd: Equatable, Sendable {
         return date
     }
 
-    static let difficultyWords: [String: Todo.Difficulty] = [
-        "easy": .easy, "simple": .easy,
-        "medium": .medium, "moderate": .medium,
-        "hard": .hard, "tough": .hard, "difficult": .hard,
+    /// How hard it is, said out of habit ("essay due fri, it's hard"): Runa stopped
+    /// asking (Dec 15), so the word is dropped from the name and not kept. The first
+    /// one only, as before.
+    static let difficultyWords: Set<String> = [
+        "easy", "simple", "medium", "moderate", "hard", "tough", "difficult",
     ]
 
     static let sizeWords: [String: Todo.Size] = [
@@ -83,10 +81,11 @@ public struct QuickAdd: Equatable, Sendable {
         let keys = tokens.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
         var used = Set<Int>()
         var result = QuickAdd(name: "")
+        var saidHowHard = false
 
         for (index, key) in keys.enumerated() where !used.contains(index) {
-            if result.difficulty == nil, let level = difficultyWords[key] {
-                result.difficulty = level
+            if !saidHowHard, difficultyWords.contains(key) {
+                saidHowHard = true
                 used.insert(index)
             } else if result.size == nil, let size = sizeWords[key] {
                 result.size = size

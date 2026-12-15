@@ -10,8 +10,8 @@ import SwiftUI
 /// one time axis make days comparable by position, the easiest thing for the eye to
 /// judge (Cleveland & McGill, 1984).
 ///
-/// Looking back (did planned to-dos get done, what makes your days heavy) is a short
-/// reflection on Sundays, and folded away the rest of the week.
+/// Looking back (did planned to-dos get done) is a short reflection on Sundays, and
+/// folded away the rest of the week.
 struct WeekView: View {
     let model: RunaModel
     @State private var crunch: Insights.Crunch?
@@ -33,7 +33,7 @@ struct WeekView: View {
                     .padding(.bottom, Space.xs)
 
                 if let week = model.week {
-                    WeekPill(week: week, profile: model.profile)
+                    WeekTotal(week: week)
                     BlockedNote(model: model)
                     ToPlace(model: model, picked: $picked, plan: commit)
                     if let placed { placedNote(placed, calendar: calendar) }
@@ -161,7 +161,7 @@ private struct ToPlace: View {
     }
 }
 
-/// "Runa suggests Thu 2:00 PM · Plan it": the rules' pick for the to-do (hard work in
+/// "Runa suggests Thu 2:00 PM · Plan it": the rules' pick for the to-do (a big one in
 /// the roomiest stretch, before it's due), one tap to take it.
 private struct Suggestion: View {
     let todo: Todo
@@ -203,7 +203,6 @@ private struct WeekLines: View {
         // One clock for every row: the earliest start and latest end of the week.
         let startOffset = zip(week.days, lines).map { $1.start.timeIntervalSince(calendar.startOfDay(for: $0.day)) }.min() ?? 8 * 3600
         let endOffset = zip(week.days, lines).map { $1.end.timeIntervalSince(calendar.startOfDay(for: $0.day)) }.max() ?? 22 * 3600
-        let heaviest = week.days.map(\.requiredMinutes).max() ?? 0
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: "Next 7 days", trailing: clock(startOffset) + " – " + clock(endOffset))
             ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
@@ -215,7 +214,6 @@ private struct WeekLines: View {
                     from: midnight.addingTimeInterval(startOffset),
                     to: midnight.addingTimeInterval(endOffset),
                     isToday: index == 0,
-                    isHeaviest: day.requiredMinutes == heaviest && heaviest > 0,
                     due: week.todos.filter { $0.due.map { calendar.isDate($0, inSameDayAs: day.day) } ?? false },
                     todo: todo,
                     open: { open(day.day) },
@@ -239,7 +237,6 @@ private struct DayRow: View {
     let from: Date
     let to: Date
     let isToday: Bool
-    let isHeaviest: Bool
     let due: [Todo]
     let todo: Todo?
     let open: () -> Void
@@ -269,16 +266,9 @@ private struct DayRow: View {
                     WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
                                 free: todo == nil ? [] : fitting, done: model.finishedNames)
                         .frame(height: 38)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(Insights.hours(Double(day.bookedMinutes) / 60))
-                            .font(Theme.mono(.caption))
-                        if day.level == .heavy || isHeaviest {
-                            Text(day.level == .heavy ? "heavy" : "most")
-                                .font(Theme.mono(.caption2))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(width: 44, alignment: .trailing)
+                    Text(Insights.hours(Double(day.bookedMinutes) / 60))
+                        .font(Theme.mono(.caption))
+                        .frame(width: 44, alignment: .trailing)
                 }
                 .contentShape(Rectangle())
             }
@@ -342,7 +332,6 @@ private struct DayRow: View {
         var parts = [day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
                      Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
         if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
-        if day.level == .heavy { parts.append("heavy") }
         if !due.isEmpty { parts.append("due: " + due.map(\.name).joined(separator: ", ")) }
         return parts.joined(separator: ", ")
     }
@@ -415,7 +404,7 @@ private struct LookingBackButton: View {
                 Image(systemName: "clock.arrow.circlepath")
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Looking back").font(Theme.sans(.body, .semibold))
-                    Text("How planned to-dos went, and what makes days heavy")
+                    Text("How the to-dos you gave a time went")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(Theme.text.opacity(0.7))
                         .lineLimit(2)
@@ -437,25 +426,24 @@ private struct LookingBackButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Looking back")
         .accessibilityValue(open ? "Open" : "Closed")
-        .accessibilityHint("Shows how planned to-dos went and what makes your days heavy")
+        .accessibilityHint("Shows how the to-dos you gave a time went")
     }
 }
 
-/// The Sunday reflection: did giving to-dos a time help, and which kinds of events
-/// you've said are hard. Two short facts to carry into the week, not a report.
+/// The Sunday reflection: did giving to-dos a time help? One short fact to carry into
+/// the week, not a report. (Until Dec 15 it also listed the kinds of events you'd said
+/// were hard.)
 private struct LookingBack: View {
     let model: RunaModel
     let followThrough: FollowThrough
 
     var body: some View {
-        let hard = heavyKinds
-        VStack(alignment: .leading, spacing: Space.m) {
-            if followThrough.isMeaningful { FollowThroughCard(result: followThrough) }
+        if followThrough.isMeaningful {
+            FollowThroughCard(result: followThrough)
+        } else {
             VStack(alignment: .leading, spacing: Space.s) {
-                Theme.label("What makes your days heavy")
-                Text(hard.isEmpty
-                     ? "Nothing yet. On the home screen, tap “how hard?” next to an event; Runa counts that kind for more from then on."
-                     : "You've said these are hard, so Runa counts them for more: " + hard.joined(separator: ", ") + ".")
+                Theme.label("Last 4 weeks")
+                Text("Not enough to look back on yet. Once you've given a few to-dos a time, this shows how many of those got done next to the rest.")
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -463,81 +451,27 @@ private struct LookingBack: View {
             .cardFrame()
         }
     }
-
-    /// Event kinds you rated hard, heaviest first, by name where Runa has seen one.
-    private var heavyKinds: [String] {
-        let titles = Dictionary((model.week?.itemsByDay.flatMap { $0 } ?? []).map { ($0.kindKey, $0.title) },
-                                uniquingKeysWith: { first, _ in first })
-        return model.profile.eventWeights
-            .filter { $0.value > 1 }
-            .sorted { $0.value > $1.value }
-            .prefix(4)
-            .map { titles[$0.key] ?? $0.key.capitalizedFirst }
-    }
 }
 
-/// "1.3×  This week is heavier than your usual." with a ring for how tuned Runa is.
-private struct WeekPill: View {
+/// "18h booked over the next 7 days · 3 due". What's on the calendar, said plainly.
+/// Until Dec 15 this was "1.3×" against your usual week with a ring for how tuned Runa
+/// was; Runa no longer scores or compares weeks.
+private struct WeekTotal: View {
     let week: Insights.Week
-    let profile: LoadProfile
 
     var body: some View {
-        HStack(spacing: Space.m + 2) {
-            Text(multiple)
-                .font(Theme.mono(.largeTitle, .light))
-                .tracking(-1)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(sentence)
+        let due = week.todos.filter { todo in
+            !todo.done && todo.due.map { due in week.days.contains { Calendar.current.isDate($0.day, inSameDayAs: due) } } == true
+        }.count
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(Insights.hours(week.upcomingHours))
+                .font(Theme.mono(.title2, .light))
+            Text("booked over the next 7 days" + (due > 0 ? " · \(due) due" : ""))
                 .font(Theme.sans(.subheadline))
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            TuningRing(rated: profile.ratedDays)
         }
-        .padding(.vertical, Space.m)
-        .padding(.leading, Space.l + Space.xs)
-        .padding(.trailing, Space.m)
-        .overlay(ControlShape().strokeBorder(Theme.muted.opacity(0.6), lineWidth: 1))
         .accessibilityElement(children: .combine)
-    }
-
-    private var multiple: String {
-        guard let change = week.change else { return Insights.hours(week.upcomingHours) }
-        return String(format: "%.1f×", change)
-    }
-
-    private var sentence: String {
-        guard let change = week.change, let usual = week.usualHours else {
-            return "Booked over the next 7 days. Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar."
-        }
-        if change >= Insights.heavierFrom { return "This week is heavier than your usual \(Insights.hours(usual))." }
-        if change <= Insights.lighterFrom {
-            return week.laterLooksPlanned
-                ? "A lighter week so far than your usual \(Insights.hours(usual))."
-                : "Less booked so far than your usual \(Insights.hours(usual)); the end of the week may not be planned yet."
-        }
-        return "About your usual week (\(Insights.hours(usual)) booked)."
-    }
-}
-
-/// How many evenings you've rated toward a tuned Runa (the day card says "tuned" at
-/// the same number).
-private struct TuningRing: View {
-    let rated: Int
-    private let target = LoadProfile.tunedAfter
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Theme.muted.opacity(0.35), lineWidth: 4)
-            Circle()
-                .trim(from: 0, to: min(1, Double(rated) / Double(target)))
-                .stroke(Theme.text, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text("\(min(rated, target))/\(target)")
-                .font(Theme.mono(.caption2))
-        }
-        .frame(width: 58, height: 58)
-        .accessibilityLabel("\(rated) of \(target) days rated to tune Runa to you")
     }
 }
 
@@ -553,96 +487,10 @@ struct WorthKnowing: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InsightList(insights: insights, title: "Worth knowing", empty: empty,
-                        showsEmpty: model.question == nil && model.recentQuestion == nil,
                         onBlock: model.block(_:at:), onDismiss: model.dismiss(_:))
             InsightReceipt(model: model)
-            // After what's worth knowing: a question is optional, the facts come first.
-            if let question = model.question {
-                QuestionRow(model: model, question: question)
-            }
-            QuestionReceipt(model: model)
         }
         .animation(.snappy, value: model.recentInsight)
-        .animation(.snappy, value: model.question?.id)
-        .animation(.snappy, value: model.recentQuestion)
-    }
-}
-
-/// "How hard is “Work shift”?", with why Runa is asking (which days your answer
-/// decides) and the three answers. Shown only when an answer would change how a day
-/// reads (`WorthAsking`). "Not now" puts it off for two weeks; nothing else is asked
-/// today either way.
-private struct QuestionRow: View {
-    let model: RunaModel
-    let question: WorthAsking.EventQuestion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(question.question).font(Theme.sans(.body, .medium))
-                Spacer(minLength: 0)
-                Button {
-                    Haptic.soft.play()
-                    withAnimation(.snappy) { model.notNow(question) }
-                } label: {
-                    Text("Not now").padding(Space.m).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(.secondary)
-                .fixedSize()
-                .padding(-Space.m)
-                .accessibilityHint("Runa won't ask about this event for two weeks.")
-            }
-            Text(question.reason(now: model.now, calendar: .current))
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Space.s) {
-                ForEach(Todo.Difficulty.allCases, id: \.self) { level in
-                    Chip(title: level.label.capitalized, selected: false) {
-                        withAnimation(.snappy) { model.answer(question, level) }
-                    }
-                    .accessibilityHint("Counts every “\(question.title)” as \(level.label).")
-                }
-            }
-            .padding(.top, Space.xs)
-        }
-        .padding(.vertical, Space.m + 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
-        .accessibilityElement(children: .contain)
-        .transition(.opacity)
-    }
-}
-
-/// What your answer changed ("“Work shift” counts as hard now. Tomorrow reads
-/// heavy."), with Undo, for a few seconds.
-private struct QuestionReceipt: View {
-    let model: RunaModel
-
-    var body: some View {
-        if let recent = model.recentQuestion {
-            HStack(alignment: .firstTextBaseline) {
-                Text(recent.summary)
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button { Haptic.soft.play(); withAnimation(.snappy) { model.undoQuestion() } } label: {
-                    Text("Undo").padding(Space.m).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .font(Theme.sans(.caption, .medium))
-                .foregroundStyle(Theme.accent)
-                .fixedSize()
-                .padding(-Space.m)
-            }
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
-            .transition(.opacity)
-        }
     }
 }
 
@@ -652,8 +500,8 @@ struct InsightList: View {
     let insights: [Insight]
     let title: String
     var empty = "Nothing stands out this week."
-    /// False when something else fills the section (a question), so it doesn't also
-    /// say there's nothing.
+    /// False when something else fills the section, so it doesn't also say there's
+    /// nothing.
     var showsEmpty = true
     /// Adds the stretch you picked to the calendar. Rows with options show them as
     /// choices ("Tue 14:00"); with a single option, "Block it".
@@ -853,7 +701,7 @@ private struct ModelRecord: View {
                 Job(text: "Reads event titles once, to spot private appointments and deadlines the word lists miss.")
                 Job(text: "Reads your to-do lines when you pause typing, to fill in the day or size.")
                 Job(text: "Writes the one sentence on the day card, checked against its facts.")
-                Job(text: "Never decides how heavy a day is, never picks how hard something is, and never chats. The rules do the maths.")
+                Job(text: "Never scores your day, never decides how long something takes, and never chats. The rules place things; you decide.")
             }
             if !flagged.isEmpty {
                 Button {

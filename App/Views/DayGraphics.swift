@@ -14,7 +14,7 @@ typealias DayWindow = (events: [DayLine.Event], start: Date, end: Date)
 /// - Ring: the day on a 24-hour dial, noon at the top, with the free time you have left
 ///   in the middle. Angles read less accurately than positions, so it's a choice, not
 ///   the default.
-/// - Line: Runa's original line, a loop for each event, taller when it's hard.
+/// - Line: Runa's original line, a loop for each event.
 ///
 /// The home screen, the week and the day sheet follow the choice; tomorrow's card
 /// always shows the bar, the one form with room for detail at that size.
@@ -29,7 +29,7 @@ enum DayGraphic: String, CaseIterable, Identifiable {
         switch self {
         case .bar: "A timeline that fills in as the day goes"
         case .ring: "The day on a clock, with the free time you have left in the middle"
-        case .line: "Runa's line: a loop for each event, taller when it's hard"
+        case .line: "Runa's line: a loop for each event"
         }
     }
 
@@ -85,14 +85,12 @@ extension DayInk {
 
 /// The drawing itself, shared by every place the day appears.
 enum DayDrawing {
-    /// Events you've said are hard stand out: taller on the bar, thicker on the ring.
-    static func isHard(_ event: DayLine.Event) -> Bool { event.difficulty >= 4 }
-
     /// An event's colour: a to-do you've planned in the accent (what you picked); the
-    /// rest in ink, darkest once it's behind you, darker when it's hard.
+    /// rest in ink, darkest once it's behind you. Every event is drawn the same size:
+    /// Runa no longer marks some as harder than others (dropped Dec 15).
     static func color(for event: DayLine.Event, past: Bool, done: Set<String>, ink: DayInk) -> Color {
         if LoopFieldView.isPlan(event.title, done: done) { return ink.accent }
-        return ink.text.opacity(past ? 0.9 : isHard(event) ? 0.8 : 0.5)
+        return ink.text.opacity(past ? 0.9 : 0.5)
     }
 
     // MARK: Bar
@@ -101,7 +99,6 @@ enum DayDrawing {
     ///
     /// - The part of the day behind you is a darker band, and each event fills in as
     ///   it passes, so the one under way shows how far through it you are.
-    /// - Hard events grow above and below the track.
     /// - Now is an accent tick with a dot on top; `marker` false leaves it out (a day
     ///   that's over, or one that isn't today).
     /// - `scrub`, while you're reading it with a finger, draws a thin rule.
@@ -120,9 +117,8 @@ enum DayDrawing {
                         with: .color(ink.text.opacity(0.14)))
         }
         for event in line.events {
-            let grow: CGFloat = isHard(event) ? (compact ? 3 : 5) : 0
             let left = x(event.start), right = x(event.end)
-            let rect = CGRect(x: left + 0.75, y: track.minY - grow, width: max(right - left - 1.5, 2), height: track.height + 2 * grow)
+            let rect = CGRect(x: left + 0.75, y: track.minY, width: max(right - left - 1.5, 2), height: track.height)
             let shape = Path(roundedRect: rect, cornerRadius: min(ink.corner, rect.height / 2, rect.width / 2), style: .continuous)
             canvas.fill(shape, with: .color(color(for: event, past: false, done: done, ink: ink)))
             if let nowX, nowX > rect.minX, !LoopFieldView.isPlan(event.title, done: done) {
@@ -236,8 +232,8 @@ enum DayDrawing {
     }
 
     /// The day as a ring (see `Ring`). The whole dial is faint, your day's window a
-    /// little darker, the part behind you darker again; events are arcs, thicker when
-    /// hard. `reveal` below 1 sweeps it in clockwise from the start of your day.
+    /// little darker, the part behind you darker again; events are arcs. `reveal` below
+    /// 1 sweeps it in clockwise from the start of your day.
     static func ring(_ line: DayWindow, in canvas: inout GraphicsContext, rect: CGRect, now: Date?,
                      marker: Bool = true, done: Set<String>, ink: DayInk, labels: Bool = true,
                      reveal: Double = 1, scrub: Date? = nil) {
@@ -271,7 +267,7 @@ enum DayDrawing {
             drawn.stroke(ring.arc(from: start, to: ring.angle(min(now, line.end))), with: .color(ink.text.opacity(0.16)), style: style(ring.width))
         }
         for event in line.events {
-            let width = isHard(event) ? ring.width * 1.6 : ring.width
+            let width = ring.width
             var from = ring.angle(event.start), to = ring.angle(event.end)
             // A hair of space between neighbours; round ends reach past an arc by half
             // its width, so they're pulled in by that too.
@@ -342,7 +338,7 @@ enum DayDrawing {
     }
 }
 
-/// A made-up day in any of the three forms: a lecture, a hard lab, a planned to-do and
+/// A made-up day in any of the three forms: a lecture, a lab, a planned to-do and
 /// an evening call, with now early in the afternoon. For the intro, the look tiles and
 /// the form picker, so each shows exactly what you'd get.
 struct SampleDay: View {
@@ -356,10 +352,10 @@ struct SampleDay: View {
         let start = Calendar.current.startOfDay(for: Date())
         let at = { (hour: Double) in start.addingTimeInterval(hour * 3600) }
         let events = DayLine.arrange([
-            .init(start: at(9), end: at(10.5), difficulty: 3, title: "Lecture"),
-            .init(start: at(13), end: at(15), difficulty: 5, title: "Lab"),
-            .init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"),
-            .init(start: at(19), end: at(20), difficulty: 2, title: "Call"),
+            .init(start: at(9), end: at(10.5), title: "Lecture"),
+            .init(start: at(13), end: at(15), title: "Lab"),
+            .init(start: at(16), end: at(17.5), title: "Focus · Essay"),
+            .init(start: at(19), end: at(20), title: "Call"),
         ], from: at(8), to: at(23))
         return (line: (events: events, start: at(8), end: at(23)), now: at(14))
     }

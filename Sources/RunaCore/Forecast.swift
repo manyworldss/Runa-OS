@@ -135,47 +135,25 @@ public struct TimeMultiplier: Equatable, Sendable {
     }
 }
 
-public enum LoadLevel: String, Sendable, CaseIterable {
-    case light, steady, heavy
-
-    var raised: LoadLevel { self == .light ? .steady : .heavy }
-}
-
-/// A day's load as time required ÷ time available: the time-pressure view of workload
-/// used in human factors (Hendy, Liao & Milgram, 1997). Here "required" is what's booked
-/// inside your waking hours plus your to-dos' share of that day, and "available" is
-/// those waking hours.
+/// A day as the calendar has it, inside your waking hours: how much is booked, where
+/// the free time is, and what's due. There is no score or level: Runa stopped
+/// measuring people's days (Dec 15). What's booked and what's free are the facts the
+/// rest of Runa plans around.
 public struct DayForecast: Equatable, Sendable {
-    /// Added to the score for each pair of events with no break between them (up to 5).
-    /// Our weight, not a published number: switching has a real cost (Mark, Gudith &
-    /// Klocke, 2008), but how much it adds to a day is something Runa learns per person.
-    public static let switchCost = 0.03
-    /// Added for each free gap under 30 minutes (up to 5): time too short for focus.
-    public static let gapCost = 0.02
-    /// Free time shorter than this isn't worth protecting.
-    public static let minimumBlock: TimeInterval = 45 * 60
+    /// The longest focus block Runa suggests in one go.
     public static let maximumBlock: TimeInterval = 120 * 60
 
     public let day: Date
-    public let requiredMinutes: Int
-    /// Calendar time only (merged, inside the window), without weights or to-dos.
+    /// Calendar time only (merged, inside the window).
     public let bookedMinutes: Int
-    /// The to-dos' share of this day, weighted by difficulty (see `TodoLoad`).
-    public let todoMinutes: Int
+    /// The waking window (for today's card, what's left of it).
     public let availableMinutes: Int
-    public let ratio: Double
-    /// The ratio plus a small cost for switching: what levels and learning use.
-    public let score: Double
-    public let backToBack: Int
-    public let shortGaps: Int
-    public let level: LoadLevel
     public let eventCount: Int
     public let privateCount: Int
     public let deadlines: [CalendarItem]
     public let longestFree: DateInterval?
     /// Every free stretch of 30 minutes or more, in order.
     public let freeBlocks: [DateInterval]
-    public let suggestedBlock: DateInterval?
     public let multiplier: TimeMultiplier
 
     /// - Parameters:
@@ -187,8 +165,6 @@ public struct DayForecast: Equatable, Sendable {
         dayStartHour: Int,
         dayEndHour: Int,
         notBefore: Date? = nil,
-        profile: LoadProfile = .general,
-        todoMinutes: Double = 0,
         calendar: Calendar
     ) -> DayForecast {
         let midnight = calendar.startOfDay(for: day)
@@ -199,37 +175,16 @@ public struct DayForecast: Equatable, Sendable {
         // Taking medicine takes no time (`CalendarItem.isMedicine`).
         let counted = items.filter { !$0.isMedicine }
 
-        // Each event's time inside the window.
-        let timed: [(item: CalendarItem, interval: DateInterval)] = counted.filter { !$0.isAllDay }.compactMap { item in
+        // Each event's time inside the window, with overlapping events merged so
+        // nothing counts twice.
+        let busy = merged(counted.filter { !$0.isAllDay }.compactMap { item in
             let start = max(item.start, windowStart), end = min(item.end, windowEnd)
-            return end > start ? (item: item, interval: DateInterval(start: start, end: end)) : nil
-        }
-        // Booked time, with overlapping events merged so nothing counts twice.
-        let busy = merged(timed.map { $0.interval })
-        // Events you've rated as heavy count for more, light ones for less.
-        let adjustment = timed.reduce(0.0) { sum, entry in
-            entry.item.isPrivate ? sum : sum + (profile.weight(for: entry.item.kindKey) - 1) * entry.interval.duration
-        }
+            return end > start ? DateInterval(start: start, end: end) : nil
+        })
         let booked = busy.reduce(0) { $0 + $1.duration }
-        let required = max(0, booked + adjustment + max(0, todoMinutes) * 60)
         let available = windowEnd.timeIntervalSince(windowStart)
-        // Nothing left of the day (it's past its end): nothing left to carry. It used to
-        // count as full, so late at night an empty today read heavy on Week.
-        let ratio = available > 0 ? required / available : 0
 
-        // Switching: events with no break between them, and free gaps too short to use.
-        let sorted = timed.map { $0.interval }.sorted { $0.start < $1.start }
-        let backToBack = zip(sorted, sorted.dropFirst()).filter { pair in
-            let gap = pair.1.start.timeIntervalSince(pair.0.end)
-            return gap >= 0 && gap <= 5 * 60
-        }.count
-        let shortGaps = zip(busy, busy.dropFirst()).filter { pair in
-            let gap = pair.1.start.timeIntervalSince(pair.0.end)
-            return gap > 0 && gap < 30 * 60
-        }.count
-        let score = ratio + switchCost * Double(min(backToBack, 5)) + gapCost * Double(min(shortGaps, 5))
-
-        // The longest stretch of free time between commitments.
+        // The free stretches between commitments, and the longest of them.
         var longest: DateInterval?
         var freeBlocks: [DateInterval] = []
         var cursor = windowStart
@@ -242,32 +197,15 @@ public struct DayForecast: Equatable, Sendable {
             cursor = max(cursor, interval.end)
         }
 
-        let deadlines = counted.filter(\.looksLikeDeadline)
-        var level = profile.level(for: score)
-        if !deadlines.isEmpty { level = level.raised }
-
-        var block: DateInterval?
-        if level != .light, let free = longest, free.duration >= minimumBlock {
-            block = DateInterval(start: free.start, duration: min(free.duration, maximumBlock))
-        }
-
         return DayForecast(
             day: midnight,
-            requiredMinutes: Int(required / 60),
             bookedMinutes: Int(booked / 60),
-            todoMinutes: Int(max(0, todoMinutes).rounded()),
             availableMinutes: Int(available / 60),
-            ratio: ratio,
-            score: score,
-            backToBack: backToBack,
-            shortGaps: shortGaps,
-            level: level,
             eventCount: counted.filter { !$0.isAllDay }.count,
             privateCount: counted.filter { !$0.isAllDay && $0.isPrivate }.count,
-            deadlines: deadlines,
+            deadlines: counted.filter(\.looksLikeDeadline),
             longestFree: longest,
             freeBlocks: freeBlocks,
-            suggestedBlock: block,
             multiplier: TimeMultiplier.estimate(from: records)
         )
     }
@@ -282,36 +220,6 @@ public struct DayForecast: Equatable, Sendable {
             }
         }
         return result
-    }
-
-    // MARK: Words for the card
-
-    public func detail(calendar: Calendar) -> String {
-        let percent = Int((ratio * 100).rounded())
-        var parts: [String]
-        if todoMinutes >= 15 {
-            parts = ["\(Self.duration(bookedMinutes)) booked, plus about \(Self.duration(todoMinutes)) of to-dos, of \(Self.duration(availableMinutes)) awake (\(percent)%)."]
-        } else {
-            parts = ["\(Self.duration(requiredMinutes)) booked of \(Self.duration(availableMinutes)) awake (\(percent)%)."]
-        }
-        if let free = longestFree, free.duration >= 15 * 60 {
-            parts.append("Longest free stretch: \(Self.duration(Int(free.duration / 60))) from \(Formats.time(free.start, calendar: calendar)).")
-        } else {
-            parts.append("No free stretch longer than 15 minutes.")
-        }
-        if backToBack >= 2 {
-            parts.append("\(backToBack) back-to-back, so little time to reset.")
-        }
-        if let first = deadlines.first {
-            let more = deadlines.count > 1 ? " and \(deadlines.count - 1) more" : ""
-            parts.append("“\(first.title)”\(more) on this day.")
-        }
-        return parts.joined(separator: " ")
-    }
-
-    public func suggestion(calendar: Calendar) -> String? {
-        guard let block = suggestedBlock else { return nil }
-        return "Protect \(Formats.range(block.start, block.end, calendar: calendar)) for focused work?"
     }
 
     static func duration(_ minutes: Int) -> String {

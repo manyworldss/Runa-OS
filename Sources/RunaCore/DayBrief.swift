@@ -18,8 +18,8 @@ public struct DayBrief: Equatable, Sendable {
     public enum SegmentKind: String, Sendable {
         /// An ordinary event.
         case event
-        /// An event you've said is hard, or a deadline.
-        case hard
+        /// Something due: drawn darker, like before Dec 15 an event you'd said was hard.
+        case deadline
         /// A health or personal appointment: drawn, never named.
         case personal
         /// A free stretch of 45 minutes or more, still ahead.
@@ -80,7 +80,6 @@ public struct DayBrief: Equatable, Sendable {
         items: [CalendarItem],
         todos: [Todo],
         planned: Set<String> = [],
-        profile: LoadProfile = .general,
         now: Date,
         dayStartHour: Int,
         dayEndHour: Int,
@@ -97,33 +96,20 @@ public struct DayBrief: Equatable, Sendable {
         let ahead = timed.filter { $0.end > from }
         func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
         func name(_ item: CalendarItem) -> String { item.isPrivate ? "a private appointment" : "“\(item.title)”" }
-        func isHard(_ item: CalendarItem) -> Bool {
-            !item.isPrivate && (item.looksLikeDeadline || profile.weight(for: item.kindKey) > 1.1)
-        }
 
         // The strip: every event, then the free stretches still ahead.
         let span = dayEnd.timeIntervalSince(dayStart)
         func fraction(_ date: Date) -> Double { min(1, max(0, date.timeIntervalSince(dayStart) / span)) }
         var segments = timed.map { item in
-            Segment(kind: item.isPrivate ? .personal : isHard(item) ? .hard : .event,
+            Segment(kind: item.isPrivate ? .personal : item.looksLikeDeadline ? .deadline : .event,
                     from: fraction(item.start), to: fraction(item.end))
         }
         let free = forecast.freeBlocks.filter { $0.duration >= minimumPlan && $0.end > from }
         segments += free.map { Segment(kind: .free, from: fraction(max($0.start, from)), to: fraction($0.end)) }
 
         // The headline: the shape of the day, part by part, and the way through.
-        var (gist, relief, bookedUntil) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd,
+        let (gist, relief, bookedUntil) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd,
                                                         isToday: isToday, bookedEarlier: !timed.isEmpty, calendar: calendar)
-        // The level counts to-dos as well as events. When the calendar alone reads
-        // light or open but the level doesn't, say why, so the two never disagree
-        // ("heavy" beside "Light from here on").
-        let lower = gist.lowercased()
-        if forecast.level != .light, forecast.todoMinutes >= 60, !lower.contains("busy"), !lower.contains("packed"),
-           gist.hasSuffix(".") {
-            gist = String(gist.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
-            relief = nil
-            bookedUntil = nil
-        }
         let headline = relief.map { gist + " " + $0 } ?? gist
         // When the headline already says "Booked until 10:52 PM", a NO BREAK row, an
         // ENDS row or "no free stretch" says it again. A tester's card said the same
@@ -171,7 +157,7 @@ public struct DayBrief: Equatable, Sendable {
             let when = TodoLoad.dayText(todo.due ?? midnight, now: now, calendar: calendar)
             facts.append(Fact(label: "DUE", text: "\(todo.name) · \(when)\(more)"))
             let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: todo.due ?? midnight)).day ?? 0
-            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) is \(gap < 0 ? "overdue" : gap == 0 ? "due that day" : "due the day after").")
+            modelFacts.append("To-do “\(todo.name)” is \(gap < 0 ? "overdue" : gap == 0 ? "due that day" : "due the day after").")
         } else if let deadline = deadlines.first {
             // "Problem set 4 · 5 PM" beside DUE, not "Problem set 4 due · 5 PM".
             facts.append(Fact(label: "DUE", text: "\(Insights.deadlineName(deadline.title)) · \(time(deadline.start))"))
@@ -202,11 +188,12 @@ public struct DayBrief: Equatable, Sendable {
                 // at 9 PM, after the 9 AM exam.
                 return by >= start.addingTimeInterval(max(minimumPlan, todo.blockMinutes * 60))
             }.sorted { a, b in
+                // Soonest due first; then the bigger one, which needs the room more.
                 switch (a.due, b.due) {
-                case let (x?, y?): return x != y ? x < y : a.difficulty.rawValue > b.difficulty.rawValue
+                case let (x?, y?): return x != y ? x < y : a.plannedMinutes > b.plannedMinutes
                 case (.some, nil): return true
                 case (nil, .some): return false
-                case (nil, nil): return a.difficulty.rawValue > b.difficulty.rawValue
+                case (nil, nil): return a.plannedMinutes > b.plannedMinutes
                 }
             }
             if let todo = candidates.first {
@@ -221,7 +208,7 @@ public struct DayBrief: Equatable, Sendable {
                 plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")
                 modelFacts.append("Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end)).")
-            } else if forecast.level != .light {
+            } else if wantsFocusTime(forecast) {
                 let block = DateInterval(start: start, duration: min(slot.end.timeIntervalSince(start), DayForecast.maximumBlock))
                 plan = Plan(slot: block, todo: nil, alternatives: [],
                             question: "Keep \(Formats.range(block.start, block.end, calendar: calendar)) for focused work?")
@@ -241,6 +228,15 @@ public struct DayBrief: Equatable, Sendable {
             plan: plan,
             modelFacts: modelFacts
         )
+    }
+
+    /// Whether to offer plain focus time when there's no to-do to plan: on a day with
+    /// something due, or with 40% or more of its waking time (the rest of it, for
+    /// today) booked. An open day doesn't need time kept free. The same cut-off the
+    /// old "steady" level used before Dec 15, kept as a rule about the calendar; it's
+    /// never shown as a number or a level.
+    static func wantsFocusTime(_ forecast: DayForecast) -> Bool {
+        !forecast.deadlines.isEmpty || Double(forecast.bookedMinutes) >= 0.4 * Double(forecast.availableMinutes)
     }
 
     /// The shape of the day, then the way through its packed or busy part. Saying

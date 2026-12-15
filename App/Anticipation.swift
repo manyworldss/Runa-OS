@@ -15,12 +15,12 @@ final class RunaSettings {
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
-    /// Your usual waking hours: the "time available" in the load calculation.
+    /// Your usual waking hours: the time Runa finds free time in.
     var dayStartHour: Int { didSet { defaults.set(dayStartHour, forKey: "dayStartHour") } }
     var dayEndHour: Int { didSet { defaults.set(dayEndHour, forKey: "dayEndHour") } }
     /// From this hour the card looks at tomorrow instead of the rest of today.
     var eveningHour: Int { didSet { defaults.set(eveningHour, forKey: "eveningHour") } }
-    /// Calendars you've turned off: everything else counts toward your load, including
+    /// Calendars you've turned off: everything else counts as busy time, including
     /// a calendar you add later. Until build 14 Runa kept the opposite list (the ones
     /// you'd left on), so a new calendar, or one whose identifier changed after a full
     /// sync, silently stopped counting; see `adoptOldCalendarChoice`.
@@ -42,16 +42,11 @@ final class RunaSettings {
     /// When you said "Got it", by insight group, for the last two weeks: the third
     /// time, Runa asks whether to stop showing that kind.
     var dismissals: [String: [Date]] { didSet { defaults.set(dismissals, forKey: "dismissals") } }
-    /// Kinds of event you said "Not now" to when Runa asked how hard they are
-    /// (`WorthAsking`), and until when it won't ask about them again.
-    var questionSkips: [String: Date] { didSet { defaults.set(questionSkips, forKey: "questionSkips") } }
-    /// When you last answered Runa's question, or put it off: it asks once a day at most.
-    var lastQuestion: Date? { didSet { defaults.set(lastQuestion, forKey: "lastQuestion") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
-    /// The fuller home screen: each to-do's difficulty and size in words, how hard each
-    /// event is beside it, and how the levels are tuned on the card. Off by default:
-    /// testers found the full screen busy (Dec 15), so the detail waits a tap away.
+    /// The fuller home screen: each to-do's size in words, and what a long-press on an
+    /// event does. Off by default: testers found the full screen busy (Dec 15), so the
+    /// detail waits a tap away.
     var moreDetail: Bool { didSet { defaults.set(moreDetail, forKey: "moreDetail") } }
     /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
     /// widget matches.
@@ -91,8 +86,6 @@ final class RunaSettings {
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
-        questionSkips = (defaults.dictionary(forKey: "questionSkips") as? [String: Date] ?? [:]).filter { $0.value > now }
-        lastQuestion = defaults.object(forKey: "lastQuestion") as? Date
         look = Look.current
         accent = Accent.current
         dayGraphic = DayGraphic.current
@@ -138,8 +131,10 @@ final class CardResponse {
     var answeredAt: Date = Date()
     var forDay: Date = Date()
     var kind: String = ""      // today, tomorrow
-    var level: String = ""     // light, steady, heavy
-    var ratio: Double = 0      // time required ÷ time available
+    /// light, steady or heavy until Dec 15; empty since Runa stopped measuring days.
+    /// Kept so the iCloud store's shape doesn't change.
+    var level: String = ""
+    var ratio: Double = 0      // share of the waking window booked (to-dos counted too, until Dec 15)
     var response: String = ""  // useful, notUseful, blocked, notNow
 
     init(forDay: Date, kind: String, level: String, ratio: Double, response: String) {
@@ -151,9 +146,11 @@ final class CardResponse {
     }
 }
 
-/// "How heavy did today feel?", answered with one tap in the evening (optional).
-/// `rating` is 1–5, or 0 if you skipped. `score` is the day's calendar score, kept
-/// so Runa can compare what the calendar said with how the day felt.
+/// "How heavy did today feel?", answered with one tap in the evening (optional), until
+/// Runa stopped measuring days (Dec 15). No longer written or read: the model stays in
+/// the schema because an iCloud store's record types can't be removed, and so the
+/// ratings already synced stay in your iCloud, untouched.
+/// `rating` is 1–5, or 0 if you skipped. `score` is the day's calendar score then.
 @Model
 final class DayRating {
     var uuid: UUID = UUID()
@@ -169,9 +166,9 @@ final class DayRating {
     }
 }
 
-/// "How heavy was it?" after an event (optional). `kind` is the event's title reduced
-/// to a key (`CalendarItem.kindKey`), so ratings of a weekly class add up.
-/// Private events (health, therapy) are never asked about, so never stored here.
+/// How hard a kind of event is, said ahead of time, until Dec 15. Like `DayRating`,
+/// kept in the schema and no longer written or read. `kind` is the event's title
+/// reduced to a key (`CalendarItem.kindKey`).
 @Model
 final class EventRating {
     var uuid: UUID = UUID()
@@ -222,14 +219,12 @@ extension RunaModel {
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
             notBefore: evening ? nil : now,
-            profile: profile,
-            todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys), now: now, calendar: calendar),
             calendar: calendar
         )
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
     }
 
-    // MARK: Event difficulty and the evening rating
+    // MARK: Today's events
 
     private var todayItems: [CalendarItem] {
         _ = calendarService.version
@@ -255,70 +250,28 @@ extension RunaModel {
         return ("Still to come", now, today.sorted { $0.start < $1.start })
     }
 
-    /// From your evening hour, until you've rated or skipped today.
-    var dayToRate: Date? {
-        guard calendarService.hasAccess else { return nil }
-        let calendar = Calendar.current
-        guard calendar.component(.hour, from: now) >= settings.eveningHour else { return nil }
-        let today = calendar.startOfDay(for: now)
-        return ratedDays.contains(today) ? nil : today
-    }
-
-    /// Says how hard a kind of event is, ahead of time. It counts that way straight away,
-    /// for every event with the same title. nil clears it. Private events are never asked.
-    func setDifficulty(_ difficulty: Todo.Difficulty?, for item: CalendarItem) {
-        guard !item.isPrivate else { return }
-        context.insert(EventRating(kind: item.kindKey, start: item.start, rating: EventDifficulty.rating(for: difficulty)))
-        saveRatings()
-    }
-
-    func rateDay(_ day: Date, _ rating: Int) {
-        // The whole day's score, not just what was left of it when you answered.
-        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour)
-        let forecast = DayForecast.make(
-            day: day,
-            items: items,
-            records: records,
-            dayStartHour: settings.dayStartHour,
-            dayEndHour: settings.dayEndHour,
-            profile: profile,
-            // A to-do with a focus block (today's, even one that's over, or a later one)
-            // is booked time already, as on the card; counted twice, the score would
-            // teach the cut-offs a heavier day than the one you rated.
-            todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys).union(Todo.planned(in: items)),
-                                          now: now, calendar: .current),
-            calendar: .current
-        )
-        context.insert(DayRating(day: day, rating: rating, score: forecast.score))
-        saveRatings()
-    }
-
     /// Today's events as loops for the loop field: one per event, the one happening
-    /// now in the accent colour. Events you've said are hard are drawn wider.
+    /// now in the accent colour. Every loop the same height (difficulty 3).
     func todayLoops(at date: Date) -> [LoopField.Loop] {
         let loops = todayItems.suffix(10).map { item in
-            let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
-            return LoopField.Loop(
+            LoopField.Loop(
                 minutes: item.end.timeIntervalSince(item.start) / 60,
-                difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
+                difficulty: 3,
                 live: item.start <= date && date < item.end
             )
         }
         return loops.isEmpty ? [LoopField.Loop(minutes: 20, difficulty: 2)] : loops
     }
 
-    /// Today for the header line: your day window and its events, each with the
-    /// difficulty you've said (3 if you haven't). Private ones are just "Private".
+    /// Today for the header line: your day window and its events. Private ones are
+    /// just "Private".
     func todayLine() -> (events: [DayLine.Event], start: Date, end: Date) {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: now)
         var start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: day) ?? day
         var end = calendar.date(byAdding: .hour, value: settings.dayEndHour, to: day) ?? day.addingTimeInterval(86_400)
         let events = todayItems.map { item in
-            let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
-            return DayLine.Event(start: item.start, end: item.end,
-                                 difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
-                                 title: item.isPrivate ? "Private" : item.title)
+            DayLine.Event(start: item.start, end: item.end, title: item.isPrivate ? "Private" : item.title)
         }
         // Stretch the window to fit an early start or a late finish.
         if let first = events.map(\.start).min(), first < start { start = max(first, day) }
@@ -326,44 +279,14 @@ extension RunaModel {
         return (DayLine.arrange(events, from: start, to: end), start, end)
     }
 
-    static func eventKey(_ kind: String, _ start: Date) -> String {
-        "\(kind)|\(Int(start.timeIntervalSince1970))"
-    }
-
-    /// Re-learns your thresholds and event weights from every rating (synced across
-    /// your devices). Cheap: a few hundred numbers at most.
-    func loadLearning() {
-        let days = (try? context.fetch(FetchDescriptor<DayRating>())) ?? []
-        // Oldest first, so the last thing you said about an event is the one that counts.
-        let events = (try? context.fetch(FetchDescriptor<EventRating>(sortBy: [SortDescriptor(\.answeredAt)]))) ?? []
-        let calendar = Calendar.current
-        let newRatedDays = Set(days.map { calendar.startOfDay(for: $0.day) })
-        let newRatedEvents = Set(events.map { Self.eventKey($0.kind, $0.start) })
-        let newProfile = LoadProfile.learn(
-            days: days.map { (score: $0.score, rating: $0.rating) },
-            events: events.map { (kind: $0.kind, rating: $0.rating) }
-        )
-        if newRatedDays != ratedDays { ratedDays = newRatedDays }
-        if newRatedEvents != ratedEvents { ratedEvents = newRatedEvents }
-        if newProfile != profile { profile = newProfile }
-        var stated: [String: Todo.Difficulty] = [:]
-        for event in events where !event.kind.isEmpty {
-            stated[event.kind] = EventDifficulty.difficulty(for: event.rating)
-        }
-        if stated != eventDifficulty { eventDifficulty = stated }
-    }
-
-    private func saveRatings() {
-        do { try context.save() } catch { noteError("Couldn't save your answer: \(error.localizedDescription)") }
-        loadLearning()
-    }
-
     func isAnswered(_ card: DayCard) -> Bool { answeredCards.contains(card.key) }
 
     func respond(to card: DayCard, with response: String, focusEventID: String? = nil) {
+        let forecast = card.forecast
         let answer = CardResponse(
-            forDay: card.forecast.day, kind: card.kind.rawValue,
-            level: card.forecast.level.rawValue, ratio: card.forecast.ratio, response: response
+            forDay: forecast.day, kind: card.kind.rawValue, level: "",
+            ratio: forecast.availableMinutes > 0 ? Double(forecast.bookedMinutes) / Double(forecast.availableMinutes) : 0,
+            response: response
         )
         context.insert(answer)
         saveResponses()
@@ -380,7 +303,6 @@ extension RunaModel {
             items: calendarService.items(on: card.forecast.day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour),
             todos: todos,
             planned: Set(plannedTodos.keys),
-            profile: profile,
             now: now,
             dayStartHour: settings.dayStartHour,
             dayEndHour: settings.dayEndHour,
@@ -397,17 +319,6 @@ extension RunaModel {
             respond(to: card, with: todo == nil ? "blocked" : "planned", focusEventID: eventID)
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
-        }
-    }
-
-    /// Second step of the trust ladder: Runa suggests, you approve with one tap.
-    func protectBlock(for card: DayCard) {
-        guard let block = card.forecast.suggestedBlock else { return }
-        do {
-            let eventID = try calendarService.protect(block)
-            respond(to: card, with: "blocked", focusEventID: eventID)
-        } catch {
-            noteError("Couldn't add the focus block: \(error.localizedDescription)")
         }
     }
 
@@ -446,7 +357,6 @@ extension RunaModel {
         let keys = Set(answers.keys)
         if keys != answeredCards { answeredCards = keys }
         if answers != cardAnswers { cardAnswers = answers }
-        loadLearning()
         loadTodos()
         updateInsights()
     }
@@ -460,24 +370,22 @@ extension RunaModel {
 // MARK: - The week ahead and insights
 
 extension RunaModel {
-    /// Reads the next 7 days and the past 4 weeks, finds what's worth knowing, and
-    /// re-plans the evening notifications if their text changed. Runs on the 15-second tick.
+    /// Reads the next 7 days, finds what's worth knowing, and re-plans the evening
+    /// notifications if their text changed. Runs on the 15-second tick. (Until Dec 15 it
+    /// also read the past 4 weeks, to compare the week with your usual one.)
     func updateInsights() {
         guard calendarService.hasAccess else {
             if week != nil { week = nil; insights = [] }
-            if question != nil { question = nil }
             return
         }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
-        guard let weekEnd = calendar.date(byAdding: .day, value: 7, to: today),
-              let monthAgo = calendar.date(byAdding: .day, value: -28, to: today) else { return }
+        guard let weekEnd = calendar.date(byAdding: .day, value: 7, to: today) else { return }
         settings.adoptOldCalendarChoice(known: calendarService.calendars.map(\.calendarIdentifier))
         let excluded = settings.excludedCalendarIDs
         let upcoming = calendarService.items(from: now, to: weekEnd, excluding: excluded)
-        let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
-        let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
+        let newWeek = Insights.week(upcoming: upcoming, now: now, window: window, todos: todos, calendar: calendar)
         week = newWeek
         // What you've finished and what you've answered: deadlines you've done, blocks
         // for finished to-dos and insights you've said "Got it" to stop being shown.
@@ -488,12 +396,6 @@ extension RunaModel {
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
                                   hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished)
         if found != insights { insights = found }
-        // The one question worth asking, if any answer would change how a day reads.
-        let asking = askedToday ? nil : WorthAsking.eventQuestion(
-            in: newWeek, now: now, window: window, profile: profile, calendar: calendar,
-            stated: Set(eventDifficulty.keys),
-            skipped: Set(settings.questionSkips.filter { $0.value > now }.keys))
-        if asking != question { question = asking }
         // To-dos that already have a focus block ahead, and where the others would fit.
         // A finished to-do's block isn't a plan any more, even while it's still on the calendar.
         var planned: [String: Date] = [:]
@@ -548,7 +450,7 @@ extension RunaModel {
             // knowing (or when it starts and where the free time is), then the plan.
             let brief = DayBrief.make(
                 forecast: tomorrow, items: week.itemsByDay[offset + 1], todos: todos,
-                planned: Set(plannedTodos.keys), profile: profile, now: evening,
+                planned: Set(plannedTodos.keys), now: evening,
                 dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, calendar: calendar
             )
             // The first sentence of the headline as the title ("1.5h" has a dot in it, so
@@ -583,12 +485,7 @@ extension RunaModel {
             if let question = brief.plan?.question, brief.plan?.todo != nil {
                 parts.append(question.components(separatedBy: "?").first.map { $0 + "?" } ?? question)
             }
-            var body = parts.isEmpty ? "Nothing booked. A free day." : parts.joined(separator: " ")
-            // Sunday evening (or whatever evening starts your week): the week as a whole.
-            if offset == 0, calendar.component(.weekday, from: evening) == calendar.firstWeekday,
-               let weekly = insights.first(where: { $0.kind == .heavierWeek || $0.kind == .lighterWeek }) {
-                body = "\(weekly.title). " + body
-            }
+            let body = parts.isEmpty ? "Nothing booked. A free day." : parts.joined(separator: " ")
             plan.append((evening, title, body))
         }
         plan.sort { $0.date < $1.date }
