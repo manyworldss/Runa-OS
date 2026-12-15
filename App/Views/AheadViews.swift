@@ -1,6 +1,12 @@
 import SwiftUI
 
 /// A day picked from the week bars, for the sheet.
+/// Where "At a time I pick…" starts: the free stretch it was chosen from.
+struct PickFrom: Identifiable {
+    let id = UUID()
+    let start: Date
+}
+
 struct PeekDay: Identifiable {
     let day: Date
     var id: Date { day }
@@ -128,6 +134,8 @@ struct DayPeek: View {
     let day: Date
     @Environment(\.dismiss) private var dismiss
     @State private var placed: (todo: String, eventID: String, start: Date)?
+    /// Planning it yourself, from a free stretch.
+    @State private var pickFrom: PickFrom?
 
     var body: some View {
         let calendar = Calendar.current
@@ -215,6 +223,10 @@ struct DayPeek: View {
                                     ForEach(open) { todo in
                                         Button(todo.name) { place(todo, in: stretch) }
                                     }
+                                    #if os(iOS)
+                                    Divider()
+                                    Button("At a time I pick…") { pickFrom = PickFrom(start: stretch.start) }
+                                    #endif
                                 } label: {
                                     // In the accent, like every other action, so it reads as one.
                                     Text("Plan…")
@@ -242,7 +254,7 @@ struct DayPeek: View {
                         Text("Nothing booked.").foregroundStyle(.secondary)
                     }
                     ForEach(Array(events.enumerated()), id: \.offset) { _, item in
-                        EventRow(model: model, item: item)
+                        EventRow(model: model, item: item, detailed: true)
                             .padding(.vertical, Space.s + 2)
                             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                     }
@@ -257,6 +269,13 @@ struct DayPeek: View {
         // Half height first, like the to-do editor: the week stays in view behind it.
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .sheet(item: $pickFrom) { from in
+            PickTimeSheet(model: model, choices: open, allowsFocus: true, chosen: open.first,
+                          suggested: from.start, day: day) { todo, interval in
+                guard let eventID = model.place(todo, at: interval) else { return }
+                showPlaced(todo?.name ?? "Focus time", eventID: eventID, start: interval.start)
+            }
+        }
         #endif
     }
 
@@ -264,7 +283,11 @@ struct DayPeek: View {
         let block = model.block(for: todo, in: stretch)
         guard let eventID = model.place(todo, at: block) else { return }
         Haptic.success.play()
-        withAnimation(.snappy) { placed = (todo.name, eventID, block.start) }
+        showPlaced(todo.name, eventID: eventID, start: block.start)
+    }
+
+    private func showPlaced(_ name: String, eventID: String, start: Date) {
+        withAnimation(.snappy) { placed = (name, eventID, start) }
         let mine = placed?.eventID
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(8))

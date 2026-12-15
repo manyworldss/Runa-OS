@@ -508,10 +508,14 @@ private struct WeekPill: View {
 
     private var sentence: String {
         guard let change = week.change, let usual = week.usualHours else {
-            return "Booked over the next 7 days. Runa compares it with your usual once it has a few weeks of calendar."
+            return "Booked over the next 7 days. Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar."
         }
-        if change >= 1.25 { return "This week is heavier than your usual \(Insights.hours(usual))." }
-        if change <= 0.75 { return "A lighter week than your usual \(Insights.hours(usual))." }
+        if change >= Insights.heavierFrom { return "This week is heavier than your usual \(Insights.hours(usual))." }
+        if change <= Insights.lighterFrom {
+            return week.laterLooksPlanned
+                ? "A lighter week so far than your usual \(Insights.hours(usual))."
+                : "Less booked so far than your usual \(Insights.hours(usual)); the end of the week may not be planned yet."
+        }
         return "About your usual week (\(Insights.hours(usual)) booked)."
     }
 }

@@ -65,7 +65,7 @@ final class Dictation {
             return
         }
         guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            state = .unavailable("This phone can't recognise speech on-device for your language, and Runa won't send your voice anywhere. The keyboard's mic still works.")
+            state = .unavailable("This phone can't recognise speech on-device for your language, and Runa won't send your voice anywhere. Use the keyboard's mic instead: say your list there and Runa splits it.")
             return
         }
         do {

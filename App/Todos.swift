@@ -58,13 +58,16 @@ extension RunaModel {
 
     /// Adds a to-do. Undoable for a few seconds (`undoRecentTodo`): adding is one tap,
     /// so undoing should be too. Cheaper than a confirm step on every add.
-    func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) {
+    /// Returns what was added, so the composer can offer times for it.
+    @discardableResult
+    func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) -> Todo? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return nil }
         let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
         context.insert(TodoEntry(todo))
         saveTodos()
         showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
+        return todo
     }
 
     /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
@@ -91,11 +94,26 @@ extension RunaModel {
         return Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding)
     }
 
-    /// Puts a to-do on your calendar at a slot you picked, as "Focus · name". Returns
-    /// the event's id so the composer can take it back off.
-    func place(_ todo: Todo, at slot: DateInterval) -> String? {
+    /// Puts a to-do on your calendar at a slot you picked, as "Focus · name" (no to-do:
+    /// plain focus time). Returns the event's id so it can be taken back off.
+    func place(_ todo: Todo?, at slot: DateInterval) -> String? {
         do {
-            let eventID = try calendarService.protect(slot, title: Todo.blockTitle(for: todo.name))
+            let title = Todo.blockTitle(for: todo?.name ?? Todo.plainFocus)
+            let eventID = try calendarService.protect(slot, title: title)
+            scheduleInsightsUpdate()
+            return eventID ?? ""
+        } catch {
+            noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// A place to be, from a spoken list ("dentist thursday at 3"): straight onto your
+    /// calendar at the time you said, shown before you add and undoable after. Returns
+    /// the event's id. (A typed one opens Apple's event sheet instead.)
+    func addEvent(_ title: String, at interval: DateInterval) -> String? {
+        do {
+            let eventID = try calendarService.protect(interval, title: title)
             scheduleInsightsUpdate()
             return eventID ?? ""
         } catch {

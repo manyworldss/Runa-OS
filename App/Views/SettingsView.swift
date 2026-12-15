@@ -30,6 +30,14 @@ struct SettingsView: View {
                     DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     AppearancePicker(settings: settings)
                     AccentChoice(settings: settings)
+                    Toggle(isOn: $settings.moreDetail) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("More detail")
+                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
+                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
 
                 SettingsGroup("Calendars") {

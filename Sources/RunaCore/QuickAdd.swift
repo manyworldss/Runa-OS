@@ -178,6 +178,16 @@ public struct QuickAdd: Equatable, Sendable {
         return lines
     }
 
+    /// Whether a typed line reads like dictated sentences: a sentence ending followed by
+    /// more words, or a new line. That's what the keyboard's mic writes for a spoken list
+    /// ("Laundry tonight. Call the bank tomorrow."). A typed "read chapter then summarise"
+    /// isn't: a line like that is one to-do unless you split it.
+    public static func isSentences(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.contains("\n") { return true }
+        return trimmed.range(of: #"[\p{L}\d)][.!?]+\s+\p{L}"#, options: .regularExpression) != nil
+    }
+
     // MARK: Times of day
 
     /// Finds a time of day and cuts it out of the line: "3pm", "3:30 pm", "at 10am",

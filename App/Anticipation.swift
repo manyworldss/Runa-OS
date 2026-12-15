@@ -49,6 +49,10 @@ final class RunaSettings {
     var lastQuestion: Date? { didSet { defaults.set(lastQuestion, forKey: "lastQuestion") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
+    /// The fuller home screen: each to-do's difficulty and size in words, how hard each
+    /// event is beside it, and how the levels are tuned on the card. Off by default:
+    /// testers found the full screen busy (Dec 15), so the detail waits a tap away.
+    var moreDetail: Bool { didSet { defaults.set(moreDetail, forKey: "moreDetail") } }
     /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
     /// widget matches.
     var look: Look {
@@ -82,6 +86,7 @@ final class RunaSettings {
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
+        moreDetail = defaults.bool(forKey: "moreDetail")
         hiddenEvents = defaults.dictionary(forKey: "hiddenEvents") as? [String: String] ?? [:]
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }

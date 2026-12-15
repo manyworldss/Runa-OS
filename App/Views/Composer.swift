@@ -17,9 +17,18 @@ import SwiftUI
 ///
 /// Difficulty is still never guessed: you say it, by word or by one tap.
 ///
-/// A line with a time of day ("dentist thu 3pm") is an appointment, not a to-do, so
-/// the first choice becomes "Add to calendar", which opens Apple's own event sheet
-/// filled in. It can still be added as a to-do instead.
+/// To-do or event (Dec 15): something to do, which Runa finds time for, is different
+/// from somewhere to be at a set time. The preview says which it read ("dentist thu
+/// 3pm" has a time, so it's an event) and one tap switches it. An event opens Apple's
+/// own event sheet, filled in, where you check it before it's saved.
+///
+/// After a to-do is added, Runa offers the free times it found and "Pick a time" for
+/// your own, down to the minute: you decide where it fits.
+///
+/// A whole list in one line (said into the keyboard's mic, which is what people use on
+/// phones where Runa's own mic can't listen on-device, or pasted) is offered as a list
+/// to split, and Return splits it. Before, one time in it turned the whole list into a
+/// single appointment, so Add to calendar was the only real choice.
 struct Composer: View {
     let model: RunaModel
     @State private var line = ""
@@ -36,6 +45,10 @@ struct Composer: View {
     @State private var nudge = false
     /// An appointment from the line, open in Apple's event sheet.
     @State private var eventDraft: EventDraft?
+    /// To-do or event, if you switched it yourself; nil follows the line.
+    @State private var kind: EntryKind?
+    /// Places to be from a spoken list, already on your calendar (for Undo all).
+    @State private var addedEvents: [AddedEvent] = []
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -43,15 +56,18 @@ struct Composer: View {
             if dictation.isActive {
                 Listening(dictation: dictation)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if !placing.isEmpty {
-                PlacePanel(model: model, todos: placing, placed: $placed, done: finishPlacing, undoAll: undoPlacing)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard, add: addHeard, cancel: { withAnimation(.snappy) { heard = [] } })
+                HeardList(items: $heard, start: { eventTime(for: $0) }, add: addHeard,
+                          cancel: { withAnimation(.snappy) { heard = [] } })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
-                Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, start: eventStart,
-                        setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent)
+                Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, kind: entryKind,
+                        start: eventTime(for: current), listCount: pieces.count,
+                        setKind: { choice in withAnimation(.snappy(duration: 0.2)) { kind = choice } },
+                        setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent, split: splitLine)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if !placing.isEmpty || !addedEvents.isEmpty {
+                PlacePanel(model: model, todos: placing, events: addedEvents, placed: $placed, done: finishPlacing, undoAll: undoPlacing)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let recent = model.recentTodo {
                 UndoLine(text: recent.summary,
@@ -71,12 +87,22 @@ struct Composer: View {
         .animation(.snappy(duration: 0.25), value: dictation.isActive)
         .animation(.snappy(duration: 0.25), value: heard.isEmpty)
         .animation(.snappy(duration: 0.25), value: placing.isEmpty)
+        .animation(.snappy(duration: 0.25), value: addedEvents.isEmpty)
         .animation(.snappy(duration: 0.25), value: trimmed.isEmpty)
         .animation(.snappy(duration: 0.25), value: model.recentTodo)
         .onChange(of: dictation.heard) { _, heard in
             if let heard { received(heard.text) }
         }
         .task(id: line) { await refine() }
+        .onChange(of: trimmed.isEmpty) { _, empty in
+            // A new line starts as Runa reads it; typing the next one closes the times
+            // offered for the last (it's in your list, with where it fits).
+            if empty {
+                kind = nil
+            } else if !placing.isEmpty || !addedEvents.isEmpty {
+                finishPlacing()
+            }
+        }
         #if DEBUG && targetEnvironment(simulator)
         .task {
             if let text = DebugTour.argument("compose") { line = text }
@@ -116,7 +142,8 @@ struct Composer: View {
                     dictation.toggle()
                 }
             } else {
-                RoundButton(symbol: "arrow.up", label: "Add", filled: current.difficulty != nil || eventStart != nil, action: submit)
+                RoundButton(symbol: "arrow.up", label: "Add",
+                            filled: current.difficulty != nil || entryKind == .event || dictatedList, action: submit)
             }
         }
         .padding(.trailing, Space.xs + 2)
@@ -145,8 +172,32 @@ struct Composer: View {
         if read != QuickAdd.parse(text, now: model.now, calendar: .current) { modelRead = text }
     }
 
-    /// When the line's appointment would start, if it has a time of day.
-    private var eventStart: Date? { current.start(now: model.now, calendar: .current) }
+    /// The line as separate things, when it holds more than one ("laundry tonight. call
+    /// the bank tomorrow"): a list said into the keyboard's mic, or pasted.
+    private var pieces: [String] { QuickAdd.split(trimmed, now: model.now, calendar: .current) }
+
+    /// What the line is: what you switched it to, else an event if it has a time of day
+    /// (and isn't a whole list), else a to-do.
+    private var entryKind: EntryKind {
+        if let kind { return kind }
+        if dictatedList { return .todo }
+        return current.time != nil ? .event : .todo
+    }
+
+    /// Several things said as sentences into the keyboard's mic: Return splits them.
+    /// Other lines with more than one thing in them only offer to.
+    private var dictatedList: Bool { pieces.count > 1 && QuickAdd.isSentences(trimmed) }
+
+    /// When an event would start: the time said, else the next hour today, or the start
+    /// of your day on the day said. Apple's sheet shows it to change before saving.
+    private func eventTime(for draft: QuickAdd) -> Date {
+        let calendar = Calendar.current
+        if let start = draft.start(now: model.now, calendar: calendar) { return start }
+        let nextHour = calendar.dateInterval(of: .hour, for: model.now)?.end ?? model.now
+        guard let due = draft.due, due > model.now, !calendar.isDate(due, inSameDayAs: model.now),
+              let morning = calendar.date(bySettingHour: model.settings.dayStartHour, minute: 0, second: 0, of: due) else { return nextHour }
+        return morning
+    }
 
     private func setSize(_ size: Todo.Size) {
         var draft = current
@@ -162,19 +213,28 @@ struct Composer: View {
 
     // MARK: Adding
 
-    /// Return or the arrow: adds if difficulty is known; otherwise the difficulty
-    /// buttons give a small shake to show what's missing. A typed line is always one
-    /// to-do ("read chapter then summarise" is one task); only speech is split.
+    /// Return or the arrow. A list said as sentences: split it (unless you said it's one,
+    /// by choosing To-do or Event). An event: Apple's sheet. A to-do: adds if you said
+    /// how hard; otherwise the difficulty buttons give a small shake to show what's
+    /// missing. A typed "read chapter then summarise" stays one to-do; the preview only
+    /// offers to split it.
     private func submit() {
         guard !trimmed.isEmpty else { focused = false; return }
-        if let difficulty = current.difficulty {
-            add(difficulty)
-        } else if eventStart != nil {
+        if kind == nil, dictatedList {
+            splitLine()
+            return
+        }
+        switch entryKind {
+        case .event:
             openEvent()
-        } else {
-            Haptic.soft.play()
-            withAnimation(.snappy(duration: 0.12).repeatCount(3, autoreverses: true)) { nudge.toggle() }
-            focused = true
+        case .todo:
+            if let difficulty = current.difficulty {
+                add(difficulty)
+            } else {
+                Haptic.soft.play()
+                withAnimation(.snappy(duration: 0.12).repeatCount(3, autoreverses: true)) { nudge.toggle() }
+                focused = true
+            }
         }
     }
 
@@ -182,11 +242,18 @@ struct Composer: View {
         let draft = current
         guard !draft.name.isEmpty else { return }
         Haptic.firm.play()
+        var added: Todo?
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            model.addTodo(name: draft.name, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
+            added = model.addTodo(name: draft.name, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
         }
         line = ""
         refined = nil
+        // Where it fits: the free times Runa found, or one you pick. Only with a calendar
+        // to put it on; typing the next to-do closes it.
+        if let added, model.week != nil {
+            placing = [added]
+            placed = [:]
+        }
         focused = true   // ready for the next one
     }
 
@@ -194,10 +261,22 @@ struct Composer: View {
     /// long unless a length was said.
     private func openEvent() {
         let draft = current
-        guard let start = eventStart, !draft.name.isEmpty else { return }
+        guard !draft.name.isEmpty else { return }
         Haptic.firm.play()
         focused = false
-        eventDraft = EventDraft(title: draft.name.capitalizedFirst, start: start, minutes: draft.size.map { min($0.minutes, 120) } ?? 60)
+        eventDraft = EventDraft(title: draft.name.capitalizedFirst, start: eventTime(for: draft),
+                                minutes: draft.size.map { min($0.minutes, 120) } ?? 60)
+    }
+
+    /// The line as a list: each piece becomes a row to check, like a spoken list.
+    private func splitLine() {
+        let lines = pieces
+        guard lines.count > 1 else { return }
+        Haptic.choice.play()
+        focused = false
+        line = ""
+        refined = nil
+        review(lines)
     }
 
     /// Saved: the line is done. Cancelled: it stays, to edit or add as a to-do.
@@ -220,7 +299,15 @@ struct Composer: View {
             focused = true
             return
         }
-        heard = lines.map { HeardItem(add: QuickAdd.parse($0, now: model.now, calendar: .current), source: $0) }
+        review(lines)
+    }
+
+    /// Several things to check before adding: each a to-do, or an event if it has a time.
+    private func review(_ lines: [String]) {
+        heard = lines.map { (piece: String) -> HeardItem in
+            let parsed = QuickAdd.parse(piece, now: model.now, calendar: .current)
+            return HeardItem(add: parsed, source: piece, kind: parsed.time != nil ? .event : .todo)
+        }
         Task { @MainActor in
             // Let the model tidy names and fill days it can read, item by item.
             for item in heard {
@@ -237,10 +324,21 @@ struct Composer: View {
         }
     }
 
+    /// To-dos go in your list; events go straight onto your calendar at the time shown
+    /// in their row (Undo all takes them back off).
     private func addHeard() {
         Haptic.success.play()
+        let todos = heard.filter { $0.kind == .todo }.map(\.add)
+        let events = heard.filter { $0.kind == .event }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            placing = model.addTodos(heard.map(\.add))
+            placing = model.addTodos(todos)
+            addedEvents = events.compactMap { (item: HeardItem) -> AddedEvent? in
+                let title = item.add.name.capitalizedFirst
+                let start = eventTime(for: item.add)
+                let minutes = item.add.size.map { min($0.minutes, 120) } ?? 60
+                guard let eventID = model.addEvent(title, at: DateInterval(start: start, duration: Double(minutes) * 60)) else { return nil }
+                return AddedEvent(eventID: eventID, title: title, start: start)
+            }
             placed = [:]
             heard = []
         }
@@ -249,12 +347,13 @@ struct Composer: View {
     private func finishPlacing() {
         // The panel had its own Undo, so no second "Added 3 to-dos · Undo" after it.
         model.recentTodo = nil
-        withAnimation(.snappy) { placing = []; placed = [:] }
+        withAnimation(.snappy) { placing = []; placed = [:]; addedEvents = [] }
     }
 
-    /// Takes the whole list back: the to-dos and any times already picked.
+    /// Takes the whole list back: the to-dos, the events and any times already picked.
     private func undoPlacing() {
         for placement in placed.values { model.unplace(eventID: placement.eventID) }
+        for event in addedEvents { model.unplace(eventID: event.eventID) }
         for todo in placing { model.deleteTodo(todo, offeringUndo: false) }
         finishPlacing()
     }
@@ -303,47 +402,121 @@ struct HeardItem: Identifiable, Equatable {
     var add: QuickAdd
     let source: String
     var byModel = false
+    var kind: EntryKind = .todo
+}
+
+/// Something to do (Runa finds time for it) or somewhere to be (at a set time, on your
+/// calendar).
+enum EntryKind: Equatable {
+    case todo, event
+}
+
+/// An event from a spoken list, already on your calendar.
+struct AddedEvent: Identifiable, Equatable {
+    let id = UUID()
+    let eventID: String
+    let title: String
+    let start: Date
 }
 
 // MARK: - Pieces
 
-/// What Runa read from the line, and the three difficulty buttons that add it.
+/// What Runa read from the line: a to-do (how hard, then it's added) or an event (onto
+/// your calendar at a set time). It says which it read; one tap switches.
 private struct Preview: View {
     let draft: QuickAdd
     let byModel: Bool
     let nudge: Bool
-    /// When it would start, if the line has a time of day (an appointment).
-    let start: Date?
+    let kind: EntryKind
+    /// When it would start as an event.
+    let start: Date
+    /// How many things the line holds; more than one offers to split it.
+    let listCount: Int
+    let setKind: (EntryKind) -> Void
     let setSize: (Todo.Size) -> Void
     let setDue: (Date?) -> Void
     let add: (Todo.Difficulty) -> Void
     let addEvent: () -> Void
+    let split: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
+            if listCount > 1 {
+                SplitButton(count: listCount, action: split)
+            }
             HStack(spacing: Space.s) {
                 Text(draft.name.isEmpty ? "…" : draft.name)
                     .font(Theme.sans(.headline))
                     .lineLimit(1)
                 if byModel { ModelMark(explanation: ModelMark.readLine) }
                 Spacer(minLength: Space.s)
-                DueMenu(due: draft.due, set: setDue)
-                SizeMenu(size: draft.size ?? .medium, set: setSize)
+                if kind == .todo {
+                    DueMenu(due: draft.due, set: setDue)
+                    SizeMenu(size: draft.size ?? .medium, set: setSize)
+                }
             }
-            if let start {
-                EventButton(start: start, action: addEvent)
-            }
-            VStack(alignment: .leading, spacing: Space.xs + 2) {
-                Text(start != nil ? "OR AS A TO-DO · HOW HARD?" : draft.difficulty == nil ? "HOW HARD? TAP TO ADD" : "HOW HARD · TAP TO ADD")
+            HStack(spacing: Space.s) {
+                KindSwitch(kind: kind, set: setKind)
+                Spacer(minLength: Space.s)
+                Text(kind == .event ? "AT A SET TIME" : draft.difficulty == nil ? "HOW HARD? TAP TO ADD" : "HOW HARD · TAP TO ADD")
                     .font(Theme.mono(.caption2, .medium))
-                    .kerning(1.4)
-                    .foregroundStyle(draft.difficulty == nil && start == nil ? Theme.accent : Theme.muted)
+                    .kerning(1.2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(kind == .todo && draft.difficulty == nil ? Theme.accent : Theme.muted)
+            }
+            if kind == .event {
+                EventButton(start: start, action: addEvent)
+            } else {
                 DifficultyButtons(selected: draft.difficulty, action: add)
                     .offset(x: nudge ? 6 : 0)
             }
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
+    }
+}
+
+/// To-do or event: something to do, which Runa finds time for, or somewhere to be at a
+/// set time, which goes on your calendar.
+private struct KindSwitch: View {
+    let kind: EntryKind
+    let set: (EntryKind) -> Void
+
+    var body: some View {
+        HStack(spacing: Space.xs + 2) {
+            Chip(title: "To-do", selected: kind == .todo) { set(.todo) }
+                .accessibilityHint("Something to do. Runa finds the time for it.")
+            Chip(title: "Event", selected: kind == .event) { set(.event) }
+                .accessibilityHint("Somewhere to be, at a set time. Goes on your calendar.")
+        }
+    }
+}
+
+/// "3 things in one line · Split": a list said into the keyboard's mic, or pasted.
+private struct SplitButton: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "list.bullet")
+                Text("\(count) things in one line")
+                    .font(Theme.sans(.subheadline, .semibold))
+                Spacer(minLength: Space.s)
+                Text("Split")
+                    .font(Theme.sans(.subheadline, .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.wash(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("This line has \(count) things in it. Split it, so each is its own to-do or event.")
     }
 }
 
@@ -719,20 +892,24 @@ private extension Look {
     }
 }
 
-/// A spoken list, one row per to-do. Each needs a difficulty; then one tap adds all.
+/// A list, spoken or split from one line, one row per thing. A to-do needs how hard it
+/// is; an event shows when it goes on your calendar. Then one tap adds all.
 private struct HeardList: View {
     @Binding var items: [HeardItem]
+    /// When an event would start (the time said, or the next hour).
+    let start: (QuickAdd) -> Date
     let add: () -> Void
     let cancel: () -> Void
 
     var body: some View {
-        let missing = items.filter { $0.add.difficulty == nil }.count
+        let missing = items.filter { $0.kind == .todo && $0.add.difficulty == nil }.count
+        let todos = items.filter { $0.kind == .todo }.count
         VStack(alignment: .leading, spacing: Space.m) {
-            Theme.label("Heard \(items.count) · how hard is each?")
+            Theme.label(todos == 0 ? "\(items.count) to add" : "\(items.count) to add · how hard is each to-do?")
             ScrollView {
                 VStack(spacing: Space.s) {
                     ForEach($items) { $item in
-                        HeardRow(item: $item) {
+                        HeardRow(item: $item, start: start(item.add)) {
                             withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
                         }
                     }
@@ -762,12 +939,16 @@ private struct HeardList: View {
 
 private struct HeardRow: View {
     @Binding var item: HeardItem
+    /// When it goes on your calendar, as an event.
+    let start: Date
     let remove: () -> Void
 
     var body: some View {
         let calendar = Calendar.current
-        let details = [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar) }, item.add.size?.label]
-            .compactMap { $0 }.joined(separator: " · ")
+        let details = item.kind == .event
+            ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar))"
+            : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar) }, item.add.size?.label]
+                .compactMap { $0 }.joined(separator: " · ")
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -787,9 +968,12 @@ private struct HeardRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(item.add.name)")
             }
-            DifficultyButtons(selected: item.add.difficulty) { level in
-                Haptic.choice.play()
-                item.add.difficulty = level
+            KindSwitch(kind: item.kind) { choice in withAnimation(.snappy(duration: 0.2)) { item.kind = choice } }
+            if item.kind == .todo {
+                DifficultyButtons(selected: item.add.difficulty) { level in
+                    Haptic.choice.play()
+                    item.add.difficulty = level
+                }
             }
         }
         .padding(Space.m)
@@ -797,35 +981,45 @@ private struct HeardRow: View {
     }
 }
 
-/// Say it, then pick a slot: right after a spoken list is added, each to-do offers up
-/// to three free stretches before it's due (`Insights.slots`). One tap puts it on your
-/// calendar as "Focus · name"; Undo takes it off. Nothing is placed unless you tap:
-/// Runa suggests and you decide (Parasuraman, Sheridan & Wickens, 2000). A slot picked
-/// for one to-do isn't offered to the next.
+/// Where it fits, right after adding: each to-do offers up to three free stretches
+/// before it's due (`Insights.slots`) and "Pick a time" for one of your own, to the
+/// minute (`PickTimeSheet`). One tap puts it on your calendar as "Focus · name"; Undo
+/// takes it off. Nothing is placed unless you choose: Runa suggests and you decide
+/// (Parasuraman, Sheridan & Wickens, 2000). A slot picked for one to-do isn't offered
+/// to the next. Events from a list are listed first: they're already on your calendar.
 private struct PlacePanel: View {
     let model: RunaModel
     let todos: [Todo]
+    var events: [AddedEvent] = []
     @Binding var placed: [UUID: Placement]
     let done: () -> Void
     let undoAll: () -> Void
+    /// The to-do you're picking your own time for.
+    @State private var choosing: Todo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Theme.label(todos.count == 1 ? "Added · pick a time?" : "Added \(todos.count) · pick times?")
-                Text(model.week == nil
-                     ? "Connect your calendar in Settings and Runa will find times for these."
-                     : "Free stretches before each is due. Tap one to put it on your calendar, or leave it for later.")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Theme.label(title)
+                if !todos.isEmpty {
+                    Text(model.week == nil
+                         ? "Connect your calendar in Settings and Runa will find times for these."
+                         : "Tap a free time, or pick your own. Or leave it for later.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             ScrollView {
                 VStack(spacing: Space.s) {
+                    ForEach(events) { event in
+                        EventAddedRow(event: event)
+                    }
                     ForEach(todos) { todo in
                         PlaceRow(model: model, todo: todo, placement: placed[todo.id],
-                                 avoiding: placed.filter { $0.key != todo.id }.map { $0.value.slot },
+                                 avoiding: avoiding(todo),
                                  pick: { slot in pick(todo, slot) },
+                                 choose: { choosing = todo },
                                  undo: { undo(todo) })
                     }
                 }
@@ -833,7 +1027,7 @@ private struct PlacePanel: View {
             .frame(maxHeight: 320)
             .scrollBounceBehavior(.basedOnSize)
             HStack {
-                Button("Undo all", action: undoAll)
+                Button(todos.count + events.count == 1 ? "Undo" : "Undo all", action: undoAll)
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -842,6 +1036,28 @@ private struct PlacePanel: View {
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
+        .sheet(item: $choosing) { todo in
+            PickTimeSheet(model: model, choices: [todo], chosen: todo,
+                          suggested: model.slots(for: todo, avoiding: avoiding(todo)).first?.start,
+                          day: model.now) { _, interval in
+                pick(todo, interval)
+            }
+        }
+    }
+
+    private var title: String {
+        switch (todos.count, events.count) {
+        case (0, 1): return "Added to your calendar"
+        case (0, let n): return "Added \(n) to your calendar"
+        case (1, 0): return "Added · where does it fit?"
+        case (let n, 0): return "Added \(n) · where do they fit?"
+        case (let n, let m): return "Added \(n) to-do\(n == 1 ? "" : "s") and \(m) event\(m == 1 ? "" : "s")"
+        }
+    }
+
+    /// Times already picked for the others in the list.
+    private func avoiding(_ todo: Todo) -> [DateInterval] {
+        placed.filter { $0.key != todo.id }.map { $0.value.slot }
     }
 
     private func pick(_ todo: Todo, _ slot: DateInterval) {
@@ -873,6 +1089,8 @@ private struct PlaceRow: View {
     let placement: Placement?
     let avoiding: [DateInterval]
     let pick: (DateInterval) -> Void
+    /// Pick your own time instead.
+    let choose: () -> Void
     let undo: () -> Void
 
     var body: some View {
@@ -903,18 +1121,19 @@ private struct PlaceRow: View {
                     Text(todo.due == nil ? "No free stretch long enough this week." : "No free stretch long enough before it's due.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Space.s) {
-                            ForEach(slots, id: \.start) { slot in
-                                Chip(title: "\(label(slot.start)) \(Formats.time(slot.start, calendar: calendar))", selected: false) { pick(slot) }
-                                    .accessibilityLabel("Put it on \(label(slot.start)), \(Formats.range(slot.start, slot.end, calendar: calendar))")
-                            }
-                        }
-                    }
-                    // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-                    .scrollClipDisabled()
                 }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Space.s) {
+                        ForEach(slots, id: \.start) { slot in
+                            Chip(title: "\(label(slot.start)) \(Formats.time(slot.start, calendar: calendar))", selected: false) { pick(slot) }
+                                .accessibilityLabel("Put it on \(label(slot.start)), \(Formats.range(slot.start, slot.end, calendar: calendar))")
+                        }
+                        Chip(title: "Pick a time…", selected: false, action: choose)
+                            .accessibilityLabel("Pick your own time for \(todo.name)")
+                    }
+                }
+                // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
+                .scrollClipDisabled()
             }
         }
         .padding(Space.m)
@@ -923,6 +1142,25 @@ private struct PlaceRow: View {
 
     private func label(_ date: Date) -> String {
         TodoLoad.dayText(date, now: Date(), calendar: .current).capitalizedFirst
+    }
+}
+
+/// An event from a list: already on your calendar, at the time it shows.
+private struct EventAddedRow: View {
+    let event: AddedEvent
+
+    var body: some View {
+        let calendar = Calendar.current
+        HStack(alignment: .firstTextBaseline) {
+            Text(event.title).font(Theme.sans(.body, .medium)).lineLimit(1)
+            Spacer()
+            Text("● \(TodoLoad.dayText(event.start, now: Date(), calendar: calendar).capitalizedFirst) \(Formats.time(event.start, calendar: calendar))")
+                .font(Theme.mono(.caption))
+                .foregroundStyle(Theme.accent)
+        }
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
+        .accessibilityElement(children: .combine)
     }
 }
 

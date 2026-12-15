@@ -111,9 +111,14 @@ private struct CardBody: View {
             // to the next suggestion, so you see the card move on rather than jump.
             .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
 
-            Text(tuning)
-                .font(Theme.mono(.caption2))
-                .foregroundStyle(Theme.muted)
+            // How the levels are set, for those who want it (Settings → More detail).
+            // Testers found the card busy, and "LEVELS: TUNING" meant nothing to them
+            // (Dec 15); the Week screen's ring says the same thing in a picture.
+            if model.settings.moreDetail {
+                Text(tuning)
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(Theme.muted)
+            }
         }
         .animation(.snappy(duration: 0.3), value: answerState(answered: answered, plan: brief.plan))
         .cardFrame()
@@ -163,11 +168,19 @@ private struct DayStrip: View {
     }
 }
 
-/// "Put “Essay” in 14:00–15:50? It's due Fri."  [Leave it open]  [Something else ▾]  (Plan it)
+/// "Put “Essay” in 2–3:45 PM? It's due Fri."  [Leave it open]  [Plan it myself]  (Plan it)
+///
+/// Two ways to plan (testers, Dec 15): Runa's time in one tap, or your own. "Plan it
+/// myself" opens the time picker on Runa's time with this to-do, where you can change
+/// the to-do too (what "Something else" did), the day, the time to the minute and the
+/// length.
 private struct PlanRow: View {
     let model: RunaModel
     let card: DayCard
     let plan: DayBrief.Plan
+    #if os(iOS)
+    @State private var choosing = false
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -193,6 +206,14 @@ private struct PlanRow: View {
                 }
             }
         }
+        #if os(iOS)
+        .sheet(isPresented: $choosing) {
+            PickTimeSheet(model: model, choices: [plan.todo].compactMap { $0 } + plan.alternatives,
+                          allowsFocus: true, chosen: plan.todo, suggested: plan.slot.start, day: card.forecast.day) { todo, interval in
+                model.acceptPlan(interval, todo: todo, card: card)
+            }
+        }
+        #endif
     }
 
     private var primary: some View {
@@ -208,6 +229,17 @@ private struct PlanRow: View {
             .fixedSize()
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+        #if os(iOS)
+        Button("Plan it myself") { Haptic.choice.play(); choosing = true }
+            .buttonStyle(.plain)
+            .font(Theme.sans(.subheadline, .medium))
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityHint("Choose the to-do, the day, the exact time and how long")
+        #else
         if plan.todo != nil || !plan.alternatives.isEmpty {
             Menu {
                 ForEach(plan.alternatives) { todo in
@@ -228,6 +260,7 @@ private struct PlanRow: View {
             .buttonStyle(.plain)
             .fixedSize()
         }
+        #endif
     }
 
     private func accept(_ todo: Todo?) {

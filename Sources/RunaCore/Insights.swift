@@ -98,8 +98,28 @@ public enum Insights {
         public let itemsByDay: [[CalendarItem]]
         /// Booked hours over the next 7 days (from now).
         public let upcomingHours: Double
-        /// Average booked hours per week over the previous 4 weeks, if there's enough history.
+        /// Your usual week: the middle of your last 4 weeks' booked hours, once at least 3
+        /// of them had time booked (`usualWeek`). Nil until then: no claim without history.
         public let usualHours: Double?
+        /// Booked hours in each of the last 4 weeks, oldest first: the numbers behind
+        /// "usual", shown when Runa compares.
+        public var pastWeeks: [Double] = []
+        /// How much of a full week the next 7 days still hold: 1 before your day starts,
+        /// about 0.86 late in the evening (the rest of today plus 6 days). The comparison
+        /// scales your usual by it, so a week isn't "lighter" just because today is over.
+        public var coverage: Double = 1
+        /// Booked hours on days 4 to 7 (the far end of the week).
+        public var laterHours: Double = 0
+
+        /// Whether the far end of the week looks planned yet: at least a third of what
+        /// those 4 days usually hold. Calendars fill in as days come closer, so an empty
+        /// end of the week usually means "not planned yet", not "free"; a week isn't
+        /// called lighter on that alone. (Recurring classes and shifts are on the
+        /// calendar weeks ahead, so a real lighter week still shows.)
+        public var laterLooksPlanned: Bool {
+            guard let usual = usualHours else { return false }
+            return laterHours >= usual * 4 / 7 / 3
+        }
         /// Free stretches of an hour or more, one per day at most (the longest).
         public let focusDays: Int
         /// Open to-dos, as passed in.
@@ -107,11 +127,43 @@ public enum Insights {
         /// Hours of to-do work landing in the next 7 days, weighted by difficulty.
         public var todoHours: Double { days.reduce(0) { $0 + Double($1.todoMinutes) } / 60 }
 
-        /// Upcoming ÷ usual, e.g. 1.3 for a week 30% heavier than usual.
+        /// Upcoming ÷ usual (for the part of the week still ahead), e.g. 1.3 for a week
+        /// 30% heavier than usual.
         public var change: Double? {
             guard let usual = usualHours, usual > 0 else { return nil }
-            return upcomingHours / usual
+            return upcomingHours / (usual * max(coverage, 0.5))
         }
+    }
+
+    /// A week is "heavier" from 25% over your usual and "lighter" from 30% under: our
+    /// choices, used by every screen that compares.
+    public static let heavierFrom = 1.25
+    public static let lighterFrom = 0.7
+
+    /// Your usual week from the last 4: each week's booked hours, oldest first, and the
+    /// middle of them (the median, so one exam week or one holiday doesn't move it).
+    /// Nil unless at least 3 of the 4 weeks had 2 hours or more booked, and the usual is
+    /// 3 hours or more: a calendar you only started using, or barely use, isn't a baseline.
+    public static func usualWeek(_ past: [CalendarItem], today: Date, window: Window, calendar: Calendar) -> (weeks: [Double], usual: Double?) {
+        let weeks: [Double] = (1...4).reversed().map { back in
+            guard let start = calendar.date(byAdding: .day, value: -7 * back, to: today),
+                  let end = calendar.date(byAdding: .day, value: 7, to: start) else { return 0 }
+            return bookedHours(past.filter { !$0.isAllDay && $0.start >= start && $0.start < end }, window: window, calendar: calendar)
+        }
+        guard weeks.filter({ $0 >= 2 }).count >= 3 else { return (weeks, nil) }
+        let sorted = weeks.sorted()
+        let median = (sorted[1] + sorted[2]) / 2
+        return (weeks, median >= 3 ? median : nil)
+    }
+
+    /// The share of a full week from now to the end of the 7th day: the rest of today's
+    /// waking hours plus 6 whole days, over 7 whole days.
+    static func coverage(now: Date, window: Window, calendar: Calendar) -> Double {
+        let today = calendar.startOfDay(for: now)
+        let length = Double(max(1, window.dayEndHour - window.dayStartHour)) * 3600
+        guard let start = calendar.date(byAdding: .hour, value: window.dayStartHour, to: today) else { return 1 }
+        let left = min(length, max(0, start.addingTimeInterval(length).timeIntervalSince(max(now, start))))
+        return (left + 6 * length) / (7 * length)
     }
 
     /// - Parameters:
@@ -147,12 +199,15 @@ public enum Insights {
         }
         // Calendar time only, so it compares fairly with past weeks (which have no to-dos).
         let upcomingHours = forecasts.reduce(0) { $0 + Double($1.bookedMinutes) } / 60
-        let pastHours = bookedHours(past.filter { !$0.isAllDay }, window: window, calendar: calendar) / 4
+        let usual = usualWeek(past, today: today, window: window, calendar: calendar)
         return Week(
             days: forecasts,
             itemsByDay: byDay,
             upcomingHours: upcomingHours,
-            usualHours: pastHours >= 3 ? pastHours : nil,
+            usualHours: usual.usual,
+            pastWeeks: usual.weeks,
+            coverage: coverage(now: now, window: window, calendar: calendar),
+            laterHours: forecasts.dropFirst(3).reduce(0) { $0 + Double($1.bookedMinutes) } / 60,
             focusDays: forecasts.filter { ($0.longestFree?.duration ?? 0) >= 3600 }.count,
             todos: todos.filter { !$0.done }
         )
@@ -191,20 +246,24 @@ public enum Insights {
 
         // 1. This week against your usual week.
         let upcomingHours = week.upcomingHours
-        if let pastHours = week.usualHours {
-            let change = upcomingHours / pastHours
-            if change >= 1.25 {
+        // Only with weeks of history behind it, and with the weeks it's based on in
+        // the detail, so the claim can be checked (a tester, Dec 15: "lighter than
+        // usual" with nothing to back it up felt made up). Calendars fill in as days
+        // come closer, so the lighter one says "so far".
+        if let change = week.change {
+            let basis = "Your last 4 weeks: " + week.pastWeeks.map { hours($0) }.joined(separator: ", ") + "."
+            if change >= heavierFrom {
                 found.append(Insight(
                     kind: .heavierWeek, day: nil,
                     title: "A heavier week than usual",
-                    detail: "\(hours(upcomingHours)) booked over the next 7 days. Your usual is about \(hours(pastHours)).",
-                    priority: min(0.9, 0.55 + (change - 1.25) * 0.5)
+                    detail: "\(hours(upcomingHours)) booked over the next 7 days. \(basis)",
+                    priority: min(0.9, 0.55 + (change - heavierFrom) * 0.5)
                 ))
-            } else if change <= 0.7 {
+            } else if change <= lighterFrom, week.laterLooksPlanned {
                 found.append(Insight(
                     kind: .lighterWeek, day: nil,
                     title: "A lighter week than usual",
-                    detail: "\(hours(upcomingHours)) booked over the next 7 days, against your usual \(hours(pastHours)). Room for something you've been putting off.",
+                    detail: "\(hours(upcomingHours)) booked so far over the next 7 days. \(basis)",
                     priority: 0.3
                 ))
             }

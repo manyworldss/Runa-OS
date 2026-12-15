@@ -349,6 +349,66 @@ final class InsightTests: XCTestCase {
         let insights = Insights.find(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar)
         XCTAssertEqual(insights.first?.kind, .heavierWeek)
         XCTAssertTrue(insights.first!.detail.contains("30h"))
+        XCTAssertTrue(insights.first!.detail.contains("Your last 4 weeks: 10h, 10h, 10h, 10h."), insights.first!.detail)
+    }
+
+    // A tester, Dec 15: "lighter week than usual" with nothing to back it up.
+
+    func testOneWeekOfHistoryIsntAUsualWeek() {
+        // Only last week has anything on it: a calendar just started, not a baseline.
+        let past = (1...5).map { event("Meeting", day: -$0, 9, 11) }
+        let upcoming = [event("Lunch", day: 1, 12, 13)]
+        let week = Insights.week(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar)
+        XCTAssertNil(week.usualHours)
+        XCTAssertNil(week.change)
+        let insights = Insights.find(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar, limit: 10)
+        XCTAssertFalse(insights.contains { $0.kind == .lighterWeek })
+    }
+
+    func testTheUsualWeekIsTheMiddleOneNotTheAverage() {
+        // Last 4 weeks, oldest first: 30h (exams), 10h, 10h, 10h. The average says 15h
+        // and would call a 10h week light; the middle says 10h.
+        let exams = (22...28).flatMap { [event("Exam", day: -$0, 8, 12), event("Review", day: -$0, 13, 13)] }
+            .filter { $0.end > $0.start } + (22...26).map { event("Lab", day: -$0, 13, 15) }
+        let usual = (1...21).filter { $0 % 7 < 5 }.map { event("Meeting", day: -$0, 9, 11) }
+        let upcoming = (0..<5).map { event("Meeting", day: $0, 9, 11) }
+        let week = Insights.week(upcoming: upcoming, past: exams + usual, now: at(0, 7), window: window, calendar: calendar)
+        XCTAssertEqual(week.pastWeeks.first ?? 0, 38, accuracy: 0.01)
+        XCTAssertEqual(week.usualHours ?? 0, 10, accuracy: 0.01)
+        let insights = Insights.find(upcoming: upcoming, past: exams + usual, now: at(0, 7), window: window, calendar: calendar, limit: 10)
+        XCTAssertFalse(insights.contains { $0.kind == .lighterWeek || $0.kind == .heavierWeek })
+    }
+
+    func testTheEndOfTheDayDoesntMakeTheWeekLighter() {
+        // 2 hours every day for 4 weeks; the next 6 days have 1.5 hours each. At 9 PM
+        // only an hour of today is left, so 9h ahead is about usual for what's left.
+        let past = (1...28).map { event("Practice", day: -$0, 9, 11) }
+        let upcoming = (1...6).map { day in CalendarItem(title: "Practice", start: at(day, 9), end: at(day, 10, 30)) }
+        let late = Insights.week(upcoming: upcoming, past: past, now: at(0, 21), window: window, calendar: calendar)
+        XCTAssertEqual(late.usualHours ?? 0, 14, accuracy: 0.01)
+        XCTAssertGreaterThan(late.change ?? 0, Insights.lighterFrom)
+        let insights = Insights.find(upcoming: upcoming, past: past, now: at(0, 21), window: window, calendar: calendar, limit: 10)
+        XCTAssertFalse(insights.contains { $0.kind == .lighterWeek })
+    }
+
+    func testALighterWeekShowsWhatItsBasedOn() {
+        let past = (1...28).filter { $0 % 7 < 5 }.map { event("Meeting", day: -$0, 9, 11) }
+        let upcoming = (1...5).map { event("Lunch", day: $0, 12, 13) }
+        let insights = Insights.find(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar, limit: 10)
+        let lighter = insights.first { $0.kind == .lighterWeek }
+        XCTAssertEqual(lighter?.detail, "5h booked so far over the next 7 days. Your last 4 weeks: 10h, 10h, 10h, 10h.")
+    }
+
+    func testAnEmptyEndOfTheWeekIsntCalledLight() {
+        // A busy month behind, and only the next two days filled in: the rest of the
+        // week is more likely unplanned than free.
+        let past = (1...28).filter { $0 % 7 < 5 }.map { event("Meeting", day: -$0, 9, 11) }
+        let upcoming = [event("Shift", day: 0, 9, 12), event("Lunch", day: 1, 12, 13)]
+        let week = Insights.week(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar)
+        XCTAssertLessThan(week.change ?? 1, Insights.lighterFrom)
+        XCTAssertFalse(week.laterLooksPlanned)
+        let insights = Insights.find(upcoming: upcoming, past: past, now: at(0, 7), window: window, calendar: calendar, limit: 10)
+        XCTAssertFalse(insights.contains { $0.kind == .lighterWeek })
     }
 
     func testADeadlineWithNoFreeHourBeforeItIsTheTopInsight() {

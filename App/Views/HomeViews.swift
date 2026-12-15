@@ -97,7 +97,7 @@ struct ScheduleView: View {
 
             Button { open(day) } label: {
                 HStack(spacing: Space.s) {
-                    Text(upcoming.items.count > shown ? "See all \(upcoming.items.count), with free time and focus" : "See the day, with free time and focus")
+                    Text(upcoming.items.count > shown ? "See all \(upcoming.items.count)" : "See the day")
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: Space.s)
                     Image(systemName: "arrow.right")
@@ -111,12 +111,10 @@ struct ScheduleView: View {
             .buttonStyle(.plain)
             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
 
-            if !upcoming.items.isEmpty {
-                // The full how-to until you've used it once, then just the part you
-                // can't see (long-press), so the instructions don't sit there forever.
-                Text(model.eventDifficulty.isEmpty
-                     ? "Tap how hard to set it. Long-press an event to hide it, or mark it private or as a deadline. Each applies to every event with that name."
-                     : "Long-press an event to hide it or mark it private.")
+            if !upcoming.items.isEmpty && model.settings.moreDetail {
+                // Standing instructions made the card busy (testers, Dec 15); with More
+                // detail on, the part you can't see (long-press) is still said.
+                Text("Long-press an event to set how hard it is, hide it, or mark it private or as a deadline.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -142,6 +140,10 @@ struct ScheduleView: View {
 struct EventRow: View {
     let model: RunaModel
     let item: CalendarItem
+    /// In the day sheet: how hard each event is, set or not. On the home screen only
+    /// once you've said (or with More detail), so the list isn't a column of questions;
+    /// Runa asks about the one that matters (`WorthAsking`), and long-press sets any.
+    var detailed = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -167,7 +169,7 @@ struct EventRow: View {
                     .foregroundStyle(Theme.accent)
             }
             Spacer(minLength: Space.s)
-            if !item.isPrivate {
+            if !item.isPrivate && (detailed || model.settings.moreDetail || model.eventDifficulty[item.kindKey] != nil) {
                 DifficultyMenu(current: model.eventDifficulty[item.kindKey]) { choice in
                     Haptic.choice.play()
                     model.setDifficulty(choice, for: item)
@@ -184,6 +186,11 @@ struct EventRow: View {
             if item.isPrivate {
                 Button("Not private: show it") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
             } else {
+                Menu("How hard") {
+                    ForEach(Todo.Difficulty.allCases, id: \.self) { level in
+                        Button(level.label.capitalized) { Haptic.choice.play(); model.setDifficulty(level, for: item) }
+                    }
+                }
                 Button("Mark private") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
                 if item.looksLikeDeadline {
                     Button("Not a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, false, in: service) }
@@ -350,11 +357,16 @@ private struct TodoCard: View {
                     .strikethrough(todo.done, color: Theme.muted)
                     .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityValue("\(todo.difficulty.label), \(todo.size.label)")
+                // The bars say how hard; the words only with More detail (testers found
+                // the list busy, Dec 15). VoiceOver always hears them.
                 HStack(spacing: Space.s) {
                     WeightMark(difficulty: todo.difficulty)
-                    Text("\(todo.difficulty.label) · \(todo.size.label)")
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(.secondary)
+                    if model.settings.moreDetail {
+                        Text("\(todo.difficulty.label) · \(todo.size.label)")
+                            .font(Theme.mono(.caption2))
+                            .foregroundStyle(.secondary)
+                    }
                     if !todo.done { PlanStatus(model: model, todo: todo) }
                 }
             }
@@ -363,12 +375,14 @@ private struct TodoCard: View {
                 // TIGHT: less than twice the time it needs is free before it's due.
                 // Worked out from the calendar, never asked.
                 let tight = model.todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
+                // Outlined only when it needs you soon; a date further off is plain text,
+                // so a long list isn't a column of boxes.
                 Text(tight ? "TIGHT · " + (due == "tomorrow" ? "TMRW" : due.uppercased()) : (due == "tomorrow" ? "TMRW" : due.uppercased()))
                     .font(Theme.mono(.caption2, .medium))
                     .foregroundStyle(urgent || tight ? Theme.accent : Theme.muted)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
-                    .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent : Theme.muted.opacity(0.4), lineWidth: 1))
+                    .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent : .clear, lineWidth: 1))
                     .fixedSize()
                     .accessibilityLabel(tight ? "Tight: due \(due), and little free time before then" : "Due \(due)")
             }
@@ -629,6 +643,8 @@ private struct TodoEditor: View {
     let model: RunaModel
     let todo: Todo
     @Environment(\.dismiss) private var dismiss
+    /// Planning it (or moving it) to a time you pick.
+    @State private var choosing = false
 
     var body: some View {
         ScrollView {
@@ -664,6 +680,17 @@ private struct TodoEditor: View {
                         }
                     }
                 }
+                // Your own time, to the minute: plan it, or move it if it's planned.
+                if !todo.done {
+                    Button(model.plannedTodos[todo.name] == nil ? "Plan it at a time I pick…" : "Move it to a time I pick…") {
+                        Haptic.choice.play()
+                        choosing = true
+                    }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(minHeight: 44)
+                }
                 HStack {
                     if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
                         Button("Plan it at the suggested time") {
@@ -691,6 +718,19 @@ private struct TodoEditor: View {
         .runaSurface()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $choosing) {
+            let planned = model.plannedTodos[todo.name]
+            PickTimeSheet(model: model, choices: [todo], chosen: todo,
+                          suggested: planned ?? model.todoFits[todo.name], day: planned ?? model.now,
+                          moving: planned == nil ? nil : Todo.blockTitle(for: todo.name),
+                          confirmTitle: planned == nil ? "Put it on my calendar" : "Move it here") { _, interval in
+                if planned == nil {
+                    _ = model.place(todo, at: interval)
+                } else {
+                    model.push(todo, to: interval)
+                }
+            }
+        }
     }
 }
 #endif
