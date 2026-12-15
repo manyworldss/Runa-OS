@@ -110,6 +110,30 @@ final class PlannerTests: XCTestCase {
         XCTAssertEqual(Planner.snap(at(0, 9, 53)), at(0, 10, 0))
     }
 
+    // MARK: Dragging a block to a new time
+
+    func testDragSnapsToTheQuarterHourAndKeepsLength() {
+        let block = DateInterval(start: at(0, 9), duration: 3600)
+        // Drag down ~50 minutes: lands on the nearest quarter hour, length unchanged.
+        let moved = Planner.moved(block, by: 50 * 60, from: at(0, 8), to: at(0, 22))
+        XCTAssertEqual(moved.start, at(0, 9, 45))
+        XCTAssertEqual(moved.duration, 3600)
+    }
+
+    func testDragClampsToTheWindowStart() {
+        let block = DateInterval(start: at(0, 9), duration: 3600)
+        let moved = Planner.moved(block, by: -3 * 3600, from: at(0, 8), to: at(0, 22))
+        XCTAssertEqual(moved.start, at(0, 8))
+        XCTAssertEqual(moved.duration, 3600)
+    }
+
+    func testDragClampsSoTheBlockFitsBeforeTheWindowEnds() {
+        let block = DateInterval(start: at(0, 9), duration: 2 * 3600)
+        let moved = Planner.moved(block, by: 20 * 3600, from: at(0, 8), to: at(0, 22))
+        XCTAssertEqual(moved.start, at(0, 20), "a two-hour block can start no later than 8 PM")
+        XCTAssertEqual(moved.end, at(0, 22))
+    }
+
     // MARK: Fitting a block where you tap
 
     func testFitOnAFreeDayStartsAtTheSnappedTap() {

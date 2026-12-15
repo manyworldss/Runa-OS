@@ -87,6 +87,16 @@ public enum Planner {
         return Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / step).rounded() * step)
     }
 
+    /// A block dragged by `seconds`: its start snapped to the quarter hour and clamped so
+    /// the whole block stays inside the window. The duration never changes. This is the
+    /// drag-to-move rule; the view only follows the finger and draws the result.
+    public static func moved(_ interval: DateInterval, by seconds: Double, from: Date, to: Date) -> DateInterval {
+        let snapped = snap(interval.start.addingTimeInterval(seconds))
+        let latestStart = max(from, to.addingTimeInterval(-interval.duration))
+        let start = min(max(snapped, from), latestStart)
+        return DateInterval(start: start, duration: interval.duration)
+    }
+
     /// A block of the to-do's length at a tapped time: the free stretch around the tap,
     /// trimmed to the length wanted (30 minutes to 2 hours), after `notBefore` (now, for
     /// today), inside the window. Nil when there's no room. Runa says what the time runs

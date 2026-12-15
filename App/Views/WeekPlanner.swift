@@ -185,7 +185,9 @@ private struct HourAxis: View {
 }
 
 /// One day's column: hour lines, events in lanes, a now mark, and a tap that fits the
-/// picked to-do where you tap (or opens the day when nothing is picked).
+/// picked to-do where you tap (or opens the day when nothing is picked). Your own focus
+/// blocks can be dragged to a new time; while you drag, Runa says what the time runs
+/// into (calm words, one accent, no alarm). The drag rule lives in `Planner.moved`.
 private struct DayColumn: View {
     let model: RunaModel
     let day: Date
@@ -197,6 +199,9 @@ private struct DayColumn: View {
     let todo: Todo?
     let open: () -> Void
     let commit: (Todo, DateInterval) -> Void
+
+    /// The block under the finger: its id, title, original interval, and how far it's moved.
+    @State private var dragging: (id: String, title: String, interval: DateInterval, dy: CGFloat)?
 
     var body: some View {
         let calendar = Calendar.current
@@ -215,17 +220,29 @@ private struct DayColumn: View {
                         tap(at: point, from: from, to: to, calendar: calendar)
                     }
                 ForEach(blocks) { block in
+                    let active = dragging?.id == block.id
                     EventBlock(block: block, calendar: calendar)
                         .frame(width: max(6, width / CGFloat(block.lanes) - 2),
                                height: max(16, CGFloat(block.interval.duration / 3600) * hourHeight - 1))
                         .offset(x: CGFloat(block.lane) * width / CGFloat(block.lanes) + 1,
-                                y: CGFloat(block.interval.start.timeIntervalSince(from) / 3600) * hourHeight)
+                                y: CGFloat(block.interval.start.timeIntervalSince(from) / 3600) * hourHeight + (active ? (dragging?.dy ?? 0) : 0))
+                        .scaleEffect(active ? 1.03 : 1)
+                        .shadow(color: .black.opacity(active ? 0.18 : 0), radius: 6, y: 2)
+                        .zIndex(active ? 1 : 0)
                         .onTapGesture { Haptic.choice.play(); open() }
+                        .gesture(dragGesture(for: block, from: from, to: to))
                 }
                 if isToday, model.now >= from, model.now <= to {
                     Rectangle().fill(Theme.accent)
                         .frame(height: 1.5)
                         .offset(y: CGFloat(model.now.timeIntervalSince(from) / 3600) * hourHeight)
+                        .allowsHitTesting(false)
+                }
+                if let drag = dragging {
+                    let target = Planner.moved(drag.interval, by: Double(drag.dy / hourHeight) * 3600, from: from, to: to)
+                    DragNote(time: Formats.time(target.start, calendar: calendar),
+                             clash: OwnTime.clashNote(target, with: items, ignoring: drag.title, calendar: calendar))
+                        .frame(maxWidth: .infinity, alignment: .center)
                         .allowsHitTesting(false)
                 }
             }
@@ -252,6 +269,57 @@ private struct DayColumn: View {
         } else {
             Haptic.soft.play()
         }
+    }
+
+    /// Drag a focus block to a new time. The view follows the finger; `Planner.moved`
+    /// decides the snapped, clamped landing, and `model.push` makes it real on release.
+    private func dragGesture(for block: Planner.Block, from: Date, to: Date) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                guard todo(for: block) != nil else { return }
+                dragging = (block.id, block.item.title, block.interval, value.translation.height)
+            }
+            .onEnded { value in
+                guard let todo = todo(for: block) else { dragging = nil; return }
+                let target = Planner.moved(block.interval, by: Double(value.translation.height / hourHeight) * 3600, from: from, to: to)
+                dragging = nil
+                if target.start != block.interval.start {
+                    Haptic.success.play()
+                    model.push(todo, to: target)
+                }
+            }
+    }
+
+    /// A focus block Runa can move: it belongs to a to-do that's planned. Other events
+    /// open the day instead of moving; Runa doesn't drag your real meetings around.
+    private func todo(for block: Planner.Block) -> Todo? {
+        guard block.item.title.hasPrefix("Focus · ") else { return nil }
+        let name = String(block.item.title.dropFirst("Focus · ".count))
+        return model.todos.first { $0.name == name && model.plannedTodos[$0.name] != nil }
+    }
+}
+
+/// What the time you're dragging to runs into, in calm words: the landing time and either
+/// "free" or the overlap. A solid matte capsule (no glass), one accent, no red alarm.
+private struct DragNote: View {
+    let time: String
+    let clash: String?
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Text(time).font(Theme.mono(.caption, .medium))
+            Text(clash ?? "free")
+                .font(Theme.sans(.caption))
+                .foregroundStyle(clash == nil ? Color.secondary : Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .background(Capsule().fill(Theme.background))
+        .overlay(Capsule().strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+        .padding(.top, Space.s)
     }
 }
 
