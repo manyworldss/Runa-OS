@@ -41,7 +41,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 
 ### Week
 
-**Week** (top right of the home screen) is your next seven days, two ways in. **By time** draws them as hour columns on one clock, events side by side where they overlap, so a packed Thursday and an open Saturday read at a glance and you can tap the time you want. **By task** groups your to-dos by when they're due (Today, This week, Later), each with its time to take or pick. The Mac keeps the seven lines. **Looking back** (how planned to-dos went, what makes your days heavy) opens from a button on weekdays and shows by itself on Sundays.
+**Week** (top right of the home screen) is your next seven days, two ways in. **By time** is one day on an hour grid, with a 7-day strip above to move between days; each day in the strip shows how booked it is, so a packed Thursday and an open Saturday still read at a glance. The day draws at full width, events named and side by side where they overlap, and you tap the time you want. **By task** groups your to-dos by when they're due (Today, This week, Later), each with its time to take or pick. The Mac keeps the seven lines. **Looking back** (how planned to-dos went, what makes your days heavy) opens from a button on weekdays and shows by itself on Sundays.
 
 - **Give a to-do a time.** Pick an open to-do (tightest first), then tap a free time on the grid to fit it there, or take Runa's suggestion with one tap. By task lists each to-do's suggested time with **Plan it**, or **Pick…** for a time you pick, down to the minute. Undo for a few seconds after.
 - **Tap an event** (or a day with nothing picked) to open the day and its free time in detail.

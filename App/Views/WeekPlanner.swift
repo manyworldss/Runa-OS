@@ -1,14 +1,15 @@
 #if os(iOS)
 import SwiftUI
 
-/// The Week planner (build 21): two ways into the same week. **By time** draws the seven
-/// days as hour columns, events in lanes where they overlap, so you can tap the time you
-/// want for a picked to-do. **By task** groups the to-dos by when they're due, each with
-/// its time to take or pick. The old seven-lines view stays on the Mac.
+/// The Week planner: two ways into the same week. **By time** is one day on an hour grid
+/// with a 7-day strip to move between days, events in lanes where they overlap, so you
+/// can tap the time you want for a picked to-do. **By task** groups the to-dos by when
+/// they're due, each with its time to take or pick. The old seven-lines view stays on the Mac.
 ///
-/// The grid is for acting on a day; the lines were for comparing days. Both keep the
-/// rule that nothing goes on the calendar without a tap, and the layout rules live in
-/// `Planner` (tested), not here.
+/// One day at full width, not seven narrow columns: a phone can't hold seven readable
+/// days, and one day can, with names and room to tap (Apple's iPhone Calendar makes the
+/// same choice). The strip keeps the week comparable. The layout rules live in `Planner`
+/// (tested), not here, and nothing goes on the calendar without a tap.
 struct WeekPlanner: View {
     let model: RunaModel
     let week: Insights.Week
@@ -39,7 +40,7 @@ struct WeekPlanner: View {
                 }
             }
             if mode == .time {
-                TimeGrid(model: model, week: week, todo: todo, open: open, commit: commit)
+                DayGrid(model: model, week: week, todo: todo, open: open, commit: commit)
             } else {
                 TaskGroups(model: model, week: week, open: open, commit: commit)
             }
@@ -52,70 +53,106 @@ struct WeekPlanner: View {
 
 // MARK: - By time
 
-/// Seven day columns on one hour axis. Events sit where they fall, side by side when
-/// they overlap; a tap on free time fits the picked to-do there. Tapping an event opens
-/// the day. The hour range is shared, so the days line up hour for hour.
-private struct TimeGrid: View {
+/// One day on an hour grid, with a 7-day strip above to move between days. The selected
+/// day draws at full width, so events keep their names and there's room to tap a time.
+/// The strip carries the week's shape (each day's booked load), so days stay comparable.
+private struct DayGrid: View {
     let model: RunaModel
     let week: Insights.Week
     let todo: Todo?
     let open: (Date) -> Void
     let commit: (Todo, DateInterval) -> Void
 
-    private let hourHeight: CGFloat = 48
+    @State private var selected = 0
+    private let hourHeight: CGFloat = 52
     private let axisWidth: CGFloat = 34
 
     var body: some View {
         let calendar = Calendar.current
-        let range = sharedRange(calendar: calendar)
+        let day = week.days[selected]
+        let items = week.itemsByDay[selected]
+        let range = Planner.hours(items, day: day.day, dayStartHour: model.settings.dayStartHour,
+                                  dayEndHour: model.settings.dayEndHour, calendar: calendar)
         let height = CGFloat(range.end - range.start) * hourHeight
-        VStack(alignment: .leading, spacing: Space.s) {
-            headers(calendar: calendar)
-            HStack(alignment: .top, spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.m) {
+            DayStrip(week: week, selected: $selected)
+            HStack(alignment: .top, spacing: Space.s) {
                 HourAxis(start: range.start, end: range.end, hourHeight: hourHeight)
                     .frame(width: axisWidth)
-                ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
-                    DayColumn(
-                        model: model, day: day.day,
-                        items: week.itemsByDay[index],
-                        startHour: range.start, endHour: range.end, hourHeight: hourHeight,
-                        isToday: index == 0, todo: todo,
-                        open: { open(day.day) }, commit: commit
-                    )
+                DayColumn(model: model, day: day.day, items: items,
+                          startHour: range.start, endHour: range.end, hourHeight: hourHeight,
+                          isToday: selected == 0, todo: todo,
+                          open: { open(day.day) }, commit: commit)
                     .frame(maxWidth: .infinity)
                     .frame(height: height)
-                }
             }
             .frame(height: height)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
         }
-    }
-
-    /// One clock for every column: the earliest start and latest end of the week,
-    /// widened to whole hours (see `Planner.hours`).
-    private func sharedRange(calendar: Calendar) -> (start: Int, end: Int) {
-        let hours = week.days.enumerated().map { index, day in
-            Planner.hours(week.itemsByDay[index], day: day.day,
-                          dayStartHour: model.settings.dayStartHour, dayEndHour: model.settings.dayEndHour,
-                          calendar: calendar)
+        #if DEBUG && targetEnvironment(simulator)
+        .onAppear {
+            if let text = UserDefaults.standard.string(forKey: "RunaPlannerDay"),
+               let index = Int(text), week.days.indices.contains(index) { selected = index }
         }
-        return (hours.map(\.start).min() ?? 8, hours.map(\.end).max() ?? 22)
+        #endif
     }
+}
 
-    private func headers(calendar: Calendar) -> some View {
-        HStack(spacing: 0) {
-            Color.clear.frame(width: axisWidth)
+/// The seven days as a strip: weekday, date, and a thin bar of how booked the day is.
+/// Today is marked in the accent; the selected day is picked. Tap to move the grid.
+private struct DayStrip: View {
+    let week: Insights.Week
+    @Binding var selected: Int
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
             ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
-                VStack(spacing: 0) {
-                    Text(day.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                        .font(Theme.mono(.caption2, .medium))
-                        .foregroundStyle(index == 0 ? Theme.text : .secondary)
-                    Text(day.day.formatted(.dateTime.day()))
-                        .font(Theme.mono(.subheadline, index == 0 ? .medium : .light))
+                DayStripCell(day: day, isToday: index == 0, isSelected: index == selected) {
+                    withAnimation(.snappy(duration: 0.2)) { selected = index }
                 }
-                .frame(maxWidth: .infinity)
             }
         }
+    }
+}
+
+private struct DayStripCell: View {
+    let day: DayForecast
+    let isToday: Bool
+    let isSelected: Bool
+    let pick: () -> Void
+
+    var body: some View {
+        Button(action: { Haptic.choice.play(); pick() }) {
+            VStack(spacing: Space.xs) {
+                Text(day.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                    .font(Theme.mono(.caption2, .medium))
+                    .foregroundStyle(isToday ? Theme.accent : .secondary)
+                Text(day.day.formatted(.dateTime.day()))
+                    .font(Theme.mono(.subheadline, isSelected ? .medium : .light))
+                    .foregroundStyle(isSelected ? Theme.text : .secondary)
+                GeometryReader { geo in
+                    Capsule().fill(Theme.muted.opacity(0.2))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Theme.text.opacity(0.55))
+                                .frame(width: geo.size.width * fraction)
+                        }
+                }
+                .frame(height: 3)
+            }
+            .padding(.vertical, Space.s)
+            .padding(.horizontal, Space.xs)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
+                .fill(isSelected ? Theme.wash(0.08) : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(isToday ? ", today" : "")")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var fraction: CGFloat {
+        guard day.availableMinutes > 0 else { return 0 }
+        return CGFloat(min(1, Double(day.bookedMinutes) / Double(day.availableMinutes)))
     }
 }
 
@@ -218,11 +255,10 @@ private struct DayColumn: View {
     }
 }
 
-/// One event on the grid, as a mark rather than a label: a column this narrow can't
-/// hold a readable name, and a truncated one ("Stat…") reads as broken. The shape is
-/// the point (where the week is busy and free); the name is a tap away, and VoiceOver
-/// hears it. Runa's own focus blocks are the accent, other events a raised ink, private
-/// time a quiet dashed mark: busy, but never named.
+/// One event on the day grid: a raised block with its name (and its time, when tall
+/// enough). Runa's own focus blocks are the accent, other events a raised ink, private
+/// time a quiet dashed block named only "Private". A block too short for words stays a
+/// plain mark; the name is always a tap away and in VoiceOver.
 private struct EventBlock: View {
     let block: Planner.Block
     let calendar: Calendar
@@ -230,9 +266,30 @@ private struct EventBlock: View {
     var body: some View {
         let focus = block.item.title.hasPrefix("Focus · ")
         let name = block.isPrivate ? "Private" : (focus ? Todo.shownName(String(block.item.title.dropFirst("Focus · ".count))) : block.item.title)
-        let shape = RoundedRectangle(cornerRadius: Theme.corner(5), style: .continuous)
+        let tall = block.interval.duration >= 25 * 60
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(8), style: .continuous)
         shape
             .fill(focus ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.wash(block.isPrivate ? 0.05 : 0.12)))
+            .overlay {
+                if tall {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(name)
+                            .font(Theme.sans(.caption, .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .truncationMode(.tail)
+                        if block.interval.duration >= 45 * 60 {
+                            Text(Formats.range(block.interval.start, block.interval.end, calendar: calendar))
+                                .font(Theme.mono(.caption2))
+                                .lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(focus ? Theme.onAccent : Theme.text)
+                    .padding(.horizontal, Space.s)
+                    .padding(.vertical, Space.xs)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
             .overlay(shape.strokeBorder(Theme.text.opacity(block.isPrivate ? 0.10 : 0.14),
                                         style: StrokeStyle(lineWidth: 0.5, dash: block.isPrivate ? [2, 2] : [])))
             .accessibilityLabel("\(name), \(Formats.range(block.interval.start, block.interval.end, calendar: calendar))")
