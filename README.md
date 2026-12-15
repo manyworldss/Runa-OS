@@ -41,10 +41,10 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 
 ### Week
 
-**Week** (top right of the home screen) shows the next seven days as seven lines, one under another, on the same clock, so a packed Thursday and an open Saturday read at a glance. Under each line, the day's first events by name. Heavy days are marked, and so is what's due each day. **Looking back** (how planned to-dos went, what makes your days heavy) opens from a button on weekdays and shows by itself on Sundays.
+**Week** (top right of the home screen) is your next seven days, two ways in. **By time** draws them as hour columns on one clock, events side by side where they overlap, so a packed Thursday and an open Saturday read at a glance and you can tap the time you want. **By task** groups your to-dos by when they're due (Today, This week, Later), each with its time to take or pick. The Mac keeps the seven lines. **Looking back** (how planned to-dos went, what makes your days heavy) opens from a button on weekdays and shows by itself on Sundays.
 
-- **Give a to-do a time.** Pick an open to-do (tightest first). Runa suggests a time with one tap to take it, and every day shows its free stretches as buttons that put it there. Undo for a few seconds after.
-- **Tap a day** to see its line and its free time in detail.
+- **Give a to-do a time.** Pick an open to-do (tightest first), then tap a free time on the grid to fit it there, or take Runa's suggestion with one tap. By task lists each to-do's suggested time with **Plan it**, or **Pick…** for a time you pick, down to the minute. Undo for a few seconds after.
+- **Tap an event** (or a day with nothing picked) to open the day and its free time in detail.
 - **Coming up:** a heavy week one or two weeks out, while there's still time to start early, with one tap to plan each thing that's due.
 - **Worth knowing:** Runa compares the coming week with your last four weeks, so it's useful from the first day without you logging anything. It points out a heavier or lighter week than usual, not enough free time before something's due, deadlines, long stretches with no break, several heavy days in a row, no free hour for focus, and short nights.
   - **Every row can be answered.** Pick a time (a deadline offers up to three, and blocking one quiets it), tap **Got it**, or **Done** for a deadline you've handled. It goes at once, with Undo, and doesn't come back while it's about the same thing. Say Got it to the same kind three times in two weeks and Runa asks whether to stop showing it; Settings can turn it back on.

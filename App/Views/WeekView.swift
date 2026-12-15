@@ -37,7 +37,11 @@ struct WeekView: View {
                     BlockedNote(model: model)
                     ToPlace(model: model, picked: $picked, plan: commit)
                     if let placed { placedNote(placed, calendar: calendar) }
+                    #if os(iOS)
+                    WeekPlanner(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit)
+                    #else
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
+                    #endif
                     if sunday { LookingBack(model: model, followThrough: followThrough) }
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
                     WorthKnowing(model: model, insights: model.insights)
