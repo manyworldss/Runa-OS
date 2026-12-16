@@ -29,8 +29,71 @@ import SwiftUI
 /// phones where Runa's own mic can't listen on-device, or pasted) is offered as a list
 /// to split, and Return splits it. Before, one time in it turned the whole list into a
 /// single appointment, so Add to calendar was the only real choice.
+/// Frosted popover overlay opened by the floating `+` button without shifting scroll position.
+/// Dismissible via tap outside, Escape key, or the Close button; cancelling returns to the exact scroll spot.
+struct QuickAddOverlay: View {
+    let model: RunaModel
+    var initialText: String = ""
+    var startVoice: Bool = false
+    let dismiss: () -> Void
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let dark = scheme == .dark
+        ZStack(alignment: .bottom) {
+            Group {
+                if reduceTransparency {
+                    Color.black.opacity(dark ? 0.65 : 0.4)
+                } else {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Color.black.opacity(dark ? 0.35 : 0.14))
+                }
+            }
+            .ignoresSafeArea()
+            .onTapGesture(perform: dismiss)
+            .accessibilityLabel("Dismiss quick add")
+            .accessibilityAddTraits(.isButton)
+
+            VStack(spacing: Space.s) {
+                HStack {
+                    Theme.label("Quick add")
+                    Spacer()
+                    Button(action: dismiss) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.text)
+                            .frame(width: 34, height: 34)
+                            .navigationSurface(Circle(), elevated: false)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
+                }
+                .padding(.horizontal, Space.m)
+
+                Composer(model: model, initialText: initialText, startVoice: startVoice, autoFocus: !startVoice, onDismiss: dismiss)
+            }
+            .padding(.bottom, Space.s)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+        .onKeyPress(.escape) {
+            dismiss()
+            return .handled
+        }
+    }
+}
+
 struct Composer: View {
     let model: RunaModel
+    var initialText: String = ""
+    var startVoice: Bool = false
+    var autoFocus: Bool = false
+    var onDismiss: (() -> Void)? = nil
+
     @State private var line = ""
     /// The on-device model's reading, and the line it read.
     @State private var refined: (line: String, add: QuickAdd)?
@@ -69,7 +132,7 @@ struct Composer: View {
             } else if !placing.isEmpty || !addedEvents.isEmpty {
                 PlacePanel(model: model, todos: placing, events: addedEvents, placed: $placed, done: finishPlacing, undoAll: undoPlacing)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if let recent = model.recentTodo {
+            } else if onDismiss == nil, let recent = model.recentTodo {
                 UndoLine(text: recent.summary,
                          freeUp: recent.freeUp.map { block in (block.label(now: model.now), { model.freeUp(block) }) }) {
                     withAnimation(.snappy) { model.undoRecentTodo() }
@@ -103,12 +166,18 @@ struct Composer: View {
                 finishPlacing()
             }
         }
-        #if DEBUG && targetEnvironment(simulator)
-        .task {
-            if let text = DebugTour.argument("compose") { line = text }
-            if DebugTour.open == "voice" { dictation.fakeListening() }
+        .onAppear {
+            if !initialText.isEmpty && line.isEmpty { line = initialText }
+            #if DEBUG && targetEnvironment(simulator)
+            if startVoice { dictation.fakeListening() }
+            #endif
+            if autoFocus {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    focused = true
+                }
+            }
         }
-        #endif
         .sheet(item: $eventDraft) { draft in
             EventEditor(make: {
                 model.calendarService.newEventEditor(title: draft.title, start: draft.start, minutes: draft.minutes)
@@ -348,6 +417,7 @@ struct Composer: View {
         // The panel had its own Undo, so no second "Added 3 to-dos · Undo" after it.
         model.recentTodo = nil
         withAnimation(.snappy) { placing = []; placed = [:]; addedEvents = [] }
+        onDismiss?()
     }
 
     /// Takes the whole list back: the to-dos, the events and any times already picked.
@@ -1166,7 +1236,7 @@ private struct EventAddedRow: View {
 }
 
 /// "Added “essay” · Undo" (or Deleted, or Done), for a few seconds after each change.
-private struct UndoLine: View {
+struct UndoLine: View {
     let text: String
     /// "Free up Thu 2 PM": a finished to-do's focus block, still on the calendar.
     var freeUp: (label: String, action: () -> Void)? = nil
@@ -1248,15 +1318,34 @@ private struct RoundButton: View {
 }
 
 extension View {
-    /// A floating panel: a solid raised surface with a hairline edge, in every look.
-    /// Panels hold words, so they stay matte: clear Liquid Glass bent the day card's
-    /// red Plan it button into a blurred patch right under the to-do's name. Controls
-    /// float (`chromeGlass`); content stays solid.
+    /// A floating panel: a solid elevated surface with a hairline/specular edge, in every look.
+    /// Panels hold words and inputs, so they stay opaque for legibility while lifting cleanly
+    /// off the backdrop on Slate.
     func panelGlass(cornerRadius: CGFloat) -> some View {
+        modifier(PanelSurfaceModifier(cornerRadius: cornerRadius))
+    }
+}
+
+private struct PanelSurfaceModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.corner(cornerRadius), style: .continuous)
-        return self
-            .background(shape.fill(Color(Theme.look.surface(Theme.look.card.fill))))
-            .overlay(shape.strokeBorder(Theme.text.opacity(0.1), lineWidth: 1))
+        let dark = scheme == .dark
+        let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
+        let border: AnyShapeStyle = lifted
+            ? AnyShapeStyle(LinearGradient(
+                colors: [Color.white.opacity(dark ? 0.18 : 0.92), Theme.text.opacity(dark ? 0.06 : 0.09)],
+                startPoint: .topLeading, endPoint: .bottomTrailing))
+            : AnyShapeStyle(Theme.text.opacity(contrast == .increased ? 0.35 : 0.12))
+        content
+            .background(shape.fill(Theme.cardBackground))
+            .overlay(shape.strokeBorder(border, lineWidth: 1))
+            .shadow(color: Color.black.opacity(lifted ? (dark ? 0.38 : 0.10) : 0),
+                    radius: lifted ? 18 : 0, y: lifted ? 6 : 0)
     }
 }
 #endif

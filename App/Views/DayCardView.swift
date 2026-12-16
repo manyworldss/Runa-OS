@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// The one card on Today. During the day it covers the rest of today; from your evening
-/// hour it covers tomorrow. It suggests at most one thing, and every answer is recorded.
+/// The airy hero card on Today. During the day it covers the rest of today; from your
+/// evening hour it covers tomorrow. Keeps the default `Day` lens radically calm (level,
+/// one plain sentence, and the live 3-column metric strip), tucking detailed facts into
+/// `Breakdown ↗` and specific lenses (`Open`, `To-dos`, `Week`).
 struct DayCardView: View {
     let model: RunaModel
+    var onJumpToTodos: (() -> Void)? = nil
 
     var body: some View {
-        // No card without the calendar (`currentCard` is nil only then). The
-        // calendar note at the top of the screen already says why and fixes it; a
-        // second card here asked for the same thing twice.
         if let card = model.currentCard {
-            CardBody(model: model, card: card)
+            CardBody(model: model, card: card, onJumpToTodos: onJumpToTodos)
         }
     }
 }
@@ -18,50 +18,255 @@ struct DayCardView: View {
 private struct CardBody: View {
     let model: RunaModel
     let card: DayCard
+    let onJumpToTodos: (() -> Void)?
+
+    @AppStorage("heroCardLens") private var preferredLens = HeroCardData.LensKind.day.rawValue
     @State private var peek: PeekDay?
 
     var body: some View {
         let brief = model.brief(for: card)
-        let forecast = card.forecast
-        let answered = model.isAnswered(card)
-        VStack(alignment: .leading, spacing: Space.l) {
-            // TOMORROW · TUE 9 DEC                      ●●○ heavy
-            // (Today's date is already in the header above the card, so not again.)
-            // The header opens the whole day (`DayPeek`), like the events card below.
-            Button {
+        let hero = model.heroData(for: card, brief: brief)
+        let activeLens = hero.lens(for: preferredLens)
+        let isToday = Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
+
+        VStack(alignment: .leading, spacing: Space.m) {
+            HeroHeader(card: card, isToday: isToday) {
                 Haptic.choice.play()
                 peek = PeekDay(day: card.forecast.day)
-            } label: {
-                HStack(alignment: .firstTextBaseline) {
-                    Theme.label(Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
-                                ? card.title
-                                : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-                    Spacer()
-                    LoadDots(level: forecast.level)
-                    Text(forecast.level.rawValue)
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(forecast.level == .heavy ? Theme.accent : Theme.muted)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-                .frame(minHeight: 32)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
 
-            VStack(alignment: .leading, spacing: Space.s) {
-                Text(brief.headline)
-                    .font(Theme.sans(.title2))
-                    .tracking(-0.3)
+            if hero.lenses.count >= 2 {
+                LensSwitcher(lenses: hero.lenses, active: activeLens.kind) { chosen in
+                    Haptic.choice.play()
+                    withAnimation(.snappy(duration: 0.24)) {
+                        preferredLens = chosen.rawValue
+                    }
+                }
+            }
+
+            HeroDeck(
+                model: model,
+                card: card,
+                brief: brief,
+                lens: activeLens,
+                isToday: isToday
+            )
+
+            HeroMetricStrip(metrics: hero.metrics) { target in
+                Haptic.choice.play()
+                switch target {
+                case .events:
+                    peek = PeekDay(day: card.forecast.day)
+                case .open:
+                    if activeLens.kind == .open || !hero.lenses.contains(where: { $0.kind == .open }) {
+                        peek = PeekDay(day: card.forecast.day)
+                    } else {
+                        withAnimation(.snappy(duration: 0.24)) { preferredLens = HeroCardData.LensKind.open.rawValue }
+                    }
+                case .todos:
+                    if let onJumpToTodos {
+                        onJumpToTodos()
+                    } else if hero.lenses.contains(where: { $0.kind == .todos }) {
+                        withAnimation(.snappy(duration: 0.24)) { preferredLens = HeroCardData.LensKind.todos.rawValue }
+                    }
+                }
+            }
+
+            if model.settings.moreDetail {
+                Text(activeLens.footnote)
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if let sentence = model.intelligence.sentence(for: brief) {
+            }
+        }
+        .animation(.snappy(duration: 0.24), value: activeLens.kind)
+        .cardFrame()
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        .onAppear {
+            if let lens = UserDefaults.standard.string(forKey: "RunaHeroLens"),
+               HeroCardData.LensKind(rawValue: lens) != nil {
+                preferredLens = lens
+            }
+        }
+        #endif
+    }
+}
+
+// MARK: - Dedicated Next Step Card
+
+/// Unmistakable single next action right below the Hero Card so you immediately know
+/// how to proceed when opening Runa. Quietly hides when nothing needs deciding.
+struct NextStepCard: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let card = model.currentCard {
+            NextStepBody(model: model, card: card)
+        }
+    }
+}
+
+private struct NextStepBody: View {
+    let model: RunaModel
+    let card: DayCard
+
+    var body: some View {
+        let brief = model.brief(for: card)
+        let answered = model.isAnswered(card)
+        let undoing = model.lastAnswer?.cardKey == card.key
+        let saidNo = model.answer(for: card) == "notNow"
+
+        Group {
+            if answered && (undoing || saidNo) {
+                AnsweredLine(model: model, card: card)
+                    .cardFrame()
+            } else if let plan = brief.plan {
+                PlanRow(model: model, card: card, plan: plan)
+                    .id(plan.slot.start)
+                    .cardFrame()
+            } else if answered {
+                let calendar = Calendar.current
+                let hasPlanned = model.plannedTodos.contains { calendar.isDate($0.value, inSameDayAs: card.forecast.day) }
+                if hasPlanned {
+                    PlannedLine(model: model, day: card.forecast.day)
+                        .cardFrame()
+                }
+            }
+        }
+        .animation(.snappy(duration: 0.28), value: "\(answered)|\(undoing)|\(brief.plan?.slot.start.timeIntervalSince1970 ?? 0)")
+    }
+}
+
+// MARK: - Hero Subviews
+
+private struct HeroHeader: View {
+    let card: DayCard
+    let isToday: Bool
+    let openBreakdown: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: Space.s) {
+                titleLabel
+                Spacer(minLength: Space.xs)
+                breakdownPill
+            }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                titleLabel
+                breakdownPill
+            }
+        }
+    }
+
+    private var titleLabel: some View {
+        let text = isToday
+            ? card.title
+            : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"
+        return Theme.label(text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+    }
+
+    private var breakdownPill: some View {
+        Button(action: openBreakdown) {
+            HStack(spacing: 4) {
+                Text("Breakdown")
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+            }
+            .font(Theme.mono(.caption2, .medium))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, Space.s + 2)
+            .padding(.vertical, 5)
+            .navigationSurface(Capsule(), elevated: false)
+            .frame(minHeight: 32)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel("Breakdown for \(card.title)")
+        .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
+    }
+}
+
+private struct LensSwitcher: View {
+    let lenses: [HeroCardData.Lens]
+    let active: HeroCardData.LensKind
+    let pick: (HeroCardData.LensKind) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.xs) {
+                ForEach(lenses) { lens in
+                    let selected = lens.kind == active
+                    Button { pick(lens.kind) } label: {
+                        Text(lens.kind.label)
+                            .font(Theme.mono(.caption, selected ? .medium : .regular))
+                            .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
+                            .padding(.horizontal, Space.m)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(selected ? Theme.accentFill : Color.clear))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(3)
+            .background(Capsule().fill(Theme.text.opacity(0.055)))
+        }
+    }
+}
+
+private struct HeroDeck: View {
+    let model: RunaModel
+    let card: DayCard
+    let brief: DayBrief
+    let lens: HeroCardData.Lens
+    let isToday: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s + 2) {
+            if let figure = lens.figure {
+                HStack(alignment: .center, spacing: Space.s) {
+                    if figure.contains(where: \.isNumber) {
+                        TightFigure(text: figure, style: .title, fillsWidth: false)
+                            .foregroundStyle(Theme.text)
+                    } else {
+                        Text(figure)
+                            .font(Theme.sans(.title, .semibold))
+                            .tracking(-0.6)
+                            .foregroundStyle(lens.kind == .day && card.forecast.level == .heavy ? Theme.accent : Theme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    if lens.kind == .day {
+                        LoadDots(level: card.forecast.level)
+                    }
+                    if let unit = lens.unit {
+                        Text(unit)
+                            .font(Theme.mono(.caption))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(lens.headline)
+                    .font(Theme.sans(.body, .medium))
+                    .foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if lens.kind == .day, let sentence = model.intelligence.sentence(for: brief) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
                         ModelMark(explanation: ModelMark.daySentence)
                         Text(sentence)
-                            .font(Theme.sans(.callout))
-                            .foregroundStyle(.secondary)
+                            .font(Theme.sans(.subheadline))
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .transition(.opacity)
@@ -69,87 +274,81 @@ private struct CardBody: View {
             }
             .animation(.easeOut(duration: 0.35), value: model.intelligence.sentence(for: brief))
 
-            // About today, the day line above the card already draws the day and
-            // says what's on now or next, so the card skips its own strip and that
-            // line. About
-            // tomorrow (from your evening hour), it's the only picture of that day.
-            let today = Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
-            if !today { DayStrip(line: model.line(for: card.forecast.day), done: model.finishedNames, headline: brief.headline) }
-
-            VStack(alignment: .leading, spacing: Space.s) {
-                ForEach(brief.facts.filter { !(today && ["NOW", "NEXT"].contains($0.label)) }, id: \.label) { fact in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                        Text(fact.label)
-                            .font(Theme.mono(.caption2, .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 70, alignment: .leading)
-                        Text(fact.text)
-                            .font(Theme.sans(.callout))
-                            .fixedSize(horizontal: false, vertical: true)
+            // On the default Day lens, the 4 detailed fact rows live in Breakdown ↗ so
+            // Home stays serene and scannable; focused lenses (Open, To-dos, Week) show
+            // their tight 2–3 key lines right on demand.
+            if lens.kind != .day {
+                if !isToday && lens.kind == .open {
+                    DayStrip(line: model.line(for: card.forecast.day), done: model.finishedNames, headline: brief.headline)
+                }
+                if !lens.facts.isEmpty {
+                    VStack(alignment: .leading, spacing: Space.xs + 2) {
+                        ForEach(Array(lens.facts.prefix(3).enumerated()), id: \.offset) { _, fact in
+                            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                                Text(fact.label)
+                                    .font(Theme.mono(.caption2, .medium))
+                                    .foregroundStyle(fact.label == "TIGHT" ? Theme.accent : Theme.muted)
+                                    .frame(minWidth: 68, alignment: .leading)
+                                    .lineLimit(1)
+                                Text(fact.text)
+                                    .font(Theme.sans(.subheadline))
+                                    .foregroundStyle(Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                     }
-                    .accessibilityElement(children: .combine)
+                    .padding(.top, Space.xs)
                 }
             }
-
-            // After you plan something, the confirmation stays only while Undo is on
-            // offer. Then the card moves on: the next to-do in the next free stretch,
-            // or (nothing left to plan) what's now on your calendar. "Leave it open"
-            // stays left open: you said no for the day.
-            let undoing = model.lastAnswer?.cardKey == card.key
-            let saidNo = model.answer(for: card) == "notNow"
-            Group {
-                if answered && (undoing || saidNo) {
-                    AnsweredLine(model: model, card: card)
-                } else if let plan = brief.plan {
-                    PlanRow(model: model, card: card, plan: plan)
-                        .id(plan.slot.start)
-                } else if answered {
-                    PlannedLine(model: model, day: card.forecast.day)
-                }
-            }
-            // Answering resolves in place: the question gives way to "Planned", then
-            // to the next suggestion, so you see the card move on rather than jump.
-            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
-
-            // How the levels are set, for those who want it (Settings → More detail).
-            // Testers found the card busy, and "LEVELS: TUNING" meant nothing to them
-            // (Dec 15); the Week screen's ring says the same thing in a picture.
-            if model.settings.moreDetail {
-                Text(tuning)
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(Theme.muted)
-            }
-        }
-        .animation(.snappy(duration: 0.3), value: answerState(answered: answered, plan: brief.plan))
-        .cardFrame()
-        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
-    }
-
-    /// What the bottom of the card shows, as one value to animate on.
-    private func answerState(answered: Bool, plan: DayBrief.Plan?) -> String {
-        "\(answered)|\(model.lastAnswer?.cardKey == card.key)|\(model.answer(for: card) ?? "")|\(plan?.slot.start.timeIntervalSince1970 ?? 0)"
-    }
-
-    /// One quiet line on what light / steady / heavy are based on, said only as
-    /// strongly as it's true: "tuned" once your ratings have moved the cut-offs and
-    /// there are as many as the Week screen's ring counts to (`LoadProfile.tuning`).
-    private var tuning: String {
-        let profile = model.profile
-        let days = profile.ratedDays
-        switch profile.tuning {
-        case .general where days == 0: return "LEVELS: GENERAL · RATE A FEW EVENINGS TO TUNE"
-        case .general: return "LEVELS: GENERAL · \(days) DAY\(days == 1 ? "" : "S") RATED"
-        case .tuning: return "LEVELS: TUNING · \(days) OF \(LoadProfile.tunedAfter) DAYS RATED"
-        case .tuned: return "LEVELS: TUNED TO YOU · \(days) DAYS"
         }
     }
 }
 
-/// Tomorrow as a timeline bar, the same bar as the home screen's (whichever form you
-/// picked there, the card has room for this one only): events where they fall, hard
-/// ones taller and darker, your planned to-dos in the accent, the hours underneath.
-/// It replaces the thin strip of build 14, whose two-point track and ten-point blocks
-/// were hard to read and looked nothing like the rest of Runa.
+/// Live 3-column metric strip (`EVENTS` | `OPEN` | `TO-DOS`) separated by vertical hairlines.
+private struct HeroMetricStrip: View {
+    let metrics: [HeroCardData.Metric]
+    let onTap: (HeroCardData.StripTarget) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Theme.muted.opacity(0.2))
+                .frame(height: 1)
+                .padding(.bottom, Space.m)
+
+            HStack(spacing: 0) {
+                ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Theme.muted.opacity(0.2))
+                            .frame(width: 1)
+                            .padding(.vertical, Space.xs)
+                    }
+                    Button { onTap(metric.target) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(metric.label)
+                                .font(Theme.mono(.caption2, .medium))
+                                .kerning(0.9)
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            TightFigure(text: metric.value, style: .title3, fillsWidth: true, alignment: .leading)
+                                .foregroundStyle(Theme.text)
+                        }
+                        .padding(.horizontal, index == 0 ? 0 : Space.m)
+                        .padding(.trailing, index == 0 ? Space.s : 0)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(metric.accessibilityLabel)
+                }
+            }
+        }
+    }
+}
+
 private struct DayStrip: View {
     let line: DayWindow
     var done: Set<String> = []
@@ -158,22 +357,18 @@ private struct DayStrip: View {
     var body: some View {
         let ink = DayInk.current
         Canvas { canvas, size in
-            let track = CGRect(x: 0, y: 6, width: size.width, height: 16)
+            let track = CGRect(x: 0, y: 6, width: size.width, height: 10)
             DayDrawing.bar(line, in: &canvas, track: track, now: nil, marker: false, done: done, ink: ink)
             DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
         }
-        .frame(height: 46)
+        .frame(height: 38)
         .accessibilityElement()
         .accessibilityLabel("Timeline of the day. \(headline)")
     }
 }
 
-/// "Put “Essay” in 2–3:45 PM? It's due Fri."  [Leave it open]  [Plan it myself]  (Plan it)
-///
-/// Two ways to plan (testers, Dec 15): Runa's time in one tap, or your own. "Plan it
-/// myself" opens the time picker on Runa's time with this to-do, where you can change
-/// the to-do too (what "Something else" did), the day, the time to the minute and the
-/// length.
+/// Dedicated action block inside `NextStepCard`: unmistakable eyebrow, crisp prompt,
+/// solid primary CTA, and calm secondary options.
 private struct PlanRow: View {
     let model: RunaModel
     let card: DayCard
@@ -184,24 +379,39 @@ private struct PlanRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1)
-            Text(plan.question)
-                .font(Theme.sans(.body))
+            HStack(spacing: Space.xs + 2) {
+                Image(systemName: "calendar.badge.plus")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+                Theme.label("Next step")
+                Spacer(minLength: Space.s)
+                if let due = plan.todo?.due {
+                    let dayText = TodoLoad.dayText(due, now: model.now, calendar: .current).uppercased()
+                    Text(dayText == "OVERDUE" ? "OVERDUE" : "DUE \(dayText)")
+                        .font(Theme.mono(.caption2, .medium))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+
+            Text(cleanPrompt)
+                .font(Theme.sans(.headline, .semibold))
+                .tracking(-0.2)
+                .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
-            // One row when it fits; on a small phone or at large text the two quiet
-            // choices drop under the button instead of each wrapping onto two lines.
+
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.l) {
-                    secondary
-                    Spacer(minLength: Space.s)
+                HStack(spacing: Space.m) {
                     primary
+                    secondary
+                    Spacer(minLength: 0)
                 }
                 VStack(alignment: .leading, spacing: Space.s) {
                     primary
                     HStack(spacing: Space.l) { secondary }
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    primary.padding(.bottom, Space.s)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    primary
                     secondary
                 }
             }
@@ -216,27 +426,27 @@ private struct PlanRow: View {
         #endif
     }
 
+    /// Keeps the question single-sentence when the due pill already shows the due day.
+    private var cleanPrompt: String {
+        if plan.todo?.due != nil, let q = plan.question.components(separatedBy: "?").first {
+            return q + "?"
+        }
+        return plan.question
+    }
+
     private var primary: some View {
         PillButton(title: plan.todo == nil ? "Keep it" : "Plan it") { accept(plan.todo) }
     }
 
     @ViewBuilder private var secondary: some View {
-        Button("Leave it open") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
-            .buttonStyle(.plain)
-            .font(Theme.sans(.subheadline))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .fixedSize()
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         #if os(iOS)
-        Button("Plan it myself") { Haptic.choice.play(); choosing = true }
+        Button("Pick time") { Haptic.choice.play(); choosing = true }
             .buttonStyle(.plain)
             .font(Theme.sans(.subheadline, .medium))
             .foregroundStyle(Theme.accent)
             .lineLimit(1)
             .fixedSize()
-            .frame(minHeight: 44)
+            .frame(minHeight: Metrics.target)
             .contentShape(Rectangle())
             .accessibilityHint("Choose the to-do, the day, the exact time and how long")
         #else
@@ -251,9 +461,9 @@ private struct PlanRow: View {
             } label: {
                 Text("Something else")
                     .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(1)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: Metrics.target)
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
@@ -261,6 +471,14 @@ private struct PlanRow: View {
             .fixedSize()
         }
         #endif
+        Button("Skip") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
+            .buttonStyle(.plain)
+            .font(Theme.sans(.subheadline))
+            .foregroundStyle(Theme.muted)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minHeight: Metrics.target)
+            .contentShape(Rectangle())
     }
 
     private func accept(_ todo: Todo?) {
@@ -275,23 +493,26 @@ private struct AnsweredLine: View {
 
     var body: some View {
         HStack {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
             Text(model.lastAnswer?.focusEventID != nil || model.answer(for: card) == "planned" || model.answer(for: card) == "blocked"
-                 ? "Planned. It's on your calendar." : "Left open.")
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(.secondary)
+                 ? "Planned. It's on your calendar." : "Left open for now.")
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(Theme.text)
             Spacer()
             if model.lastAnswer?.cardKey == card.key {
                 Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
                     .buttonStyle(.plain)
-                    .font(Theme.sans(.subheadline, .medium))
+                    .font(Theme.sans(.subheadline, .semibold))
                     .foregroundStyle(Theme.accent)
+                    .frame(minHeight: Metrics.target)
             }
         }
     }
 }
 
-/// What's planned on the card's day, once there's nothing more to suggest: real
-/// information rather than a confirmation left sitting there.
 private struct PlannedLine: View {
     let model: RunaModel
     let day: Date
@@ -302,22 +523,13 @@ private struct PlannedLine: View {
             .filter { calendar.isDate($0.value, inSameDayAs: day) }
             .sorted { $0.value < $1.value }
         VStack(alignment: .leading, spacing: Space.xs) {
-            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1)
-                .padding(.bottom, Space.xs)
-            if planned.isEmpty {
-                Text("Nothing else to plan for this day.")
-                    .font(Theme.sans(.subheadline)).foregroundStyle(.secondary)
-            } else {
-                // Labelled, because two bare times and names under the facts didn't say
-                // what they were (a tester, Dec 12); lined up with the facts' column.
-                Theme.label("Planned")
-                ForEach(planned, id: \.key) { name, start in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                        Text(Formats.time(start, calendar: calendar))
-                            .font(Theme.mono(.footnote)).foregroundStyle(Theme.accent)
-                            .frame(minWidth: 70, alignment: .leading)
-                        Text(Todo.shownName(name)).font(Theme.sans(.subheadline)).lineLimit(1)
-                    }
+            Theme.label("Planned")
+            ForEach(planned, id: \.key) { name, start in
+                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                    Text(Formats.time(start, calendar: calendar))
+                        .font(Theme.mono(.footnote)).foregroundStyle(Theme.accent)
+                        .frame(minWidth: 68, alignment: .leading)
+                    Text(Todo.shownName(name)).font(Theme.sans(.subheadline)).lineLimit(1)
                 }
             }
         }
@@ -349,15 +561,13 @@ struct PillButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Theme.sans(.subheadline, .medium))
+                .font(Theme.sans(.subheadline, .semibold))
                 .foregroundStyle(Theme.onAccent)
                 .lineLimit(1)
                 .fixedSize()
-                .frame(minHeight: 44 - Metrics.chipPadding * 1.5)
+                .frame(minHeight: Metrics.target - Metrics.chipPadding * 1.3)
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
-                .padding(.vertical, Metrics.chipPadding * 0.75)
-                // Solid, not accent-tinted glass: the same accent as everywhere else,
-                // and the words on it keep their contrast.
+                .padding(.vertical, Metrics.chipPadding * 0.65)
                 .background(ControlShape().fill(Theme.accentFill))
                 .contentShape(ControlShape())
         }
@@ -366,41 +576,34 @@ struct PillButton: View {
 }
 
 extension View {
-    /// A matte surface, lifted just slightly off the background, with a hairline edge.
-    /// Generous padding: premium reads as room, not ornament.
     func cardFrame() -> some View {
-        padding(Space.l + Space.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous).fill(Theme.cardFill))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner(22), style: .continuous)
-                .strokeBorder(Theme.cardEdge, lineWidth: Theme.look.card.edgeWidth))
+        modifier(CardFrameModifier())
     }
 }
 
-/// What the card looks like, shown before asking for calendar access, so people see
-/// what they get before deciding (ask at the moment of value, with the reason).
-/// Clearly marked as an example; nothing in it is real.
 struct SampleCardView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
                 Theme.label("Example · Tomorrow")
                 Spacer()
                 LoadDots(level: .steady)
             }
             Text("Packed morning, light afternoon. First break 12:30 PM, 30 min.")
-                .font(Theme.sans(.title2)).tracking(-0.3)
+                .font(Theme.sans(.headline, .medium)).tracking(-0.2)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xs + 2) {
                 SampleFact(label: "STARTS", text: "9 AM Stats lecture")
                 SampleFact(label: "FREE", text: "2–4 PM · 2h")
                 SampleFact(label: "DUE", text: "Essay · Fri")
             }
+            Rectangle().fill(Theme.muted.opacity(0.22)).frame(height: 1)
             Text("Put “Essay” in 2–3:50 PM?")
+                .font(Theme.sans(.subheadline, .medium))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .cardFrame()
-        .opacity(0.85)
+        .opacity(0.9)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Example card: tomorrow has a packed morning, with a first break at 12:30, and a light afternoon. Starts at 9 with Stats lecture, free 2 to 4, essay due Friday. Runa offers to put the essay in that free time.")
     }
@@ -412,8 +615,8 @@ private struct SampleFact: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Text(label).font(Theme.mono(.caption2, .medium)).foregroundStyle(.secondary).frame(minWidth: 70, alignment: .leading)
-            Text(text).font(Theme.sans(.callout))
+            Text(label).font(Theme.mono(.caption2, .medium)).foregroundStyle(Theme.muted).frame(minWidth: 68, alignment: .leading)
+            Text(text).font(Theme.sans(.subheadline))
         }
     }
 }

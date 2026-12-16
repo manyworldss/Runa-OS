@@ -388,6 +388,36 @@ extension RunaModel {
         )
     }
 
+    /// Multi-lens hero card data computed purely in `RunaCore`.
+    func heroData(for card: DayCard, brief: DayBrief) -> HeroCardData {
+        let calendar = Calendar.current
+        let isToday = calendar.isDate(card.forecast.day, inSameDayAs: now)
+        let upcomingCount = calendarService.items(
+            on: card.forecast.day,
+            excluding: settings.excludedCalendarIDs,
+            dayEndHour: settings.dayEndHour,
+            includingMedicine: false
+        )
+        .filter { !$0.isAllDay && (!isToday || $0.end > now) }
+        .count
+        return HeroCardData.make(
+            brief: brief,
+            forecast: card.forecast,
+            isToday: isToday,
+            upcomingEventCount: upcomingCount,
+            freeStretches: freeStretches(on: card.forecast.day),
+            todos: todos,
+            plannedTodos: plannedTodos,
+            todoFits: todoFits,
+            todoSlack: todoSlack,
+            profile: profile,
+            week: week,
+            followThrough: followThroughSummary,
+            now: now,
+            calendar: calendar
+        )
+    }
+
     /// You said yes to the card's plan (or picked something else): the to-do, or plain
     /// focus time, goes into that free stretch on your calendar. Undoable.
     func acceptPlan(_ slot: DateInterval, todo: Todo?, card: DayCard) {
@@ -513,6 +543,8 @@ extension RunaModel {
             slack[todo.id] = Insights.slack(for: todo, in: newWeek, now: now, calendar: calendar)
         }
         if slack != todoSlack { todoSlack = slack }
+        let summary = followThrough()
+        if summary != followThroughSummary { followThroughSummary = summary }
         intelligence.readNewTitles(in: calendarService)
         planNudges(week: newWeek, upcoming: upcoming)
         publishSnapshot(week: newWeek, upcoming: upcoming)

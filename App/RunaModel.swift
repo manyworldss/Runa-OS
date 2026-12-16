@@ -33,6 +33,8 @@ final class RunaModel {
     /// The next 7 days at a glance, and what's worth knowing about them.
     var week: Insights.Week?
     var insights: [Insight] = []
+    /// Cached 4-week follow-through summary for the hero card's Week lens.
+    var followThroughSummary = FollowThrough()
     /// Open to-dos, plus any finished today.
     var todos: [Todo] = []
     /// How hard you've said each kind of event is (by `CalendarItem.kindKey`).

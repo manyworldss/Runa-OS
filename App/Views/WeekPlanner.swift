@@ -13,6 +13,7 @@ import SwiftUI
 struct WeekPlanner: View {
     let model: RunaModel
     let week: Insights.Week
+    @Binding var mode: Mode
     /// The to-do picked in the chips above, to place by tapping a time.
     let todo: Todo?
     let open: (Date) -> Void
@@ -22,21 +23,39 @@ struct WeekPlanner: View {
         case time = "By time", task = "By task"
         var id: String { rawValue }
     }
-    @State private var mode: Mode = .time
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                ForEach(Mode.allCases) { option in
-                    Chip(title: option.rawValue, selected: mode == option) {
-                        withAnimation(.snappy(duration: 0.2)) { mode = option }
+                HStack(spacing: Space.xs) {
+                    ForEach(Mode.allCases) { option in
+                        let selected = mode == option
+                        Button {
+                            guard mode != option else { return }
+                            Haptic.choice.play()
+                            withAnimation(.snappy(duration: 0.22)) { mode = option }
+                        } label: {
+                            Text(option.rawValue)
+                                .font(Theme.mono(.caption, selected ? .medium : .regular))
+                                .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
+                                .padding(.horizontal, Space.m)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(selected ? Theme.accentFill : Color.clear))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
+                .padding(3)
+                .navigationSurface(Capsule(), elevated: false)
+
                 Spacer(minLength: Space.s)
                 if mode == .time, todo != nil {
-                    Text("tap a time")
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(.secondary)
+                    Text("TAP A TIME")
+                        .font(Theme.mono(.caption2, .medium))
+                        .kerning(1.0)
+                        .foregroundStyle(Theme.accent)
                 }
             }
             if mode == .time {
@@ -45,9 +64,6 @@ struct WeekPlanner: View {
                 TaskGroups(model: model, week: week, open: open, commit: commit)
             }
         }
-        #if DEBUG && targetEnvironment(simulator)
-        .onAppear { if UserDefaults.standard.string(forKey: "RunaPlanner") == "task" { mode = .task } }
-        #endif
     }
 }
 
@@ -70,7 +86,12 @@ private struct DayGrid: View {
     var body: some View {
         let calendar = Calendar.current
         let day = week.days[selected]
-        let items = week.itemsByDay[selected]
+        // For today, include earlier events from the day (dimmed in the column) so evening
+        // views still show the real shape of the day instead of a blank grid.
+        let items: [CalendarItem] = selected == 0
+            ? model.calendarService.items(on: day.day, excluding: model.settings.excludedCalendarIDs, dayEndHour: model.settings.dayEndHour)
+                .filter { !$0.isAllDay && !$0.isMedicine }
+            : week.itemsByDay[selected]
         let range = Planner.hours(items, day: day.day, dayStartHour: model.settings.dayStartHour,
                                   dayEndHour: model.settings.dayEndHour, calendar: calendar)
         let height = CGFloat(range.end - range.start) * hourHeight
@@ -87,6 +108,11 @@ private struct DayGrid: View {
                     .frame(height: height)
             }
             .frame(height: height)
+            .padding(Space.m)
+            .background(RoundedRectangle(cornerRadius: Theme.corner(20), style: .continuous)
+                .fill(Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(20), style: .continuous)
+                .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
         }
         #if DEBUG && targetEnvironment(simulator)
         .onAppear {
@@ -141,8 +167,10 @@ private struct DayStripCell: View {
             .padding(.vertical, Space.s)
             .padding(.horizontal, Space.xs)
             .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
-                .fill(isSelected ? Theme.wash(0.08) : Color.clear))
+            .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous)
+                .fill(isSelected ? (Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(0.08)) : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous)
+                .strokeBorder(isSelected ? Theme.text.opacity(0.14) : Color.clear, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -221,7 +249,8 @@ private struct DayColumn: View {
                     }
                 ForEach(blocks) { block in
                     let active = dragging?.id == block.id
-                    EventBlock(block: block, calendar: calendar)
+                    let past = isToday && block.interval.end <= model.now
+                    EventBlock(block: block, calendar: calendar, past: past)
                         .frame(width: max(6, width / CGFloat(block.lanes) - 2),
                                height: max(16, CGFloat(block.interval.duration / 3600) * hourHeight - 1))
                         .offset(x: CGFloat(block.lane) * width / CGFloat(block.lanes) + 1,
@@ -330,6 +359,7 @@ private struct DragNote: View {
 private struct EventBlock: View {
     let block: Planner.Block
     let calendar: Calendar
+    var past: Bool = false
 
     var body: some View {
         let focus = block.item.title.hasPrefix("Focus · ")
@@ -337,7 +367,7 @@ private struct EventBlock: View {
         let tall = block.interval.duration >= 25 * 60
         let shape = RoundedRectangle(cornerRadius: Theme.corner(8), style: .continuous)
         shape
-            .fill(focus ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.wash(block.isPrivate ? 0.05 : 0.12)))
+            .fill(focus ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.text.opacity(block.isPrivate ? 0.05 : (past ? 0.06 : 0.11))))
             .overlay {
                 if tall {
                     VStack(alignment: .leading, spacing: 0) {
@@ -352,13 +382,13 @@ private struct EventBlock: View {
                                 .lineLimit(1)
                         }
                     }
-                    .foregroundStyle(focus ? Theme.onAccent : Theme.text)
+                    .foregroundStyle(focus ? Theme.onAccent : (past ? Theme.muted : Theme.text))
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, Space.xs)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .overlay(shape.strokeBorder(Theme.text.opacity(block.isPrivate ? 0.10 : 0.14),
+            .overlay(shape.strokeBorder(Theme.text.opacity(block.isPrivate ? 0.10 : 0.12),
                                         style: StrokeStyle(lineWidth: 0.5, dash: block.isPrivate ? [2, 2] : [])))
             .accessibilityLabel("\(name), \(Formats.range(block.interval.start, block.interval.end, calendar: calendar))")
     }
@@ -437,20 +467,36 @@ private struct TaskRow: View {
                         .font(Theme.mono(.caption)).foregroundStyle(.secondary)
                     Spacer(minLength: Space.s)
                     Button("Pick…") { picking = true }
-                        .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(.secondary)
-                    PillButton(title: "Plan it") { commit(todo, model.block(for: todo, in: slot)) }
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.muted)
+                        .frame(minHeight: Metrics.target)
+                    Button { commit(todo, model.block(for: todo, in: slot)) } label: {
+                        Text("Plan")
+                            .font(Theme.sans(.subheadline, .semibold))
+                            .foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, Space.l)
+                            .frame(minHeight: 36)
+                            .background(Capsule().fill(Theme.accentFill))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Plan \(todo.name)")
                 }
             } else {
                 HStack {
-                    Text("No free stretch before it's due.").font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                    Text("No free stretch before it's due.").font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     Spacer(minLength: Space.s)
                     Button("Pick…") { picking = true }
                         .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.accent)
+                        .frame(minHeight: Metrics.target)
                 }
             }
         }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
+        .padding(Space.l)
+        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
+            .fill(Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
+            .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
         .sheet(isPresented: $picking) {
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
                           suggested: planned ?? model.slots(for: todo, avoiding: []).first?.start,

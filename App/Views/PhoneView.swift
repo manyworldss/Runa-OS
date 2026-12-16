@@ -1,83 +1,39 @@
 #if os(iOS)
 import SwiftUI
 
-/// The iPhone home screen. One column, one rhythm: a header line, the loops, the day
-/// card, then sections that share the same label-and-hairline shape, and the rest of
-/// today as a second card you can open. Everything left-aligned to the same edge, so
-/// nothing floats.
+/// Primary tabs reachable from the floating glass dock in the thumb zone.
+private enum AppTab: String, CaseIterable, Identifiable {
+    case today
+    case week
+
+    var id: String { rawValue }
+    var title: String { self == .today ? "Today" : "Week" }
+    var symbol: String { self == .today ? "sun.max" : "calendar" }
+}
+
+/// The iPhone root screen: a single serene architectural column for Today and Week, a
+/// floating neutral Liquid Glass dock with a reachable `+` Quick-Add button at the bottom,
+/// and a clean standalone onboarding flow before setup completes.
 struct PhoneView: View {
     let model: RunaModel
     @Environment(\.scenePhase) private var scenePhase
-    #if DEBUG && targetEnvironment(simulator)
-    @State private var tourWeek = false
-    @State private var tourSettings = false
-    #endif
+    @State private var tab: AppTab = .today
+    @State private var weekMode: WeekPlanner.Mode = .time
+    @State private var showingSettings = false
+    @State private var showingQuickAdd = false
+    @State private var quickAddSeed = ""
+    @State private var quickAddVoice = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    if model.settings.onboarded {
-                        HomeHeader(model: model)
-                        CalendarAccessNote(model: model)
-                        LoopFieldView(model: model)
-                            .padding(.top, -Space.m)
-                        // Today, then what you do every day (to-dos), then things to
-                        // know, then the reference list of events. The card makes the
-                        // one suggestion; Week is where you plan the rest.
-                        DayCardView(model: model)
-                        CheckInView(model: model)
-                        BlockedNote(model: model)
-                        TodoListView(model: model)
-                        let worth = model.homeInsights
-                        // Stays up after you answer the last one, so the Undo has a place.
-                        if !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
-                            WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
-                        }
-                        if model.calendarService.hasAccess {
-                            ScheduleView(model: model)
-                        }
-                        StatusNotes(model: model)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, Space.l)
-                    } else {
-                        OnboardingView(model: model)
-                            .transition(.opacity)
-                    }
-                }
-                // Finishing setup fades into the home screen, where the day line then
-                // draws itself in, instead of a hard cut.
-                .animation(.easeInOut(duration: 0.45), value: model.settings.onboarded)
-                .animation(.snappy, value: model.recentInsight == nil)
-                .padding(.horizontal, Space.l + Space.xs)
-                .padding(.top, Space.xs)  // plus Space.m from statusBarFade
-                .padding(.bottom, Space.l)
+        Group {
+            if model.settings.onboarded {
+                mainExperience
+            } else {
+                OnboardingView(model: model)
+                    .transition(.opacity)
             }
-            .scrollDismissesKeyboard(.interactively)
-            // Pull down to read the calendar again now, e.g. right after adding an event
-            // in another app, instead of waiting for the next tick.
-            .refreshable {
-                guard model.settings.onboarded else { return }
-                model.refreshNow()
-            }
-            // Adding lives at the bottom, above the keyboard, not mid-page under it.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if model.settings.onboarded { Composer(model: model) }
-            }
-            .runaSurface()
-            .statusBarFade()
-            .toolbar(.hidden, for: .navigationBar)
-            #if DEBUG && targetEnvironment(simulator)
-            .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
-            .navigationDestination(isPresented: $tourWeek) { WeekView(model: model) }
-            .navigationDestination(isPresented: $tourSettings) { SettingsView(model: model) }
-            .task {
-                try? await Task.sleep(for: .seconds(1))
-                tourWeek = DebugTour.opensWeek
-                tourSettings = DebugTour.open == "settings"
-            }
-            #endif
         }
+        .animation(.easeInOut(duration: 0.35), value: model.settings.onboarded)
         .tint(Theme.accent)
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -92,70 +48,301 @@ struct PhoneView: View {
             }
         }
     }
+
+    private var mainExperience: some View {
+        NavigationStack {
+            ZStack(alignment: .bottom) {
+                Group {
+                    switch tab {
+                    case .today:
+                        TodayScrollView(
+                            model: model,
+                            openSettings: { showingSettings = true },
+                            openWeekTasks: {
+                                Haptic.choice.play()
+                                weekMode = .task
+                                withAnimation(.snappy(duration: 0.24)) { tab = .week }
+                            }
+                        )
+                    case .week:
+                        WeekView(model: model, embedded: true, initialMode: weekMode, openSettings: { showingSettings = true })
+                    }
+                }
+
+                // Crisp bottom fade strictly covers the dock and bottom home-indicator safe area
+                // (mirroring `statusBarFade()`), so content never bleeds below the dock and controls
+                // above the dock stay completely un-washed.
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [Theme.background.opacity(0), Theme.background.opacity(0.92)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 24)
+                    Theme.background.opacity(0.96)
+                        .frame(height: 54)
+                    Color.clear
+                        .frame(height: 0)
+                        .background(Theme.background, ignoresSafeAreaEdges: .bottom)
+                }
+                .allowsHitTesting(false)
+
+                VStack(spacing: Space.s) {
+                    if !showingQuickAdd, let recent = model.recentTodo {
+                        UndoLine(
+                            text: recent.summary,
+                            freeUp: recent.freeUp.map { block in (block.label(now: model.now), { model.freeUp(block) }) }
+                        ) {
+                            withAnimation(.snappy) { model.undoRecentTodo() }
+                        }
+                        .padding(.horizontal, Space.m)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+
+                    FloatingDock(
+                        selection: $tab,
+                        openQuickAdd: {
+                            Haptic.firm.play()
+                            quickAddSeed = ""
+                            quickAddVoice = false
+                            withAnimation(.snappy(duration: 0.28)) { showingQuickAdd = true }
+                        }
+                    )
+                }
+                .padding(.bottom, Space.s)
+                .animation(.snappy(duration: 0.25), value: model.recentTodo)
+
+                if showingQuickAdd {
+                    QuickAddOverlay(
+                        model: model,
+                        initialText: quickAddSeed,
+                        startVoice: quickAddVoice,
+                        dismiss: {
+                            withAnimation(.snappy(duration: 0.24)) {
+                                showingQuickAdd = false
+                                quickAddSeed = ""
+                                quickAddVoice = false
+                            }
+                        }
+                    )
+                    .zIndex(10)
+                }
+            }
+            .runaSurface()
+            .statusBarFade()
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showingSettings) {
+                SettingsView(model: model)
+            }
+            #if DEBUG && targetEnvironment(simulator)
+            .task {
+                if DebugTour.opensWeek {
+                    tab = .week
+                } else if DebugTour.open == "settings" {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    showingSettings = true
+                } else if let text = DebugTour.argument("compose") {
+                    quickAddSeed = text
+                    quickAddVoice = false
+                    showingQuickAdd = true
+                } else if DebugTour.open == "voice" {
+                    quickAddSeed = ""
+                    quickAddVoice = true
+                    showingQuickAdd = true
+                }
+            }
+            #endif
+        }
+    }
 }
 
-/// Today's date on the left, Week on the right, on one baseline: the screen's
-/// top edge, so the loops below have something to sit under.
-private struct HomeHeader: View {
+/// Today's scrollable content column, keeping its exact scroll position while Quick-Add opens above it.
+private struct TodayScrollView: View {
     let model: RunaModel
+    let openSettings: () -> Void
+    let openWeekTasks: () -> Void
 
     var body: some View {
-        // At large text sizes the date and buttons don't fit on one line; the buttons
-        // drop under the date rather than breaking "December" mid-word.
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ScreenHeader(
+                        eyebrow: model.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
+                        title: "Today",
+                        openSettings: openSettings
+                    )
+                    .padding(.bottom, Space.xs)
+
+                    CalendarAccessNote(model: model)
+
+                    // Beat 1: Precision Day Instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
+                    LoopFieldView(model: model)
+
+                    // Beat 2: Airy Multi-Lens Hero Card (Status + 1 Sentence + 3-Column Strip)
+                    DayCardView(model: model) {
+                        withAnimation(.snappy) {
+                            proxy.scrollTo("todos-section", anchor: .top)
+                        }
+                    }
+
+                    // Beat 3: Dedicated, unmistakable Next Step action card
+                    NextStepCard(model: model)
+
+                    CheckInView(model: model)
+                    BlockedNote(model: model)
+
+                    TodoListView(model: model, homeLimit: 3, onSeeAll: openWeekTasks)
+                        .id("todos-section")
+                        .padding(.top, Space.xs)
+
+                    let worth = model.homeInsights
+                    if !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
+                        WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
+                    }
+
+                    if model.calendarService.hasAccess {
+                        ScheduleView(model: model)
+                    }
+
+                    StatusNotes(model: model)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Space.s)
+                }
+                .animation(.snappy, value: model.recentInsight == nil)
+                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.top, Space.xs)
+                .padding(.bottom, 118)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable {
+                model.refreshNow()
+            }
+            #if DEBUG && targetEnvironment(simulator)
+            .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
+            #endif
+        }
+    }
+}
+
+/// Tightened architectural header shared by Today and Week: compact uppercase Martian Mono
+/// eyebrow 3pt directly above a tightened 30pt Inter display title, with a circular glass
+/// Settings button inside `ViewThatFits` so narrow screens and Accessibility sizes never squash.
+struct ScreenHeader: View {
+    let eyebrow: String
+    let title: String
+    let openSettings: () -> Void
+
+    var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center) {
-                date.fixedSize()
+            HStack(alignment: .center, spacing: Space.m) {
+                heading
                 Spacer(minLength: Space.s)
-                buttons
+                settingsButton
             }
-            VStack(alignment: .leading, spacing: Space.m) {
-                date
-                HStack(spacing: Space.s) { buttons }
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(alignment: .center) {
+                    heading
+                    Spacer(minLength: Space.s)
+                    settingsButton
+                }
             }
         }
     }
 
-    private var date: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Theme.label(model.now.formatted(.dateTime.weekday(.wide)))
-            Text(model.now.formatted(.dateTime.day().month(.wide)))
-                .font(Theme.sans(.title2))
-                .tracking(-0.4)
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(eyebrow.uppercased())
+                .font(Theme.mono(.caption2, .medium))
+                .kerning(1.2)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Text(title)
+                .font(Theme.screenTitle)
+                .tracking(-0.7)
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
     }
 
-    @ViewBuilder private var buttons: some View {
-            NavigationLink {
-                SettingsView(model: model)
-            } label: {
-                // 40 pt to see, 44 pt to tap (like the add bar's round buttons).
-                Image(systemName: "gearshape")
-                    .font(Theme.sans(.subheadline, .medium))
-                    .frame(width: 40, height: 40)
-                    .chromeGlass(fallback: Theme.wash(0.06), outline: Theme.muted.opacity(0.4))
-                    .clipShape(Circle())
-                    .frame(width: 44, height: 44)
+    private var settingsButton: some View {
+        Button {
+            Haptic.choice.play()
+            openSettings()
+        } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .frame(width: 42, height: 42)
+                .navigationSurface(Circle())
+                .frame(width: Metrics.target, height: Metrics.target)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+    }
+}
+
+/// Floating neutral Liquid Glass tab dock (`Today` / `Week`) paired with a reachable solid
+/// accent circular `+` Quick-Add button. Respects Reduce Transparency and Increase Contrast
+/// automatically via `navigationSurface`.
+private struct FloatingDock: View {
+    @Binding var selection: AppTab
+    let openQuickAdd: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let dark = scheme == .dark
+        let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
+        HStack(spacing: Space.m) {
+            HStack(spacing: Space.xs) {
+                ForEach(AppTab.allCases) { item in
+                    let active = selection == item
+                    Button {
+                        guard selection != item else { return }
+                        Haptic.choice.play()
+                        withAnimation(.snappy(duration: 0.24)) { selection = item }
+                    } label: {
+                        HStack(spacing: Space.xs + 2) {
+                            Image(systemName: item.symbol)
+                                .font(.system(size: 14, weight: .medium))
+                            Text(item.title)
+                                .font(Theme.sans(.subheadline, active ? .semibold : .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(active ? Theme.onAccent : Theme.text.opacity(0.78))
+                        .padding(.horizontal, Space.l)
+                        .frame(minHeight: Metrics.target)
+                        .background(Capsule().fill(active ? Theme.accentFill : Color.clear))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+            .padding(4)
+            .navigationSurface(Capsule())
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+
+            Button(action: openQuickAdd) {
+                Image(systemName: "plus")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: 52, height: 52)
+                    .background(Circle().fill(Theme.accentFill))
+                    .shadow(color: Color.black.opacity(lifted ? (dark ? 0.42 : 0.16) : 0.08),
+                            radius: lifted ? 14 : 6, y: lifted ? 5 : 2)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
-            NavigationLink {
-                WeekView(model: model)
-            } label: {
-                HStack(spacing: Space.xs) {
-                    Text("Week")
-                    Image(systemName: "chevron.right").font(.caption2)
-                }
-                .font(Theme.sans(.subheadline, .medium))
-                .padding(.horizontal, Space.m + 2)
-                // As tall as the gear beside it (it was 34 pt next to the gear's 40),
-                // and 44 pt to tap.
-                .frame(minHeight: 40)
-                .chromeGlass(fallback: Theme.wash(0.06), outline: Theme.muted.opacity(0.4))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            .accessibilityLabel("Quick add to-do or event")
+            .accessibilityHint("Opens quick add without losing your place")
+        }
+        .padding(.horizontal, Space.l)
     }
 }
 #endif

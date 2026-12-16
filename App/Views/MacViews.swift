@@ -24,6 +24,7 @@ struct PanelView: View {
                         CalendarAccessNote(model: model)
                         LoopFieldView(model: model)
                         DayCardView(model: model)
+                        NextStepCard(model: model)
                         CheckInView(model: model)
                         BlockedNote(model: model)
                         TodoListView(model: model)
@@ -40,7 +41,7 @@ struct PanelView: View {
                 .frame(maxHeight: 640)
                 FooterView(model: model, showingSettings: $showingSettings)
             } else {
-                ScrollView { OnboardingView(model: model) }
+                OnboardingView(model: model)
                     .frame(maxHeight: 640)
             }
         }
