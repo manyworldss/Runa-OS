@@ -1,46 +1,39 @@
 import XCTest
 @testable import RunaPalette
 
-/// Every look with every accent, by day and by night, stays readable. Adding a look or
-/// an accent that fails here would ship text some people can't read.
+/// Slate paired with every one of Runa's 6 curated accents stays crisp and readable
+/// by day and by night across page, card, wash, and filled-button surfaces.
 final class PaletteTests: XCTestCase {
     private func ratio(_ a: RGB, _ b: RGB) -> Double { Contrast.ratio(a, b) }
 
-    func testTextIsEasyToReadInEveryLook() {
-        for look in Look.allCases {
-            for (text, background, when) in [(look.text.light, look.background.light, "day"), (look.text.dark, look.background.dark, "night")] {
-                XCTAssertGreaterThanOrEqual(ratio(text, background), 7, "\(look.name) text by \(when)")
-            }
-            for (muted, background, when) in [(look.muted.light, look.background.light, "day"), (look.muted.dark, look.background.dark, "night")] {
-                XCTAssertGreaterThanOrEqual(ratio(muted, background), 4.5, "\(look.name) secondary text by \(when)")
-            }
+    func testTextIsEasyToReadOnSlate() {
+        let look = Look.slate
+        for (text, background, when) in [(look.text.light, look.background.light, "day"), (look.text.dark, look.background.dark, "night")] {
+            XCTAssertGreaterThanOrEqual(ratio(text, background), 15, "Slate text by \(when)")
+        }
+        for (muted, background, when) in [(look.muted.light, look.background.light, "day"), (look.muted.dark, look.background.dark, "night")] {
+            XCTAssertGreaterThanOrEqual(ratio(muted, background), 5.5, "Slate secondary text by \(when)")
         }
     }
 
-    func testEveryAccentReadsOnEveryLook() {
-        for look in Look.allCases {
-            for accent in Accent.allCases {
-                XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, look.background.light), 4.5, "\(accent.name) on \(look.name) by day")
-                XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, look.background.dark), 4.5, "\(accent.name) on \(look.name) by night")
-            }
+    func testEveryAccentReadsOnPage() {
+        let look = Look.slate
+        for accent in Accent.allCases {
+            XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, look.background.light), 4.5, "\(accent.name) on page by day")
+            XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, look.background.dark), 4.5, "\(accent.name) on page by night")
         }
     }
 
     func testWordsOnFilledButtonsRead() {
-        for look in Look.allCases {
-            for accent in Accent.allCases {
-                // The words are the background colour unless the accent says otherwise.
-                let day = accent.inkOnFill?.light ?? look.background.light
-                let night = accent.inkOnFill?.dark ?? look.background.dark
-                XCTAssertGreaterThanOrEqual(ratio(day, accent.fill.light), 4.5, "\(accent.name) button on \(look.name) by day")
-                XCTAssertGreaterThanOrEqual(ratio(night, accent.fill.dark), 4.5, "\(accent.name) button on \(look.name) by night")
-            }
+        let look = Look.slate
+        for accent in Accent.allCases {
+            let day = accent.inkOnFill?.light ?? look.background.light
+            let night = accent.inkOnFill?.dark ?? look.background.dark
+            XCTAssertGreaterThanOrEqual(ratio(day, accent.fill.light), 4.5, "\(accent.name) button by day")
+            XCTAssertGreaterThanOrEqual(ratio(night, accent.fill.dark), 4.5, "\(accent.name) button by night")
         }
     }
 
-    /// One accent, one colour: a button is the same colour as the accent's text and
-    /// lines, by day and by night. (Until build 16 Volt's buttons stayed bright green
-    /// by day next to olive text, so one screen showed two greens.)
     func testButtonsAreTheAccentItself() {
         for accent in Accent.allCases {
             for (fill, shade, when) in [(accent.fill.light, accent.shade.light, "day"), (accent.fill.dark, accent.shade.dark, "night")] {
@@ -51,67 +44,35 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// Every look has the same rounded shapes: capsule buttons, round ticks, Soft's corners.
-    func testEveryLookIsRounded() {
-        for look in Look.allCases {
-            XCTAssertEqual(look.cornerScale, 1, look.name)
-            XCTAssertNil(look.controlCorner, look.name)
-            XCTAssertNil(look.tickCorner, look.name)
-        }
-    }
-
-    func testEachLookComesWithItsOwnAccent() {
-        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red, .moss, .cobalt])
-        // Slate is Steel's architectural sibling and shares its cobalt; every other
-        // look brings a distinct accent.
-        XCTAssertEqual(Set(Look.allCases.map(\.accent)).count, Look.allCases.count - 1)
-        XCTAssertEqual(Shade(0xEDEBE4, 0x121110).light.0, 0xED / 255.0, accuracy: 0.0001)
-    }
-
-    /// Text and secondary text stay readable on every look's cards, not only its page.
-    /// Checks both `surface(card.fill)` and the explicit `cardSurface` (Slate's #FFFFFF / #16181C).
     func testTextReadsOnCards() {
-        for look in Look.allCases {
-            for card in [look.surface(look.card.fill), look.cardSurface] {
-                XCTAssertGreaterThanOrEqual(ratio(look.text.light, card.light), 7, "\(look.name) text on a card by day")
-                XCTAssertGreaterThanOrEqual(ratio(look.text.dark, card.dark), 7, "\(look.name) text on a card at night")
-                XCTAssertGreaterThanOrEqual(ratio(look.muted.light, card.light), 4.5, "\(look.name) secondary text on a card by day")
-                XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, card.dark), 4.5, "\(look.name) secondary text on a card at night")
+        let look = Look.slate
+        for card in [look.surface(look.card.fill), look.cardSurface] {
+            XCTAssertGreaterThanOrEqual(ratio(look.text.light, card.light), 7, "text on card by day")
+            XCTAssertGreaterThanOrEqual(ratio(look.text.dark, card.dark), 7, "text on card at night")
+            XCTAssertGreaterThanOrEqual(ratio(look.muted.light, card.light), 4.5, "muted on card by day")
+            XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, card.dark), 4.5, "muted on card at night")
+        }
+    }
+
+    func testEveryAccentReadsOnCardsAndWashes() {
+        let look = Look.slate
+        let surfaces = [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.surface(0.08), look.cardSurface]
+        for surface in surfaces {
+            for accent in Accent.allCases {
+                XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, surface.light), 4.5, "\(accent.name) on card/wash by day")
+                XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, surface.dark), 4.5, "\(accent.name) on card/wash at night")
             }
         }
     }
 
-    /// Every accent reads on every look's cards, rows and chips by day (since build 17
-    /// they're lifted toward white, not darkened), including Slate's pure white card and
-    /// the top of Carbon's lit panels.
-    func testEveryAccentReadsOnCardsByDay() {
-        for look in Look.allCases {
-            for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.surface(look.card.fill * 1.6), look.surface(0.06), look.surface(0.08), look.cardSurface] {
-                for accent in Accent.allCases {
-                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, surface.light), 4.5, "\(accent.name) on \(look.name) by day")
-                }
-            }
-        }
-    }
-
-    /// At night too, on cards and rows (including Slate's #16181C graphite card).
-    func testEveryAccentReadsOnCardsAtNight() {
-        for look in Look.allCases where look != .carbon {
-            for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.cardSurface] {
-                for accent in Accent.allCases {
-                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, surface.dark), 4.5, "\(accent.name) on \(look.name) at night")
-                }
-            }
-        }
-    }
-
-    /// Slate is the flagship glass-capable look with pure white / elevated graphite cards,
-    /// and quiet matte looks stay matte. Monochrome Slate accent stays neutral with high contrast.
-    func testSlateGlassAndMonochromeAccent() {
+    func testSlateSurfaceAndSixCuratedAccents() {
+        XCTAssertEqual(Look.allCases, [.slate])
         XCTAssertTrue(Look.slate.usesGlass)
-        for matte in Look.allCases where matte != .slate {
-            XCTAssertFalse(matte.usesGlass, "\(matte.name) should stay matte")
-        }
+        XCTAssertEqual(Look.slate.accent, .cobalt)
+        XCTAssertEqual(Accent.allCases, [.cobalt, .slate, .iris, .tide, .salmon, .signal])
+        XCTAssertEqual(Accent.slate.name, "Mono")
+
+        // Pure white day cards, elevated graphite night cards, lifted above the page.
         XCTAssertEqual(Look.slate.cardSurface.light.0, 1, accuracy: 0.0001)
         XCTAssertEqual(Look.slate.cardSurface.light.1, 1, accuracy: 0.0001)
         XCTAssertEqual(Look.slate.cardSurface.light.2, 1, accuracy: 0.0001)
@@ -120,21 +81,27 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(Look.slate.cardSurface.dark.2, 0x1C / 255.0, accuracy: 0.0001)
         XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.light, Look.slate.cardSurface.light), 14)
         XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.dark, Look.slate.cardSurface.dark), 12)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.light, Look.slate.background.light), 15)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.dark, Look.slate.background.dark), 15)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.muted.light, Look.slate.background.light), 5.5)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.muted.dark, Look.slate.background.dark), 5.5)
     }
 
-    /// Cards sit lighter than the page by day and by night in every look with filled
-    /// cards (depth by lightness). Volt's are outlined on white.
-    func testCardsAreLighterThanThePage() {
-        func luminance(_ c: RGB) -> Double { Contrast.ratio(c, (0, 0, 0)) }
-        for look in Look.allCases where look.card.fill > 0 {
-            let card = look.cardSurface
-            XCTAssertGreaterThan(luminance(card.light), luminance(look.background.light), "\(look.name) by day")
-            XCTAssertGreaterThan(luminance(card.dark), luminance(look.background.dark), "\(look.name) at night")
-        }
-        XCTAssertNil(Look.volt.dayLift)
+    func testLegacyLookAndAccentMigration() {
+        XCTAssertEqual(Look.migrated(from: nil), .slate)
+        XCTAssertEqual(Look.migrated(from: "soft"), .slate)
+        XCTAssertEqual(Look.migrated(from: "clay"), .slate)
+        XCTAssertEqual(Look.migrated(from: "volt"), .slate)
+
+        XCTAssertEqual(Accent.migrated(from: nil), .cobalt)
+        XCTAssertEqual(Accent.migrated(from: "unknown"), .cobalt)
+        XCTAssertEqual(Accent.migrated(from: "cobalt"), .cobalt)
+        XCTAssertEqual(Accent.migrated(from: "slate"), .slate)
+        XCTAssertEqual(Accent.migrated(from: "mono"), .slate)
+        XCTAssertEqual(Accent.migrated(from: "rose"), .salmon)
+        XCTAssertEqual(Accent.migrated(from: "red"), .salmon)
+        XCTAssertEqual(Accent.migrated(from: "apricot"), .signal)
+        XCTAssertEqual(Accent.migrated(from: "ochre"), .signal)
+        XCTAssertEqual(Accent.migrated(from: "volt"), .tide)
+        XCTAssertEqual(Accent.migrated(from: "moss"), .tide)
+        XCTAssertEqual(Accent.migrated(from: "fern"), .tide)
+        XCTAssertEqual(Accent.migrated(from: "sky"), .tide)
+        XCTAssertEqual(Accent.migrated(from: "plum"), .iris)
     }
 }

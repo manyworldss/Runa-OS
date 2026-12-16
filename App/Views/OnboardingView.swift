@@ -9,11 +9,9 @@ struct OnboardingView: View {
     @State private var step = 0
     /// Which way the last move went, so Back slides the other way.
     @State private var forward = true
-    /// The look you picked. None until you tap one: setup asks rather than defaulting.
-    @State private var pickedLook: Look?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let lastStep = 6
-    private let lookStep = 2
+    private let styleStep = 2
 
     var body: some View {
         Group {
@@ -27,15 +25,13 @@ struct OnboardingView: View {
         }
         .runaSurface()
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
-        // -RunaOpen setup:<step> opens that step; setup:<look> opens the look step with it picked.
+        // -RunaOpen setup:<step> opens that step.
         .task {
             guard let value = DebugTour.argument("setup") else { return }
-            if let look = Look(rawValue: value) {
-                step = lookStep
-                pickedLook = look
-                model.settings.choose(look)
-            } else if let index = Int(value) {
+            if let index = Int(value) {
                 step = min(max(index, 0), lastStep)
+            } else if value == "style" {
+                step = styleStep
             }
         }
         #endif
@@ -57,7 +53,7 @@ struct OnboardingView: View {
                 Group {
                     switch step {
                     case 1: IntroStep()
-                    case 2: LookStep(settings: model.settings, picked: $pickedLook)
+                    case 2: StyleStep(settings: model.settings)
                     case 3: CalendarStep(model: model)
                     case 4: DayStep(settings: model.settings)
                     case 5: WatchStep(model: model, settings: model.settings)
@@ -83,11 +79,7 @@ struct OnboardingView: View {
                     .frame(minHeight: Metrics.target)
                     .contentShape(Rectangle())
                 Spacer()
-                let waiting = step == lookStep && pickedLook == nil
                 PillButton(title: step == lastStep ? "Start using Runa" : "Continue") { next() }
-                    .disabled(waiting)
-                    .opacity(waiting ? 0.35 : 1)
-                    .accessibilityHint(waiting ? "Pick a look first." : "")
             }
             .padding(.horizontal, Space.l + Space.xs)
             .padding(.vertical, Space.m)
@@ -413,39 +405,31 @@ private struct WatchStep: View {
     }
 }
 
-/// Make it yours. Runa asks for a look instead of picking one: the screen changes as
-/// you tap, so you choose by seeing it, and the colour and Day or Night follow once
-/// you've picked (one choice at a time). Before you tap, setup shows Soft, how Runa
-/// first looked, but nothing is selected.
-private struct LookStep: View {
+/// Make it yours. Slate is Runa's surface; pick one of the 6 accents and how your
+/// day is drawn, with a live preview that updates as you tap.
+private struct StyleStep: View {
     @Bindable var settings: RunaSettings
-    @Binding var picked: Look?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Make it yours").font(Theme.sans(.title2))
-            Text("Pick a look, then how your day is drawn. Runa changes as you tap, so you can see it before you go on.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            LookPicker(selection: picked) { look in
-                picked = look
-                settings.choose(look)
+        VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Make it yours").font(Theme.sans(.title2))
+                Text("Pick an accent and how your day is drawn. Everything updates as you tap.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            if picked == nil {
-                Text("Pick one to continue.")
-                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-            } else {
-                AccentChoice(settings: settings)
-                    .transition(.opacity)
-                DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
-                    .transition(.opacity)
-                AppearancePicker(settings: settings)
-                    .transition(.opacity)
-                Text("You can change all of this later in Settings.")
-                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-            }
+
+            SampleDay(ink: DayInk.current, detailed: true)
+                .frame(height: settings.dayGraphic == .ring ? 180 : settings.dayGraphic == .arc ? 156 : settings.dayGraphic == .bar ? 56 : 68)
+                .cardFrame()
+
+            AccentChoice(settings: settings)
+            DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
+            AppearancePicker(settings: settings)
+
+            Text("You can change all of this later in Settings.")
+                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
         }
-        .animation(.easeInOut(duration: 0.25), value: picked)
     }
 }
 

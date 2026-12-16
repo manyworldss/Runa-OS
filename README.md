@@ -35,8 +35,8 @@ An iPhone and Mac app built with SwiftUI. It reads your calendar, shows how full
 - **Worth knowing & Coming up:** compares the next 7–14 days against your last 4 weeks to flag heavy weeks, tight deadlines, long breakless stretches, and short nights. Every item can be acted on or dismissed (**Got it** / **Done**); dismissing the same kind 3 times in 2 weeks asks whether to mute it.
 - **Looking back:** surfaced on Sundays (and available on demand), showing planned vs. unplanned follow-through and which event types you rate as hard.
 
-### Looks, accents & notifications
-- **Seven looks, fifteen accents.** Flagship **Slate** pairs `#F1F2F4` / `#FFFFFF` day surfaces and `#0A0B0D` / `#16181C` night surfaces with neutral Liquid Glass floating navigation chrome (automatic solid fallbacks for Reduce Transparency and Increase Contrast). Six quiet matte looks (**Soft**, **Graphite**, **Steel**, **Volt**, **Carbon**, **Clay**) keep zero glass. One solid accent colour marks only "now" and active choices, including pure monochrome **Slate** (`#181A1F` / `#E2E5EB`). Every look × accent × Day/Night pair is contrast-tested in `PaletteTests` (text ≥ 7:1, muted & accents ≥ 4.5:1).
+### Appearance & notifications
+- **Slate surface, six accents.** Runa uses one calm architectural surface: **Slate** (`#F1F2F4` / `#FFFFFF` by day, `#0A0B0D` / `#16181C` at night) with neutral Liquid Glass floating navigation chrome and automatic solid opaque fallbacks for Reduce Transparency and Increase Contrast. Pick one solid accent from six curated options (**Cobalt** default, **Mono**, **Iris**, **Tide**, **Salmon**, **Signal**) to mark only "now" and active choices. Every accent is contrast-tested on page, cards, washes, and buttons in `PaletteTests` (text ≥ 15:1, muted ≥ 5.5:1, accents ≥ 4.5:1).
 - **Optional notifications:** at most one evening summary and one morning note (only when something is due or planned), refreshed in the background. Calendar event names are never shown on the lock screen.
 
 ---

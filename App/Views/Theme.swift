@@ -38,7 +38,7 @@ enum Theme {
     static var muted: Color { palette.muted }
 
     private static var palette: (background: Color, text: Color, muted: Color) {
-        palettes[look] ?? palettes[.soft]!
+        palettes[look] ?? palettes[.slate]!
     }
 
     /// Made once per look: views read these many times a frame.

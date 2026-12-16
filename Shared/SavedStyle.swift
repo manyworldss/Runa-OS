@@ -1,17 +1,18 @@
 import Foundation
 
-/// Your look and accent, saved in the App Group so the widget matches the app.
-/// The colours themselves are in `Palette.swift`.
+/// Your saved look and accent in the App Group so the widget matches the app.
+/// The colours themselves live in `Palette.swift`.
 
 extension Accent {
     static let key = "accent"
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: RunaSnapshot.appGroup) }
 
-    /// The choice as saved, read fresh. The widget uses this: its process can outlive
-    /// a change made in the app.
+    /// The choice as saved, read fresh (with graceful migration for retired legacy accents
+    /// and Cobalt as the default on fresh installs). The widget uses this because its
+    /// process can outlive a change made in the app.
     static var saved: Accent {
-        defaults?.string(forKey: key).flatMap(Accent.init(rawValue:)) ?? .salmon
+        migrated(from: defaults?.string(forKey: key))
     }
 
     /// Read once, then kept in memory, because the app's views read the accent many
@@ -37,9 +38,9 @@ extension Look {
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: RunaSnapshot.appGroup) }
 
-    /// Soft if you set Runa up before looks existed: it's how Runa looked then.
+    /// Slate is Runa's single architectural surface; any retired look value migrates here.
     static var saved: Look {
-        defaults?.string(forKey: key).flatMap(Look.init(rawValue:)) ?? .soft
+        migrated(from: defaults?.string(forKey: key))
     }
 
     nonisolated(unsafe) private static var cached: Look?

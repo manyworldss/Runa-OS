@@ -57,9 +57,7 @@ struct SettingsView: View {
                     .tracking(-0.8)
                 #endif
 
-                SettingsGroup("Look") {
-                    LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                SettingsGroup("Appearance") {
                     AccentChoice(settings: settings)
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
                     DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
@@ -385,102 +383,13 @@ struct AppearancePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs + 2) {
-            Theme.label("Appearance")
+            Theme.label("Day & night")
             HStack(spacing: Space.s) {
                 ForEach([("system", "Automatic"), ("light", "Day"), ("dark", "Night")], id: \.0) { option in
                     Chip(title: option.1, selected: settings.appearance == option.0) { settings.appearance = option.0 }
                 }
             }
         }
-    }
-}
-
-/// The looks as live previews: flagship Slate spans full width at the top, followed by
-/// the six quiet matte looks in a symmetrical 2×3 grid with zero orphan tiles. Picking
-/// one changes the whole app at once and resets Accent to that look's default.
-struct LookPicker: View {
-    /// The look marked as picked: yours in Settings; none in setup until you tap one.
-    let selection: Look?
-    /// Its own label in setup; none in Settings, where the group is already "Look".
-    var labeled = true
-    let pick: (Look) -> Void
-
-    private var matteLooks: [Look] { Look.allCases.filter { $0 != .slate } }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            if labeled { Theme.label("Look") }
-            LookTile(look: .slate, selected: selection == .slate, featured: true) {
-                Haptic.choice.play()
-                withAnimation(.easeInOut(duration: 0.3)) { pick(.slate) }
-            }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
-                      alignment: .leading, spacing: Space.s) {
-                ForEach(matteLooks) { look in
-                    LookTile(look: look, selected: selection == look, featured: false) {
-                        Haptic.choice.play()
-                        withAnimation(.easeInOut(duration: 0.3)) { pick(look) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct LookTile: View {
-    let look: Look
-    let selected: Bool
-    var featured: Bool = false
-    let pick: () -> Void
-
-    var body: some View {
-        let corner = (14 * look.cornerScale).rounded()
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        Button(action: pick) {
-            VStack(alignment: .leading, spacing: Space.xs + 2) {
-                LookSample(look: look)
-                    .frame(height: featured ? 32 : 28)
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(look.name)
-                        .font(.custom(look.emphasisFont, size: Typography.size(.subheadline), relativeTo: .subheadline))
-                        .foregroundStyle(Color(look.text))
-                    if featured {
-                        Text("GLASS")
-                            .font(Theme.mono(.caption2, .medium))
-                            .kerning(0.8)
-                            .foregroundStyle(Color(look.accent.shade))
-                    }
-                    Spacer(minLength: 0)
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color(look.accent.shade))
-                    }
-                }
-                Text(look.summary)
-                    .font(.custom("Inter-Regular", size: Typography.size(.caption2), relativeTo: .caption2))
-                    .foregroundStyle(Color(look.muted))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, minHeight: featured ? 98 : 104, alignment: .topLeading)
-            .background(shape.fill(Color(look.background)))
-            .overlay(shape.strokeBorder(selected ? Color(look.accent.shade) : Theme.muted.opacity(0.28), lineWidth: selected ? 2 : 1))
-            .contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(look.name): \(look.summary)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// The day in a look's own colours and corners, in the form you picked (bar, ring or
-/// line): what the home screen will look like.
-private struct LookSample: View {
-    let look: Look
-
-    var body: some View {
-        SampleDay(ink: DayInk(look: look))
     }
 }
 
@@ -491,23 +400,16 @@ struct AccentChoice: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Theme.label("Accent")
             AccentPicker(selection: $settings.accent)
-            Text("Marks what's happening now and what you've picked. Switching Looks resets to its default; override freely anytime.")
+            Text("Marks what's happening now and what you've picked.")
                 .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// Live colour-swatch chips: six flagship architectural accents (including monochrome Slate)
-/// surfaced first, with the remaining nine spectrum accents cleanly tucked underneath so
-/// every existing choice stays available without visual clutter.
+/// Six curated colour-swatch chips designed to pair cleanly with Slate by day and night.
 struct AccentPicker: View {
     @Binding var selection: Accent
-    @State private var showAll = false
-
-    private var moreAccents: [Accent] {
-        Accent.allCases.filter { !Accent.featured.contains($0) }
-    }
 
     private let columns = [
         GridItem(.flexible(), spacing: Space.s),
@@ -515,30 +417,10 @@ struct AccentPicker: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: Space.s) {
-                ForEach(Accent.featured) { accent in
-                    swatchChip(accent)
-                }
+        LazyVGrid(columns: columns, alignment: .leading, spacing: Space.s) {
+            ForEach(Accent.allCases) { accent in
+                swatchChip(accent)
             }
-
-            DisclosureGroup(isExpanded: $showAll) {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: Space.s) {
-                    ForEach(moreAccents) { accent in
-                        swatchChip(accent)
-                    }
-                }
-                .padding(.top, Space.s)
-            } label: {
-                Text("More accents (\(moreAccents.count))")
-                    .font(Theme.mono(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .frame(minHeight: 36)
-            }
-            .tint(Theme.accent)
-        }
-        .onAppear {
-            if moreAccents.contains(selection) { showAll = true }
         }
     }
 
@@ -554,7 +436,7 @@ struct AccentPicker: View {
                     .fill(color)
                     .frame(width: 16, height: 16)
                     .overlay(Circle().strokeBorder(Theme.text.opacity(0.15), lineWidth: 0.5))
-                Text(accent == .slate ? "Slate (Mono)" : accent.name)
+                Text(accent.name)
                     .font(Theme.sans(.subheadline, selected ? .semibold : .regular))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -568,12 +450,12 @@ struct AccentPicker: View {
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
-            .background(Capsule().fill(Theme.look.usesGlass ? Theme.text.opacity(selected ? 0.07 : 0.035) : Theme.wash(selected ? 0.08 : 0.04)))
+            .background(Capsule().fill(Theme.text.opacity(selected ? 0.07 : 0.035)))
             .overlay(Capsule().strokeBorder(selected ? color : Theme.text.opacity(0.12), lineWidth: selected ? 1.5 : 1))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(accent == .slate ? "Slate monochrome" : accent.name)
+        .accessibilityLabel(accent == .slate ? "Mono monochrome" : accent.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

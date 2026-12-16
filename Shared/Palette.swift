@@ -1,8 +1,8 @@
 import Foundation
 
 // Runa's colours as plain numbers, with no UI framework, so they can be compiled into
-// the app, the widget and the test package alike. `PaletteTests` checks every look
-// against every accent, by day and by night, for readable contrast.
+// the app, the widget and the test package alike. `PaletteTests` checks the Slate
+// surface against every accent, by day and by night, for readable contrast.
 
 /// Red, green and blue, 0–1.
 typealias RGB = (Double, Double, Double)
@@ -17,7 +17,7 @@ struct Shade {
         self.dark = dark
     }
 
-    /// From hex, e.g. Shade(0xEDEBE4, 0x121110).
+    /// From hex, e.g. Shade(0xF1F2F4, 0x0A0B0D).
     init(_ light: Int, _ dark: Int) {
         func rgb(_ hex: Int) -> RGB {
             (Double((hex >> 16) & 0xFF) / 255, Double((hex >> 8) & 0xFF) / 255, Double(hex & 0xFF) / 255)
@@ -26,193 +26,72 @@ struct Shade {
     }
 }
 
-/// How Runa looks: the surface, the text, the type weight, the corners, and the
-/// day line's thickness. Separate from the accent (which colour means "now"), from
-/// Day / Night, and from how the day is drawn (bar, ring or line, `DayGraphic` in the
-/// app), so they all combine. Each look comes as a whole (its palette, weight
-/// and shapes together), so no combination looks like a mistake.
+/// Runa's surface identity: Slate.
+/// Studio light grey (#F1F2F4) by day so pure white (#FFFFFF) cards lift cleanly;
+/// true obsidian (#0A0B0D) at night with elevated graphite (#16181C) cards; neutral
+/// Liquid Glass floating navigation chrome with solid opaque accessibility fallbacks.
 ///
-/// People customise partly to say who they are (Marathe & Sundar, CHI 2011), so you
-/// pick yours in setup, with the screen changing as you tap. Soft is Runa as it was
-/// until build 13, and what anyone who set up earlier keeps.
+/// Kept as an enum so the app, widget, and contrast tests share one token interface,
+/// while removing theme clutter so customisation stays focused on 6 curated accents
+/// and how the day is drawn (Iyengar & Lepper, 2000; Marathe & Sundar, 2011).
 enum Look: String, CaseIterable, Identifiable {
-    case soft, graphite, steel, volt, carbon, clay, slate
+    case slate
 
     var id: String { rawValue }
-    var name: String { rawValue.capitalized }
+    var name: String { "Slate" }
 
-    /// A few words for the picker.
-    var summary: String {
-        switch self {
-        case .soft: "Warm, rounded, pastel"
-        case .graphite: "Neutral, bold, signal orange"
-        case .steel: "Cool, technical, cobalt"
-        case .volt: "Black and white, high contrast"
-        case .carbon: "Gunmetal and black, red"
-        case .clay: "Earthy brown and cream, moss"
-        case .slate: "Studio grey, glass chrome, cobalt"
-        }
-    }
+    var summary: String { "Studio grey, glass chrome, cobalt" }
 
-    // Contrast against each background is in `PaletteTests`: text at least 7:1,
-    // secondary text and every accent at least 4.5:1 (WCAG 2.1 AA for text).
-    var background: Shade {
-        switch self {
-        case .soft: Shade(0xEDEBE4, 0x121110)      // warm off-white / warm near-black
-        case .graphite: Shade(0xF3F3F0, 0x0D0D0E)  // neutral, no warm cast
-        case .steel: Shade(0xEDF0F3, 0x0E1116)     // blue-grey / blue-black
-        case .volt: Shade(0xFFFFFF, 0x000000)      // white / black
-        case .carbon: Shade(0xEAEBED, 0x141517)    // brushed aluminium / gunmetal black
-        // Warm sand / dark clay. Soft's night is warm on paper but reads as near-neutral
-        // black; Clay's has eight times the colour (Oklch chroma 0.025 against 0.003) at
-        // the same darkness. It can't be lighter: cobalt, the darkest night accent, has
-        // to reach 4.5:1 on Clay's cards as well as its background (see `dayLift`), and
-        // that caps the card at a luminance of about 0.0125. By day it can't be darker
-        // than Soft's for the same reason with apricot.
-        case .clay: Shade(0xF6EBDB, 0x1A0E07)
-        // Studio light grey by day so pure white #FFFFFF cards lift cleanly; true obsidian
-        // at night with elevated graphite #16181C cards. Flagship glass-capable chrome.
-        case .slate: Shade(0xF1F2F4, 0x0A0B0D)
-        }
-    }
+    /// Migrates any retired look name from older builds cleanly to Slate.
+    static func migrated(from rawValue: String?) -> Look { .slate }
 
-    var text: Shade {
-        switch self {
-        case .soft: Shade(0x1C1B19, 0xD8CCA6)      // khaki at night
-        case .graphite: Shade(0x0D0D0E, 0xF0EFEA)  // bone white at night
-        case .steel: Shade(0x0E1116, 0xE7EAEE)
-        case .volt: Shade(0x000000, 0xFFFFFF)
-        case .carbon: Shade(0x111214, 0xECECEA)
-        case .clay: Shade(0x2C2019, 0xF2E4D1)      // dark brown by day, cream (not white) at night
-        case .slate: Shade(0x0D0F12, 0xF5F6F8)     // near-black / near-white, ≥15:1
-        }
-    }
+    // Contrast against each background is proved in `PaletteTests`:
+    // body text >= 15:1, muted text >= 5.5:1, every accent >= 4.5:1.
+    var background: Shade { Shade(0xF1F2F4, 0x0A0B0D) }
+
+    var text: Shade { Shade(0x0D0F12, 0xF5F6F8) }
 
     /// Labels, details, anything secondary.
-    var muted: Shade {
-        switch self {
-        case .soft: Shade(0x5F5C54, 0x8F876F)
-        case .graphite: Shade(0x5A5A57, 0x8C8C88)
-        case .steel: Shade(0x535D6B, 0x8792A1)
-        case .volt: Shade(0x5E5E5E, 0x8A8A8A)
-        case .carbon: Shade(0x54575C, 0x8E9298)
-        case .clay: Shade(0x766559, 0x9B8A7B)
-        case .slate: Shade(0x555961, 0x9498A0)
-        }
-    }
+    var muted: Shade { Shade(0x555961, 0x9498A0) }
 
-    /// The accent that comes with the look when you pick it. You can change it after.
-    var accent: Accent {
-        switch self {
-        case .soft: .salmon
-        case .graphite: .signal
-        case .steel: .cobalt
-        case .volt: .volt
-        case .carbon: .red
-        case .clay: .moss
-        case .slate: .cobalt
-        }
-    }
+    /// Default accent on fresh installs.
+    var accent: Accent { .cobalt }
 
-    /// Corners, as a share of Soft's. Rounded in every look since build 16: until then
-    /// the harder looks squared everything off (a 22 pt card was 2 pt in Volt), and
-    /// square buttons felt wrong for Runa. Looks now differ in palette, type weight,
-    /// line weight and surface (Carbon's lit panels, Volt's outlined cards), never in
-    /// shape. To bring the old corners back, return them here and in the two below.
+    /// Corners, rounded consistently across every card and control.
     var cornerScale: Double { 1 }
 
-    /// Buttons, chips and tags: nil is a capsule, in every look.
+    /// Buttons, chips and tags: nil is a capsule.
     var controlCorner: Double? { nil }
 
-    /// The to-do tick: nil is a circle, in every look.
+    /// The to-do tick: nil is a circle.
     var tickCorner: Double? { nil }
 
-    /// The day line's strokes, as a share of Soft's.
-    var lineScale: Double {
-        switch self {
-        case .soft: 1
-        case .graphite: 1.15
-        case .steel: 1.05
-        case .volt: 1.3
-        case .carbon: 1.2
-        case .clay: 1.1
-        case .slate: 1.05
-        }
-    }
+    /// The day graphic's stroke weight multiplier.
+    var lineScale: Double { 1.05 }
 
-    /// The Inter weight for headings and emphasis. Body text stays Regular in every
-    /// look: heavy running text is harder to read, and the weight is for structure.
-    var emphasisFont: String {
-        switch self {
-        case .soft: "Inter-Medium"
-        case .graphite: "Inter-Bold"
-        case .steel: "Inter-SemiBold"
-        case .volt: "Inter-ExtraBold"
-        case .carbon: "Inter-Bold"
-        case .clay: "Inter-SemiBold"
-        case .slate: "Inter-SemiBold"
-        }
-    }
+    /// The Inter weight for headings and emphasis. Body copy stays Regular.
+    var emphasisFont: String { "Inter-SemiBold" }
 
-    /// Titles (the date, screen and step titles) set in the emphasis weight too, not
-    /// Regular. Soft keeps light titles.
-    var heavyTitles: Bool { self != .soft }
+    /// Titles set in the emphasis weight.
+    var heavyTitles: Bool { true }
 
-    /// The day card and other framed surfaces: how much of the text colour fills them,
-    /// how strong their edge is, and how thick.
-    var card: (fill: Double, edge: Double, edgeWidth: Double) {
-        switch self {
-        case .soft: (0.05, 0.12, 1)
-        case .graphite: (0.04, 0.22, 1)
-        case .steel: (0.05, 0.16, 1)
-        case .volt: (0, 1, 1.5)
-        case .carbon: (0.07, 0.2, 1)
-        case .clay: (0.05, 0.08, 1)
-        case .slate: (0.05, 0.10, 1)
-        }
-    }
+    /// Framed surface token weights for wash/edge fallback calculations.
+    var card: (fill: Double, edge: Double, edgeWidth: Double) { (0.05, 0.10, 1) }
 
-    /// Framed surfaces lit from above, like brushed metal: a little lighter along the
-    /// top edge, fading down. Carbon only; the others are flat.
-    var sheen: Bool { self == .carbon }
+    /// No metallic gradient sheen; cards use clean elevated grounds.
+    var sheen: Bool { false }
 
-    /// Purposeful neutral Liquid Glass for floating navigation chrome (dock, pill switchers,
-    /// circular header buttons) and subtle specular card rims. Quiet matte looks stay matte.
-    var usesGlass: Bool { self == .slate }
+    /// Purposeful neutral Liquid Glass for floating navigation chrome (dock, pill
+    /// switchers, circular header buttons) with solid opaque accessibility fallbacks.
+    var usesGlass: Bool { true }
 
-    /// The primary opaque card ground for this look. Slate lifts cleanly to pure white
-    /// (#FFFFFF) by day and elevated graphite (#16181C) at night; other looks derive
-    /// their cards from `surface(card.fill)`.
-    var cardSurface: Shade {
-        switch self {
-        case .slate: Shade(0xFFFFFF, 0x16181C)
-        default: surface(card.fill)
-        }
-    }
+    /// Primary opaque card surface: pure white by day, elevated graphite at night.
+    var cardSurface: Shade { Shade(0xFFFFFF, 0x16181C) }
 
-    /// Raised surfaces (cards, rows, chips) lifted toward white by day, this many times
-    /// the share of the page they'd otherwise take, so a card always sits a step lighter
-    /// than the page instead of darker. Depth by lightness, as Apple's own grouped
-    /// lists do by day and its elevated surfaces do in Dark Mode. At night every look
-    /// already lifts: the wash is the light text colour.
-    ///
-    /// Clay came with it; the other looks got it in build 17. Until then they darkened
-    /// their cards by day with a wash of the text colour, which took the darker day
-    /// accents under 4.5:1 on a card (apricot 4.2 in Soft, 4.3 in Steel, 4.0 in Carbon).
-    /// Carbon lifts a little less: its panels are the most filled, and lit from above
-    /// they'd otherwise go nearly white. Volt doesn't lift: its page is already white
-    /// and its cards are outlined, not filled. nil keeps the darkening wash.
-    var dayLift: Double? {
-        switch self {
-        case .soft, .graphite, .steel, .clay: 12
-        case .slate: 20
-        case .carbon: 9
-        case .volt: nil
-        }
-    }
+    /// Raised surfaces lift cleanly toward white by day and light text wash at night.
+    var dayLift: Double? { 20 }
 
-    /// The colour a raised surface with `amount` of wash makes on this look's
-    /// background, by day and by night (what `Theme.wash` draws).
+    /// The colour a raised surface with `amount` of wash makes on Slate's background.
     func surface(_ amount: Double) -> Shade {
         func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB {
             let t = min(max(t, 0), 1)
@@ -223,64 +102,57 @@ enum Look: String, CaseIterable, Identifiable {
     }
 }
 
-/// The colour you choose for "now". Runa still has one accent with one meaning (the
-/// running thing, what you've picked); you only choose which colour it is.
-///
-/// A fixed set rather than a free colour picker, so every colour is checked against
-/// every look's background, by day and by night. The accent is also used for small
-/// text, so every colour reaches 4.5:1 (WCAG 2.1 AA for text).
-///
-/// Red was left out on purpose until build 14, because red reads as a warning and
-/// Runa never warns. It's in now, with Carbon, because it was asked for; the rule it
-/// keeps is that red is only ever the colour you picked for "now", never a signal
-/// that something is wrong. Runa still doesn't colour anything by how bad it is.
+/// The colour you choose for "now" and primary actions. Runa keeps one solid accent
+/// with one meaning; six curated tones all pair cleanly with Slate by day and night
+/// and pass WCAG 2.1 AA (>= 4.5:1) on page, card, and filled controls.
 enum Accent: String, CaseIterable, Identifiable {
-    // Warm to cool, plus pure monochrome Slate (zero colour cast). Soft pairs of tints
-    // (apricot and ochre, moss and fern, tide and sky, iris and plum), and strong colours
-    // (red, signal, volt, cobalt, slate) for the architectural looks.
-    case salmon, rose, red, signal, apricot, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum, slate
-
-    /// Flagship architectural swatches surfaced first in Settings; all 15 remain available.
-    static let featured: [Accent] = [.cobalt, .slate, .iris, .tide, .salmon, .signal]
+    case cobalt, slate, iris, tide, salmon, signal
 
     var id: String { rawValue }
 
-    var name: String { rawValue.capitalized }
-
-    /// The colour by day and by night. Contrast against the Soft backgrounds
-    /// (#EDEBE4 / #121110) in the comments; every look is checked in `PaletteTests`.
-    var shade: Shade {
+    /// Human-readable label shown in Settings and onboarding.
+    /// `.slate` keeps its `"slate"` raw value for storage stability while reading as `"Mono"`.
+    var name: String {
         switch self {
-        case .salmon: Shade(0xA44E39, 0xF0A08A)   // 4.7 / 9.1
-        case .rose: Shade(0xA8456E, 0xEE9DBE)     // 4.7 / 9.2
-        case .red: Shade(0xB3141B, 0xFF4D4D)      // 5.8 / 5.8 (5.8 / 5.6 on Carbon)
-        case .signal: Shade(0xB83D0B, 0xFF6B1A)   // 4.7 / 6.6
-        case .apricot: Shade(0x9A5A12, 0xF2B270)  // 4.6 / 10.2
-        case .ochre: Shade(0x7E6212, 0xE0C060)    // 4.8 / 10.7
-        case .volt: Shade(0x476F00, 0xC8F23C)     // 5.0 / 14.6
-        case .moss: Shade(0x4A6A2A, 0xA9C47F)     // 5.2 / 9.8
-        case .fern: Shade(0x2E6E50, 0x7FD0A8)     // 5.1 / 10.3
-        case .tide: Shade(0x2F6A86, 0x8CC2DC)     // 5.0 / 9.8
-        case .sky: Shade(0x2D62A8, 0x9DBCF2)      // 5.1 / 9.8
-        case .cobalt: Shade(0x0B45EB, 0x569BFF)   // 6.1 / 6.7 (architectural electric cobalt)
-        case .iris: Shade(0x6A55A8, 0xB7A6EC)     // 5.1 / 8.7
-        case .plum: Shade(0x8A4A8C, 0xD9A0DA)     // 5.1 / 9.0
-        case .slate: Shade(0x181A1F, 0xE2E5EB)    // 14.9 / 14.7 (pure monochrome, zero colour cast)
+        case .slate: "Mono"
+        default: rawValue.capitalized
         }
     }
 
-    /// The same as `shade`, as the tuples the views were written against.
+    /// Maps current raw values and retired legacy accents from earlier builds cleanly
+    /// onto the 6 curated accents, defaulting new installs to Cobalt.
+    static func migrated(from rawValue: String?) -> Accent {
+        guard let raw = rawValue?.lowercased() else { return .cobalt }
+        if let exact = Accent(rawValue: raw) { return exact }
+        switch raw {
+        case "mono": return .slate
+        case "rose", "red": return .salmon
+        case "apricot", "ochre": return .signal
+        case "volt", "moss", "fern", "sky": return .tide
+        case "plum": return .iris
+        default: return .cobalt
+        }
+    }
+
+    /// The colour by day and by night. Every shade is contrast-proven in `PaletteTests`.
+    var shade: Shade {
+        switch self {
+        case .cobalt: Shade(0x0B45EB, 0x569BFF)   // electric cobalt (default)
+        case .slate:  Shade(0x181A1F, 0xE2E5EB)   // pure monochrome, zero colour cast
+        case .iris:   Shade(0x6A55A8, 0xB7A6EC)   // architectural violet-indigo
+        case .tide:   Shade(0x2F6A86, 0x8CC2DC)   // calm mineral teal
+        case .salmon: Shade(0xA44E39, 0xF0A08A)   // warm terracotta (Runa's original accent)
+        case .signal: Shade(0xB83D0B, 0xFF6B1A)   // editorial vermilion-orange
+        }
+    }
+
+    /// The same as `shade`, as the tuples views expect.
     var rgb: (light: RGB, dark: RGB) { (shade.light, shade.dark) }
 
-    /// Filled controls (Plan it, Continue): the accent itself, with the background
-    /// colour for the words on it. One accent, one colour, by day and by night: until
-    /// build 16 Volt's buttons stayed bright green by day while its text and line were
-    /// a deep olive (bright green is unreadable as text on white), so one screen showed
-    /// two greens. Now Volt is olive by day and bright green by night, everywhere.
+    /// Filled controls use the solid accent itself (never a paler tint).
     var fill: Shade { shade }
 
-    /// The words on a filled control, when they aren't simply the background colour.
-    /// None now; kept so a future accent can ask for black words.
+    /// Words on filled controls use the background colour.
     var inkOnFill: Shade? { nil }
 }
 

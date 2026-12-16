@@ -10,11 +10,8 @@ extension RunaModel {
     /// so simulator screenshot passes can check any look, accent, or graphic cleanly.
     func applyDebugOverrides() {
         let defaults = UserDefaults.standard
-        if let rawLook = defaults.string(forKey: "RunaLook"), let look = Look(rawValue: rawLook) {
-            settings.choose(look)
-        }
-        if let rawAccent = defaults.string(forKey: "RunaAccent"), let accent = Accent(rawValue: rawAccent) {
-            settings.accent = accent
+        if let rawAccent = defaults.string(forKey: "RunaAccent") {
+            settings.accent = Accent.migrated(from: rawAccent)
         }
         if let rawGraphic = defaults.string(forKey: "RunaGraphic"), let graphic = DayGraphic(rawValue: rawGraphic) {
             settings.dayGraphic = graphic
