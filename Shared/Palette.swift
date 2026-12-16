@@ -50,7 +50,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
         case .clay: "Earthy brown and cream, moss"
-        case .slate: "Studio grey, architectural, cobalt"
+        case .slate: "Studio grey, glass chrome, cobalt"
         }
     }
 
@@ -70,8 +70,8 @@ enum Look: String, CaseIterable, Identifiable {
         // that caps the card at a luminance of about 0.0125. By day it can't be darker
         // than Soft's for the same reason with apricot.
         case .clay: Shade(0xF6EBDB, 0x1A0E07)
-        // Studio light grey by day so white cards lift cleanly; true obsidian at night
-        // with graphite cards. Matte, like the rest of Runa: depth by lightness.
+        // Studio light grey by day so pure white #FFFFFF cards lift cleanly; true obsidian
+        // at night with elevated graphite #16181C cards. Flagship glass-capable chrome.
         case .slate: Shade(0xF1F2F4, 0x0A0B0D)
         }
     }
@@ -176,6 +176,20 @@ enum Look: String, CaseIterable, Identifiable {
     /// top edge, fading down. Carbon only; the others are flat.
     var sheen: Bool { self == .carbon }
 
+    /// Purposeful neutral Liquid Glass for floating navigation chrome (dock, pill switchers,
+    /// circular header buttons) and subtle specular card rims. Quiet matte looks stay matte.
+    var usesGlass: Bool { self == .slate }
+
+    /// The primary opaque card ground for this look. Slate lifts cleanly to pure white
+    /// (#FFFFFF) by day and elevated graphite (#16181C) at night; other looks derive
+    /// their cards from `surface(card.fill)`.
+    var cardSurface: Shade {
+        switch self {
+        case .slate: Shade(0xFFFFFF, 0x16181C)
+        default: surface(card.fill)
+        }
+    }
+
     /// Raised surfaces (cards, rows, chips) lifted toward white by day, this many times
     /// the share of the page they'd otherwise take, so a card always sits a step lighter
     /// than the page instead of darker. Depth by lightness, as Apple's own grouped
@@ -190,7 +204,8 @@ enum Look: String, CaseIterable, Identifiable {
     /// and its cards are outlined, not filled. nil keeps the darkening wash.
     var dayLift: Double? {
         switch self {
-        case .soft, .graphite, .steel, .clay, .slate: 12
+        case .soft, .graphite, .steel, .clay: 12
+        case .slate: 20
         case .carbon: 9
         case .volt: nil
         }
@@ -220,10 +235,13 @@ enum Look: String, CaseIterable, Identifiable {
 /// keeps is that red is only ever the colour you picked for "now", never a signal
 /// that something is wrong. Runa still doesn't colour anything by how bad it is.
 enum Accent: String, CaseIterable, Identifiable {
-    // Warm to cool, so the picker reads as a spectrum. Soft pairs of tints (apricot and
-    // ochre, moss and fern, tide and sky, iris and plum), and four strong colours
-    // (red, signal, volt, cobalt) that come with the harder looks.
-    case salmon, rose, red, signal, apricot, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum
+    // Warm to cool, plus pure monochrome Slate (zero colour cast). Soft pairs of tints
+    // (apricot and ochre, moss and fern, tide and sky, iris and plum), and strong colours
+    // (red, signal, volt, cobalt, slate) for the architectural looks.
+    case salmon, rose, red, signal, apricot, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum, slate
+
+    /// Flagship architectural swatches surfaced first in Settings; all 15 remain available.
+    static let featured: [Accent] = [.cobalt, .slate, .iris, .tide, .salmon, .signal]
 
     var id: String { rawValue }
 
@@ -244,9 +262,10 @@ enum Accent: String, CaseIterable, Identifiable {
         case .fern: Shade(0x2E6E50, 0x7FD0A8)     // 5.1 / 10.3
         case .tide: Shade(0x2F6A86, 0x8CC2DC)     // 5.0 / 9.8
         case .sky: Shade(0x2D62A8, 0x9DBCF2)      // 5.1 / 9.8
-        case .cobalt: Shade(0x1D4ED8, 0x4C7DFF)   // 5.6 / 5.1
+        case .cobalt: Shade(0x0B45EB, 0x569BFF)   // 6.1 / 6.7 (architectural electric cobalt)
         case .iris: Shade(0x6A55A8, 0xB7A6EC)     // 5.1 / 8.7
         case .plum: Shade(0x8A4A8C, 0xD9A0DA)     // 5.1 / 9.0
+        case .slate: Shade(0x181A1F, 0xE2E5EB)    // 14.9 / 14.7 (pure monochrome, zero colour cast)
         }
     }
 

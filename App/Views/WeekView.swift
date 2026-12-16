@@ -14,6 +14,11 @@ import SwiftUI
 /// reflection on Sundays, and folded away the rest of the week.
 struct WeekView: View {
     let model: RunaModel
+    var embedded = false
+    #if os(iOS)
+    var initialMode: WeekPlanner.Mode = .time
+    #endif
+    var openSettings: (() -> Void)? = nil
     @State private var crunch: Insights.Crunch?
     @State private var followThrough = FollowThrough()
     @State private var peek: PeekDay?
@@ -21,24 +26,48 @@ struct WeekView: View {
     @State private var picked: UUID?
     @State private var placed: (todo: String, eventID: String, start: Date)?
     @State private var lookingBack = false
+    #if os(iOS)
+    @State private var plannerMode: WeekPlanner.Mode = .time
+    #endif
 
     var body: some View {
         let calendar = Calendar.current
         let sunday = calendar.component(.weekday, from: model.now) == 1
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
+                #if os(iOS)
+                if embedded {
+                    ScreenHeader(
+                        eyebrow: "Next 7 days",
+                        title: "Week",
+                        openSettings: openSettings ?? {}
+                    )
+                } else {
+                    Text("Week")
+                        .font(Theme.screenTitle)
+                        .tracking(-0.7)
+                        .padding(.bottom, Space.xs)
+                }
+                #else
                 Text("Week")
                     .font(Theme.sans(.largeTitle))
                     .tracking(-0.8)
                     .padding(.bottom, Space.xs)
+                #endif
 
                 if let week = model.week {
                     WeekPill(week: week, profile: model.profile)
                     BlockedNote(model: model)
+                    #if os(iOS)
+                    if plannerMode == .time {
+                        ToPlace(model: model, picked: $picked, plan: commit)
+                    }
+                    #else
                     ToPlace(model: model, picked: $picked, plan: commit)
+                    #endif
                     if let placed { placedNote(placed, calendar: calendar) }
                     #if os(iOS)
-                    WeekPlanner(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit)
+                    WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit)
                     #else
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
                     #endif
@@ -54,25 +83,33 @@ struct WeekView: View {
                     }
                 } else {
                     Text("Connect your calendar in Settings and Runa will lay out your week.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
+                        .cardFrame()
                 }
                 ModelRecord(model: model)
-                    .padding(.top, Space.l)
+                    .padding(.top, Space.s)
             }
             .padding(.horizontal, Space.l + Space.xs)
-            .padding(.vertical, Space.l)
+            .padding(.top, embedded ? Space.xs : Space.l)
+            .padding(.bottom, embedded ? 118 : Space.l)
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
         // Further ahead and further back: worked out when you open Week and when your
         // to-dos or plans change, not on every tick.
-        .onAppear(perform: lookAround)
+        .onAppear {
+            #if os(iOS)
+            plannerMode = initialMode
+            #endif
+            lookAround()
+        }
         #if DEBUG && targetEnvironment(simulator)
         .task {
             if DebugTour.open == "peek", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {
                 peek = PeekDay(day: tomorrow)
             }
             if let name = DebugTour.argument("pick") { picked = model.todos.first { $0.name == name }?.id }
+            if UserDefaults.standard.string(forKey: "RunaPlanner") == "task" { plannerMode = .task }
         }
         #endif
         .onChange(of: model.todos) { _, _ in lookAround() }
@@ -481,23 +518,25 @@ private struct LookingBack: View {
 }
 
 /// "1.3×  This week is heavier than your usual." with a ring for how tuned Runa is.
+/// Framed as an architectural elevated card rather than a tall capsule outline.
 private struct WeekPill: View {
     let week: Insights.Week
     let profile: LoadProfile
 
     var body: some View {
-        HStack(spacing: Space.m + 2) {
-            TightFigure(text: multiple, style: .largeTitle, fillsWidth: false)
-            Text(sentence)
-                .font(Theme.sans(.subheadline))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .center, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                TightFigure(text: multiple, style: .title, fillsWidth: false)
+                    .foregroundStyle(Theme.text)
+                Text(sentence)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             TuningRing(rated: profile.ratedDays)
         }
-        .padding(.vertical, Space.m)
-        .padding(.leading, Space.l + Space.xs)
-        .padding(.trailing, Space.m)
-        .overlay(ControlShape().strokeBorder(Theme.muted.opacity(0.6), lineWidth: 1))
+        .cardFrame()
         .accessibilityElement(children: .combine)
     }
 
@@ -565,6 +604,7 @@ struct WorthKnowing: View {
         .animation(.snappy, value: model.recentInsight)
         .animation(.snappy, value: model.question?.id)
         .animation(.snappy, value: model.recentQuestion)
+        .cardFrame()
     }
 }
 

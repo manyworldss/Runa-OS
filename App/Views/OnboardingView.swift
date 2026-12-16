@@ -12,49 +12,20 @@ struct OnboardingView: View {
     /// The look you picked. None until you tap one: setup asks rather than defaulting.
     @State private var pickedLook: Look?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let lastStep = 5
-    private let lookStep = 1
+    private let lastStep = 6
+    private let lookStep = 2
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xl) {
-            HStack(alignment: .firstTextBaseline) {
-                Theme.label("Setup · \(step + 1) of \(lastStep + 1)")
-                    .contentTransition(.numericText(countsDown: !forward))
-                Spacer()
-                StepDots(step: step, count: lastStep + 1)
-            }
-            Group {
-                switch step {
-                case 0: IntroStep()
-                case 1: LookStep(settings: model.settings, picked: $pickedLook)
-                case 2: CalendarStep(model: model)
-                case 3: DayStep(settings: model.settings)
-                case 4: WatchStep(model: model, settings: model.settings)
-                default: NudgeStep(settings: model.settings)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Steps slide like pages: forward to the left, Back to the right, so
-            // where you are in setup has a direction (just a fade with Reduce Motion).
-            .id(step)
-            .transition(reduceMotion ? .opacity : .asymmetric(
-                insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
-
-            HStack {
-                if step > 0 {
-                    Button("Back") { go(-1) }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .frame(minHeight: 44).contentShape(Rectangle())
-                }
-                Spacer()
-                let waiting = step == lookStep && pickedLook == nil
-                PillButton(title: step == lastStep ? "Start using Runa" : "Continue") { next() }
-                    .disabled(waiting)
-                    .opacity(waiting ? 0.35 : 1)
-                    .accessibilityHint(waiting ? "Pick a look first." : "")
+        Group {
+            if step == 0 {
+                WelcomeStep { go(1) }
+                    .transition(.opacity)
+            } else {
+                setupFlow
+                    .transition(.opacity)
             }
         }
+        .runaSurface()
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
         // -RunaOpen setup:<step> opens that step; setup:<look> opens the look step with it picked.
         .task {
@@ -68,6 +39,61 @@ struct OnboardingView: View {
             }
         }
         #endif
+    }
+
+    private var setupFlow: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Theme.label("Setup · \(step) of \(lastStep)")
+                    .contentTransition(.numericText(countsDown: !forward))
+                Spacer()
+                StepDots(step: step - 1, count: lastStep)
+            }
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.top, Space.m)
+            .padding(.bottom, Space.s)
+
+            ScrollView {
+                Group {
+                    switch step {
+                    case 1: IntroStep()
+                    case 2: LookStep(settings: model.settings, picked: $pickedLook)
+                    case 3: CalendarStep(model: model)
+                    case 4: DayStep(settings: model.settings)
+                    case 5: WatchStep(model: model, settings: model.settings)
+                    default: NudgeStep(settings: model.settings)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(step)
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.top, Space.s)
+                .padding(.bottom, Space.xl)
+            }
+
+            // Pinned action bar so Continue is always reachable without scrolling past a wall of text.
+            HStack {
+                Button("Back") { go(-1) }
+                    .buttonStyle(.plain)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.muted)
+                    .frame(minHeight: Metrics.target)
+                    .contentShape(Rectangle())
+                Spacer()
+                let waiting = step == lookStep && pickedLook == nil
+                PillButton(title: step == lastStep ? "Start using Runa" : "Continue") { next() }
+                    .disabled(waiting)
+                    .opacity(waiting ? 0.35 : 1)
+                    .accessibilityHint(waiting ? "Pick a look first." : "")
+            }
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.vertical, Space.m)
+            .background(Theme.background.opacity(0.96))
+            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
+        }
     }
 
     private func go(_ delta: Int) {
@@ -88,6 +114,68 @@ struct OnboardingView: View {
             }
             settings.onboarded = true
         }
+    }
+}
+
+/// Serene opening screen: Runa's sculpted ribbon mark centered with generous negative
+/// space, one plain sentence of value, and a single primary capsule CTA.
+private struct WelcomeStep: View {
+    let start: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: Space.xxl)
+
+            VStack(spacing: Space.xl) {
+                #if os(iOS)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(Color(.launchBackground))
+                    Image(.launchMark)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(14)
+                }
+                .frame(width: 108, height: 108)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(0.10), radius: 20, y: 8)
+                .accessibilityHidden(true)
+                #else
+                Image(systemName: "r.circle")
+                    .font(.system(size: 56, weight: .light))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+                #endif
+
+                Text("Find time for what you need to do, around what's already on your calendar.")
+                    .font(Theme.sans(.title2, .semibold))
+                    .tracking(-0.5)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Space.m)
+            }
+            .frame(maxWidth: 340)
+
+            Spacer(minLength: Space.xxl)
+
+            Button(action: start) {
+                Text("Get started")
+                    .font(Theme.sans(.body, .semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Capsule().fill(Theme.accentFill))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.bottom, Space.xl)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -203,7 +291,7 @@ private struct SampleLine: View {
     var body: some View {
         let graphic = Theme.graphic
         SampleDay(graphic: graphic, detailed: true)
-            .frame(height: graphic == .ring ? 156 : graphic == .bar ? 52 : 64)
+            .frame(height: graphic == .ring ? 168 : graphic == .arc ? 148 : graphic == .bar ? 52 : 64)
             .accessibilityElement()
             .accessibilityLabel("Example: a day with a lecture, a hard lab, a planned to-do and an evening call.")
     }

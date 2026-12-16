@@ -61,6 +61,16 @@ extension Theme {
         return .custom(name, size: Typography.size(style), relativeTo: style)
     }
 
+    /// Tightened 30pt Inter display title for primary screen headers (Today, Week, Settings),
+    /// following Dynamic Type via `relativeTo: .title`.
+    static var screenTitle: Font {
+        #if os(iOS)
+        return .custom(Theme.look.emphasisFont, size: 30, relativeTo: .title)
+        #else
+        return .custom(Theme.look.emphasisFont, size: 22, relativeTo: .title)
+        #endif
+    }
+
     /// Martian Mono, for readings. It runs wide, so it's set a little smaller than
     /// the sans at the same text style to sit evenly beside it.
     static func mono(_ style: Font.TextStyle = .body, _ weight: Font.Weight = .regular) -> Font {

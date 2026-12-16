@@ -4,22 +4,17 @@ import SwiftUI
 /// your day end.
 typealias DayWindow = (events: [DayLine.Event], start: Date, end: Date)
 
-/// How Runa draws your day, picked in setup and Settings. All three read the same
-/// way: events where they fall, free time left open, what's behind you darker, your
-/// planned to-dos in the accent, and one accent dot or tick for now.
+/// How Runa draws your day, picked in setup and Settings. All four read the same way:
+/// open pockets stay light, booked events carry weight, hard events stand out, planned
+/// to-dos take your solid accent, and a crisp coaxial marker marks now.
 ///
-/// - Bar (the default): a timeline that fills in like a progress bar. Position along
-///   one common axis is what the eye judges most accurately (Cleveland & McGill, 1984),
-///   and it's the pattern every calendar already uses, so it needs no learning.
-/// - Ring: the day on a 24-hour dial, noon at the top, with the free time you have left
-///   in the middle. Angles read less accurately than positions, so it's a choice, not
-///   the default.
-/// - Line: Runa's original line, a loop for each event, taller when it's hard.
-///
-/// The home screen, the week and the day sheet follow the choice; tomorrow's card
-/// always shows the bar, the one form with room for detail at that size.
+/// - Arc (the default): a precision horizon arch of equal-length radial ticks across your
+///   waking day, with remaining open time and live status nestled cleanly inside.
+/// - Bar: a fine-ticked horizontal chrono-ruler (Cleveland & McGill, 1984).
+/// - Ring: a 24-hour radial-tick chronograph dial with remaining open time in the middle.
+/// - Line: Runa's original breathing handwriting line, a loop for each event.
 enum DayGraphic: String, CaseIterable, Identifiable {
-    case bar, ring, line
+    case arc, bar, ring, line
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -27,16 +22,16 @@ enum DayGraphic: String, CaseIterable, Identifiable {
     /// A few words for the picker.
     var summary: String {
         switch self {
-        case .bar: "A timeline that fills in as the day goes"
-        case .ring: "The day on a clock, with the free time you have left in the middle"
+        case .arc: "A horizon arc of radial ticks across your waking day, with open time inside"
+        case .bar: "A fine-ticked timeline ruler that fills in as the day goes"
+        case .ring: "A 24-hour radial-tick dial with your open time in the middle"
         case .line: "Runa's line: a loop for each event, taller when it's hard"
         }
     }
 
-    /// Saved on this device. Bar until you pick another, including for anyone who set
-    /// up before build 15 (who had the line).
+    /// Saved on this device. Arc is the flagship default unless you choose another.
     static var current: DayGraphic {
-        get { UserDefaults.standard.string(forKey: "dayGraphic").flatMap(DayGraphic.init(rawValue:)) ?? .bar }
+        get { UserDefaults.standard.string(forKey: "dayGraphic").flatMap(DayGraphic.init(rawValue:)) ?? .arc }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "dayGraphic") }
     }
 }
@@ -69,7 +64,8 @@ struct DayInk {
 
     /// The look and accent you've picked.
     static var current: DayInk {
-        DayInk(text: Theme.text, muted: Theme.muted, accent: Theme.accent, background: Theme.background,
+        DayInk(text: Theme.text, muted: Theme.muted, accent: Theme.accent,
+               background: Theme.look.usesGlass ? Theme.cardBackground : Theme.background,
                corner: Theme.corner(9), lineScale: Theme.lineScale, label: Theme.mono(.caption2))
     }
 }
@@ -83,47 +79,219 @@ extension DayInk {
     }
 }
 
-/// The drawing itself, shared by every place the day appears.
+/// The precision drawing engine shared by every place the day appears.
 enum DayDrawing {
-    /// Events you've said are hard stand out: taller on the bar, thicker on the ring.
+    /// Events you've said are hard stand out: concentric dot on Arc/Ring, taller on Bar.
     static func isHard(_ event: DayLine.Event) -> Bool { event.difficulty >= 4 }
 
     /// An event's colour: a to-do you've planned in the accent (what you picked); the
-    /// rest in ink, darkest once it's behind you, darker when it's hard.
+    /// rest in ink, darkest when hard, quieter once behind you.
     static func color(for event: DayLine.Event, past: Bool, done: Set<String>, ink: DayInk) -> Color {
         if LoopFieldView.isPlan(event.title, done: done) { return ink.accent }
-        return ink.text.opacity(past ? 0.9 : isHard(event) ? 0.8 : 0.5)
+        return ink.text.opacity(past ? 0.38 : isHard(event) ? 0.92 : 0.72)
     }
 
-    // MARK: Bar
+    // MARK: Precision Horizon Arc
 
-    /// The day as a timeline bar filling `track`, start at the left, end at the right.
-    ///
-    /// - The part of the day behind you is a darker band, and each event fills in as
-    ///   it passes, so the one under way shows how far through it you are.
-    /// - Hard events grow above and below the track.
-    /// - Now is an accent tick with a dot on top; `marker` false leaves it out (a day
-    ///   that's over, or one that isn't today).
-    /// - `scrub`, while you're reading it with a finger, draws a thin rule.
+    /// True circular-arc geometry from a shared center `(cx, cy)` and constant radius `R`.
+    /// Every radial tick shares the exact same length `tickLength`, running symmetrically
+    /// from morning (left) through midday (crown) to evening (right).
+    struct HorizonArc {
+        let center: CGPoint
+        let radius: CGFloat
+        let tickLength: CGFloat
+        let startAngle: Double
+        let endAngle: Double
+        let compact: Bool
+
+        init(in rect: CGRect, compact: Bool = false) {
+            self.compact = compact
+            let halfSweep: Double = (compact ? 56.0 : 62.0) * .pi / 180
+            startAngle = -.pi / 2 - halfSweep
+            endAngle = -.pi / 2 + halfSweep
+
+            let sinHalf = CGFloat(sin(halfSweep))
+            let cosHalf = CGFloat(cos(halfSweep))
+            let sideInset: CGFloat = compact ? 8 : 20
+            let span = max(rect.width - 2 * sideInset, 20)
+
+            tickLength = compact ? max(min(rect.height * 0.28, 7), 4) : 20
+            // Exact clearance for crown tick cap + stroke/2 (2.4) + 6pt gap + 3.5pt ballRadius + 6pt top breathing room
+            let ballAllowance: CGFloat = compact ? 4 : 18
+
+            let maxRWidth = (span / 2) / sinHalf
+            let bottomPad: CGFloat = compact ? 3 : 12
+            let denom = max(1 - cosHalf, 0.2)
+            let maxRHeight = max((rect.height - bottomPad - ballAllowance - tickLength * cosHalf) / denom, 18)
+
+            radius = min(maxRWidth, maxRHeight)
+            center = CGPoint(x: rect.midX, y: rect.minY + ballAllowance + radius)
+        }
+
+        func angle(for fraction: Double) -> Double {
+            let clamped = min(max(fraction, 0), 1)
+            return startAngle + (endAngle - startAngle) * clamped
+        }
+
+        func angle(forSlot index: Int, count: Int) -> Double {
+            let t = count > 1 ? Double(index) / Double(count - 1) : 0.5
+            return angle(for: t)
+        }
+
+        func radial(_ r: CGFloat, at angle: Double) -> CGPoint {
+            CGPoint(x: center.x + r * CGFloat(cos(angle)), y: center.y + r * CGFloat(sin(angle)))
+        }
+
+        /// Converts a touch location to a time along the waking window.
+        func time(at location: CGPoint, from start: Date, to end: Date) -> Date {
+            let a = atan2(Double(location.y - center.y), Double(location.x - center.x))
+            let fraction = min(max((a - startAngle) / (endAngle - startAngle), 0), 1)
+            return start.addingTimeInterval(fraction * max(end.timeIntervalSince(start), 60))
+        }
+    }
+
+    /// Draws the Precision Horizon Arc: equal-length radial ticks from a shared center and
+    /// constant radius `R`, concentric dots inside hard-event caps, solid accent focus ticks,
+    /// and the active-now indicator dot placed strictly coaxially along the focused tick's
+    /// outward radial vector at `R + stroke/2 + 6 + ballRadius`.
+    static func arc(
+        _ data: DayArc,
+        in canvas: inout GraphicsContext,
+        rect: CGRect,
+        ink: DayInk,
+        compact: Bool = false,
+        reveal: Double = 1,
+        scrub: Date? = nil
+    ) {
+        let geom = HorizonArc(in: rect, compact: compact)
+        let count = data.slots.count
+        guard count > 0 else { return }
+
+        let visibleCount = reveal >= 1 ? count : max(1, Int((Double(count) * reveal).rounded(.up)))
+        let scrubIndex: Int? = scrub.map { time in
+            let span = max(data.end.timeIntervalSince(data.start), 60)
+            let t = min(max(time.timeIntervalSince(data.start) / span, 0), 1)
+            return min(count - 1, max(0, Int((t * Double(count - 1)).rounded())))
+        }
+
+        // Subtle baseline inner horizon hairline framing the arch.
+        if !compact {
+            var guide = Path()
+            let steps = 64
+            let guideR = geom.radius - geom.tickLength - 5
+            guide.addLines((0...steps).map { s in
+                geom.radial(guideR, at: geom.angle(for: Double(s) / Double(steps)))
+            })
+            canvas.stroke(guide, with: .color(ink.text.opacity(0.06)), lineWidth: 0.75)
+        }
+
+        var focusedStroke: CGFloat = compact ? 2.2 : 4.4
+
+        for slot in data.slots.prefix(visibleCount) {
+            let theta = geom.angle(forSlot: slot.index, count: count)
+            let isScrubbed = scrubIndex == slot.index
+
+            let stroke: CGFloat
+            let fill: Color
+            if isScrubbed {
+                stroke = compact ? 2.8 : 5.4
+                fill = ink.text
+            } else if slot.isNow {
+                stroke = compact ? 2.6 : 4.8
+                fill = ink.accent
+                focusedStroke = stroke
+            } else {
+                switch slot.kind {
+                case .free:
+                    stroke = compact ? 1.4 : 2.5
+                    fill = ink.text.opacity(slot.isPast ? 0.14 : 0.10)
+                case .busy:
+                    stroke = compact ? 2.1 : 4.1
+                    fill = ink.text.opacity(slot.isPast ? 0.34 : 0.72)
+                case .hard:
+                    stroke = compact ? 2.5 : 4.8
+                    fill = ink.text.opacity(slot.isPast ? 0.48 : 0.94)
+                case .focus:
+                    stroke = compact ? 2.4 : 4.6
+                    fill = ink.accent
+                }
+            }
+
+            // Equal-length radial tick: top = radial(R), base = radial(R - tickLength).
+            let top = geom.radial(geom.radius, at: theta)
+            let base = geom.radial(geom.radius - geom.tickLength, at: theta)
+            var tick = Path()
+            tick.move(to: base)
+            tick.addLine(to: top)
+            canvas.stroke(tick, with: .color(fill), style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+
+            // Concentric dot centered cleanly inside the rounded tick cap for hard events.
+            if !compact, slot.kind == .hard, !slot.isNow, !isScrubbed {
+                let dotR = stroke * 0.24 // strictly <= stroke * 0.25
+                let capCenter = geom.radial(geom.radius, at: theta)
+                canvas.fill(
+                    Path(ellipseIn: CGRect(x: capCenter.x - dotR, y: capCenter.y - dotR, width: 2 * dotR, height: 2 * dotR)),
+                    with: .color(ink.background)
+                )
+            }
+        }
+
+        // Coaxial active-now indicator dot: strictly along the focused tick's outward radial
+        // vector at R + stroke/2 + gap (6pt) + ballRadius — identical visual clearance at
+        // crown, quarter, or outermost tilted edge.
+        if !compact, reveal >= 1, let focused = data.focusedIndex {
+            let theta = geom.angle(forSlot: focused, count: count)
+            let ballRadius: CGFloat = 3.5
+            let gap: CGFloat = 6.0
+            let dotCenter = geom.radial(geom.radius + focusedStroke / 2 + gap + ballRadius, at: theta)
+            canvas.fill(
+                Path(ellipseIn: CGRect(x: dotCenter.x - ballRadius, y: dotCenter.y - ballRadius, width: 2 * ballRadius, height: 2 * ballRadius)),
+                with: .color(ink.accent)
+            )
+        }
+    }
+
+    // MARK: Chrono-Ruler Bar
+
+    /// A fine-ticked horizontal time ruler: subtle hourly tick marks, crisp slim event blocks,
+    /// solid accent for focus blocks, and a coaxial now needle with clean top bead clearance.
     static func bar(_ line: DayWindow, in canvas: inout GraphicsContext, track: CGRect, now: Date?,
                     marker: Bool = true, done: Set<String>, ink: DayInk, compact: Bool = false, scrub: Date? = nil) {
         let span = max(line.end.timeIntervalSince(line.start), 60)
         func x(_ time: Date) -> CGFloat {
             track.minX + CGFloat(min(max(time.timeIntervalSince(line.start) / span, 0), 1)) * track.width
         }
-        let radius = min(ink.corner, track.height / 2)
-        canvas.fill(Path(roundedRect: track, cornerRadius: radius, style: .continuous), with: .color(ink.text.opacity(0.08)))
+
+        // Subtle hourly ruler ticks along the top/bottom edge on non-compact bars.
+        if !compact {
+            let calendar = Calendar.current
+            for hour in 0...24 {
+                guard let time = calendar.date(bySettingHour: hour % 24, minute: 0, second: 0,
+                                               of: hour == 24 ? line.end : line.start),
+                      time >= line.start, time <= line.end else { continue }
+                let tx = x(time)
+                let major = hour % 4 == 0
+                var tick = Path()
+                tick.move(to: CGPoint(x: tx, y: track.maxY + 2))
+                tick.addLine(to: CGPoint(x: tx, y: track.maxY + (major ? 6 : 4)))
+                canvas.stroke(tick, with: .color(ink.text.opacity(major ? 0.22 : 0.11)), lineWidth: 0.75)
+            }
+        }
+
+        let radius = min(compact ? 3 : 4.5, track.height / 2)
+        canvas.fill(Path(roundedRect: track, cornerRadius: radius, style: .continuous), with: .color(ink.text.opacity(0.07)))
         let nowX = now.map { x($0) }
         if let nowX, nowX > track.minX + 1 {
             let behind = CGRect(x: track.minX, y: track.minY, width: nowX - track.minX, height: track.height)
             canvas.fill(Path(roundedRect: behind, cornerRadius: min(radius, behind.width / 2), style: .continuous),
-                        with: .color(ink.text.opacity(0.14)))
+                        with: .color(ink.text.opacity(0.11)))
         }
         for event in line.events {
-            let grow: CGFloat = isHard(event) ? (compact ? 3 : 5) : 0
+            let grow: CGFloat = isHard(event) ? (compact ? 1.5 : 2.5) : 0
             let left = x(event.start), right = x(event.end)
-            let rect = CGRect(x: left + 0.75, y: track.minY - grow, width: max(right - left - 1.5, 2), height: track.height + 2 * grow)
-            let shape = Path(roundedRect: rect, cornerRadius: min(ink.corner, rect.height / 2, rect.width / 2), style: .continuous)
+            let rect = CGRect(x: left + 1, y: track.minY - grow, width: max(right - left - 2, 2.5), height: track.height + 2 * grow)
+            let blockCorner = min(compact ? 2.5 : 3.5, rect.height / 2, rect.width / 2)
+            let shape = Path(roundedRect: rect, cornerRadius: blockCorner, style: .continuous)
             canvas.fill(shape, with: .color(color(for: event, past: false, done: done, ink: ink)))
             if let nowX, nowX > rect.minX, !LoopFieldView.isPlan(event.title, done: done) {
                 var gone = canvas
@@ -132,13 +300,16 @@ enum DayDrawing {
             }
         }
         if marker, let nowX {
-            let reach: CGFloat = compact ? 4 : 6
+            let reach: CGFloat = compact ? 3 : 5
             let width: CGFloat = compact ? 1.5 : 2
             canvas.fill(Path(roundedRect: CGRect(x: nowX - width / 2, y: track.minY - reach, width: width, height: track.height + 2 * reach),
                              cornerRadius: width / 2), with: .color(ink.accent))
-            let dot: CGFloat = compact ? 3 : 4
-            let top = track.minY - reach - 2
-            canvas.fill(Path(ellipseIn: CGRect(x: nowX - dot, y: top - dot, width: 2 * dot, height: 2 * dot)), with: .color(ink.accent))
+            if !compact {
+                let dot: CGFloat = 3.5
+                let gap: CGFloat = 4
+                let top = track.minY - reach - gap - dot
+                canvas.fill(Path(ellipseIn: CGRect(x: nowX - dot, y: top - dot, width: 2 * dot, height: 2 * dot)), with: .color(ink.accent))
+            }
         }
         if let scrub {
             let sx = x(scrub)
@@ -150,7 +321,7 @@ enum DayDrawing {
     }
 
     /// Hour labels under a bar: its start and end, and every fourth hour between them
-    /// where there's room.
+    /// where the actual resolved widths leave clean room (never collides at large text sizes).
     static func hours(_ line: DayWindow, in canvas: inout GraphicsContext, track: CGRect, y: CGFloat, ink: DayInk) {
         let calendar = Calendar.current
         let span = max(line.end.timeIntervalSince(line.start), 60)
@@ -158,25 +329,31 @@ enum DayDrawing {
             track.minX + CGFloat(min(max(time.timeIntervalSince(line.start) / span, 0), 1)) * track.width
         }
         var labels: [(time: Date, anchor: UnitPoint)] = [(line.start, .leading), (line.end, .trailing)]
-        let room: CGFloat = 48
-        for hour in stride(from: 4, to: 24, by: 4) {
-            guard let time = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: line.start),
-                  time > line.start, time < line.end,
-                  x(time) - track.minX >= room, track.maxX - x(time) >= room else { continue }
-            labels.append((time, .center))
-        }
-        for label in labels {
-            let text = canvas.resolve(Text(Formats.time(label.time, calendar: calendar))
+        func resolved(_ time: Date) -> GraphicsContext.ResolvedText {
+            canvas.resolve(Text(Formats.time(time, calendar: calendar))
                 .font(ink.label)
                 .foregroundStyle(ink.muted))
-            canvas.draw(text, at: CGPoint(x: x(label.time), y: y), anchor: label.anchor)
+        }
+        let startRight = track.minX + resolved(line.start).measure(in: CGSize(width: 200, height: 40)).width + 10
+        let endLeft = track.maxX - resolved(line.end).measure(in: CGSize(width: 200, height: 40)).width - 10
+        var lastRight = startRight
+        for hour in stride(from: 4, to: 24, by: 4) {
+            guard let time = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: line.start),
+                  time > line.start, time < line.end else { continue }
+            let center = x(time)
+            let halfWidth = resolved(time).measure(in: CGSize(width: 200, height: 40)).width / 2
+            guard center - halfWidth >= lastRight, center + halfWidth <= endLeft else { continue }
+            labels.append((time, .center))
+            lastRight = center + halfWidth + 10
+        }
+        for label in labels {
+            canvas.draw(resolved(label.time), at: CGPoint(x: x(label.time), y: y), anchor: label.anchor)
         }
     }
 
-    // MARK: Ring
+    // MARK: Precision Radial-Tick Ring
 
-    /// Where things sit on the ring: a 24-hour dial with noon at the top, 6 PM on the
-    /// right and midnight at the bottom, so the day runs clockwise like a clock.
+    /// A 24-hour radial-tick chronograph dial: noon at top, 6 PM on the right, midnight at bottom.
     struct Ring {
         let center: CGPoint
         let radius: CGFloat
@@ -186,8 +363,9 @@ enum DayDrawing {
         init(in rect: CGRect, day: Date) {
             let side = min(rect.width, rect.height)
             center = CGPoint(x: rect.midX, y: rect.midY)
-            radius = side * 0.36
-            width = max(side * 0.065, 4)
+            // Leaves exact clearance for the coaxial outward now indicator + outer 12 PM label.
+            radius = side * 0.315
+            width = max(side * 0.068, 4.5)
             midnight = Calendar.current.startOfDay(for: day)
         }
 
@@ -201,25 +379,7 @@ enum DayDrawing {
             return CGPoint(x: Double(center.x) + length * cos(angle), y: Double(center.y) + length * sin(angle))
         }
 
-        /// An arc as short straight steps (two degrees each), which keeps the direction
-        /// plain: SwiftUI's `addArc` takes "clockwise" in flipped coordinates.
-        func arc(from start: Double, to end: Double, radius r: CGFloat? = nil) -> Path {
-            var path = Path()
-            let steps = max(Int((abs(end - start) / (.pi / 90)).rounded(.up)), 1)
-            path.addLines((0...steps).map { point(start + (end - start) * Double($0) / Double(steps), radius: r) })
-            return path
-        }
-
-        /// A slice of the dial from the centre, for clipping.
-        func wedge(from start: Double, to end: Double) -> Path {
-            var path = arc(from: start, to: end, radius: radius * 2)
-            path.addLine(to: center)
-            path.closeSubpath()
-            return path
-        }
-
-        /// The time under a finger, kept to the day's window: a finger on the night
-        /// part of the dial reads the nearer end of the day.
+        /// The time under a finger, kept to the day's window.
         func time(at location: CGPoint, from start: Date, to end: Date) -> Date {
             let turn = atan2(Double(location.y - center.y), Double(location.x - center.x)) - .pi / 2
             var hours = turn / (2 * .pi) * 24
@@ -235,24 +395,81 @@ enum DayDrawing {
         }
     }
 
-    /// The day as a ring (see `Ring`). The whole dial is faint, your day's window a
-    /// little darker, the part behind you darker again; events are arcs, thicker when
-    /// hard. `reveal` below 1 sweeps it in clockwise from the start of your day.
+    /// Draws the day as a 48-tick radial chronograph dial (one equal-length radial tick every
+    /// 30 minutes around shared center `(cx, cy)` and constant radius `R`), with coaxial outward
+    /// active-now dot at `R + stroke/2 + 6 + ballRadius`.
     static func ring(_ line: DayWindow, in canvas: inout GraphicsContext, rect: CGRect, now: Date?,
                      marker: Bool = true, done: Set<String>, ink: DayInk, labels: Bool = true,
                      reveal: Double = 1, scrub: Date? = nil) {
         let ring = Ring(in: rect, day: line.start)
-        let round = ink.corner > 6
-        func style(_ width: CGFloat) -> StrokeStyle {
-            StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: .round)
+        let compact = !labels
+        let totalTicks = compact ? 24 : 48
+        let step: TimeInterval = 86_400.0 / Double(totalTicks)
+        let tickOuter = ring.radius + ring.width / 2
+        let tickInner = ring.radius - ring.width / 2
+
+        let activeEvents = line.events.filter { !LoopFieldView.isFinishedBlock($0.title, done: done) }
+        var nowTickAngle: Double?
+        var nowTickStroke: CGFloat = compact ? 2.0 : 3.2
+
+        for i in 0..<totalTicks {
+            let slotStart = ring.midnight.addingTimeInterval(Double(i) * step)
+            let slotEnd = slotStart.addingTimeInterval(step)
+            let mid = slotStart.addingTimeInterval(step / 2)
+            let a = ring.angle(mid)
+
+            let inWindow = slotEnd > line.start && slotStart < line.end
+            let progress = (mid.timeIntervalSince(line.start)) / max(line.end.timeIntervalSince(line.start), 60)
+            if reveal < 1 && inWindow && progress > reveal { continue }
+
+            let overlapping = activeEvents.filter { event in
+                min(event.end, slotEnd).timeIntervalSince(max(event.start, slotStart)) >= step * 0.25
+            }
+            let isFocus = overlapping.contains { LoopFieldView.isPlan($0.title, done: done) }
+            let isHardSlot = overlapping.contains { isHard($0) }
+            let isBusy = !overlapping.isEmpty
+            let isPast = now.map { slotEnd <= $0 } ?? false
+            let isNow = marker && now.map { $0 >= slotStart && $0 < slotEnd } ?? false
+
+            let stroke: CGFloat
+            let fill: Color
+            if isNow {
+                stroke = compact ? 2.0 : 3.4
+                fill = ink.accent
+                nowTickAngle = a
+                nowTickStroke = stroke
+            } else if isFocus {
+                stroke = compact ? 1.8 : 3.2
+                fill = ink.accent
+            } else if isHardSlot {
+                stroke = compact ? 2.0 : 3.4
+                fill = ink.text.opacity(isPast ? 0.45 : 0.94)
+            } else if isBusy {
+                stroke = compact ? 1.7 : 2.9
+                fill = ink.text.opacity(isPast ? 0.32 : 0.72)
+            } else if inWindow {
+                stroke = compact ? 1.0 : 1.7
+                fill = ink.text.opacity(isPast ? 0.16 : 0.11)
+            } else {
+                stroke = compact ? 0.8 : 1.2
+                fill = ink.text.opacity(0.05)
+            }
+
+            var tick = Path()
+            tick.move(to: ring.point(a, radius: tickInner))
+            tick.addLine(to: ring.point(a, radius: tickOuter))
+            canvas.stroke(tick, with: .color(fill), style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+
+            if !compact, isHardSlot, !isNow {
+                let dotR = stroke * 0.24
+                let cap = ring.point(a, radius: tickOuter)
+                canvas.fill(Path(ellipseIn: CGRect(x: cap.x - dotR, y: cap.y - dotR, width: 2 * dotR, height: 2 * dotR)),
+                            with: .color(ink.background))
+            }
         }
-        let dial = CGRect(x: ring.center.x - ring.radius, y: ring.center.y - ring.radius, width: 2 * ring.radius, height: 2 * ring.radius)
-        canvas.stroke(Path(ellipseIn: dial), with: .color(ink.text.opacity(0.05)), lineWidth: ring.width)
+
         if labels {
-            // "6 AM", "12 PM", "6 PM" (or 06:00, 12:00, 18:00): it said "6" on both
-            // sides, which left you to work out which was morning. Each is anchored by
-            // its edge nearest the ring, so a wider label grows away from it.
-            let out = ring.radius + ring.width / 2 + 6
+            let out = tickOuter + 16
             for (hour, anchor) in [(6.0, UnitPoint.trailing), (12.0, .bottom), (18.0, .leading)] {
                 let time = ring.midnight.addingTimeInterval(hour * 3600)
                 let text = canvas.resolve(Text(Formats.time(time, calendar: .current)).font(ink.label).foregroundStyle(ink.muted))
@@ -260,46 +477,28 @@ enum DayDrawing {
             }
         }
 
-        var drawn = canvas
-        if reveal < 1 {
-            let from = ring.angle(line.start)
-            drawn.clip(to: ring.wedge(from: from, to: from + 2 * .pi * max(reveal, 0.001)))
-        }
-        let start = ring.angle(line.start), end = ring.angle(line.end)
-        drawn.stroke(ring.arc(from: start, to: end), with: .color(ink.text.opacity(0.1)), style: style(ring.width))
-        if let now, now > line.start {
-            drawn.stroke(ring.arc(from: start, to: ring.angle(min(now, line.end))), with: .color(ink.text.opacity(0.16)), style: style(ring.width))
-        }
-        for event in line.events {
-            let width = isHard(event) ? ring.width * 1.6 : ring.width
-            var from = ring.angle(event.start), to = ring.angle(event.end)
-            // A hair of space between neighbours; round ends reach past an arc by half
-            // its width, so they're pulled in by that too.
-            let gap: Double = 0.04 / 24 * 2 * Double.pi
-            let cap: Double = round ? Double(width / 2 / ring.radius) : 0
-            let trim = min(gap + cap, (to - from) * 0.4)
-            from += trim
-            to -= trim
-            let arc = ring.arc(from: from, to: to)
-            drawn.stroke(arc, with: .color(color(for: event, past: false, done: done, ink: ink)), style: style(width))
-            if let now, now > event.start, !LoopFieldView.isPlan(event.title, done: done) {
-                var gone = drawn
-                gone.clip(to: ring.wedge(from: from - 0.5, to: ring.angle(now)))
-                gone.stroke(arc, with: .color(color(for: event, past: true, done: done, ink: ink)), style: style(width))
-            }
-        }
         if let scrub {
             let a = ring.angle(scrub)
-            var tick = Path()
-            tick.move(to: ring.point(a, radius: ring.radius - ring.width * 1.4))
-            tick.addLine(to: ring.point(a, radius: ring.radius + ring.width * 1.4))
-            drawn.stroke(tick, with: .color(ink.muted.opacity(0.8)), lineWidth: 1)
+            var rule = Path()
+            rule.move(to: ring.point(a, radius: tickInner - 4))
+            rule.addLine(to: ring.point(a, radius: tickOuter + 4))
+            canvas.stroke(rule, with: .color(ink.text), style: StrokeStyle(lineWidth: 2, lineCap: .round))
         }
-        if marker, reveal >= 1, let now {
-            let at = ring.point(ring.angle(now))
-            let outer = max(ring.width * 0.68, 4), inner = max(ring.width * 0.45, 2.5)
-            canvas.fill(Path(ellipseIn: CGRect(x: at.x - outer, y: at.y - outer, width: 2 * outer, height: 2 * outer)), with: .color(ink.background))
-            canvas.fill(Path(ellipseIn: CGRect(x: at.x - inner, y: at.y - inner, width: 2 * inner, height: 2 * inner)), with: .color(ink.accent))
+
+        if marker, reveal >= 1, let a = nowTickAngle ?? now.map({ ring.angle($0) }) {
+            if !compact {
+                let ballRadius: CGFloat = 3.5
+                let gap: CGFloat = 6.0
+                let dotCenter = ring.point(a, radius: tickOuter + nowTickStroke / 2 + gap + ballRadius)
+                canvas.fill(
+                    Path(ellipseIn: CGRect(x: dotCenter.x - ballRadius, y: dotCenter.y - ballRadius, width: 2 * ballRadius, height: 2 * ballRadius)),
+                    with: .color(ink.accent)
+                )
+            } else {
+                let at = ring.point(a, radius: ring.radius)
+                let dot: CGFloat = 2.4
+                canvas.fill(Path(ellipseIn: CGRect(x: at.x - dot, y: at.y - dot, width: 2 * dot, height: 2 * dot)), with: .color(ink.accent))
+            }
         }
     }
 
@@ -342,14 +541,12 @@ enum DayDrawing {
     }
 }
 
-/// A made-up day in any of the three forms: a lecture, a hard lab, a planned to-do and
-/// an evening call, with now early in the afternoon. For the intro, the look tiles and
-/// the form picker, so each shows exactly what you'd get.
+/// A made-up day in any of the four forms: a lecture, a hard lab, a planned to-do and
+/// an evening call, with now early in the afternoon. For setup, look tiles and the graphic picker.
 struct SampleDay: View {
     var graphic: DayGraphic = Theme.graphic
     var ink: DayInk = .current
-    /// Hour labels and the ring's numbers and free time: on in the intro, off in the
-    /// small previews.
+    /// Hour labels and center readouts: on in setup examples, off in compact tiles.
     var detailed = false
 
     static var day: (line: DayWindow, now: Date) {
@@ -366,32 +563,72 @@ struct SampleDay: View {
 
     var body: some View {
         let (line, now) = Self.day
+        let arcData = DayArc.make(events: line.events, from: line.start, to: line.end, now: now, calendar: .current)
         Canvas { canvas, size in
             switch graphic {
+            case .arc:
+                DayDrawing.arc(arcData, in: &canvas, rect: CGRect(origin: .zero, size: size), ink: ink, compact: !detailed)
             case .bar:
                 if detailed {
-                    let track = CGRect(x: 8, y: 12, width: size.width - 16, height: 18)
+                    let track = CGRect(x: 8, y: 14, width: size.width - 16, height: 10)
                     DayDrawing.bar(line, in: &canvas, track: track, now: now, done: [], ink: ink)
-                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
+                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 14, ink: ink)
                 } else {
-                    let track = CGRect(x: 2, y: size.height / 2 - 4, width: size.width - 4, height: min(12, size.height * 0.4))
+                    let track = CGRect(x: 2, y: size.height / 2 - 3.5, width: size.width - 4, height: min(7, size.height * 0.28))
                     DayDrawing.bar(line, in: &canvas, track: track, now: now, done: [], ink: ink, compact: true)
                 }
             case .ring:
-                let side = size.height
-                let rect = detailed ? CGRect(origin: .zero, size: size) : CGRect(x: 0, y: 0, width: side, height: side)
+                let rect = CGRect(origin: .zero, size: size)
                 DayDrawing.ring(line, in: &canvas, rect: rect, now: now, done: [], ink: ink, labels: detailed)
             case .line:
                 DayDrawing.line(line, in: &canvas, size: size, now: now, done: [], ink: ink,
                                 inset: detailed ? 8 : 4, thin: !detailed)
             }
         }
-        .overlay {
-            if detailed && graphic == .ring {
-                let free = DayLine.freeStretches(line.events, from: now, to: line.end).reduce(0.0) { $0 + $1.duration }
-                RingCentre(big: DayForecast.duration(Int(free / 60)), small: "FREE LEFT", note: "Lab until 3 PM")
+        .overlay(alignment: graphic == .arc ? .bottom : .center) {
+            if detailed && graphic == .arc {
+                ArcCentre(big: arcData.primaryFigure, small: arcData.primaryLabel, note: arcData.statusLine)
+                    .padding(.bottom, Space.s)
+            } else if detailed && graphic == .ring {
+                RingCentre(big: arcData.primaryFigure, small: arcData.primaryLabel, note: arcData.statusLine)
             }
         }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Centered readout nestled cleanly inside the Horizon Arc's negative space.
+struct ArcCentre: View {
+    let big: String
+    let small: String
+    var note: String?
+
+    var body: some View {
+        VStack(spacing: 3) {
+            if big.contains(where: \.isNumber) {
+                TightFigure(text: big, style: .title, fillsWidth: false, alignment: .center)
+                    .foregroundStyle(Theme.text)
+            } else {
+                Text(big)
+                    .font(Theme.sans(.title, .semibold))
+                    .tracking(-0.5)
+                    .foregroundStyle(Theme.text)
+            }
+            Text(small)
+                .font(Theme.mono(.caption2, .medium))
+                .kerning(1.2)
+                .foregroundStyle(Theme.muted)
+            if let note {
+                Text(note)
+                    .font(Theme.sans(.caption, .medium))
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: 210)
         .accessibilityHidden(true)
     }
 }
@@ -403,21 +640,27 @@ struct RingCentre: View {
     var note: String?
 
     var body: some View {
-        VStack(spacing: 1) {
-            Text(big)
-                .font(Theme.sans(.title3, .semibold))
-                .monospacedDigit()
+        VStack(spacing: 2) {
+            if big.contains(where: \.isNumber) {
+                TightFigure(text: big, style: .title3, fillsWidth: false, alignment: .center)
+                    .foregroundStyle(Theme.text)
+            } else {
+                Text(big)
+                    .font(Theme.sans(.title3, .semibold))
+                    .foregroundStyle(Theme.text)
+            }
             Text(small)
-                .font(Theme.mono(.caption2))
+                .font(Theme.mono(.caption2, .medium))
+                .kerning(1.0)
                 .foregroundStyle(Theme.muted)
             if let note {
                 Text(note)
-                    .font(Theme.mono(.caption2))
+                    .font(Theme.sans(.caption2))
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
-                    .padding(.top, 3)
+                    .padding(.top, 2)
             }
         }
         .frame(maxWidth: 112)
@@ -425,21 +668,26 @@ struct RingCentre: View {
     }
 }
 
-/// Bar, Ring or Line, each drawn in your look, so you see what you'd get.
+/// Arc, Bar, Ring or Line in a clean 2×2 grid, each drawn in your look.
 struct DayGraphicPicker: View {
     let selection: DayGraphic
     let pick: (DayGraphic) -> Void
 
+    private let columns = [
+        GridItem(.flexible(), spacing: Space.s),
+        GridItem(.flexible(), spacing: Space.s)
+    ]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs + 2) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Theme.label("Your day, drawn as")
-            HStack(spacing: Space.s) {
+            LazyVGrid(columns: columns, spacing: Space.s) {
                 ForEach(DayGraphic.allCases) { graphic in
                     tile(graphic, selected: graphic == selection)
                 }
             }
             Text(selection.summary + ".")
-                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -450,16 +698,18 @@ struct DayGraphicPicker: View {
             Haptic.choice.play()
             withAnimation(.easeInOut(duration: 0.25)) { pick(graphic) }
         } label: {
-            VStack(alignment: .leading, spacing: Space.xs + 2) {
+            VStack(alignment: .center, spacing: Space.xs + 2) {
                 SampleDay(graphic: graphic)
-                    .frame(height: 30)
+                    .frame(height: 36)
+                    .frame(maxWidth: .infinity)
                 Text(graphic.name)
                     .font(Theme.sans(.subheadline, .semibold))
+                    .foregroundStyle(selected ? Theme.text : Theme.muted)
             }
-            .padding(Space.s + 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(Theme.wash(0.04)))
-            .overlay(shape.strokeBorder(selected ? Theme.text : Theme.muted.opacity(0.35), lineWidth: selected ? 2 : 1))
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .background(shape.fill(Theme.look.usesGlass ? Theme.text.opacity(selected ? 0.06 : 0.03) : Theme.wash(0.04)))
+            .overlay(shape.strokeBorder(selected ? Theme.accent : Theme.muted.opacity(0.25), lineWidth: selected ? 1.5 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

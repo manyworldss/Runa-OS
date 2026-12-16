@@ -6,7 +6,23 @@ extension RunaModel {
     /// skips setup, fills the calendar with a sample week and adds a few to-dos, so
     /// every screen has realistic content for a layout check. Once per install.
     /// Debug builds in the simulator only, so it never reaches a phone or TestFlight.
+    /// Optional debug-only appearance overrides (`-RunaLook`, `-RunaAccent`, `-RunaGraphic`)
+    /// so simulator screenshot passes can check any look, accent, or graphic cleanly.
+    func applyDebugOverrides() {
+        let defaults = UserDefaults.standard
+        if let rawLook = defaults.string(forKey: "RunaLook"), let look = Look(rawValue: rawLook) {
+            settings.choose(look)
+        }
+        if let rawAccent = defaults.string(forKey: "RunaAccent"), let accent = Accent(rawValue: rawAccent) {
+            settings.accent = accent
+        }
+        if let rawGraphic = defaults.string(forKey: "RunaGraphic"), let graphic = DayGraphic(rawValue: rawGraphic) {
+            settings.dayGraphic = graphic
+        }
+    }
+
     func seedIfAsked() async {
+        applyDebugOverrides()
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: "RunaSeed"), !defaults.bool(forKey: "RunaSeeded") else { return }
         await calendarService.requestAccess()

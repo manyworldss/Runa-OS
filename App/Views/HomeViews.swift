@@ -70,15 +70,34 @@ struct ScheduleView: View {
         let free = model.freeStretches(on: day).reduce(0.0) { $0 + $1.duration }
         VStack(alignment: .leading, spacing: 0) {
             Button { open(day) } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Theme.label(upcoming.title)
-                    Spacer()
-                    Text(summary(count: upcoming.items.count, free: free))
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Theme.label(upcoming.title)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: Space.s)
+                        Text(summary(count: upcoming.items.count, free: free))
+                            .font(Theme.mono(.caption2))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        HStack {
+                            Theme.label(upcoming.title)
+                                .lineLimit(1)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                        }
+                        Text(summary(count: upcoming.items.count, free: free))
+                            .font(Theme.mono(.caption2))
+                            .foregroundStyle(Theme.muted)
+                    }
                 }
                 .padding(.bottom, Space.s)
                 .frame(minHeight: 32)
@@ -239,35 +258,71 @@ private struct DifficultyMenu: View {
 /// (Gollwitzer, 1999), so "planned" is the state every row is quietly working toward.
 struct TodoListView: View {
     let model: RunaModel
+    /// When set (on iPhone Home), shows only the tightest items to keep Home calm, with a
+    /// clean jump to Week → By task for the full list.
+    var homeLimit: Int? = nil
+    var onSeeAll: (() -> Void)? = nil
     @State private var showDone = false
 
     var body: some View {
         let open = model.todos.filter { !$0.done }
         let done = model.todos.filter(\.done)
+        let sortedOpen = open.enumerated().sorted { a, b in
+            switch (model.todoSlack[a.element.id], model.todoSlack[b.element.id]) {
+            case let (x?, y?): return x != y ? x < y : a.offset < b.offset
+            case (.some, nil): return true
+            case (nil, .some): return false
+            case (nil, nil): return a.offset < b.offset
+            }
+        }.map(\.element)
         let groups = TodoGroups(open, now: model.now, slack: model.todoSlack)
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.s + 2) {
             SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))")
             #if os(macOS)
             QuickAddField(model: model)
             TodoReceipt(model: model)
             #else
             if open.isEmpty && done.isEmpty {
-                Text("Nothing yet. Type one below, or tap the mic and say a few: “essay due friday, it's hard. groceries tomorrow, easy.”")
+                Text("Nothing yet. Tap + below to type a to-do or say a list.")
                     .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .cardFrame()
             }
             #endif
-            ForEach(groups.sections) { section in
-                // Within a group, least slack first: what's tightest comes first.
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text(section.title)
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(Theme.muted)
-                        .padding(.top, Space.xs)
-                    ForEach(section.todos) { todo in
-                        TodoCard(model: model, todo: todo)
-                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            if let homeLimit {
+                ForEach(sortedOpen.prefix(homeLimit)) { todo in
+                    TodoCard(model: model, todo: todo)
+                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                }
+                if sortedOpen.count > homeLimit, let onSeeAll {
+                    Button(action: onSeeAll) {
+                        HStack {
+                            Text("See all \(sortedOpen.count) to-dos in Week")
+                                .font(Theme.sans(.subheadline, .medium))
+                            Spacer()
+                            Image(systemName: "arrow.right")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, Space.m)
+                        .frame(minHeight: Metrics.target)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                ForEach(groups.sections) { section in
+                    // Within a group, least slack first: what's tightest comes first.
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text(section.title)
+                            .font(Theme.mono(.caption2))
+                            .foregroundStyle(Theme.muted)
+                            .padding(.top, Space.xs)
+                        ForEach(section.todos) { todo in
+                            TodoCard(model: model, todo: todo)
+                                .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                        }
                     }
                 }
             }
@@ -388,9 +443,12 @@ private struct TodoCard: View {
             }
         }
         .padding(.vertical, Space.m)
-        .padding(.horizontal, Space.m + 2)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.wash(todo.done ? 0.02 : 0.04)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
+        .padding(.horizontal, Space.l)
+        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
+            .fill(Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(todo.done ? 0.02 : 0.04)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
+            .strokeBorder(Theme.text.opacity(Theme.look.usesGlass ? 0.07 : 0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(Theme.look.usesGlass && !todo.done ? 0.04 : 0), radius: 10, y: 3)
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
         #if os(iOS)
@@ -574,6 +632,7 @@ private struct ConfirmTodo<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
     let done: (QuickAdd?) -> Void
     @State private var picking = false
+    @State private var showingDetails = false
 
     init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true,
          done: @escaping (QuickAdd?) -> Void) where Trailing == EmptyView {
@@ -593,36 +652,55 @@ private struct ConfirmTodo<Trailing: View>: View {
         VStack(alignment: .leading, spacing: Space.m) {
             TextField("Name", text: $draft.name)
                 .textFieldStyle(.plain)
-                .font(Theme.sans(.title3))
-            ChoiceRow(label: draft.difficulty == nil ? "How hard? (you decide)" : "How hard") {
+                .font(Theme.sans(.title3, .semibold))
+            ChoiceRow(label: draft.difficulty == nil ? "How hard? (required)" : "How hard") {
                 ForEach(Todo.Difficulty.allCases, id: \.self) { level in
                     Chip(title: level.label, selected: draft.difficulty == level) { draft.difficulty = level }
                 }
             }
-            ChoiceRow(label: "How big") {
-                ForEach(Todo.Size.allCases, id: \.self) { option in
-                    Chip(title: option.label, selected: (draft.size ?? .medium) == option) { draft.size = option }
+            DisclosureGroup(isExpanded: $showingDetails) {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ChoiceRow(label: "How big") {
+                        ForEach(Todo.Size.allCases, id: \.self) { option in
+                            Chip(title: option.label, selected: (draft.size ?? .medium) == option) { draft.size = option }
+                        }
+                    }
+                    ChoiceRow(label: "Due") {
+                        Chip(title: "no date", selected: draft.due == nil && !picking) { draft.due = nil; picking = false }
+                        Chip(title: "today", selected: isDay(0)) { draft.due = day(0); picking = false }
+                        Chip(title: "tomorrow", selected: isDay(1)) { draft.due = day(1); picking = false }
+                        Chip(title: pickedLabel, selected: picking || (draft.due != nil && !isDay(0) && !isDay(1))) {
+                            picking = true
+                            if draft.due == nil { draft.due = day(2) }
+                        }
+                    }
+                    if picking {
+                        DatePicker("Due", selection: Binding(get: { draft.due ?? day(2) }, set: { draft.due = Calendar.current.startOfDay(for: $0) }),
+                                   in: Date()..., displayedComponents: .date)
+                            .font(Theme.sans(.callout))
+                    }
                 }
-            }
-            ChoiceRow(label: "Due") {
-                Chip(title: "no date", selected: draft.due == nil && !picking) { draft.due = nil; picking = false }
-                Chip(title: "today", selected: isDay(0)) { draft.due = day(0); picking = false }
-                Chip(title: "tomorrow", selected: isDay(1)) { draft.due = day(1); picking = false }
-                Chip(title: pickedLabel, selected: picking || (draft.due != nil && !isDay(0) && !isDay(1))) {
-                    picking = true
-                    if draft.due == nil { draft.due = day(2) }
+                .padding(.top, Space.s)
+            } label: {
+                HStack(spacing: Space.s) {
+                    Text("Size & due date")
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.text)
+                    Spacer()
+                    Text("\((draft.size ?? .medium).label) · \(dueSummary)")
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(Theme.muted)
                 }
+                .frame(minHeight: Metrics.target)
+                .contentShape(Rectangle())
             }
-            if picking {
-                DatePicker("Due", selection: Binding(get: { draft.due ?? day(2) }, set: { draft.due = Calendar.current.startOfDay(for: $0) }),
-                           in: Date()..., displayedComponents: .date)
-                    .font(Theme.sans(.callout))
-            }
+            .tint(Theme.accent)
             trailing()
             HStack {
                 Button("Cancel") { done(nil) }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
+                    .frame(minHeight: Metrics.target)
                 Spacer()
                 PillButton(title: actionTitle) { done(draft) }
                     .disabled(!canAdd)
@@ -632,6 +710,11 @@ private struct ConfirmTodo<Trailing: View>: View {
         .padding(framed ? Space.l : 0)
         .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).fill(Theme.wash(framed ? 0.05 : 0)))
         .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).strokeBorder(Theme.text.opacity(framed ? 0.12 : 0), lineWidth: 1))
+    }
+
+    private var dueSummary: String {
+        guard let due = draft.due else { return "no date" }
+        return TodoLoad.dayText(due, now: Date(), calendar: .current)
     }
 
     private var canAdd: Bool {
