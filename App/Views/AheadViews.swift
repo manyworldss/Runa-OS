@@ -166,12 +166,32 @@ struct DayPeek: View {
                         .foregroundStyle(Theme.accent)
                 }
 
-                // The day in a sentence, with the way through it if it's packed: the
-                // card's headline, when the card is about this day.
+                // The day's concise summary plus key facts moved here from the main Today
+                // face so Home stays calm while Breakdown holds every detail.
                 if let card = model.currentCard, calendar.isDate(card.forecast.day, inSameDayAs: day) {
-                    Text(model.brief(for: card).headline)
-                        .font(Theme.sans(.body, .medium))
-                        .fixedSize(horizontal: false, vertical: true)
+                    let brief = model.brief(for: card)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text(brief.headline)
+                            .font(Theme.sans(.headline, .medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !brief.facts.isEmpty {
+                            VStack(alignment: .leading, spacing: Space.xs + 2) {
+                                ForEach(brief.facts, id: \.label) { fact in
+                                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                                        Text(fact.label)
+                                            .font(Theme.mono(.caption2, .medium))
+                                            .foregroundStyle(Theme.muted)
+                                            .frame(minWidth: 68, alignment: .leading)
+                                        Text(fact.text)
+                                            .font(Theme.sans(.subheadline))
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                            }
+                            .padding(.top, Space.xs)
+                        }
+                    }
+                    .cardFrame()
                 }
 
                 PeekLine(line: line, now: isToday ? model.now : nil, done: model.finishedNames,
@@ -352,21 +372,42 @@ private struct PeekLine: View {
         let calendar = Calendar.current
         Group {
             switch Theme.graphic {
+            case .arc:
+                let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
+                                          now: now, finishedNames: done, calendar: calendar)
+                VStack(spacing: Space.xs) {
+                    Canvas { canvas, size in
+                        DayDrawing.arc(arcData, in: &canvas, rect: CGRect(origin: .zero, size: size), ink: ink)
+                    }
+                    .frame(height: 148)
+                    .overlay(alignment: .bottom) {
+                        ArcCentre(big: arcData.primaryFigure, small: arcData.primaryLabel, note: arcData.statusLine)
+                            .padding(.bottom, Space.xs)
+                    }
+                    HStack {
+                        Text(Formats.time(line.start, calendar: calendar)).fixedSize()
+                        Spacer()
+                        Text(Formats.time(line.end, calendar: calendar)).fixedSize()
+                    }
+                    .font(Theme.mono(.caption2, .medium))
+                    .foregroundStyle(Theme.muted)
+                }
+                .cardFrame()
             case .bar:
                 Canvas { canvas, size in
-                    let track = CGRect(x: 8, y: 14, width: size.width - 16, height: 18)
+                    let track = CGRect(x: 4, y: 14, width: size.width - 8, height: 10)
                     DayDrawing.bar(line, in: &canvas, track: track, now: now, marker: now != nil, done: done, ink: ink)
-                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 15, ink: ink)
+                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 18, ink: ink)
                 }
-                .frame(height: 58)
+                .frame(height: 56)
             case .ring:
                 Canvas { canvas, size in
                     DayDrawing.ring(line, in: &canvas, rect: CGRect(origin: .zero, size: size), now: now,
                                     marker: now != nil, done: done, ink: ink)
                 }
-                .frame(height: 188)
+                .frame(height: 204)
                 .overlay {
-                    RingCentre(big: DayForecast.duration(Int(free / 60)), small: now == nil ? "FREE" : "FREE LEFT")
+                    RingCentre(big: DayForecast.duration(Int(free / 60)), small: now == nil ? "OPEN" : "OPEN LEFT")
                 }
             case .line:
                 Canvas { canvas, size in
