@@ -65,10 +65,12 @@ enum Theme {
                      dark: look.text.dark, darkAlpha: amount)
     }
 
-    /// Framed surfaces (the day card and the like): `wash` at the look's strength. In
-    /// Carbon it's lit from above, lighter along the top and fading down, so panels
-    /// read as grey metal on black rather than flat grey.
+    /// Framed surfaces (the day card and the like): pure elevated `cardSurface` on Slate,
+    /// `wash` at the look's strength on matte looks, and top-lit sheen on Carbon.
+    static var cardBackground: Color { Color(look.cardSurface) }
+
     static var cardFill: AnyShapeStyle {
+        if look.usesGlass { return AnyShapeStyle(cardBackground) }
         let fill = look.card.fill
         guard look.sheen else { return AnyShapeStyle(wash(fill)) }
         return AnyShapeStyle(LinearGradient(colors: [wash(fill * 1.6), wash(fill * 0.5)],
@@ -90,8 +92,8 @@ enum Theme {
     static func label(_ text: String) -> some View {
         Text(text.uppercased())
             .font(Theme.mono(.caption2, .medium))
-            .kerning(1.4)
-            .foregroundStyle(.secondary)
+            .kerning(1.2)
+            .foregroundStyle(Theme.muted)
     }
 }
 
@@ -145,14 +147,11 @@ extension Look {
 
 extension View {
     /// Puts a screen on Runa's own surface: the look's background edge to edge, its
-    /// text colour, accent controls, Inter by default. `.secondary` text then derives
-    /// from the text colour, so the whole screen stays in one family.
+    /// text colour, accent controls, Inter by default. On Slate (glass-capable), adds an
+    /// ultra-faint pure-neutral top skylight aura when transparency and standard contrast
+    /// are active (never accent-tinted, so monochrome stays pure black/white/grey).
     func runaSurface() -> some View {
-        self
-            .font(Theme.sans())
-            .foregroundStyle(Theme.text)
-            .tint(Theme.accent)
-            .background(Theme.background.ignoresSafeArea())
+        modifier(RunaSurfaceModifier())
     }
 
     /// For a screen without a navigation bar: the background fills in behind the clock
@@ -229,19 +228,23 @@ struct Chip: View {
     var body: some View {
         Button(action: { Haptic.choice.play(); action() }) {
             let label = Text(title)
-                .font(Theme.mono(.subheadline))
+                .font(Theme.mono(.footnote, selected ? .medium : .regular))
                 .padding(.horizontal, Metrics.chipPadding)
-                .padding(.vertical, Metrics.chipPadding / 2)
+                .padding(.vertical, Metrics.chipPadding * 0.55)
             // Picked: solid accent with the background colour for the words, the same
-            // accent as everywhere else. (A 20–35% accent tint read as a paler, second
-            // version of the colour, and as a weak "selected".)
+            // accent as everywhere else. Unpicked: crisp matte hairline pill so inline
+            // chips inside cards never cast fuzzy floating shadows.
             if selected {
                 label
                     .foregroundStyle(Theme.onAccent)
                     .background(ControlShape().fill(Theme.accentFill))
                     .contentShape(ControlShape())
             } else {
-                label.chromeGlass(fallback: .clear, outline: Theme.muted.opacity(0.4))
+                label
+                    .foregroundStyle(Theme.text)
+                    .background(ControlShape().fill(Theme.look.usesGlass ? Theme.text.opacity(0.045) : Theme.wash(0.05)))
+                    .overlay(ControlShape().strokeBorder(Theme.text.opacity(0.14), lineWidth: 1))
+                    .contentShape(ControlShape())
             }
         }
         .buttonStyle(.plain)
@@ -298,11 +301,22 @@ struct ProgressLine: View {
 }
 
 extension View {
-    /// Liquid Glass for plain controls (unpicked chips, secondary buttons) on iOS 26
-    /// and macOS 26; content such as the day card and the day graphic stays matte.
-    /// Controls float, content stays solid, the same split Apple uses. Older systems
-    /// get the flat capsule, and so does anyone who asks for Reduce Transparency or
-    /// Increase Contrast: a solid opaque control with a crisp hairline, never glass.
+    /// Purposeful neutral Liquid Glass for floating navigation chrome (bottom dock,
+    /// segmented switchers, compact pill actions, circular Settings/Back buttons).
+    ///
+    /// - When `look.usesGlass` and neither Reduce Transparency nor Increase Contrast is set:
+    ///   neutral interactive glass (iOS 26+) or `.ultraThinMaterial` (iOS 17–25), a delicate
+    ///   top-left-to-bottom-right specular rim gradient, and a soft elevation shadow.
+    /// - Never accent-tinted (Runa's accent stays one solid colour on picked items and "now").
+    /// - Matte looks, Reduce Transparency, and Increase Contrast always get a solid opaque
+    ///   panel with a crisp 1pt hairline edge.
+    func navigationSurface<S: InsettableShape>(_ shape: S, elevated: Bool = true) -> some View {
+        modifier(NavigationSurface(shape: shape, elevated: elevated))
+    }
+
+    /// Neutral Liquid Glass for plain controls (unpicked chips, secondary buttons) on
+    /// glass-capable looks; content stays matte. Matte looks, older systems, Reduce
+    /// Transparency, and Increase Contrast always get a crisp solid capsule with a hairline.
     ///
     /// Never tinted with the accent: tinted glass shows the accent through the
     /// backdrop, a different, lighter shade of it on every screen, and the words on it
@@ -312,21 +326,154 @@ extension View {
     }
 }
 
+private struct RunaSurfaceModifier: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let look = Theme.look
+        let dark = scheme == .dark
+        content
+            .font(Theme.sans())
+            .foregroundStyle(Theme.text)
+            .tint(Theme.accent)
+            .background {
+                ZStack(alignment: .top) {
+                    Theme.background
+                    if look.usesGlass, !reduceTransparency, contrast != .increased {
+                        RadialGradient(
+                            colors: [Theme.text.opacity(dark ? 0.045 : 0.025), Color.clear],
+                            center: .top,
+                            startRadius: 12,
+                            endRadius: 340
+                        )
+                        .allowsHitTesting(false)
+                    }
+                }
+                .ignoresSafeArea()
+            }
+    }
+}
+
+private struct NavigationSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let elevated: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark
+        let glass = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
+        let rim = LinearGradient(
+            colors: [
+                Color.white.opacity(dark ? 0.24 : 0.88),
+                Theme.text.opacity(dark ? 0.06 : 0.09)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        if glass {
+            if #available(iOS 26, macOS 26, *) {
+                content
+                    .background(shape.fill(.ultraThinMaterial))
+                    .glassEffect(.regular.interactive(), in: shape)
+                    .overlay(shape.strokeBorder(rim, lineWidth: 0.75))
+                    .shadow(color: Color.black.opacity(elevated ? (dark ? 0.36 : 0.08) : 0),
+                            radius: elevated ? 14 : 0, y: elevated ? 5 : 0)
+                    .contentShape(shape)
+            } else {
+                content
+                    .background(shape.fill(.ultraThinMaterial))
+                    .overlay(shape.strokeBorder(rim, lineWidth: 0.75))
+                    .shadow(color: Color.black.opacity(elevated ? (dark ? 0.36 : 0.08) : 0),
+                            radius: elevated ? 14 : 0, y: elevated ? 5 : 0)
+                    .contentShape(shape)
+            }
+        } else {
+            let stroke = contrast == .increased ? Theme.text.opacity(0.35) : Theme.text.opacity(dark ? 0.14 : 0.12)
+            content
+                .background(shape.fill(Theme.cardBackground))
+                .overlay(shape.strokeBorder(stroke, lineWidth: 1))
+                .shadow(color: Color.black.opacity(elevated && contrast != .increased ? (dark ? 0.28 : 0.06) : 0),
+                        radius: elevated ? 10 : 0, y: elevated ? 4 : 0)
+                .contentShape(shape)
+        }
+    }
+}
+
 private struct ChromeGlass: ViewModifier {
     let fallback: Color
     let outline: Color?
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        if #available(iOS 26, macOS 26, *), !reduceTransparency {
+        let dark = scheme == .dark
+        let glass = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
+        if #available(iOS 26, macOS 26, *), glass {
+            let rim = LinearGradient(
+                colors: [
+                    Color.white.opacity(dark ? 0.20 : 0.85),
+                    Theme.text.opacity(dark ? 0.06 : 0.08)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
             content
                 .glassEffect(.regular.interactive(), in: ControlShape())
+                .overlay(ControlShape().strokeBorder(rim, lineWidth: 0.5))
                 .contentShape(ControlShape())
         } else {
+            let fill = fallback == .clear && Theme.look.usesGlass ? Theme.cardBackground : fallback
+            let stroke = contrast == .increased ? Theme.text.opacity(0.35) : (outline ?? Theme.text.opacity(0.12))
             content
-                .background(ControlShape().fill(fallback))
-                .overlay(ControlShape().strokeBorder(outline ?? .clear, lineWidth: 1))
+                .background(ControlShape().fill(fill))
+                .overlay(ControlShape().strokeBorder(stroke, lineWidth: 1))
                 .contentShape(ControlShape())
         }
+    }
+}
+
+/// Framed card elevation: on Slate (`usesGlass`), solid opaque white (#FFFFFF day) or
+/// elevated graphite (#16181C night) with a whisper-subtle top-left specular rim and soft
+/// elevation shadow; under Reduce Transparency or Increase Contrast (and on matte looks),
+/// flat crisp solid surfaces with hairline borders.
+struct CardFrameModifier: ViewModifier {
+    var corner: CGFloat = 22
+    var padding: CGFloat = Space.l
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(corner), style: .continuous)
+        let dark = scheme == .dark
+        let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
+        let border: AnyShapeStyle = {
+            if contrast == .increased {
+                return AnyShapeStyle(Theme.text.opacity(0.32))
+            }
+            if lifted {
+                return AnyShapeStyle(LinearGradient(
+                    colors: [
+                        Color.white.opacity(dark ? 0.14 : 0.95),
+                        Theme.text.opacity(dark ? 0.05 : 0.07)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ))
+            }
+            return Theme.cardEdge
+        }()
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(shape.fill(Theme.cardFill))
+            .overlay(shape.strokeBorder(border, lineWidth: Theme.look.card.edgeWidth))
+            .shadow(color: Color.black.opacity(lifted ? (dark ? 0.32 : 0.055) : 0),
+                    radius: lifted ? 16 : 0, y: lifted ? 5 : 0)
     }
 }

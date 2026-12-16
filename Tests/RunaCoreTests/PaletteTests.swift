@@ -69,44 +69,61 @@ final class PaletteTests: XCTestCase {
     }
 
     /// Text and secondary text stay readable on every look's cards, not only its page.
-    /// (Carbon's top-lit sheen is left out: it's a gradient, lightest along the top edge.)
+    /// Checks both `surface(card.fill)` and the explicit `cardSurface` (Slate's #FFFFFF / #16181C).
     func testTextReadsOnCards() {
         for look in Look.allCases {
-            let card = look.surface(look.card.fill)
-            XCTAssertGreaterThanOrEqual(ratio(look.text.light, card.light), 7, "\(look.name) text on a card by day")
-            XCTAssertGreaterThanOrEqual(ratio(look.text.dark, card.dark), 7, "\(look.name) text on a card at night")
-            XCTAssertGreaterThanOrEqual(ratio(look.muted.light, card.light), 4.5, "\(look.name) secondary text on a card by day")
-            XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, card.dark), 4.5, "\(look.name) secondary text on a card at night")
+            for card in [look.surface(look.card.fill), look.cardSurface] {
+                XCTAssertGreaterThanOrEqual(ratio(look.text.light, card.light), 7, "\(look.name) text on a card by day")
+                XCTAssertGreaterThanOrEqual(ratio(look.text.dark, card.dark), 7, "\(look.name) text on a card at night")
+                XCTAssertGreaterThanOrEqual(ratio(look.muted.light, card.light), 4.5, "\(look.name) secondary text on a card by day")
+                XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, card.dark), 4.5, "\(look.name) secondary text on a card at night")
+            }
         }
     }
 
     /// Every accent reads on every look's cards, rows and chips by day (since build 17
-    /// they're lifted toward white, not darkened), including the top of Carbon's lit panels.
+    /// they're lifted toward white, not darkened), including Slate's pure white card and
+    /// the top of Carbon's lit panels.
     func testEveryAccentReadsOnCardsByDay() {
         for look in Look.allCases {
-            for amount in [0.02, 0.04, look.card.fill, look.card.fill * 1.6, 0.06, 0.08] {
-                let surface = look.surface(amount)
+            for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.surface(look.card.fill * 1.6), look.surface(0.06), look.surface(0.08), look.cardSurface] {
                 for accent in Accent.allCases {
-                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, surface.light), 4.5, "\(accent.name) on \(look.name) (\(amount)) by day")
+                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, surface.light), 4.5, "\(accent.name) on \(look.name) by day")
                 }
             }
         }
     }
 
-    /// At night too, on cards and rows. Carbon is the exception still open: its panels
-    /// are the most filled and lit from above, which takes cobalt to 4.2:1 on a card
-    /// and red to 4.2:1 along the lit top. Fixing it means fainter Carbon panels at
-    /// night or a lighter cobalt for every look; not decided. Clay's night is as dark
-    /// as it is so that cobalt passes on its cards.
+    /// At night too, on cards and rows (including Slate's #16181C graphite card).
     func testEveryAccentReadsOnCardsAtNight() {
         for look in Look.allCases where look != .carbon {
-            for amount in [0.02, 0.04, look.card.fill] {
-                let surface = look.surface(amount)
+            for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.cardSurface] {
                 for accent in Accent.allCases {
-                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, surface.dark), 4.5, "\(accent.name) on \(look.name) (\(amount)) at night")
+                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, surface.dark), 4.5, "\(accent.name) on \(look.name) at night")
                 }
             }
         }
+    }
+
+    /// Slate is the flagship glass-capable look with pure white / elevated graphite cards,
+    /// and quiet matte looks stay matte. Monochrome Slate accent stays neutral with high contrast.
+    func testSlateGlassAndMonochromeAccent() {
+        XCTAssertTrue(Look.slate.usesGlass)
+        for matte in Look.allCases where matte != .slate {
+            XCTAssertFalse(matte.usesGlass, "\(matte.name) should stay matte")
+        }
+        XCTAssertEqual(Look.slate.cardSurface.light.0, 1, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.light.1, 1, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.light.2, 1, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.dark.0, 0x16 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.dark.1, 0x18 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.dark.2, 0x1C / 255.0, accuracy: 0.0001)
+        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.light, Look.slate.cardSurface.light), 14)
+        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.dark, Look.slate.cardSurface.dark), 12)
+        XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.light, Look.slate.background.light), 15)
+        XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.dark, Look.slate.background.dark), 15)
+        XCTAssertGreaterThanOrEqual(ratio(Look.slate.muted.light, Look.slate.background.light), 5.5)
+        XCTAssertGreaterThanOrEqual(ratio(Look.slate.muted.dark, Look.slate.background.dark), 5.5)
     }
 
     /// Cards sit lighter than the page by day and by night in every look with filled
@@ -114,7 +131,7 @@ final class PaletteTests: XCTestCase {
     func testCardsAreLighterThanThePage() {
         func luminance(_ c: RGB) -> Double { Contrast.ratio(c, (0, 0, 0)) }
         for look in Look.allCases where look.card.fill > 0 {
-            let card = look.surface(look.card.fill)
+            let card = look.cardSurface
             XCTAssertGreaterThan(luminance(card.light), luminance(look.background.light), "\(look.name) by day")
             XCTAssertGreaterThan(luminance(card.dark), luminance(look.background.dark), "\(look.name) at night")
         }
