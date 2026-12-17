@@ -52,7 +52,7 @@ public enum WorthAsking {
 
         public var question: String { "How hard is “\(title)”?" }
 
-        /// Why Runa is asking, in one line: which days your answer decides.
+        /// Why Runa is asking, in one line: which days your answer changes.
         public func reason(now: Date, calendar: Calendar) -> String {
             let names = changes.map { Insights.dayName($0.day, now: now, calendar: calendar) }
             if changes.count == 1, let change = changes.first {
@@ -60,7 +60,10 @@ public enum WorthAsking {
                 let list = readings.count > 2
                     ? readings.dropLast().joined(separator: ", ") + " or " + readings.last!
                     : readings.joined(separator: " or ")
-                return "Your answer decides whether \(names[0]) reads \(list)."
+                // About your day, not about Runa (Dec 17): it read "Your answer decides
+                // whether Sunday reads light or steady."
+                let day = names[0].prefix(1).uppercased() + names[0].dropFirst()
+                return "\(day) could be \(list), depending on this."
             }
             let days: String
             switch names.count {
@@ -68,7 +71,7 @@ public enum WorthAsking {
             case 3: days = "\(names[0]), \(names[1]) and \(names[2])"
             default: days = "\(names.count) days this week"
             }
-            return "Your answer changes how \(days) read."
+            return "This changes how \(days) look."
         }
 
         /// What your answer did, so you see it change: "“Work shift” counts as hard

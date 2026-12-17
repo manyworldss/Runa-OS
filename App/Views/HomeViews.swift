@@ -21,7 +21,7 @@ struct SectionHeader: View {
             if let trailing {
                 // Counts roll to their new value ("3 open" → "4 open") so you see what
                 // an add or a check-off changed.
-                Text(trailing).font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                Text(trailing).font(Theme.sans(.footnote)).foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             }
             if let send, !send.isEmpty {
@@ -86,7 +86,11 @@ struct ScheduleView: View {
     var body: some View {
         let upcoming = model.upcomingEvents
         let day = upcoming.day
-        let free = model.freeStretches(on: day).reduce(0.0) { $0 + $1.duration }
+        // Today's open time is the big number on the day graphic at the top; said a third
+        // time here it was noise (Dec 17). Tomorrow's (from the evening) isn't shown
+        // anywhere else, so it stays.
+        let free = Calendar.current.isDate(day, inSameDayAs: model.now)
+            ? 0 : model.freeStretches(on: day).reduce(0.0) { $0 + $1.duration }
         VStack(alignment: .leading, spacing: 0) {
             Button { open(day) } label: {
                 ViewThatFits(in: .horizontal) {
@@ -335,9 +339,7 @@ struct TodoListView: View {
                 ForEach(groups.sections) { section in
                     // Within a group, least slack first: what's tightest comes first.
                     VStack(alignment: .leading, spacing: Space.s) {
-                        Text(section.title)
-                            .font(Theme.mono(.caption2))
-                            .foregroundStyle(Theme.muted)
+                        Theme.label(section.title)
                             .padding(.top, Space.xs)
                         ForEach(section.todos) { todo in
                             TodoCard(model: model, todo: todo)
@@ -454,8 +456,10 @@ private struct TodoCard: View {
                 let tight = model.todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
                 // Outlined only when it needs you soon; a date further off is plain text,
                 // so a long list isn't a column of boxes.
-                Text(tight ? "TIGHT · " + (due == "tomorrow" ? "TMRW" : due.uppercased()) : (due == "tomorrow" ? "TMRW" : due.uppercased()))
-                    .font(Theme.mono(.caption2, .medium))
+                // Sentence case in the sans (Dec 17); "TMRW" was spelled out at the same time.
+                let day = due.prefix(1).uppercased() + due.dropFirst()
+                Text(tight ? "Tight · " + day : day)
+                    .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(urgent || tight ? Theme.accent : Theme.muted)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
@@ -866,16 +870,19 @@ private struct TodoEditor: View {
                     }
                     dismiss()
                 }
-                HStack {
-                    Spacer()
-                    Button("Delete", role: .destructive) {
-                        model.deleteTodo(todo)
-                        dismiss()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.red)
+                // Apart from Save, under a line and on the other side (Dec 17 UX pass):
+                // it sat right under Save, the button a thumb reaches for. No "are you
+                // sure?": the receipt after deleting has Undo.
+                Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
+                    .padding(.top, Space.l)
+                Button("Delete to-do", systemImage: "trash", role: .destructive) {
+                    model.deleteTodo(todo)
+                    dismiss()
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(.red)
                 .font(Theme.sans(.subheadline, .medium))
+                .frame(minHeight: Metrics.target)
             }
             .padding(.horizontal, Space.l + Space.xs)
             .padding(.top, Space.xl)

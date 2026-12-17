@@ -614,9 +614,8 @@ struct ArcCentre: View {
                     .tracking(-0.5)
                     .foregroundStyle(Theme.text)
             }
-            Text(small)
-                .font(Theme.mono(.caption2, .medium))
-                .kerning(1.2)
+            Text(small.sentenceCased)
+                .font(Theme.sans(.footnote, .medium))
                 .foregroundStyle(Theme.muted)
             if let note {
                 Text(note)
@@ -649,9 +648,8 @@ struct RingCentre: View {
                     .font(Theme.sans(.title3, .semibold))
                     .foregroundStyle(Theme.text)
             }
-            Text(small)
-                .font(Theme.mono(.caption2, .medium))
-                .kerning(1.0)
+            Text(small.sentenceCased)
+                .font(Theme.sans(.caption, .medium))
                 .foregroundStyle(Theme.muted)
             if let note {
                 Text(note)

@@ -45,7 +45,7 @@ final class WorthAskingTests: XCTestCase {
         XCTAssertEqual(asked.question, "How hard is “Work shift”?")
         XCTAssertEqual(asked.changes.count, 1)
         XCTAssertEqual(asked.changes[0].levels, [.easy: .steady, .medium: .steady, .hard: .heavy])
-        XCTAssertEqual(asked.reason(now: now, calendar: calendar), "Your answer decides whether tomorrow reads steady or heavy.")
+        XCTAssertEqual(asked.reason(now: now, calendar: calendar), "Tomorrow could be steady or heavy, depending on this.")
         XCTAssertEqual(asked.minutes, 360)
         XCTAssertEqual(asked.event.start, at(1, 8))
         XCTAssertEqual(asked.outcome(of: .hard, now: now, calendar: calendar), "“Work shift” counts as hard now. Tomorrow reads heavy.")
@@ -78,7 +78,7 @@ final class WorthAskingTests: XCTestCase {
         let asked = try XCTUnwrap(question(items))
         XCTAssertEqual(asked.kindKey, "standup")
         XCTAssertEqual(asked.changes.map(\.day), [at(1, 0), at(2, 0)])
-        XCTAssertEqual(asked.reason(now: now, calendar: calendar), "Your answer changes how tomorrow and Friday read.")
+        XCTAssertEqual(asked.reason(now: now, calendar: calendar), "This changes how tomorrow and Friday look.")
         XCTAssertEqual(asked.outcome(of: .easy, now: now, calendar: calendar), "“Standup” counts as easy now. Tomorrow reads steady, Friday steady.")
     }
 
@@ -86,7 +86,7 @@ final class WorthAskingTests: XCTestCase {
         // 7h30m of 840 minutes is 54%: easy makes it 38% (light), hard 70% (heavy).
         let asked = try XCTUnwrap(question([event("Clinical placement", day: 1, (8, 0), (15, 30))]))
         XCTAssertEqual(asked.changes[0].readings, [.light, .steady, .heavy])
-        XCTAssertEqual(asked.reason(now: now, calendar: calendar), "Your answer decides whether tomorrow reads light, steady or heavy.")
+        XCTAssertEqual(asked.reason(now: now, calendar: calendar), "Tomorrow could be light, steady or heavy, depending on this.")
     }
 
     func testNeverAsksAboutPrivateEventsMedicineOrRunasOwnBlocks() {

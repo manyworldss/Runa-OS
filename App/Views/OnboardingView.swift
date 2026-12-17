@@ -303,8 +303,8 @@ private struct Fact: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label.uppercased())
-                .font(Theme.mono(.caption2, .medium))
+            Text(label)
+                .font(Theme.sans(.footnote, .medium))
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 64, alignment: .leading)
             Text(text).font(Theme.sans(.callout))

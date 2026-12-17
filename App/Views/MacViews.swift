@@ -22,9 +22,10 @@ struct PanelView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
                         CalendarAccessNote(model: model)
+                        // The one thing to decide first, as on the phone (Dec 17).
+                        NextStepCard(model: model)
                         LoopFieldView(model: model)
                         DayCardView(model: model)
-                        NextStepCard(model: model)
                         CheckInView(model: model)
                         BlockedNote(model: model)
                         TodoListView(model: model)

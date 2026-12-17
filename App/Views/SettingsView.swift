@@ -40,9 +40,8 @@ struct SettingsView: View {
                     .accessibilityLabel("Back")
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("PREFERENCES")
-                            .font(Theme.mono(.caption2, .medium))
-                            .kerning(1.2)
+                        Text("Preferences")
+                            .font(Theme.sans(.subheadline, .medium))
                             .foregroundStyle(Theme.muted)
                         Text("Settings")
                             .font(Theme.screenTitle)
@@ -56,25 +55,6 @@ struct SettingsView: View {
                     .font(Theme.sans(.largeTitle))
                     .tracking(-0.8)
                 #endif
-
-                SettingsGroup("Look") {
-                    LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
-                    AccentChoice(settings: settings)
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
-                    DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
-                    AppearancePicker(settings: settings)
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
-                    Toggle(isOn: $settings.moreDetail) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("More detail")
-                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
-                                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
 
                 SettingsGroup("Calendars") {
                     let service = model.calendarService
@@ -167,6 +147,27 @@ struct SettingsView: View {
                 #endif
                 SettingsGroup("Intelligence") {
                     IntelligenceToggle(model: model, settings: settings)
+                }
+
+                // Looks last (Dec 17 UX pass): Settings opened on 7 looks and 15 colours,
+                // with the calendars, your day and voice a long scroll below.
+                SettingsGroup("Look") {
+                    LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
+                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    AccentChoice(settings: settings)
+                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
+                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    AppearancePicker(settings: settings)
+                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    Toggle(isOn: $settings.moreDetail) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("More detail")
+                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
+                                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
 
                 SettingsGroup("About") {
@@ -458,9 +459,8 @@ private struct LookTile: View {
                         .font(.custom(look.emphasisFont, size: Typography.size(.subheadline), relativeTo: .subheadline))
                         .foregroundStyle(Color(look.text))
                     if featured {
-                        Text("GLASS")
-                            .font(Theme.mono(.caption2, .medium))
-                            .kerning(0.8)
+                        Text("Glass")
+                            .font(Theme.sans(.caption, .medium))
                             .foregroundStyle(Color(look.accent.shade))
                     }
                     Spacer(minLength: 0)

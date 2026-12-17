@@ -110,7 +110,7 @@ struct LoopFieldView: View {
             .overlay(alignment: .bottom) {
                 ArcCentre(
                     big: arcData.primaryFigure,
-                    small: scrubText == nil ? arcData.primaryLabel : "INSPECTING",
+                    small: scrubText == nil ? arcData.primaryLabel : "Inspecting",
                     note: scrubText ?? arcData.statusLine
                 )
                 .padding(.bottom, Space.xs)
@@ -129,8 +129,8 @@ struct LoopFieldView: View {
             HStack {
                 Text(startLabel).fixedSize()
                 Spacer(minLength: Space.s)
-                Text("HOLD & SLIDE TO READ")
-                    .font(Theme.mono(.caption2))
+                Text("Hold and slide to read")
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(Theme.muted.opacity(0.6))
                     .fixedSize()
                 Spacer(minLength: Space.s)
@@ -175,7 +175,7 @@ struct LoopFieldView: View {
                         .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: Space.s)
-                Text(finished ? "DONE" : "\(arcData.primaryFigure) open")
+                Text(finished ? "Done" : "\(arcData.primaryFigure) open")
                     .font(Theme.mono(.caption2, .medium))
                     .foregroundStyle(Theme.muted)
                     .fixedSize()
@@ -216,7 +216,7 @@ struct LoopFieldView: View {
         }
         .frame(height: 212)
         .overlay {
-            RingCentre(big: arcData.primaryFigure, small: scrubText == nil ? arcData.primaryLabel : "INSPECT", note: scrubText ?? arcData.statusLine)
+            RingCentre(big: arcData.primaryFigure, small: scrubText == nil ? arcData.primaryLabel : "Inspect", note: scrubText ?? arcData.statusLine)
         }
     }
 
@@ -240,7 +240,7 @@ struct LoopFieldView: View {
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Spacer(minLength: Space.s)
-                Text(finished ? "DONE" : "\(arcData.primaryFigure) open")
+                Text(finished ? "Done" : "\(arcData.primaryFigure) open")
                     .font(Theme.mono(.caption2, .medium))
                     .foregroundStyle(Theme.muted)
                     .fixedSize()
@@ -331,7 +331,7 @@ struct LoopFieldView: View {
         ViewThatFits(in: .horizontal) {
             HStack {
                 if finished {
-                    Text("TODAY, DONE").fixedSize()
+                    Text("Today, done").fixedSize()
                 } else {
                     Text(Formats.time(line.start, calendar: calendar)).fixedSize()
                     Spacer(minLength: Space.s)
@@ -340,7 +340,7 @@ struct LoopFieldView: View {
             }
             HStack {
                 if finished {
-                    Text("DONE").fixedSize()
+                    Text("Done").fixedSize()
                 } else {
                     Text(Formats.time(line.start, calendar: calendar)).fixedSize()
                     Spacer(minLength: Space.xs)

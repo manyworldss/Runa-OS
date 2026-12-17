@@ -28,9 +28,8 @@ struct ModelMark: View {
         .accessibilityLabel("On-device model. What did it do?")
         .popover(isPresented: $showing) {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text("✦ ON-DEVICE MODEL")
-                    .font(Theme.mono(.caption2, .medium))
-                    .kerning(1.4)
+                Text("✦ On-device model")
+                    .font(Theme.sans(.footnote, .medium))
                     .foregroundStyle(Theme.accent)
                 Text(explanation)
                     .font(Theme.sans(.subheadline))

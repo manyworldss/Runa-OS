@@ -241,20 +241,16 @@ public struct HeroCardData: Equatable, Sendable {
             ))
         }
 
-        // Live 3-column strip: short uppercase labels that never truncate.
+        // Live strip: short labels that never truncate. Today has no Open column: the
+        // day graphic above already leads with today's open time, and the same "8h"
+        // three times on one screen was noise (Dec 17 UX pass). Tomorrow's card keeps it.
         let openMetricValue = totalOpenMinutes == 0 ? "0m" : DayForecast.duration(totalOpenMinutes)
-        let metrics: [Metric] = [
+        var metrics: [Metric] = [
             Metric(
                 target: .events,
                 label: "EVENTS",
                 value: "\(upcomingEventCount)",
                 accessibilityLabel: "\(upcomingEventCount) event\(upcomingEventCount == 1 ? "" : "s") \(isToday ? "remaining today" : "tomorrow")"
-            ),
-            Metric(
-                target: .open,
-                label: "OPEN",
-                value: openMetricValue,
-                accessibilityLabel: "\(openMetricValue) open \(isToday ? "left today" : "tomorrow")"
             ),
             Metric(
                 target: .todos,
@@ -263,6 +259,14 @@ public struct HeroCardData: Equatable, Sendable {
                 accessibilityLabel: "\(openTodos.count) open to-do\(openTodos.count == 1 ? "" : "s")"
             )
         ]
+        if !isToday {
+            metrics.insert(Metric(
+                target: .open,
+                label: "OPEN",
+                value: openMetricValue,
+                accessibilityLabel: "\(openMetricValue) open tomorrow"
+            ), at: 1)
+        }
 
         return HeroCardData(lenses: lenses, metrics: metrics, baselineNote: baseline)
     }

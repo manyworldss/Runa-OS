@@ -36,7 +36,7 @@ struct WeekPlanner: View {
                             withAnimation(.snappy(duration: 0.22)) { mode = option }
                         } label: {
                             Text(option.rawValue)
-                                .font(Theme.mono(.caption, selected ? .medium : .regular))
+                                .font(Theme.sans(.subheadline, selected ? .medium : .regular))
                                 .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
                                 .padding(.horizontal, Space.m)
                                 .padding(.vertical, 8)
@@ -52,9 +52,8 @@ struct WeekPlanner: View {
 
                 Spacer(minLength: Space.s)
                 if mode == .time, todo != nil {
-                    Text("TAP A TIME")
-                        .font(Theme.mono(.caption2, .medium))
-                        .kerning(1.0)
+                    Text("Tap a time")
+                        .font(Theme.sans(.footnote, .medium))
                         .foregroundStyle(Theme.accent)
                 }
             }
@@ -449,8 +448,9 @@ private struct TaskRow: View {
                 Text(todo.name).font(Theme.sans(.body, .medium))
                 Spacer(minLength: Space.s)
                 if let due = todo.due {
-                    Text(TodoLoad.dayText(due, now: model.now, calendar: calendar).uppercased())
-                        .font(Theme.mono(.caption2, .medium)).foregroundStyle(.secondary)
+                    let day = TodoLoad.dayText(due, now: model.now, calendar: calendar)
+                    Text(day == "overdue" ? "Overdue" : "Due " + day)
+                        .font(Theme.sans(.caption, .medium)).foregroundStyle(.secondary)
                 }
             }
             if let planned {

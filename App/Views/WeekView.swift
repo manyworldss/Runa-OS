@@ -56,7 +56,7 @@ struct WeekView: View {
                 #endif
 
                 if let week = model.week {
-                    WeekPill(week: week, profile: model.profile)
+                    WeekPill(week: week, profile: model.profile, moreDetail: model.settings.moreDetail)
                     BlockedNote(model: model)
                     #if os(iOS)
                     if plannerMode == .time {
@@ -522,6 +522,9 @@ private struct LookingBack: View {
 private struct WeekPill: View {
     let week: Insights.Week
     let profile: LoadProfile
+    /// How the comparison works, for those who turned on More detail. Shown to everyone
+    /// before Dec 17, it made Week open on a paragraph about Runa instead of your week.
+    var moreDetail = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.l) {
@@ -532,6 +535,12 @@ private struct WeekPill: View {
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                if moreDetail && week.change == nil {
+                    Text("Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             TuningRing(rated: profile.ratedDays)
@@ -547,7 +556,7 @@ private struct WeekPill: View {
 
     private var sentence: String {
         guard let change = week.change, let usual = week.usualHours else {
-            return "Booked over the next 7 days. Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar."
+            return "Booked over the next 7 days."
         }
         if change >= Insights.heavierFrom { return "This week is heavier than your usual \(Insights.hours(usual))." }
         if change <= Insights.lighterFrom {

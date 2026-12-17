@@ -175,7 +175,7 @@ private struct HeroHeader: View {
                 Image(systemName: "arrow.up.right")
                     .font(.caption2.weight(.semibold))
             }
-            .font(Theme.mono(.caption2, .medium))
+            .font(Theme.sans(.footnote, .medium))
             .foregroundStyle(Theme.text)
             .padding(.horizontal, Space.s + 2)
             .padding(.vertical, 5)
@@ -202,7 +202,7 @@ private struct LensSwitcher: View {
                     let selected = lens.kind == active
                     Button { pick(lens.kind) } label: {
                         Text(lens.kind.label)
-                            .font(Theme.mono(.caption, selected ? .medium : .regular))
+                            .font(Theme.sans(.subheadline, selected ? .medium : .regular))
                             .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
                             .padding(.horizontal, Space.m)
                             .padding(.vertical, 7)
@@ -288,8 +288,8 @@ private struct HeroDeck: View {
                     VStack(alignment: .leading, spacing: Space.xs + 2) {
                         ForEach(Array(lens.facts.prefix(3).enumerated()), id: \.offset) { _, fact in
                             HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                                Text(fact.label)
-                                    .font(Theme.mono(.caption2, .medium))
+                                Text(fact.label.sentenceCased)
+                                    .font(Theme.sans(.footnote, .medium))
                                     .foregroundStyle(fact.label == "TIGHT" ? Theme.accent : Theme.muted)
                                     .frame(minWidth: 68, alignment: .leading)
                                     .lineLimit(1)
@@ -330,9 +330,8 @@ private struct HeroMetricStrip: View {
                     }
                     Button { onTap(metric.target) } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(metric.label)
-                                .font(Theme.mono(.caption2, .medium))
-                                .kerning(0.9)
+                            Text(metric.label.sentenceCased)
+                                .font(Theme.sans(.footnote, .medium))
                                 .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -390,9 +389,9 @@ private struct PlanRow: View {
                 Theme.label("Next step")
                 Spacer(minLength: Space.s)
                 if let due = plan.todo?.due {
-                    let dayText = TodoLoad.dayText(due, now: model.now, calendar: .current).uppercased()
-                    Text(dayText == "OVERDUE" ? "OVERDUE" : "DUE \(dayText)")
-                        .font(Theme.mono(.caption2, .medium))
+                    let dayText = TodoLoad.dayText(due, now: model.now, calendar: .current)
+                    Text(dayText == "overdue" ? "Overdue" : "Due \(dayText)")
+                        .font(Theme.sans(.footnote, .medium))
                         .foregroundStyle(Theme.accent)
                 }
             }
@@ -618,7 +617,7 @@ private struct SampleFact: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Text(label).font(Theme.mono(.caption2, .medium)).foregroundStyle(Theme.muted).frame(minWidth: 68, alignment: .leading)
+            Text(label.sentenceCased).font(Theme.sans(.footnote, .medium)).foregroundStyle(Theme.muted).frame(minWidth: 68, alignment: .leading)
             Text(text).font(Theme.sans(.subheadline))
         }
     }

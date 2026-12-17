@@ -203,18 +203,20 @@ private struct TodayScrollView: View {
 
                     CalendarAccessNote(model: model)
 
-                    // Beat 1: Precision Day Instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
+                    // The one thing to decide comes first (Dec 17 UX pass): Runa's job is
+                    // to anticipate, and the suggestion was third, half under the dock,
+                    // below four numbers about the day. Hidden when nothing needs deciding.
+                    NextStepCard(model: model)
+
+                    // The day instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
                     LoopFieldView(model: model)
 
-                    // Beat 2: Airy Multi-Lens Hero Card (Status + 1 Sentence + 3-Column Strip)
+                    // The day card: level, one sentence, events and to-dos
                     DayCardView(model: model) {
                         withAnimation(.snappy) {
                             proxy.scrollTo("todos-section", anchor: .top)
                         }
                     }
-
-                    // Beat 3: Dedicated, unmistakable Next Step action card
-                    NextStepCard(model: model)
 
                     CheckInView(model: model)
                     BlockedNote(model: model)
@@ -252,8 +254,8 @@ private struct TodayScrollView: View {
     }
 }
 
-/// Tightened architectural header shared by Today and Week: compact uppercase Martian Mono
-/// eyebrow 3pt directly above a tightened 30pt Inter display title, with a circular glass
+/// Tightened architectural header shared by Today and Week: the date (or "Next 7 days")
+/// in the sans, 3pt directly above a tightened 30pt Inter display title, with a circular glass
 /// Settings button inside `ViewThatFits` so narrow screens and Accessibility sizes never squash.
 struct ScreenHeader: View {
     let eyebrow: String
@@ -279,9 +281,8 @@ struct ScreenHeader: View {
 
     private var heading: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(eyebrow.uppercased())
-                .font(Theme.mono(.caption2, .medium))
-                .kerning(1.2)
+            Text(eyebrow)
+                .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)

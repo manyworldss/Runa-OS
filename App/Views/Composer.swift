@@ -226,9 +226,12 @@ struct Composer: View {
                     if !dictation.isActive { dictation.vocabulary = model.voiceVocabulary() }
                     dictation.toggle()
                 }
-            } else {
+            } else if entryKind != .event || dictatedList {
+                // Not for an event: "Add to calendar · Thu, 3:00 PM" below does the same,
+                // and two buttons for one action made people wonder which to press
+                // (Dec 17 UX pass). Return still adds it.
                 RoundButton(symbol: "arrow.up", label: "Add",
-                            filled: current.difficulty != nil || entryKind == .event || dictatedList, action: submit)
+                            filled: current.difficulty != nil || dictatedList, action: submit)
             }
         }
         .padding(.trailing, Space.xs + 2)
@@ -579,12 +582,14 @@ private struct Preview: View {
             HStack(spacing: Space.s) {
                 KindSwitch(kind: kind, set: setKind)
                 Spacer(minLength: Space.s)
-                Text(kind == .event ? "AT A SET TIME" : draft.difficulty == nil ? "HOW HARD? TAP TO ADD" : "HOW HARD · TAP TO ADD")
-                    .font(Theme.mono(.caption2, .medium))
-                    .kerning(1.2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(kind == .todo && draft.difficulty == nil ? Theme.accent : Theme.muted)
+                // Nothing beside Event: "At a set time" repeated what the switch says.
+                if kind == .todo {
+                    Text(draft.difficulty == nil ? "How hard? Tap to add" : "How hard · tap to add")
+                        .font(Theme.sans(.footnote, .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(draft.difficulty == nil ? Theme.accent : Theme.muted)
+                }
             }
             if kind == .event {
                 EventButton(start: start, action: addEvent)

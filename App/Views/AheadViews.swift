@@ -109,7 +109,7 @@ struct FollowThroughCard: View {
 
     private func column(_ label: String, done: Int, of total: Int) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(Theme.sans(.caption2)).foregroundStyle(.secondary)
+            Text(label.sentenceCased).font(Theme.sans(.caption2)).foregroundStyle(.secondary)
             Text(total == 0 ? "–" : "\(done) of \(total)").font(Theme.mono(.title2, .light))
             Text("done").font(Theme.sans(.caption2)).foregroundStyle(.secondary)
         }

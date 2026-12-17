@@ -631,4 +631,15 @@ enum FormatsDuration {
 
 extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+
+    /// "NEXT OPEN" → "Next open", "TO-DOS" → "To-dos", "DUE 3 PM" → "Due 3 PM". Only
+    /// for text that arrives in capitals (labels from RunaCore); anything with lowercase
+    /// letters is already written the way it should read and comes back unchanged.
+    var sentenceCased: String {
+        guard self == uppercased(), contains(where: \.isLetter) else { return self }
+        let words = lowercased().split(separator: " ", omittingEmptySubsequences: false).map { word in
+            ["am", "pm"].contains(word) ? word.uppercased() : String(word)
+        }
+        return words.joined(separator: " ").capitalizedFirst
+    }
 }

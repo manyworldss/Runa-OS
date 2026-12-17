@@ -35,8 +35,9 @@ final class HeroCardDataTests: XCTestCase {
         )
 
         XCTAssertEqual(hero.lenses.map(\.kind), [.day])
-        XCTAssertEqual(hero.metrics.map(\.label), ["EVENTS", "OPEN", "TO-DOS"])
-        XCTAssertEqual(hero.metrics.map(\.value), ["0", "0m", "0"])
+        // Today's open time is on the day graphic, so the strip doesn't repeat it.
+        XCTAssertEqual(hero.metrics.map(\.label), ["EVENTS", "TO-DOS"])
+        XCTAssertEqual(hero.metrics.map(\.value), ["0", "0"])
         XCTAssertEqual(hero.lens(for: "todos").kind, .day, "Falls back to Day when saved lens has no real data")
     }
 
@@ -72,11 +73,19 @@ final class HeroCardDataTests: XCTestCase {
         )
 
         XCTAssertEqual(hero.lenses.map(\.kind), [.day, .open, .todos])
-        XCTAssertEqual(hero.metrics.map(\.value), ["2", "8h", "1"])
+        XCTAssertEqual(hero.metrics.map(\.value), ["2", "1"])
 
         let openLens = hero.lens(for: "open")
         XCTAssertEqual(openLens.figure, "8h")
         XCTAssertEqual(openLens.facts.count, 2)
+
+        // Tomorrow's card has no day graphic of its own above it, so it keeps Open.
+        let tomorrow = HeroCardData.make(brief: brief, forecast: forecast, isToday: false, upcomingEventCount: 2,
+                                         freeStretches: stretches, todos: [todo], plannedTodos: [:], todoFits: [:],
+                                         todoSlack: [:], profile: .general, week: nil, followThrough: FollowThrough(),
+                                         now: now, calendar: calendar)
+        XCTAssertEqual(tomorrow.metrics.map(\.label), ["EVENTS", "OPEN", "TO-DOS"])
+        XCTAssertEqual(tomorrow.metrics.map(\.value), ["2", "8h", "1"])
 
         let todoLens = hero.lens(for: "todos")
         XCTAssertEqual(todoLens.figure, "1")
@@ -136,6 +145,16 @@ final class HeroCardDataTests: XCTestCase {
         XCTAssertEqual(basis(items, todoMinutes: 10), "1h 49m booked", "A few minutes of to-dos isn't worth a word")
         XCTAssertEqual(basis([], todoMinutes: 90), "1h 30m to-dos, nothing booked")
         XCTAssertEqual(basis([], todoMinutes: 0), "Nothing booked")
+    }
+
+    /// Labels arrive in capitals from here and are shown in sentence case.
+    func testLabelsReadInSentenceCase() {
+        XCTAssertEqual("NEXT OPEN".sentenceCased, "Next open")
+        XCTAssertEqual("TO-DOS".sentenceCased, "To-dos")
+        XCTAssertEqual("7 DAYS".sentenceCased, "7 days")
+        XCTAssertEqual("DUE 3 PM".sentenceCased, "Due 3 PM")
+        XCTAssertEqual("Still to come".sentenceCased, "Still to come", "Already written to read: unchanged")
+        XCTAssertEqual("Example · Tomorrow".sentenceCased, "Example · Tomorrow")
     }
 
     func testAheadLensAppearsOnlyWithRealHistory() {

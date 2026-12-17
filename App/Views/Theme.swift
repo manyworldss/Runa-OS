@@ -89,10 +89,14 @@ enum Theme {
     /// How much thicker the day line is drawn in this look.
     static var lineScale: CGFloat { look.lineScale }
 
+    /// The small label over a section or a figure ("Next step", "Events"). Sentence case
+    /// in the sans since Dec 17: letter-spaced uppercase mono on every label made Runa
+    /// read like a terminal or a dashboard (the owner: "feels like I'm on a website"),
+    /// and it wrapped first at large text sizes. Martian Mono stays for readings: times,
+    /// durations and counts.
     static func label(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(Theme.mono(.caption2, .medium))
-            .kerning(1.2)
+        Text(text.sentenceCased)
+            .font(Theme.sans(.footnote, .medium))
             .foregroundStyle(Theme.muted)
     }
 }
@@ -227,8 +231,9 @@ struct Chip: View {
 
     var body: some View {
         Button(action: { Haptic.choice.play(); action() }) {
+            // The sans, like every control (Dec 17); the mono is for readings.
             let label = Text(title)
-                .font(Theme.mono(.footnote, selected ? .medium : .regular))
+                .font(Theme.sans(.subheadline, selected ? .medium : .regular))
                 .padding(.horizontal, Metrics.chipPadding)
                 .padding(.vertical, Metrics.chipPadding * 0.55)
             // Picked: solid accent with the background colour for the words, the same
