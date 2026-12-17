@@ -91,7 +91,7 @@ public struct HeroCardData: Equatable, Sendable {
         let dayLens = Lens(
             kind: .day,
             figure: forecast.level.rawValue.capitalized,
-            unit: Self.dayBasis(forecast),
+            unit: Self.dayBasis(forecast, todosInHeadline: brief.namesTodos),
             headline: brief.headline,
             facts: dayFacts,
             footnote: baseline
@@ -274,10 +274,13 @@ public struct HeroCardData: Equatable, Sendable {
     /// What the day's level is made of, shown beside it: booked time, plus the to-dos'
     /// share once it counts (the same 15-minute floor as `DayForecast.detail`). Before
     /// Dec 17 it showed booked time only, so a day made heavy by an essay read
-    /// "Heavy · 1h 49m booked", which looks like a mistake.
-    static func dayBasis(_ forecast: DayForecast) -> String {
+    /// "Heavy · 1h 49m booked", which looks like a mistake. Not when the headline under
+    /// it already says "plus 9.5h of to-dos": then it said it twice, in two formats.
+    /// To-do time is rounded to the half hour like the headline's: it's an estimate.
+    static func dayBasis(_ forecast: DayForecast, todosInHeadline: Bool = false) -> String {
         let booked = DayForecast.duration(forecast.bookedMinutes)
-        let todos = forecast.todoMinutes >= 15 ? "\(DayForecast.duration(forecast.todoMinutes)) to-dos" : nil
+        let todos = forecast.todoMinutes >= 15 && !todosInHeadline
+            ? "\(Insights.hours(Double(forecast.todoMinutes) / 60)) to-dos" : nil
         switch (forecast.bookedMinutes > 0, todos) {
         case (true, let todos?): return "\(booked) booked + \(todos)"
         case (false, let todos?): return "\(todos), nothing booked"

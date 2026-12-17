@@ -67,6 +67,9 @@ public struct DayBrief: Equatable, Sendable {
     /// Plain statements about the day, for the language model to reword. Nothing else
     /// is given to it, and anything it writes must be backed by these.
     public let modelFacts: [String]
+    /// The headline already says how much to-do time the day carries ("…, plus 9.5h of
+    /// to-dos."), so the line beside the level doesn't say it again.
+    public var namesTodos = false
 
     /// Free stretches shorter than this aren't worth planning.
     public static let minimumPlan: TimeInterval = 45 * 60
@@ -118,9 +121,11 @@ public struct DayBrief: Equatable, Sendable {
         // light or open but the level doesn't, say why, so the two never disagree
         // ("heavy" beside "Light from here on").
         let lower = gist.lowercased()
+        var namesTodos = false
         if forecast.level != .light, forecast.todoMinutes >= 60, !lower.contains("busy"), !lower.contains("packed"),
            gist.hasSuffix(".") {
             gist = String(gist.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
+            namesTodos = true
             relief = nil
             bookedUntil = nil
         }
@@ -239,7 +244,8 @@ public struct DayBrief: Equatable, Sendable {
             windowStart: dayStart,
             windowEnd: dayEnd,
             plan: plan,
-            modelFacts: modelFacts
+            modelFacts: modelFacts,
+            namesTodos: namesTodos
         )
     }
 
