@@ -572,8 +572,17 @@ private struct TuningRing: View {
                 .trim(from: 0, to: min(1, Double(rated) / Double(target)))
                 .stroke(Theme.text, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Text("\(min(rated, target))/\(target)")
-                .font(Theme.mono(.caption2))
+            // Labelled: "0/14" alone didn't say what was counted.
+            VStack(spacing: 0) {
+                Text("\(min(rated, target))/\(target)")
+                    .font(Theme.mono(.caption2))
+                Text("rated")
+                    .font(Theme.sans(.caption2))
+                    .foregroundStyle(Theme.muted)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 6)
         }
         .frame(width: 58, height: 58)
         .accessibilityLabel("\(rated) of \(target) days rated to tune Runa to you")

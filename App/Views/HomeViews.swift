@@ -682,16 +682,37 @@ private struct ConfirmTodo<Trailing: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            TextField("Name", text: $draft.name)
-                .textFieldStyle(.plain)
-                .font(Theme.sans(.title3, .semibold))
-                .focused($nameFocused)
-                .task {
-                    guard focusName else { return }
-                    // After the sheet has slid up, so the keyboard doesn't fight it.
-                    try? await Task.sleep(for: .milliseconds(350))
-                    nameFocused = true
+            // Looks like a field you can type in: a pencil while it isn't being edited,
+            // and a line under it. Plain title text before Dec 17, so nobody could tell
+            // the name could be changed here.
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.s) {
+                    TextField("Name", text: $draft.name)
+                        .textFieldStyle(.plain)
+                        .font(Theme.sans(.title3, .semibold))
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                    if !nameFocused {
+                        Image(systemName: "pencil")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(Theme.muted)
+                            .accessibilityHidden(true)
+                    }
                 }
+                Rectangle()
+                    .fill(nameFocused ? Theme.accent : Theme.text.opacity(0.15))
+                    .frame(height: nameFocused ? 2 : 1)
+            }
+            .frame(minHeight: Metrics.target)
+            .contentShape(Rectangle())
+            .onTapGesture { nameFocused = true }
+            .animation(.snappy(duration: 0.2), value: nameFocused)
+            .task {
+                guard focusName else { return }
+                // After the sheet has slid up, so the keyboard doesn't fight it.
+                try? await Task.sleep(for: .milliseconds(350))
+                nameFocused = true
+            }
             ChoiceRow(label: draft.difficulty == nil ? "How hard? (required)" : "How hard") {
                 ForEach(Todo.Difficulty.allCases, id: \.self) { level in
                     Chip(title: level.label, selected: draft.difficulty == level) { draft.difficulty = level }

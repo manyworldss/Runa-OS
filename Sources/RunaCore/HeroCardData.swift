@@ -91,7 +91,7 @@ public struct HeroCardData: Equatable, Sendable {
         let dayLens = Lens(
             kind: .day,
             figure: forecast.level.rawValue.capitalized,
-            unit: forecast.bookedMinutes > 0 ? "\(DayForecast.duration(forecast.bookedMinutes)) booked" : "Nothing booked",
+            unit: Self.dayBasis(forecast),
             headline: brief.headline,
             facts: dayFacts,
             footnote: baseline
@@ -265,6 +265,21 @@ public struct HeroCardData: Equatable, Sendable {
         ]
 
         return HeroCardData(lenses: lenses, metrics: metrics, baselineNote: baseline)
+    }
+
+    /// What the day's level is made of, shown beside it: booked time, plus the to-dos'
+    /// share once it counts (the same 15-minute floor as `DayForecast.detail`). Before
+    /// Dec 17 it showed booked time only, so a day made heavy by an essay read
+    /// "Heavy · 1h 49m booked", which looks like a mistake.
+    static func dayBasis(_ forecast: DayForecast) -> String {
+        let booked = DayForecast.duration(forecast.bookedMinutes)
+        let todos = forecast.todoMinutes >= 15 ? "\(DayForecast.duration(forecast.todoMinutes)) to-dos" : nil
+        switch (forecast.bookedMinutes > 0, todos) {
+        case (true, let todos?): return "\(booked) booked + \(todos)"
+        case (false, let todos?): return "\(todos), nothing booked"
+        case (true, nil): return "\(booked) booked"
+        case (false, nil): return "Nothing booked"
+        }
     }
 
     private static func baselineLine(profile: LoadProfile, week: Insights.Week?) -> String {

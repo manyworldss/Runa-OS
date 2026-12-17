@@ -420,13 +420,20 @@ final class ModernListener {
 extension Dictation {
     /// Listening without a microphone: a voice that rises and falls, and a list that
     /// arrives a piece at a time, so the voice animation can be seen in the simulator.
+    /// Like the real thing, a pause after the last words ends it and hands the list over,
+    /// so the heard card and its readback can be seen too (it listened forever before).
     func fakeListening() {
         state = .listening
         let words = ["essay due friday, it's hard.", " groceries tomorrow, easy.", " then call the bank"]
         Task { @MainActor in
             let start = Date()
+            let lastWord = Double(words.count - 1) * 2.5
             while state == .listening {
                 let t = Date().timeIntervalSince(start)
+                if t > lastWord + 3 + 2 {
+                    deliver()
+                    return
+                }
                 // Like `loudness`: room noise near 0.15, speech up to about 0.7, in
                 // phrases of syllables with breaths between them.
                 let phrase = max(0, sin(t * 1.3))

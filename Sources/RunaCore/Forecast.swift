@@ -98,6 +98,21 @@ public struct CalendarItem: Equatable, Sendable {
     private var words: [String] {
         title.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
     }
+
+    /// One copy of each event, in the order given. The same meeting often sits on two
+    /// calendars (an invitation on a work account and a copy on iCloud, or a shared
+    /// family calendar), and listed twice it reads as two things to go to: Home listed
+    /// "Quarterly planning review" twice and counted it twice under Events, and Week drew
+    /// it in two columns side by side. Same title (ignoring case and outer spaces), same
+    /// start and end. Booked time was never doubled (overlaps are merged), only the lists.
+    public static func unique(_ items: [CalendarItem]) -> [CalendarItem] {
+        var seen = Set<String>()
+        return items.filter { item in
+            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let key = "\(title)|\(item.start.timeIntervalSinceReferenceDate)|\(item.end.timeIntervalSinceReferenceDate)|\(item.isAllDay)"
+            return seen.insert(key).inserted
+        }
+    }
 }
 
 /// How much longer your tasks take than you estimate, learned from your own log.

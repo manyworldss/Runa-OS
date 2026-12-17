@@ -77,7 +77,8 @@ final class CalendarService {
 
     /// Events between two dates (for the week ahead and the past month), from every
     /// calendar except the ones you turned off. A calendar that's new since you chose,
-    /// or that came back from a sync with a new identifier, counts.
+    /// or that came back from a sync with a new identifier, counts. An event that's on
+    /// two calendars at once is listed once (`CalendarItem.unique`).
     func items(from start: Date, to end: Date, excluding excluded: Set<String>, includingMedicine: Bool = false) -> [CalendarItem] {
         guard hasAccess, end > start else { return [] }
         var chosen: [EKCalendar]?  // nil: every calendar
@@ -86,8 +87,8 @@ final class CalendarService {
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return store.events(matching: predicate).map(item(from:))
-            .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) }
+        return CalendarItem.unique(store.events(matching: predicate).map(item(from:))
+            .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) })
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".

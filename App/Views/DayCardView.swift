@@ -245,10 +245,13 @@ private struct HeroDeck: View {
                         LoadDots(level: card.forecast.level)
                     }
                     if let unit = lens.unit {
+                        // Two lines allowed: on the Day lens it says what the level
+                        // counts ("1h 49m booked + 4h to-dos"), too long for one line
+                        // on a small phone.
                         Text(unit)
                             .font(Theme.mono(.caption))
                             .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
+                            .lineLimit(2)
                             .minimumScaleFactor(0.75)
                     }
                     Spacer(minLength: 0)

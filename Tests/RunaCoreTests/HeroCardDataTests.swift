@@ -122,6 +122,22 @@ final class HeroCardDataTests: XCTestCase {
         XCTAssertEqual(openLens.facts.first?.label, "NEXT OPEN")
     }
 
+    /// The level's words beside it say what it's made of, so "Heavy" next to a short
+    /// booked time isn't a contradiction: the to-dos are counted, and shown.
+    func testDayLensSaysWhatTheLevelCounts() {
+        let now = date(2026, 12, 15, 13, 0)
+        let items = [CalendarItem(title: "Review", start: date(2026, 12, 15, 13, 0), end: date(2026, 12, 15, 14, 49))]
+        func basis(_ items: [CalendarItem], todoMinutes: Double) -> String {
+            let forecast = DayForecast.make(day: now, items: items, records: [], dayStartHour: 8, dayEndHour: 23,
+                                            notBefore: now, todoMinutes: todoMinutes, calendar: calendar)
+            return HeroCardData.dayBasis(forecast)
+        }
+        XCTAssertEqual(basis(items, todoMinutes: 240), "1h 49m booked + 4h to-dos")
+        XCTAssertEqual(basis(items, todoMinutes: 10), "1h 49m booked", "A few minutes of to-dos isn't worth a word")
+        XCTAssertEqual(basis([], todoMinutes: 90), "1h 30m to-dos, nothing booked")
+        XCTAssertEqual(basis([], todoMinutes: 0), "Nothing booked")
+    }
+
     func testAheadLensAppearsOnlyWithRealHistory() {
         let now = date(2026, 12, 15, 10, 0)
         let upcoming = [
