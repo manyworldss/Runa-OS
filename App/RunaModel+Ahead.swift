@@ -59,6 +59,16 @@ extension RunaModel {
         return (DayLine.arrange(events, from: start, to: end), start, end)
     }
 
+    /// A day's timed events as they are, overlaps kept, for Week's By time grid. (The
+    /// line trims overlaps so it never runs backwards in time; the grid puts them side
+    /// by side instead.) Private events unnamed, as everywhere.
+    func events(on day: Date) -> [DayLine.Event] {
+        calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour)
+            .filter { !$0.isAllDay && $0.end > $0.start }
+            .map { DayLine.Event(start: $0.start, end: $0.end, title: $0.isPrivate ? "Private" : $0.title) }
+            .sorted { $0.start < $1.start }
+    }
+
     /// Free stretches of half an hour or more on a day; today's start from the next
     /// quarter hour, so nothing is offered in the past.
     func freeStretches(on day: Date) -> [DateInterval] {

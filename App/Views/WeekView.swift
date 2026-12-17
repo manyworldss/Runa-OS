@@ -1,14 +1,18 @@
 import SwiftUI
 
-/// The Week screen: your next seven days as seven lines, one under another, on one
-/// shared clock, so a packed Thursday and an open Saturday read at a glance. It
-/// replaces Insights, which reported numbers about the week; this one lets you act on
-/// it: pick a to-do, and each day offers its free stretches to put it in.
+/// The Week screen: a planner for your next seven days (Dec 15), two ways round.
 ///
-/// Why lines, not a score: what helps is seeing the state of the week and where it's
-/// heading, not a summary of it (situation awareness, Endsley, 1995). Aligned rows on
-/// one time axis make days comparable by position, the easiest thing for the eye to
-/// judge (Cleveland & McGill, 1984).
+/// - By time: the days side by side on one clock, what's booked as blocks. Pick a
+///   to-do and the free times it fits light up; tap one to put it there, or tap any
+///   free time to plan something yourself.
+/// - By task: your open to-dos as tiles in Today, This week and Later, each with its
+///   time or "Find a time".
+///
+/// Until Dec 15 this was seven lines, one per day, under a "1.3× your usual week"
+/// score. What helps is seeing the state of the week and acting on it, not a summary
+/// of it (situation awareness, Endsley, 1995); columns on one time axis keep days
+/// comparable by position, the easiest thing for the eye to judge (Cleveland &
+/// McGill, 1984).
 ///
 /// Looking back (did planned to-dos get done) is a short reflection on Sundays, and
 /// folded away the rest of the week.
@@ -21,6 +25,12 @@ struct WeekView: View {
     @State private var picked: UUID?
     @State private var placed: (todo: String, eventID: String, start: Date)?
     @State private var lookingBack = false
+    /// By time or By task, remembered on this device.
+    @AppStorage("weekMode") private var mode: WeekMode = .byTime
+    /// A free time you tapped in the grid, to plan something yourself from.
+    @State private var pickAt: PickFrom?
+    /// A to-do whose "Find a time" you tapped.
+    @State private var finding: Todo?
 
     var body: some View {
         let calendar = Calendar.current
@@ -34,10 +44,19 @@ struct WeekView: View {
 
                 if let week = model.week {
                     WeekTotal(week: week)
+                    WeekModeSwitch(mode: $mode)
                     BlockedNote(model: model)
-                    ToPlace(model: model, picked: $picked, plan: commit)
                     if let placed { placedNote(placed, calendar: calendar) }
-                    WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
+                    switch mode {
+                    case .byTime:
+                        ToPlace(model: model, picked: $picked, plan: { commit($0, $1) })
+                        TimeGrid(model: model, week: week, todo: pickedTodo,
+                                 open: { peek = PeekDay(day: $0) },
+                                 place: { commit($0, $1) },
+                                 pick: { pickAt = PickFrom(start: $0) })
+                    case .byTask:
+                        TaskTiles(model: model, find: { finding = $0 })
+                    }
                     if sunday { LookingBack(model: model, followThrough: followThrough) }
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
                     WorthKnowing(model: model, insights: model.insights)
@@ -60,6 +79,25 @@ struct WeekView: View {
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+        #if os(iOS)
+        // A free time tapped in the grid: plan it yourself from there, with the picked
+        // to-do (or the most pressing one) chosen, or plain focus time.
+        .sheet(item: $pickAt) { from in
+            let open = unplanned
+            PickTimeSheet(model: model, choices: open, allowsFocus: true, chosen: pickedTodo ?? open.first,
+                          suggested: from.start, day: from.start) { todo, interval in
+                commit(todo, interval)
+            }
+        }
+        // "Find a time" on a tile: starts at Runa's suggestion, yours to keep or change.
+        .sheet(item: $finding) { todo in
+            let suggested = model.slots(for: todo, avoiding: []).first?.start
+            PickTimeSheet(model: model, choices: [todo], chosen: todo,
+                          suggested: suggested, day: suggested ?? model.now) { chosen, interval in
+                commit(chosen, interval)
+            }
+        }
+        #endif
         // Further ahead and further back: worked out when you open Week and when your
         // to-dos or plans change, not on every tick.
         .onAppear(perform: lookAround)
@@ -79,23 +117,25 @@ struct WeekView: View {
         model.todos.first { $0.id == picked && !$0.done && model.plannedTodos[$0.name] == nil }
     }
 
+    /// Open to-dos without a time yet, least slack first (as the chips above the grid).
+    private var unplanned: [Todo] {
+        model.todos
+            .filter { !$0.done && model.plannedTodos[$0.name] == nil }
+            .sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
+    }
+
     private func lookAround() {
         crunch = model.crunch()
         followThrough = model.followThrough()
     }
 
-    /// Puts the picked to-do at the start of a free stretch, then lets go of it.
-    private func place(_ stretch: DateInterval) {
-        guard let todo = pickedTodo else { return }
-        commit(todo, model.block(for: todo, in: stretch))
-    }
-
-    /// Adds the block to the calendar, with Undo for a few seconds.
-    private func commit(_ todo: Todo, _ block: DateInterval) {
+    /// Adds the block to the calendar (no to-do: plain focus time), lets go of the
+    /// picked to-do, and offers Undo for a few seconds.
+    private func commit(_ todo: Todo?, _ block: DateInterval) {
         guard let eventID = model.place(todo, at: block) else { return }
         Haptic.success.play()
         withAnimation(.snappy) {
-            placed = (todo.name, eventID, block.start)
+            placed = (todo?.name ?? "Focus time", eventID, block.start)
             picked = nil
         }
         let mine = eventID
@@ -124,8 +164,8 @@ struct WeekView: View {
     }
 }
 
-/// Open to-dos without a time yet, least slack first, as chips. Pick one and each
-/// day below shows where it could go, with Runa's suggestion first.
+/// Open to-dos without a time yet, least slack first, as chips. Pick one and the grid
+/// below lights up where it could go, with Runa's suggestion first.
 private struct ToPlace: View {
     let model: RunaModel
     @Binding var picked: UUID?
@@ -137,7 +177,7 @@ private struct ToPlace: View {
             .sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         if !open.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                SectionHeader(title: "Give a to-do a time", trailing: picked == nil ? "pick one" : "now pick a time below")
+                SectionHeader(title: "Give a to-do a time", trailing: picked == nil ? "pick one" : "now tap a time below")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Space.s) {
                         ForEach(open) { todo in
@@ -185,210 +225,6 @@ private struct Suggestion: View {
             PillButton(title: "Plan it", action: plan)
         }
         .padding(.top, Space.xs)
-    }
-}
-
-/// The seven days as lines on one clock. Tap a day to open it; with a to-do picked,
-/// each day's free stretches become buttons that put it there.
-private struct WeekLines: View {
-    let model: RunaModel
-    let week: Insights.Week
-    let todo: Todo?
-    let open: (Date) -> Void
-    let place: (DateInterval) -> Void
-
-    var body: some View {
-        let calendar = Calendar.current
-        let lines = week.days.map { model.line(for: $0.day) }
-        // One clock for every row: the earliest start and latest end of the week.
-        let startOffset = zip(week.days, lines).map { $1.start.timeIntervalSince(calendar.startOfDay(for: $0.day)) }.min() ?? 8 * 3600
-        let endOffset = zip(week.days, lines).map { $1.end.timeIntervalSince(calendar.startOfDay(for: $0.day)) }.max() ?? 22 * 3600
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "Next 7 days", trailing: clock(startOffset) + " – " + clock(endOffset))
-            ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
-                let midnight = calendar.startOfDay(for: day.day)
-                DayRow(
-                    model: model,
-                    day: day,
-                    line: lines[index],
-                    from: midnight.addingTimeInterval(startOffset),
-                    to: midnight.addingTimeInterval(endOffset),
-                    isToday: index == 0,
-                    due: week.todos.filter { $0.due.map { calendar.isDate($0, inSameDayAs: day.day) } ?? false },
-                    todo: todo,
-                    open: { open(day.day) },
-                    place: place
-                )
-                .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
-            }
-        }
-    }
-
-    private func clock(_ offset: TimeInterval) -> String {
-        let calendar = Calendar.current
-        return Formats.time(calendar.startOfDay(for: model.now).addingTimeInterval(offset), calendar: calendar)
-    }
-}
-
-private struct DayRow: View {
-    let model: RunaModel
-    let day: DayForecast
-    let line: (events: [DayLine.Event], start: Date, end: Date)
-    let from: Date
-    let to: Date
-    let isToday: Bool
-    let due: [Todo]
-    let todo: Todo?
-    let open: () -> Void
-    let place: (DateInterval) -> Void
-
-    var body: some View {
-        let calendar = Calendar.current
-        // Stretches a picked to-do fits in: at least 30 minutes, before it's due.
-        let stretches = model.freeStretches(on: day.day)
-        let fitting = todo.map { todo in
-            stretches.filter { stretch in
-                guard let due = todo.due else { return true }
-                return stretch.start < calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: due)) ?? due
-            }
-        } ?? []
-        VStack(alignment: .leading, spacing: Space.s) {
-            Button(action: { Haptic.choice.play(); open() }) {
-                HStack(alignment: .center, spacing: Space.m) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(day.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                            .font(Theme.mono(.caption2, .medium))
-                            .foregroundStyle(isToday ? Theme.text : .secondary)
-                        Text(day.day.formatted(.dateTime.day()))
-                            .font(Theme.mono(.title3, isToday ? .medium : .light))
-                    }
-                    .frame(width: 36, alignment: .leading)
-                    WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
-                                free: todo == nil ? [] : fitting, done: model.finishedNames)
-                        .frame(height: 38)
-                    Text(Insights.hours(Double(day.bookedMinutes) / 60))
-                        .font(Theme.mono(.caption))
-                        .frame(width: 44, alignment: .trailing)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(label(calendar: calendar))
-            .accessibilityHint("Opens the day and its free time")
-
-            // What's on, by name: the line alone shows a day's shape, and only Runa's
-            // own blocks (in the accent) stood out, so the row read as Runa's things only.
-            if !line.events.isEmpty {
-                Text(summary(calendar: calendar))
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.leading, 36 + Space.m)
-            }
-            if !due.isEmpty {
-                Text("Due: " + due.map(\.name).joined(separator: ", "))
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.leading, 36 + Space.m)
-            }
-            if todo != nil {
-                if fitting.isEmpty {
-                    Text(stretches.isEmpty ? "No free half hour." : "Too late: it's due before this.")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 36 + Space.m)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Space.s) {
-                            ForEach(fitting.prefix(4), id: \.start) { stretch in
-                                Chip(title: Formats.time(stretch.start, calendar: calendar) + " · " + Insights.hours(stretch.duration / 3600),
-                                     selected: false) { place(stretch) }
-                                    .accessibilityLabel("Put it at \(Formats.time(stretch.start, calendar: calendar)), \(Insights.hours(stretch.duration / 3600)) free")
-                            }
-                        }
-                    }
-                    // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-                    .scrollClipDisabled()
-                    .padding(.leading, 36 + Space.m)
-                }
-            }
-        }
-        .padding(.vertical, Space.m)
-    }
-
-    /// "9 AM Lecture · 1 PM Lab · +2": the day's first three events, Runa's focus blocks
-    /// by their to-do's name.
-    private func summary(calendar: Calendar) -> String {
-        let events = line.events.sorted { $0.start < $1.start }
-        let shown = events.prefix(3).map { event in
-            let name = event.title.hasPrefix("Focus · ") ? Todo.shownName(String(event.title.dropFirst("Focus · ".count))) : event.title
-            return Formats.time(event.start, calendar: calendar) + " " + name
-        }
-        return shown.joined(separator: " · ") + (events.count > 3 ? " · +\(events.count - 3)" : "")
-    }
-
-    private func label(calendar: Calendar) -> String {
-        var parts = [day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
-                     Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
-        if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
-        if !due.isEmpty { parts.append("due: " + due.map(\.name).joined(separator: ", ")) }
-        return parts.joined(separator: ", ")
-    }
-}
-
-/// One day, small, on the week's shared clock, in the form you picked: a compact bar
-/// for Bar and Ring (a ring per row would be too small to read and couldn't line the
-/// days up hour for hour), the line for Line. Planned to-dos in the accent, like the
-/// home screen; with a to-do picked, the free stretches it fits show as marks under it.
-private struct WeekDayLine: View {
-    let line: DayWindow
-    let from: Date
-    let to: Date
-    let now: Date?
-    let free: [DateInterval]
-    /// Finished to-dos: their blocks draw in plain ink, not the accent.
-    var done: Set<String> = []
-
-    var body: some View {
-        let ink = DayInk.current
-        let graphic = Theme.graphic
-        let look = Theme.look
-        Canvas { canvas, size in
-            func x(_ time: Date) -> Double {
-                let span = max(to.timeIntervalSince(from), 60)
-                return 4 + time.timeIntervalSince(from) / span * max(size.width - 8, 1)
-            }
-            for stretch in free {
-                let rect = CGRect(x: x(stretch.start), y: size.height - 4, width: max(x(stretch.end) - x(stretch.start), 3), height: 3)
-                canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(ink.accent))
-            }
-            if graphic != .line {
-                let track = CGRect(x: 4, y: (size.height - 12) / 2 - 2, width: max(size.width - 8, 1), height: 12)
-                DayDrawing.bar((line.events, from, to), in: &canvas, track: track, now: now, marker: now != nil,
-                               done: done, ink: ink, compact: true)
-                return
-            }
-            let points = DayLine.points(line.events, from: from, to: to, phase: 0,
-                                        width: size.width, height: size.height, inset: 4, mark: look.mark)
-            guard !points.isEmpty else { return }
-            func path(_ slice: [DayLine.Point]) -> Path {
-                var path = Path()
-                path.addLines(slice.map { CGPoint(x: $0.x, y: $0.y) })
-                return path
-            }
-            canvas.stroke(path(points), with: .color(ink.text.opacity(now == nil ? 0.7 : 0.9)),
-                          style: StrokeStyle(lineWidth: 1.5 * ink.lineScale, lineCap: .round, lineJoin: look.lineJoin))
-            for (index, event) in line.events.enumerated() where LoopFieldView.isPlan(event.title, done: done) {
-                canvas.stroke(path(points.filter { $0.event == index }), with: .color(ink.accent),
-                              style: StrokeStyle(lineWidth: 2 * ink.lineScale, lineCap: .round, lineJoin: look.lineJoin))
-            }
-            if let now, let bead = DayLine.bead(in: points, at: now) {
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 5, y: bead.y - 5, width: 10, height: 10)), with: .color(ink.background))
-                canvas.fill(Path(ellipseIn: CGRect(x: bead.x - 3.5, y: bead.y - 3.5, width: 7, height: 7)), with: .color(ink.accent))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
