@@ -69,6 +69,19 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(d.freeMinutes(after: at(23, on: d.date)), 0)
     }
 
+    /// The tinted open time on the widget's drawing is exactly the "Free left" number.
+    func testTheTintedOpenTimeIsTheFreeTimeLeft() {
+        let d = day(window: (8, 22), free: [(9, 10), (14, 16), (19, 22)])
+        let open = d.openAhead(after: at(15.75, on: d.date))
+        XCTAssertEqual(open.map { $0.start }, [at(19, on: d.date)], "15 minutes left of the afternoon isn't tinted")
+        let tinted = open.reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) } / 60
+        XCTAssertEqual(Int(tinted), d.freeMinutes(after: at(15.75, on: d.date)))
+
+        let afternoon = d.openAhead(after: at(15, on: d.date))
+        XCTAssertEqual(afternoon.first?.start, at(15, on: d.date), "a stretch under way is tinted from now")
+        XCTAssertEqual(d.openAhead(after: at(7, on: d.date)).count, 3)
+    }
+
     func testTheGallerySampleDrawsAFullDay() {
         let sample = RunaSnapshot.sample
         XCTAssertEqual(sample.days.count, 7)

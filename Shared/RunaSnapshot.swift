@@ -165,13 +165,18 @@ extension RunaSnapshot.Day {
         return min(max(time.timeIntervalSince(window.start) / span, 0), 1)
     }
 
-    /// Free time left from `date`, in minutes: the rest of each free stretch, counted
-    /// only while half an hour or more of it remains (as the app counts it).
-    func freeMinutes(after date: Date) -> Int {
-        let seconds = free.reduce(0.0) { total, stretch in
-            let left = stretch.end.timeIntervalSince(max(stretch.start, date))
-            return left >= 30 * 60 ? total + left : total
+    /// The open time still ahead of `date`: the rest of each free stretch, while half an
+    /// hour or more of it remains (as the app counts it). The widget tints exactly these,
+    /// so the drawing and the "Free left" number agree, as on the app's Arc.
+    func openAhead(after date: Date) -> [RunaSnapshot.Interval] {
+        free.compactMap { stretch in
+            let start = max(stretch.start, date)
+            return stretch.end.timeIntervalSince(start) >= 30 * 60 ? RunaSnapshot.Interval(start: start, end: stretch.end) : nil
         }
-        return Int(seconds / 60)
+    }
+
+    /// Free time left from `date`, in minutes: the open time ahead, added up.
+    func freeMinutes(after date: Date) -> Int {
+        Int(openAhead(after: date).reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) } / 60)
     }
 }

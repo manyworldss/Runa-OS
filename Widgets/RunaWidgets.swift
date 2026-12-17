@@ -132,7 +132,7 @@ private struct SmallView: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Caps(title)
+                SectionLabel(title)
                 Spacer(minLength: 4)
                 LevelWord(level: day.level)
             }
@@ -144,9 +144,8 @@ private struct SmallView: View {
                             .foregroundStyle(WidgetPalette.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                        Text(now == nil ? "FREE" : "FREE LEFT")
-                            .font(WidgetType.mono(7.5))
-                            .kerning(0.6)
+                        Text(now == nil ? "Free" : "Free left")
+                            .font(WidgetType.sans(9.5, medium: true))
                             .foregroundStyle(WidgetPalette.muted)
                             .lineLimit(1)
                             .fixedSize()
@@ -218,7 +217,7 @@ private struct LargeView: View {
                 .frame(height: 1)
                 .padding(.vertical, 12)
             HStack(alignment: .firstTextBaseline) {
-                Caps("This week")
+                SectionLabel("This week")
                 Spacer(minLength: 8)
                 Text(snapshot.weekLine)
                     .font(WidgetType.mono(9))
@@ -248,7 +247,7 @@ private struct DaySummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Caps("\(title) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day()))")
+                SectionLabel("\(title) · \(day.date.formatted(.dateTime.weekday(.abbreviated).day()))")
                 Spacer(minLength: 8)
                 Dots(level: day.level)
             }
@@ -271,16 +270,15 @@ private struct DaySummary: View {
     }
 }
 
-/// A label over a value, like the readings on a thermostat: "BOOKED / 5h 30m".
+/// A label over a value, like the readings on a thermostat: "Booked / 5h 30m".
 private struct Reading: View {
     let label: String
     let value: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(WidgetType.mono(7.5))
-                .kerning(0.8)
+            Text(label)
+                .font(WidgetType.sans(9.5, medium: true))
                 .foregroundStyle(WidgetPalette.muted)
             Text(value)
                 .font(WidgetType.mono(13))
@@ -364,16 +362,61 @@ private struct CircularView: View {
 
 // MARK: - The day, drawn
 
-/// What colour a block is, as in the app: a to-do you planned in the accent; the rest
-/// in ink, darkest once it's behind you, darker when it's hard.
-private func ink(_ block: RunaSnapshot.Block, past: Bool) -> Color {
-    if block.plan { return WidgetPalette.accent }
-    return WidgetPalette.text.opacity(past ? 0.9 : block.hard ? 0.8 : 0.5)
+/// The marks the day is drawn with, the same as the app's Arc, Bar and Ring since
+/// Dec 17: each event at its real length, hard ones thicker and darker, a to-do you
+/// planned in the accent, the open time still ahead in a light wash of the accent (the
+/// same time "Free left" counts), the part of the day behind you a shade darker, and a
+/// thumb at now. The numbers match `DayDrawing.Weight` in the app.
+private enum Mark {
+    static let track = 0.05
+    static let trackPast = 0.075
+    static let night = 0.09
+
+    static func ink(_ block: RunaSnapshot.Block, past: Bool) -> Color {
+        if block.plan { return WidgetPalette.accent.opacity(past ? 0.5 : 1) }
+        if block.hard { return WidgetPalette.text.opacity(past ? 0.32 : 0.9) }
+        return WidgetPalette.text.opacity(past ? 0.26 : 0.55)
+    }
+
+    /// Hard events and planned to-dos drawn last, on top.
+    static func ordered(_ blocks: [RunaSnapshot.Block]) -> [RunaSnapshot.Block] {
+        blocks.sorted { layer($0) < layer($1) }
+    }
+
+    private static func layer(_ block: RunaSnapshot.Block) -> Int {
+        block.plan ? 2 : block.hard ? 1 : 0
+    }
+}
+
+/// Now: a white thumb ringed in the accent and lifted, like the app's (and a slider's).
+private struct Thumb: View {
+    let radius: CGFloat
+
+    var body: some View {
+        let ring = radius * 0.35
+        Circle()
+            .fill(Color.white)
+            .overlay(Circle().inset(by: radius * 0.08 + ring / 2).stroke(WidgetPalette.accent, lineWidth: ring))
+            .frame(width: 2 * radius, height: 2 * radius)
+            .shadow(color: .black.opacity(0.24), radius: radius * 0.3, y: radius * 0.15)
+    }
+}
+
+/// Now on a week row: an accent dot with a gap of background around it.
+private struct NowDot: View {
+    let radius: CGFloat
+
+    var body: some View {
+        Circle()
+            .fill(WidgetPalette.accent)
+            .frame(width: 2 * radius, height: 2 * radius)
+            .background(Circle().fill(WidgetPalette.background).frame(width: 2 * radius + 3, height: 2 * radius + 3))
+    }
 }
 
 /// The day as a timeline bar, the same as the app's Bar: the day start at the left,
-/// its end at the right, each block where it falls, hard ones taller, the part of the
-/// day behind you darker, and an accent tick at now (today only).
+/// its end at the right. Week rows (`compact`) leave out the open-time wash and show
+/// now as a dot.
 private struct DayBar: View {
     let day: RunaSnapshot.Day
     let now: Date?
@@ -383,70 +426,69 @@ private struct DayBar: View {
         GeometryReader { geometry in
             let width = geometry.size.width
             let midY = geometry.size.height / 2
+            let window = day.window()
+            let finished = now.map { $0 >= window.end } ?? false
             let nowX: CGFloat? = now.map { x($0, width: width) }
             ZStack(alignment: .topLeading) {
-                track(width: width, midY: midY, nowX: nowX)
-                ForEach(Array((day.blocks ?? []).enumerated()), id: \.offset) { _, block in
-                    blockView(block, width: width, midY: midY, nowX: nowX)
+                track(width: width, midY: midY, behind: finished ? width : nowX)
+                if !compact {
+                    ForEach(Array(day.openAhead(after: now ?? day.date).enumerated()), id: \.offset) { _, stretch in
+                        let left = x(stretch.start, width: width) + 2
+                        let size = max(x(stretch.end, width: width) - 2 - left, trackHeight)
+                        Capsule()
+                            .fill(WidgetPalette.openWash)
+                            .frame(width: size, height: trackHeight)
+                            .position(x: left + size / 2, y: midY)
+                    }
                 }
-                if let nowX {
-                    marker(at: nowX, midY: midY)
+                ForEach(Array(Mark.ordered(day.blocks ?? []).enumerated()), id: \.offset) { _, block in
+                    blockView(block, width: width, midY: midY, nowX: finished ? width + 100 : nowX)
+                }
+                if let nowX, !finished {
+                    if compact {
+                        NowDot(radius: 2.5).position(x: nowX, y: midY)
+                    } else {
+                        Thumb(radius: min(geometry.size.height / 2 - 1, 9)).position(x: nowX, y: midY)
+                    }
                 }
             }
         }
         .accessibilityHidden(true)
     }
 
-    private var trackHeight: CGFloat { compact ? 8 : 16 }
+    private var trackHeight: CGFloat { compact ? 8 : 12 }
 
     private func x(_ time: Date, width: CGFloat) -> CGFloat {
         CGFloat(day.position(of: time)) * width
     }
 
-    /// The whole day, and the part of it behind you a step darker.
-    @ViewBuilder
-    private func track(width: CGFloat, midY: CGFloat, nowX: CGFloat?) -> some View {
-        Capsule()
-            .fill(WidgetPalette.text.opacity(0.08))
-            .frame(width: width, height: trackHeight)
-            .position(x: width / 2, y: midY)
-        if let nowX, nowX > 1 {
-            let behind = max(nowX, trackHeight)
-            Capsule()
-                .fill(WidgetPalette.text.opacity(0.14))
-                .frame(width: behind, height: trackHeight)
-                .position(x: behind / 2, y: midY)
+    /// The whole day, and the part of it behind you a shade darker.
+    private func track(width: CGFloat, midY: CGFloat, behind: CGFloat?) -> some View {
+        let gone = max(behind ?? 0, 0)
+        return ZStack(alignment: .leading) {
+            Capsule().fill(WidgetPalette.text.opacity(Mark.track))
+                .mask(alignment: .trailing) { Rectangle().frame(width: max(width - gone, 0)) }
+            Capsule().fill(WidgetPalette.text.opacity(Mark.trackPast))
+                .mask(alignment: .leading) { Rectangle().frame(width: gone) }
         }
+        .frame(width: width, height: trackHeight)
+        .position(x: width / 2, y: midY)
     }
 
     private func blockView(_ block: RunaSnapshot.Block, width: CGFloat, midY: CGFloat, nowX: CGFloat?) -> some View {
-        let left = x(block.start, width: width)
-        let blockWidth = max(x(block.end, width: width) - left - 1.5, 2)
-        let grow: CGFloat = block.hard ? (compact ? 2 : 4) : 0
+        let gap: CGFloat = compact ? 0.75 : 1.5
+        let left = x(block.start, width: width), right = x(block.end, width: width)
+        let blockWidth = max(right - left - 2 * gap, compact ? 3 : trackHeight * 0.8)
+        let grow: CGFloat = block.hard ? (compact ? 1.5 : 2.5) : 0
+        let blockLeft = (left + right) / 2 - blockWidth / 2
         return BarBlock(block: block, width: blockWidth, height: trackHeight + 2 * grow,
-                        behind: nowX.map { $0 - left } ?? 0)
-            .position(x: left + 0.75 + blockWidth / 2, y: midY)
-    }
-
-    /// Now: an accent tick through the bar, with a dot on top (not in the week rows).
-    @ViewBuilder
-    private func marker(at nowX: CGFloat, midY: CGFloat) -> some View {
-        let reach: CGFloat = compact ? 3 : 6
-        Capsule()
-            .fill(WidgetPalette.accent)
-            .frame(width: compact ? 1.5 : 2, height: trackHeight + 2 * reach)
-            .position(x: nowX, y: midY)
-        if !compact {
-            Circle()
-                .fill(WidgetPalette.accent)
-                .frame(width: 7, height: 7)
-                .position(x: nowX, y: midY - trackHeight / 2 - reach - 2)
-        }
+                        behind: nowX.map { $0 - blockLeft } ?? 0)
+            .position(x: (left + right) / 2, y: midY)
     }
 }
 
-/// One block on the bar. The part behind you is darker, so a block under way shows
-/// how far through it you are; a planned to-do stays in the accent.
+/// One block on the bar: the part behind you in the quieter past colour, the rest in
+/// its own, so a block under way shows how far through it you are.
 private struct BarBlock: View {
     let block: RunaSnapshot.Block
     let width: CGFloat
@@ -455,15 +497,12 @@ private struct BarBlock: View {
     let behind: CGFloat
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: min(9, height / 2, width / 2), style: .continuous)
+        let gone = min(max(behind, 0), width)
         ZStack(alignment: .leading) {
-            shape.fill(ink(block, past: false))
-            if behind > 0 && !block.plan {
-                shape.fill(ink(block, past: true))
-                    .mask(alignment: .leading) {
-                        Rectangle().frame(width: min(behind, width))
-                    }
-            }
+            Capsule().fill(Mark.ink(block, past: false))
+                .mask(alignment: .trailing) { Rectangle().frame(width: width - gone) }
+            Capsule().fill(Mark.ink(block, past: true))
+                .mask(alignment: .leading) { Rectangle().frame(width: gone) }
         }
         .frame(width: width, height: height)
     }
@@ -503,9 +542,8 @@ private struct HourLabels: View {
     }
 }
 
-/// The day on a 24-hour dial, as in the app: noon at the top, midnight at the
-/// bottom, your day as a lighter arc, each block on it, hard ones thicker, the part
-/// behind you darker, and an accent dot at now (today only).
+/// The day on a 24-hour dial, as the app's Ring: noon at the top, midnight at the
+/// bottom, the hours you sleep a hairline, your waking day as the track.
 private struct DayRing: View {
     let day: RunaSnapshot.Day
     let now: Date?
@@ -514,14 +552,43 @@ private struct DayRing: View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
             let stroke = max(side * 0.085, 5)
-            let diameter = side - stroke * 1.5
+            let thumb = max(stroke * 0.8, 6)
+            let diameter = side - 2 * thumb - 2
+            let window = day.window()
+            let finished = now.map { $0 >= window.end } ?? false
+            // Splits the past from what's ahead; none on another day or once it's over.
+            let split: Date? = finished ? window.end : now.map { min(max($0, window.start), window.end) }
             ZStack {
-                dial(stroke: stroke)
-                ForEach(Array((day.blocks ?? []).enumerated()), id: \.offset) { _, block in
-                    blockArc(block, stroke: stroke)
+                // The night: from the end of your day round to its start.
+                if RunaSnapshot.dial(window.end, day: day.date) < 0.999 {
+                    arc(window.end, nil, diameter: diameter)
+                        .stroke(WidgetPalette.text.opacity(Mark.night), lineWidth: 1.5)
                 }
-                if let now {
-                    dot(at: now, radius: diameter / 2, stroke: stroke)
+                if RunaSnapshot.dial(window.start, day: day.date) > 0.001 {
+                    arc(nil, window.start, diameter: diameter)
+                        .stroke(WidgetPalette.text.opacity(Mark.night), lineWidth: 1.5)
+                }
+                // Your day, the part behind you a shade darker.
+                let round = StrokeStyle(lineWidth: stroke, lineCap: .round)
+                arc(split ?? window.start, window.end, diameter: diameter)
+                    .stroke(WidgetPalette.text.opacity(Mark.track), style: round)
+                if let split, split > window.start {
+                    arc(window.start, split, diameter: diameter)
+                        .stroke(WidgetPalette.text.opacity(Mark.trackPast), style: round)
+                }
+                // Open time still ahead.
+                ForEach(Array(day.openAhead(after: now ?? day.date).enumerated()), id: \.offset) { _, stretch in
+                    arc(stretch.start, stretch.end, inset: stroke / 2 + 1.5, diameter: diameter)
+                        .stroke(WidgetPalette.openWash, style: round)
+                }
+                // Each event at its real length, split at now.
+                ForEach(Array(Mark.ordered(day.blocks ?? []).enumerated()), id: \.offset) { _, block in
+                    blockArc(block, stroke: stroke, diameter: diameter, split: split)
+                }
+                if let now, !finished {
+                    let angle = RunaSnapshot.dial(now, day: day.date) * 2 * .pi + .pi / 2
+                    Thumb(radius: thumb)
+                        .offset(x: diameter / 2 * CGFloat(cos(angle)), y: diameter / 2 * CGFloat(sin(angle)))
                 }
             }
             .frame(width: diameter, height: diameter)
@@ -530,49 +597,44 @@ private struct DayRing: View {
         .accessibilityHidden(true)
     }
 
-    /// The whole 24 hours faintly, your day a step stronger, what's behind you
-    /// stronger still.
     @ViewBuilder
-    private func dial(stroke: CGFloat) -> some View {
-        let window = day.window()
-        let style = StrokeStyle(lineWidth: stroke, lineCap: .round)
-        Circle()
-            .stroke(WidgetPalette.text.opacity(0.05), lineWidth: stroke)
-        arc(window.start, window.end)
-            .stroke(WidgetPalette.text.opacity(0.1), style: style)
-        if let now, now > window.start {
-            arc(window.start, min(now, window.end))
-                .stroke(WidgetPalette.text.opacity(0.16), style: style)
+    private func blockArc(_ block: RunaSnapshot.Block, stroke: CGFloat, diameter: CGFloat, split: Date?) -> some View {
+        let width = block.hard ? stroke + 4 : stroke
+        let style = StrokeStyle(lineWidth: width, lineCap: .round)
+        let inset = width / 2 + 1
+        if let split, split > block.start {
+            if split < block.end {
+                arc(block.start, split, inset: inset, insetEnd: false, diameter: diameter)
+                    .stroke(Mark.ink(block, past: true), style: style)
+                arc(split, block.end, inset: inset, insetStart: false, diameter: diameter)
+                    .stroke(Mark.ink(block, past: false), style: style)
+            } else {
+                arc(block.start, block.end, inset: inset, diameter: diameter)
+                    .stroke(Mark.ink(block, past: true), style: style)
+            }
+        } else {
+            arc(block.start, block.end, inset: inset, diameter: diameter)
+                .stroke(Mark.ink(block, past: false), style: style)
         }
     }
 
-    @ViewBuilder
-    private func blockArc(_ block: RunaSnapshot.Block, stroke: CGFloat) -> some View {
-        let style = StrokeStyle(lineWidth: block.hard ? stroke * 1.5 : stroke, lineCap: .round)
-        arc(block.start, block.end)
-            .stroke(ink(block, past: false), style: style)
-        if let now, now > block.start, !block.plan {
-            arc(block.start, min(now, block.end))
-                .stroke(ink(block, past: true), style: style)
+    /// From one time to another on the dial (nil: midnight at that end), each end pulled
+    /// in by `inset` points so a round cap ends where the time does. A circle's path
+    /// starts at three o'clock and runs clockwise; turned a quarter, it starts at the
+    /// bottom (midnight).
+    private func arc(_ from: Date?, _ to: Date?, inset: CGFloat = 0, insetStart: Bool = true, insetEnd: Bool = true,
+                     diameter: CGFloat) -> some Shape {
+        let pull = Double(inset) / (Double.pi * Double(max(diameter, 1)))
+        var start = from.map { RunaSnapshot.dial($0, day: day.date) } ?? 0
+        var end = to.map { RunaSnapshot.dial($0, day: day.date) } ?? 1
+        if insetStart { start += pull }
+        if insetEnd { end -= pull }
+        if end <= start {
+            let middle = min(max((start + end) / 2, 0), 0.999)
+            start = middle
+            end = middle + 0.001
         }
-    }
-
-    /// Now, as an accent dot on the dial with a ring of background around it.
-    private func dot(at now: Date, radius: CGFloat, stroke: CGFloat) -> some View {
-        let angle = RunaSnapshot.dial(now, day: day.date) * 2 * .pi + .pi / 2
-        return Circle()
-            .fill(WidgetPalette.accent)
-            .frame(width: stroke + 2, height: stroke + 2)
-            .overlay(Circle().stroke(WidgetPalette.background, lineWidth: 2))
-            .offset(x: radius * CGFloat(cos(angle)), y: radius * CGFloat(sin(angle)))
-    }
-
-    /// From one time to another on the dial. A circle's path starts at three o'clock
-    /// and runs clockwise; turned a quarter, it starts at the bottom (midnight).
-    private func arc(_ from: Date, _ to: Date) -> some Shape {
-        let start = RunaSnapshot.dial(from, day: day.date)
-        let end = min(max(RunaSnapshot.dial(to, day: day.date), start + 0.002), 1)
-        return Circle().trim(from: start, to: end).rotation(.degrees(90))
+        return Circle().trim(from: max(start, 0), to: min(end, 1)).rotation(.degrees(90))
     }
 }
 
@@ -661,7 +723,7 @@ private struct EmptyStateView: View {
                 .font(.system(size: 13))
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Caps("Runa")
+                SectionLabel("Runa")
                 Text("Open Runa to see your day.")
                     .font(WidgetType.sans(15, emphasis: true))
                     .foregroundStyle(WidgetPalette.text)
@@ -672,15 +734,16 @@ private struct EmptyStateView: View {
     }
 }
 
-/// A small uppercase label, Runa's section label: Martian Mono, spaced out.
-private struct Caps: View {
+/// A small label over a section ("Today · Thu 17", "This week"): sentence case in the
+/// sans, as the app's labels since Dec 17. Letter-spaced capitals in the mono read like
+/// a terminal; the mono stays for times and figures.
+private struct SectionLabel: View {
     let text: String
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text.uppercased())
-            .font(WidgetType.mono(9, medium: true))
-            .kerning(1.2)
+        Text(text)
+            .font(WidgetType.sans(11, medium: true))
             .foregroundStyle(WidgetPalette.muted)
             .lineLimit(1)
     }
@@ -732,9 +795,9 @@ enum WidgetType {
     }
 
     /// Inter. Emphasis takes your look's weight, as in the app (Medium in Soft, Bold
-    /// in Graphite...).
-    static func sans(_ size: CGFloat, emphasis: Bool = false) -> Font {
-        .custom(emphasis ? Look.saved.emphasisFont : "Inter-Regular", fixedSize: size)
+    /// in Graphite...); `medium` is for labels.
+    static func sans(_ size: CGFloat, emphasis: Bool = false, medium: Bool = false) -> Font {
+        .custom(emphasis ? Look.saved.emphasisFont : medium ? "Inter-Medium" : "Inter-Regular", fixedSize: size)
     }
 
     static func mono(_ size: CGFloat, medium: Bool = false) -> Font {
@@ -751,6 +814,16 @@ private enum WidgetPalette {
     static var muted: Color { dynamic(Look.saved.muted) }
     /// The colour you chose in the app.
     static var accent: Color { dynamic(Accent.saved.shade) }
+    /// Open time ahead on the day drawings: your accent's wash, at its own strength by
+    /// day and by night (see `Accent.wash`), as in the app.
+    static var openWash: Color {
+        let wash = Accent.saved.wash
+        return Color(UIColor { traits in
+            let dark = traits.userInterfaceStyle == .dark
+            let c = dark ? wash.shade.dark : wash.shade.light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: dark ? wash.night : wash.day)
+        })
+    }
 
     private static func dynamic(_ shade: Shade) -> Color { dynamic(light: shade.light, dark: shade.dark) }
 
