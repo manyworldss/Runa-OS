@@ -152,6 +152,19 @@ struct SettingsView: View {
                     InsightToggles(settings: settings)
                 }
 
+                #if os(iOS)
+                SettingsGroup("Voice") {
+                    Toggle(isOn: $settings.readBack) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Say back what Runa heard")
+                            Text("After you speak, Runa reads the list aloud before adding anything. Your phone's silent switch keeps it quiet.")
+                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+
+                #endif
                 SettingsGroup("Intelligence") {
                     IntelligenceToggle(model: model, settings: settings)
                 }

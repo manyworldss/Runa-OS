@@ -10,8 +10,9 @@ import SwiftUI
 /// - Type a line. Runa reads it live (rules at once, the on-device model after a pause).
 /// - Tap how hard it is. That one tap adds it; the field stays open for the next.
 ///   If you said how hard ("…, hard"), Return adds it.
-/// - Or tap the mic and say a whole list. Runa splits it into to-dos and asks only
-///   what it couldn't hear (how hard each is) before adding them all at once.
+/// - Or tap the mic and say one thing or a whole list. Runa splits it, says back what
+///   it heard (on screen, and aloud unless the phone is on silent), and asks only what
+///   it couldn't hear (how hard each is) before adding them all at once. No keyboard.
 /// - Every add is undoable for a few seconds, instead of asking you to confirm.
 ///   Recovering from errors beats confirming every action (Norman, 2013, ch. 5).
 ///
@@ -101,6 +102,9 @@ struct Composer: View {
     @State private var modelRead: String?
     /// A spoken list waiting for difficulties.
     @State private var heard: [HeardItem] = []
+    /// Set while the list in review was spoken (not split from a typed line): its
+    /// sentence of what Runa heard shows, and may be read aloud once.
+    @State private var spokenList: UUID?
     @State private var dictation = Dictation()
     /// To-dos just added from a spoken list, waiting for you to pick times.
     @State private var placing: [Todo] = []
@@ -120,8 +124,9 @@ struct Composer: View {
                 Listening(dictation: dictation)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard, start: { eventTime(for: $0) }, add: addHeard,
-                          cancel: { withAnimation(.snappy) { heard = [] } })
+                HeardList(items: $heard, readback: spokenList == nil ? nil : readback,
+                          start: { eventTime(for: $0) }, add: addHeard,
+                          cancel: { ReadAloud.shared.stop(); withAnimation(.snappy) { heard = [] } })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
                 Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, kind: entryKind,
@@ -187,6 +192,7 @@ struct Composer: View {
                 }
             }
         }
+        .onDisappear { ReadAloud.shared.stop() }
         .sheet(item: $eventDraft) { draft in
             EventEditor(make: {
                 model.calendarService.newEventEditor(title: draft.title, start: draft.start, minutes: draft.minutes)
@@ -368,23 +374,43 @@ struct Composer: View {
         focused = true
     }
 
-    /// Voice: one item goes in the field to finish there; several go to the review list.
+    /// Voice: one thing or several, they go to the review list with a sentence of what
+    /// Runa heard. Until Dec 17 a single thing went into the text field and raised the
+    /// keyboard, so talking to Runa ended in typing.
     private func received(_ text: String) {
         let lines = QuickAdd.split(text, now: model.now, calendar: .current)
         guard !lines.isEmpty else { return }
-        if lines.count == 1 {
-            line = lines[0]
-            focused = true
-            return
-        }
-        review(lines)
+        focused = false
+        review(lines, spoken: true)
     }
 
-    /// Several things to check before adding: each a to-do, or an event if it has a time.
-    private func review(_ lines: [String]) {
+    /// What Runa heard, in one sentence for the screen and for speech: the names as
+    /// they stand in the list, so it follows the model's tidying, removals and switches.
+    private var readback: String {
+        Readback.sentence(heard.map { (item: HeardItem) -> Readback.Item in
+            Readback.Item(name: item.add.name, isEvent: item.kind == .event, due: item.add.due,
+                          start: item.kind == .event ? eventTime(for: item.add) : nil)
+        }, now: model.now, calendar: .current)
+    }
+
+    /// Things to check before adding: each a to-do, or an event if it has a time.
+    /// Spoken, the sentence of what Runa heard is read aloud once (if Settings allows):
+    /// after the on-device model has tidied the names, or after 1.2 s if it's still
+    /// going, since a longer silence after you stop talking reads as not having been
+    /// heard.
+    private func review(_ lines: [String], spoken: Bool = false) {
         heard = lines.map { (piece: String) -> HeardItem in
             let parsed = QuickAdd.parse(piece, now: model.now, calendar: .current)
             return HeardItem(add: parsed, source: piece, kind: parsed.time != nil ? .event : .todo)
+        }
+        let list = UUID()
+        spokenList = spoken ? list : nil
+        if spoken && model.settings.readBack {
+            ReadAloud.shared.expect(list)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1200))
+                ReadAloud.shared.say(readback, for: list)
+            }
         }
         Task { @MainActor in
             // Let the model tidy names and fill days it can read, item by item.
@@ -399,6 +425,7 @@ struct Composer: View {
                     if heard[index].add.difficulty == nil { heard[index].add.difficulty = picked }
                 }
             }
+            ReadAloud.shared.say(readback, for: list)
         }
     }
 
@@ -406,6 +433,7 @@ struct Composer: View {
     /// in their row (Undo all takes them back off).
     private func addHeard() {
         Haptic.success.play()
+        ReadAloud.shared.stop()
         let todos = heard.filter { $0.kind == .todo }.map(\.add)
         let events = heard.filter { $0.kind == .event }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
@@ -990,6 +1018,9 @@ private extension Look {
 /// is; an event shows when it goes on your calendar. Then one tap adds all.
 private struct HeardList: View {
     @Binding var items: [HeardItem]
+    /// What Runa heard, in a sentence (`Readback`), when the list was spoken. The same
+    /// words it says aloud, so the screen is a caption for them.
+    var readback: String? = nil
     /// When an event would start (the time said, or the next hour).
     let start: (QuickAdd) -> Date
     let add: () -> Void
@@ -999,7 +1030,15 @@ private struct HeardList: View {
         let missing = items.filter { $0.kind == .todo && $0.add.difficulty == nil }.count
         let todos = items.filter { $0.kind == .todo }.count
         VStack(alignment: .leading, spacing: Space.m) {
-            Theme.label(todos == 0 ? "\(items.count) to add" : "\(items.count) to add · how hard is each to-do?")
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let readback, !readback.isEmpty {
+                    Text(readback)
+                        .font(Theme.sans(.body))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .animation(.snappy(duration: 0.2), value: readback)
+                }
+                Theme.label(todos == 0 ? "\(items.count) to add" : "\(items.count) to add · how hard is each to-do?")
+            }
             ScrollView {
                 VStack(spacing: Space.s) {
                     ForEach($items) { $item in
