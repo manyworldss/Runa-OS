@@ -170,6 +170,25 @@ final class CalendarService {
         return true
     }
 
+    /// Renames Runa's focus blocks from `start` on when you rename their to-do, so the
+    /// plan stays linked to it (Runa finds a to-do's blocks by title). Returns how many
+    /// it renamed.
+    @discardableResult
+    func retitleEvents(titled title: String, to newTitle: String, from start: Date) throws -> Int {
+        let predicate = store.predicateForEvents(withStart: start, end: start.addingTimeInterval(60 * 86_400), calendars: nil)
+        var renamed = 0
+        for event in store.events(matching: predicate) where event.title == title {
+            event.title = newTitle
+            try store.save(event, span: .thisEvent, commit: false)
+            renamed += 1
+        }
+        if renamed > 0 {
+            try store.commit()
+            version += 1
+        }
+        return renamed
+    }
+
     /// Removes the event with this title that starts at `start` (a finished to-do's
     /// focus block), only when you tap Free up. Returns its time, for Undo, or nil if
     /// it's no longer there.

@@ -8,9 +8,14 @@ import SwiftUI
 struct SectionHeader: View {
     let title: String
     var trailing: String?
+    /// Text to send from a share button at the end (`SharedList`), if this section can
+    /// be sent to someone.
+    var send: String? = nil
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // Centred, not on the baseline, so the share icon sits level with the label;
+        // the label and count are the same size, so they line up either way.
+        HStack(alignment: .center) {
             Theme.label(title)
             Spacer()
             if let trailing {
@@ -18,6 +23,20 @@ struct SectionHeader: View {
                 // an add or a check-off changed.
                 Text(trailing).font(Theme.mono(.caption2)).foregroundStyle(.secondary)
                     .contentTransition(.numericText())
+            }
+            if let send, !send.isEmpty {
+                ShareLink(item: send, subject: Text(title), preview: SharePreview(title)) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                        // A full 44 pt target without making the header taller.
+                        .frame(width: Metrics.target, height: Metrics.target)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -14)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Send this list")
+                .accessibilityHint("Opens the share sheet with the list as text: names and due dates only.")
             }
         }
         .padding(.bottom, Space.s)
@@ -277,7 +296,8 @@ struct TodoListView: View {
         }.map(\.element)
         let groups = TodoGroups(open, now: model.now, slack: model.todoSlack)
         VStack(alignment: .leading, spacing: Space.s + 2) {
-            SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))")
+            SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))",
+                          send: SharedList.text(open, calendar: .current))
             #if os(macOS)
             QuickAddField(model: model)
             TodoReceipt(model: model)
@@ -383,6 +403,8 @@ private struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
     @State private var editing = false
+    /// Opened with Rename: the editor starts in the name field, keyboard up.
+    @State private var renaming = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -453,9 +475,9 @@ private struct TodoCard: View {
         .contentShape(Rectangle())
         #if os(iOS)
         // Tap anywhere but the circle to change it. Long-press still has the quick actions.
-        .onTapGesture { editing = true }
-        .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo) }
-        .accessibilityAction(named: "Edit") { editing = true }
+        .onTapGesture { renaming = false; editing = true }
+        .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: renaming) }
+        .accessibilityAction(named: "Edit") { renaming = false; editing = true }
         #if DEBUG && targetEnvironment(simulator)
         .task { if DebugTour.argument("editor") == todo.name { editing = true } }
         #endif
@@ -475,6 +497,12 @@ private struct TodoCard: View {
                         }
                     }
                 }
+            }
+            #if os(iOS)
+            Button("Rename", systemImage: "pencil") { renaming = true; editing = true }
+            #endif
+            ShareLink(item: SharedList.line(todo, calendar: .current), preview: SharePreview(todo.name)) {
+                Label("Send…", systemImage: "square.and.arrow.up")
             }
             Button("Delete", role: .destructive) { model.deleteTodo(todo) }
         }
@@ -631,19 +659,23 @@ private struct ConfirmTodo<Trailing: View>: View {
     /// people stop at the button that finishes the task, so below it they were missed.
     @ViewBuilder var trailing: () -> Trailing
     let done: (QuickAdd?) -> Void
+    /// Start in the name field (Rename), keyboard up.
+    var focusName = false
     @State private var picking = false
     @State private var showingDetails = false
+    @FocusState private var nameFocused: Bool
 
     init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true,
          done: @escaping (QuickAdd?) -> Void) where Trailing == EmptyView {
         self.init(draft: draft, actionTitle: actionTitle, framed: framed, trailing: { EmptyView() }, done: done)
     }
 
-    init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true,
+    init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true, focusName: Bool = false,
          @ViewBuilder trailing: @escaping () -> Trailing, done: @escaping (QuickAdd?) -> Void) {
         _draft = State(initialValue: draft)
         self.actionTitle = actionTitle
         self.framed = framed
+        self.focusName = focusName
         self.trailing = trailing
         self.done = done
     }
@@ -653,6 +685,13 @@ private struct ConfirmTodo<Trailing: View>: View {
             TextField("Name", text: $draft.name)
                 .textFieldStyle(.plain)
                 .font(Theme.sans(.title3, .semibold))
+                .focused($nameFocused)
+                .task {
+                    guard focusName else { return }
+                    // After the sheet has slid up, so the keyboard doesn't fight it.
+                    try? await Task.sleep(for: .milliseconds(350))
+                    nameFocused = true
+                }
             ChoiceRow(label: draft.difficulty == nil ? "How hard? (required)" : "How hard") {
                 ForEach(Todo.Difficulty.allCases, id: \.self) { level in
                     Chip(title: level.label, selected: draft.difficulty == level) { draft.difficulty = level }
@@ -743,6 +782,8 @@ private struct ConfirmTodo<Trailing: View>: View {
 private struct TodoEditor: View {
     let model: RunaModel
     let todo: Todo
+    /// Opened with Rename from the long-press menu.
+    var focusName = false
     @Environment(\.dismiss) private var dismiss
     /// Planning it (or moving it) to a time you pick.
     @State private var choosing = false
@@ -751,7 +792,7 @@ private struct TodoEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
                 ConfirmTodo(draft: QuickAdd(name: todo.name, difficulty: todo.difficulty, size: todo.size, due: todo.due),
-                            actionTitle: "Save", framed: false, trailing: {
+                            actionTitle: "Save", framed: false, focusName: focusName, trailing: {
                     // Planned, but the time no longer suits: Runa offers the next free
                     // times and moves the block in one tap.
                     if !todo.done, let start = model.plannedTodos[todo.name] {

@@ -199,12 +199,26 @@ extension RunaModel {
     /// Saves an edit from the to-do sheet.
     func updateTodo(_ todo: Todo) {
         guard let entry = todoEntry(todo.id) else { return }
+        let oldName = entry.name
+        // Another open to-do with the same name shares its blocks; leave those alone.
+        let sharesName = todos.filter { $0.name == oldName && !$0.done }.count > 1
         let trimmed = todo.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { entry.name = trimmed }
         entry.difficulty = todo.difficulty.rawValue
         entry.sizeMinutes = todo.size.minutes
         entry.due = todo.due
         saveTodos()
+        // Renamed: its time on your calendar ("Focus · old name") follows, or the plan
+        // would come loose and the to-do would read as unplanned. Before Dec 17 it did.
+        guard !trimmed.isEmpty, trimmed != oldName, !sharesName, calendarService.hasAccess else { return }
+        do {
+            let today = Calendar.current.startOfDay(for: now)
+            if try calendarService.retitleEvents(titled: Todo.blockTitle(for: oldName), to: Todo.blockTitle(for: trimmed), from: today) > 0 {
+                updateInsights()
+            }
+        } catch {
+            noteError("Renamed, but couldn't rename its time on your calendar: \(error.localizedDescription)")
+        }
     }
 
     /// Ticking one off moves it out of the list, so it's undoable like adding.

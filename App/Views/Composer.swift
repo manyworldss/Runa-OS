@@ -135,7 +135,8 @@ struct Composer: View {
                         setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent, split: splitLine)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !placing.isEmpty || !addedEvents.isEmpty {
-                PlacePanel(model: model, todos: placing, events: addedEvents, placed: $placed, done: finishPlacing, undoAll: undoPlacing)
+                PlacePanel(model: model, todos: placing, events: addedEvents, placed: $placed, done: finishPlacing, undoAll: undoPlacing,
+                           rename: rename)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if onDismiss == nil, let recent = model.recentTodo {
                 UndoLine(text: recent.summary,
@@ -415,8 +416,10 @@ struct Composer: View {
         Task { @MainActor in
             // Let the model tidy names and fill days it can read, item by item.
             for item in heard {
-                let read = await model.intelligence.parse(item.source, now: Date())
+                var read = await model.intelligence.parse(item.source, now: Date())
                 if let index = heard.firstIndex(where: { $0.id == item.id }), !read.name.isEmpty {
+                    // A name you fixed while the model was reading stays yours.
+                    if heard[index].renamed { read.name = heard[index].add.name }
                     let picked = heard[index].add.difficulty
                     if read.name != heard[index].add.name || read.due != heard[index].add.due || read.size != heard[index].add.size {
                         heard[index].byModel = true
@@ -464,6 +467,15 @@ struct Composer: View {
         for todo in placing { model.deleteTodo(todo, offeringUndo: false) }
         finishPlacing()
     }
+
+    /// A name fixed right after adding: in your list, on any time already picked for it
+    /// (`updateTodo` renames its block), and in the panel, so a time picked next uses it.
+    private func rename(_ todo: Todo, to name: String) {
+        var changed = todo
+        changed.name = name
+        model.updateTodo(changed)
+        if let index = placing.firstIndex(where: { $0.id == todo.id }) { placing[index].name = name }
+    }
 }
 
 struct EventDraft: Identifiable {
@@ -510,6 +522,8 @@ struct HeardItem: Identifiable, Equatable {
     let source: String
     var byModel = false
     var kind: EntryKind = .todo
+    /// You fixed the name yourself, so the model's later reading keeps it.
+    var renamed = false
 }
 
 /// Something to do (Runa finds time for it) or somewhere to be (at a set time, on your
@@ -1014,6 +1028,55 @@ private extension Look {
     }
 }
 
+/// A name you can fix where it is: tap it, or hold it, and type. Return or tapping
+/// elsewhere keeps the change; an empty name keeps the old one. Used where things have
+/// just been heard or added, the moment a wrong name is most likely to be noticed.
+private struct EditableName: View {
+    let name: String
+    let commit: (String) -> Void
+    @State private var editing = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if editing {
+            TextField("Name", text: $draft)
+                .textFieldStyle(.plain)
+                .font(Theme.sans(.body, .medium))
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit(finish)
+                .onChange(of: focused) { _, now in if !now { finish() } }
+                .task {
+                    try? await Task.sleep(for: .milliseconds(60))
+                    focused = true
+                }
+        } else {
+            Text(name)
+                .font(Theme.sans(.body, .medium))
+                .lineLimit(2)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: start)
+                .onLongPressGesture(perform: start)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Double-tap to change the name.")
+        }
+    }
+
+    private func start() {
+        Haptic.choice.play()
+        draft = name
+        editing = true
+    }
+
+    private func finish() {
+        guard editing else { return }
+        editing = false
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty && trimmed != name { commit(trimmed) }
+    }
+}
+
 /// A list, spoken or split from one line, one row per thing. A to-do needs how hard it
 /// is; an event shows when it goes on your calendar. Then one tap adds all.
 private struct HeardList: View {
@@ -1036,6 +1099,11 @@ private struct HeardList: View {
                         .font(Theme.sans(.body))
                         .fixedSize(horizontal: false, vertical: true)
                         .animation(.snappy(duration: 0.2), value: readback)
+                    // Saying it back is half of grounding; the other half is a way to
+                    // repair what was misheard (Clark & Brennan, 1991).
+                    Text("Misheard? Tap a name to fix it.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
                 }
                 Theme.label(todos == 0 ? "\(items.count) to add" : "\(items.count) to add · how hard is each to-do?")
             }
@@ -1086,7 +1154,11 @@ private struct HeardRow: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 0) {
-                        Text(item.add.name).font(Theme.sans(.body, .medium))
+                        EditableName(name: item.add.name) { name in
+                            item.add.name = name
+                            item.renamed = true
+                            item.byModel = false
+                        }
                         if item.byModel { ModelMark(explanation: ModelMark.readLine) }
                     }
                     if !details.isEmpty {
@@ -1127,8 +1199,14 @@ private struct PlacePanel: View {
     @Binding var placed: [UUID: Placement]
     let done: () -> Void
     let undoAll: () -> Void
+    /// Fix a to-do's name right after adding it.
+    let rename: (Todo, String) -> Void
     /// The to-do you're picking your own time for.
     @State private var choosing: Todo?
+    /// "Tap a name to change it" shows the first few times only: once it's known, a
+    /// standing hint is just more to read on every add.
+    @AppStorage("renameHintsShown") private var renameHintsShown = 0
+    @State private var showsRenameHint = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -1141,6 +1219,11 @@ private struct PlacePanel: View {
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if showsRenameHint {
+                        Label(todos.count == 1 ? "Tap the name to change it." : "Tap a name to change it.", systemImage: "pencil")
+                            .font(Theme.sans(.caption, .medium))
+                            .foregroundStyle(Theme.accent)
+                    }
                 }
             }
             ScrollView {
@@ -1151,6 +1234,7 @@ private struct PlacePanel: View {
                     ForEach(todos) { todo in
                         PlaceRow(model: model, todo: todo, placement: placed[todo.id],
                                  avoiding: avoiding(todo),
+                                 rename: { rename(todo, $0) },
                                  pick: { slot in pick(todo, slot) },
                                  choose: { choosing = todo },
                                  undo: { undo(todo) })
@@ -1169,6 +1253,12 @@ private struct PlacePanel: View {
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
+        .onAppear {
+            if !todos.isEmpty && renameHintsShown < 5 {
+                showsRenameHint = true
+                renameHintsShown += 1
+            }
+        }
         .sheet(item: $choosing) { todo in
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
                           suggested: model.slots(for: todo, avoiding: avoiding(todo)).first?.start,
@@ -1221,6 +1311,7 @@ private struct PlaceRow: View {
     let todo: Todo
     let placement: Placement?
     let avoiding: [DateInterval]
+    let rename: (String) -> Void
     let pick: (DateInterval) -> Void
     /// Pick your own time instead.
     let choose: () -> Void
@@ -1231,7 +1322,7 @@ private struct PlaceRow: View {
         let due = todo.due.map { "due " + TodoLoad.dayText($0, now: Date(), calendar: calendar) }
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline) {
-                Text(todo.name).font(Theme.sans(.body, .medium)).lineLimit(1)
+                EditableName(name: todo.name, commit: rename)
                 Spacer()
                 Text([due, todo.size.label].compactMap { $0 }.joined(separator: " · "))
                     .font(Theme.mono(.caption2))

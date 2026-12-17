@@ -424,7 +424,7 @@ private struct TaskGroups: View {
             }
             ForEach(groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: Space.s) {
-                    SectionHeader(title: group.title)
+                    SectionHeader(title: group.title, send: SharedList.text(group.todos, calendar: calendar))
                     ForEach(group.todos.sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }) { todo in
                         TaskRow(model: model, todo: todo, commit: commit)
                     }
