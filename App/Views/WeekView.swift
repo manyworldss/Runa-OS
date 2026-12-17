@@ -569,18 +569,24 @@ private struct WeekPill: View {
 }
 
 /// How many evenings you've rated toward a tuned Runa (the day card says "tuned" at
-/// the same number).
+/// the same number): one dot per evening, filled as you rate. Until Dec 17 it was a ring
+/// that filled up, which at 0 looked like something still loading; separate dots say
+/// it's a count of evenings and show that it has started.
 private struct TuningRing: View {
     let rated: Int
     private let target = LoadProfile.tunedAfter
 
     var body: some View {
+        let radius: CGFloat = 26
+        let dot: CGFloat = 5.5
         ZStack {
-            Circle().stroke(Theme.muted.opacity(0.35), lineWidth: 4)
-            Circle()
-                .trim(from: 0, to: min(1, Double(rated) / Double(target)))
-                .stroke(Theme.text, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            ForEach(0..<target, id: \.self) { index in
+                let angle = Double(index) / Double(target) * 2 * .pi - .pi / 2
+                Circle()
+                    .fill(index < rated ? Theme.accent : Theme.text.opacity(0.13))
+                    .frame(width: dot, height: dot)
+                    .offset(x: radius * CGFloat(cos(angle)), y: radius * CGFloat(sin(angle)))
+            }
             // Labelled: "0/14" alone didn't say what was counted.
             VStack(spacing: 0) {
                 Text("\(min(rated, target))/\(target)")
@@ -590,10 +596,11 @@ private struct TuningRing: View {
                     .foregroundStyle(Theme.muted)
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 6)
+            .minimumScaleFactor(0.6)
+            .frame(width: 2 * (radius - dot) - 4)
         }
-        .frame(width: 58, height: 58)
+        .frame(width: 2 * radius + dot + 4, height: 2 * radius + dot + 4)
+        .accessibilityElement()
         .accessibilityLabel("\(rated) of \(target) days rated to tune Runa to you")
     }
 }

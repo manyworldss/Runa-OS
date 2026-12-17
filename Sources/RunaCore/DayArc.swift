@@ -1,11 +1,14 @@
 import Foundation
 
-/// Pure data model for the Precision Horizon Arc and Radial-Tick Ring graphics.
+/// The data the day graphics draw (Arc, Bar and Ring): what's booked, what's still open,
+/// where now is, and the readout in the middle.
 ///
-/// Divides the waking day into equal time slots (30-minute ticks by default, bounded for
-/// crisp architectural spacing), classifies each slot strictly from real calendar events
-/// and planned focus blocks, computes the exact fractional `now` position, and produces
-/// the single clearest center readout (open time remaining + live status).
+/// Since Dec 17 the graphics draw `blocks` (each event at its real length) and
+/// `openStretches` (the open time ahead), not 30-minute ticks: a run of equal ticks had
+/// to be counted, where a block's length can be seen (Cleveland & McGill, 1984). The
+/// open stretches are the same ones `freeMinutesLeft` adds up, so the tinted part of the
+/// drawing and the number in the middle always agree. `slots` stay for anything that
+/// still wants the day in half hours.
 public struct DayArc: Equatable, Sendable {
     public enum SlotKind: String, Equatable, Sendable {
         case free
@@ -25,9 +28,22 @@ public struct DayArc: Equatable, Sendable {
         public var id: Int { index }
     }
 
+    /// An event on the drawing, clipped to the day: busy, hard (you said 4 or 5) or a
+    /// to-do you planned (focus). Never `.free`.
+    public struct Block: Equatable, Sendable {
+        public let start: Date
+        public let end: Date
+        public let kind: SlotKind
+    }
+
     public let start: Date
     public let end: Date
     public let slots: [Slot]
+    /// Every event still on the day, in time order (finished to-dos' blocks drop out).
+    public let blocks: [Block]
+    /// Open time still ahead, in stretches of half an hour or more: from the next
+    /// quarter hour when it's today, the whole day otherwise. Adds up to `freeMinutesLeft`.
+    public let openStretches: [DateInterval]
     /// Fractional progress across the day window (`0...1`), nil when `now` is nil or finished.
     public let nowFraction: Double?
     /// Index of the slot containing `now`, if within the day window.
@@ -117,16 +133,7 @@ public struct DayArc: Equatable, Sendable {
             nowFraction = nil
         }
 
-        let freeStart: Date
-        if let now {
-            let quarter = 15.0 * 60
-            let soon = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
-            freeStart = max(start, min(soon, end))
-        } else {
-            freeStart = start
-        }
-
-        let stretches = finished ? [] : DayLine.freeStretches(activeEvents, from: freeStart, to: end)
+        let stretches = openStretches(events, from: start, to: end, now: now, finishedNames: finishedNames)
         let freeMinutes = Int((stretches.reduce(0.0) { $0 + $1.duration } / 60).rounded())
 
         let primaryFigure: String
@@ -147,10 +154,19 @@ public struct DayArc: Equatable, Sendable {
             calendar: calendar
         )
 
+        let blocks: [Block] = activeEvents.sorted { $0.start < $1.start }.compactMap { event in
+            let s = max(event.start, start), e = min(event.end, end)
+            guard e > s else { return nil }
+            let kind: SlotKind = isActivePlan(event.title) ? .focus : event.difficulty >= 4 ? .hard : .busy
+            return Block(start: s, end: e, kind: kind)
+        }
+
         return DayArc(
             start: start,
             end: end,
             slots: slots,
+            blocks: blocks,
+            openStretches: stretches,
             nowFraction: nowFraction,
             focusedIndex: focusedIndex,
             freeMinutesLeft: freeMinutes,
@@ -159,6 +175,31 @@ public struct DayArc: Equatable, Sendable {
             primaryLabel: primaryLabel,
             statusLine: statusLine
         )
+    }
+
+    /// Open time still ahead (see `openStretches`). Also used by the Bar and Ring,
+    /// which draw from a `DayWindow`, so every form tints exactly the same time.
+    public static func openStretches(
+        _ events: [DayLine.Event],
+        from start: Date,
+        to end: Date,
+        now: Date?,
+        finishedNames: Set<String> = []
+    ) -> [DateInterval] {
+        if let now, now >= end { return [] }
+        let active = events.filter { event in
+            guard event.title.hasPrefix("Focus · ") else { return true }
+            return !finishedNames.contains(String(event.title.dropFirst("Focus · ".count)))
+        }
+        let freeStart: Date
+        if let now {
+            let quarter = 15.0 * 60
+            let soon = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
+            freeStart = max(start, min(soon, end))
+        } else {
+            freeStart = start
+        }
+        return DayLine.freeStretches(active, from: freeStart, to: end)
     }
 
     private static func status(

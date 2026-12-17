@@ -1,15 +1,14 @@
 import SwiftUI
 
-/// Today at the top of the screen, rendered as a serene precision time instrument inside
-/// an elevated card surface. Supports four forms (`DayGraphic`):
+/// Today at the top of the screen, in a card, in the form you picked (`DayGraphic`):
 ///
-/// - **Arc** (default): Precision Horizon Arc of equal-length radial ticks across your
-///   waking day, with remaining open time and live status nestled cleanly inside.
-/// - **Bar**: Fine-ticked horizontal chrono-ruler.
-/// - **Ring**: 24-hour radial-tick chronograph dial.
+/// - **Arc** (default): the waking day over an arc, open time left inside.
+/// - **Bar**: the same, laid flat.
+/// - **Ring**: the same around a 24-hour dial.
 /// - **Line**: Runa's original breathing handwriting loops.
 ///
-/// Touch and hold (or drag directly along the Arc) to inspect any stretch of the day.
+/// Touch and hold, then slide, to read any stretch of the day: the thumb follows your
+/// finger.
 struct LoopFieldView: View {
     let model: RunaModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,11 +18,17 @@ struct LoopFieldView: View {
     @State private var size = CGSize(width: 320, height: 152)
     /// Set once the draw-in has played, so Arc/Bar/Ring stop redrawing every frame.
     @State private var settled = false
+    /// Set the first time you hold and slide; the "Hold and slide to read" hint then
+    /// goes, and the thumb alone says it can move.
+    @AppStorage("dayScrubLearned") private var scrubLearned = false
     /// When the graphic first appeared since Runa opened, for the one-time draw-in.
     private static let firstShown = Opening.drawInStart
 
     /// How long the initial draw-in takes.
     private static let drawIn: TimeInterval = 0.85
+
+    /// The Arc's drawing, without the hours under it.
+    private static let arcHeight: CGFloat = 152
 
     /// Height as a fraction of width (for the breathing Line).
     private let aspect = 0.34
@@ -85,8 +90,7 @@ struct LoopFieldView: View {
 
     // MARK: The four forms
 
-    /// Precision Horizon Arc: shared-center radial ticks, coaxial outward now indicator,
-    /// centered open-time readout, and non-truncating edge time labels.
+    /// The Arc, the open time left and what's next inside it, and the day's ends under it.
     @ViewBuilder
     private func horizonArc(_ line: DayWindow, finished: Bool) -> some View {
         let ink = DayInk.current
@@ -106,7 +110,7 @@ struct LoopFieldView: View {
                                    ink: ink, compact: false, reveal: shown, scrub: scrub)
                 }
             }
-            .frame(height: 152)
+            .frame(height: Self.arcHeight)
             .overlay(alignment: .bottom) {
                 ArcCentre(
                     big: arcData.primaryFigure,
@@ -129,11 +133,13 @@ struct LoopFieldView: View {
             HStack {
                 Text(startLabel).fixedSize()
                 Spacer(minLength: Space.s)
-                Text("Hold and slide to read")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(Theme.muted.opacity(0.6))
-                    .fixedSize()
-                Spacer(minLength: Space.s)
+                if !scrubLearned {
+                    Text("Hold and slide to read")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(Theme.muted.opacity(0.6))
+                        .fixedSize()
+                    Spacer(minLength: Space.s)
+                }
                 Text(endLabel).fixedSize()
             }
             HStack {
@@ -148,7 +154,7 @@ struct LoopFieldView: View {
         .accessibilityHidden(true)
     }
 
-    /// Fine-ticked horizontal chrono-ruler with live status and hours underneath.
+    /// The Bar, with what's next above it and the hours under it.
     @ViewBuilder
     private func bar(_ line: DayWindow, finished: Bool) -> some View {
         let ink = DayInk.current
@@ -184,18 +190,18 @@ struct LoopFieldView: View {
             TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
                 let shown = settled ? 1 : reveal(at: context.date)
                 Canvas { canvas, size in
-                    let track = CGRect(x: 2, y: 18, width: size.width - 4, height: 10)
-                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 18, ink: ink)
+                    let track = DayDrawing.barTrack(width: size.width, y: 16)
+                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 16, ink: ink)
                     canvas.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * shown, height: size.height)))
                     DayDrawing.bar(line, in: &canvas, track: track, now: finished ? line.end : now, marker: !finished,
-                                   done: done, ink: ink, scrub: scrub)
+                                   done: done, ink: ink, scrub: scrub, open: true)
                 }
             }
             .frame(height: 54)
         }
     }
 
-    /// 24-hour radial-tick chronograph dial with free time remaining in the center.
+    /// The Ring, with the open time left in the middle.
     @ViewBuilder
     private func ring(_ line: DayWindow, finished: Bool) -> some View {
         let ink = DayInk.current
@@ -374,12 +380,17 @@ struct LoopFieldView: View {
                 let time: Date
                 switch graphic {
                 case .arc:
-                    let geom = DayDrawing.HorizonArc(in: CGRect(origin: .zero, size: size), compact: false)
+                    // The arc's own drawing, not the whole card: its size sets the arc's radius.
+                    let rect = CGRect(x: 0, y: 0, width: size.width, height: Self.arcHeight)
+                    let geom = DayDrawing.HorizonArc(in: rect, compact: false)
                     time = drag == nil ? model.now : geom.time(at: location, from: line.start, to: line.end)
                 case .ring:
                     let ring = DayDrawing.Ring(in: CGRect(origin: .zero, size: size), day: line.start)
                     time = drag == nil ? model.now : ring.time(at: location, from: line.start, to: line.end)
-                case .bar, .line:
+                case .bar:
+                    // Inset to match `DayDrawing.barTrack`.
+                    time = DayLine.time(atX: location.x, from: line.start, to: line.end, width: size.width, inset: 10)
+                case .line:
                     time = DayLine.time(atX: location.x, from: line.start, to: line.end, width: size.width)
                 }
                 let stretch = DayLine.stretch(at: time, in: line.events, from: line.start, to: line.end)
@@ -392,6 +403,7 @@ struct LoopFieldView: View {
             .onEnded { _ in
                 withAnimation(.easeOut(duration: 0.25)) { scrub = nil }
                 lastStretch = nil
+                scrubLearned = true
             }
     }
 }

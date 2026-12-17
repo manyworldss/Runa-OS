@@ -238,10 +238,11 @@ enum Accent: String, CaseIterable, Identifiable {
     // Warm to cool, plus pure monochrome Slate (zero colour cast). Soft pairs of tints
     // (apricot and ochre, moss and fern, tide and sky, iris and plum), and strong colours
     // (red, signal, volt, cobalt, slate) for the architectural looks.
-    case salmon, rose, red, signal, apricot, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum, slate
+    case salmon, rose, red, signal, apricot, gold, ochre, volt, moss, fern, tide, sky, cobalt, iris, plum, slate
 
-    /// Flagship architectural swatches surfaced first in Settings; all 15 remain available.
-    static let featured: [Accent] = [.cobalt, .slate, .iris, .tide, .salmon, .signal]
+    /// Swatches surfaced first in Settings; all 16 remain available. Gold joined on
+    /// Dec 17 because the owner asked for it.
+    static let featured: [Accent] = [.cobalt, .gold, .slate, .iris, .tide, .salmon, .signal]
 
     var id: String { rawValue }
 
@@ -256,6 +257,10 @@ enum Accent: String, CaseIterable, Identifiable {
         case .red: Shade(0xB3141B, 0xFF4D4D)      // 5.8 / 5.8 (5.8 / 5.6 on Carbon)
         case .signal: Shade(0xB83D0B, 0xFF6B1A)   // 4.7 / 6.6
         case .apricot: Shade(0x9A5A12, 0xF2B270)  // 4.6 / 10.2
+        // Gold (Dec 17). Saturated where Ochre is dusty. Yellow is the lightest hue, so a
+        // gold that reads as text on white has to be dark: by day it's a deep old gold,
+        // close to Ochre, and it only looks like bright gold at night.
+        case .gold: Shade(0x8C6200, 0xF2C230)     // 4.6 / 10.6 (4.6 on white)
         case .ochre: Shade(0x7E6212, 0xE0C060)    // 4.8 / 10.7
         case .volt: Shade(0x476F00, 0xC8F23C)     // 5.0 / 14.6
         case .moss: Shade(0x4A6A2A, 0xA9C47F)     // 5.2 / 9.8

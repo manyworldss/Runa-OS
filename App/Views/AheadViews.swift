@@ -395,9 +395,9 @@ private struct PeekLine: View {
                 .cardFrame()
             case .bar:
                 Canvas { canvas, size in
-                    let track = CGRect(x: 4, y: 14, width: size.width - 8, height: 10)
-                    DayDrawing.bar(line, in: &canvas, track: track, now: now, marker: now != nil, done: done, ink: ink)
-                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 18, ink: ink)
+                    let track = DayDrawing.barTrack(width: size.width, y: 14)
+                    DayDrawing.bar(line, in: &canvas, track: track, now: now, marker: now != nil, done: done, ink: ink, open: true)
+                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 16, ink: ink)
                 }
                 .frame(height: 56)
             case .ring:

@@ -71,4 +71,53 @@ final class DayArcTests: XCTestCase {
         XCTAssertLessThan(early.nowFraction ?? 1, 0.05)
         XCTAssertGreaterThan(late.nowFraction ?? 0, 0.95)
     }
+
+    /// The graphics draw each event at its real length, not in half-hour ticks.
+    func testBlocksKeepEachEventsRealLengthAndKind() {
+        let start = date(8, 0)
+        let end = date(23, 0)
+        let events = DayLine.arrange([
+            .init(start: date(10, 0), end: date(11, 0), difficulty: 3, title: "Stats"),
+            .init(start: date(15, 0), end: date(16, 30), difficulty: 5, title: "Lab"),
+            .init(start: date(17, 0), end: date(17, 45), difficulty: 3, title: "Focus · Groceries"),
+            .init(start: date(19, 0), end: date(20, 0), difficulty: 2, title: "Dinner"),
+        ], from: start, to: end)
+
+        let arc = DayArc.make(events: events, from: start, to: end, now: date(14, 10), calendar: calendar)
+
+        XCTAssertEqual(arc.blocks.map(\.kind), [.busy, .hard, .focus, .busy])
+        XCTAssertEqual(arc.blocks[1].start, date(15, 0))
+        XCTAssertEqual(arc.blocks[1].end, date(16, 30), "a 90-minute lab is 90 minutes long, not three ticks")
+        XCTAssertEqual(arc.blocks[2].end.timeIntervalSince(arc.blocks[2].start), 45 * 60)
+
+        let done = DayArc.make(events: events, from: start, to: end, now: date(14, 10), finishedNames: ["Groceries"], calendar: calendar)
+        XCTAssertEqual(done.blocks.map(\.kind), [.busy, .hard, .busy], "a finished to-do's block leaves the drawing")
+    }
+
+    /// The tinted open time on the drawing is exactly the number in the middle.
+    func testOpenStretchesAddUpToTheOpenTimeShown() {
+        let start = date(8, 0)
+        let end = date(23, 0)
+        let events = DayLine.arrange([
+            .init(start: date(13, 0), end: date(14, 0), difficulty: 3, title: "Review"),
+            .init(start: date(15, 0), end: date(16, 30), difficulty: 5, title: "Lab"),
+            .init(start: date(16, 50), end: date(17, 0), difficulty: 3, title: "Call"),
+            .init(start: date(19, 0), end: date(20, 0), difficulty: 2, title: "Dinner"),
+        ], from: start, to: end)
+
+        let arc = DayArc.make(events: events, from: start, to: end, now: date(14, 10), calendar: calendar)
+        let tinted = Int((arc.openStretches.reduce(0) { $0 + $1.duration } / 60).rounded())
+
+        XCTAssertEqual(tinted, arc.freeMinutesLeft)
+        XCTAssertEqual(arc.openStretches.first?.start, date(14, 15), "open time starts at the next quarter hour")
+        XCTAssertFalse(arc.openStretches.contains { $0.start == date(16, 30) }, "20 minutes before the call is too short to count")
+        XCTAssertEqual(DayArc.openStretches(events, from: start, to: end, now: date(14, 10)), arc.openStretches,
+                       "the Bar and Ring tint the same time as the Arc")
+
+        let otherDay = DayArc.make(events: events, from: start, to: end, now: nil, calendar: calendar)
+        XCTAssertEqual(otherDay.openStretches.first?.start, start, "another day's open time counts from its start")
+
+        let over = DayArc.make(events: events, from: start, to: end, now: date(23, 30), calendar: calendar)
+        XCTAssertTrue(over.openStretches.isEmpty)
+    }
 }

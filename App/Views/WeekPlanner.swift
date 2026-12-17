@@ -122,20 +122,85 @@ private struct DayGrid: View {
     }
 }
 
-/// The seven days as a strip: weekday, date, and a thin bar of how booked the day is.
+/// The seven days as a strip: weekday, date, and a column of how full the day is.
 /// Today is marked in the accent; the selected day is picked. Tap to move the grid.
+///
+/// The columns stand on one baseline, so the week reads as a skyline (Dec 17): until
+/// then each day had its own thin bar, and comparing seven separate lengths is much
+/// harder than comparing heights on a common scale (Cleveland & McGill, 1984).
 private struct DayStrip: View {
     let week: Insights.Week
     @Binding var selected: Int
 
     var body: some View {
-        HStack(spacing: Space.xs) {
-            ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
-                DayStripCell(day: day, isToday: index == 0, isSelected: index == selected) {
-                    withAnimation(.snappy(duration: 0.2)) { selected = index }
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.xs) {
+                ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
+                    DayStripCell(day: day, isToday: index == 0, isSelected: index == selected) {
+                        withAnimation(.snappy(duration: 0.2)) { selected = index }
+                    }
+                }
+            }
+            HStack(spacing: Space.m) {
+                key("Booked", Theme.text.opacity(LoadColumn.booked))
+                if week.days.contains(where: { $0.todoMinutes >= 15 }) {
+                    key("To-dos", Theme.accent.opacity(LoadColumn.todos))
+                }
+            }
+            .padding(.leading, Space.xs)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func key(_ label: String, _ color: Color) -> some View {
+        HStack(spacing: 5) {
+            Capsule().fill(color).frame(width: 10, height: 6)
+            Text(label).font(Theme.sans(.caption, .medium)).foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+/// One day's column: booked time in ink with the day's share of to-do work stacked on
+/// top in the accent, as parts of the hours you're awake. The to-do share is the effort
+/// Runa spreads over the days before each due date (`TodoLoad`), the same as the day's
+/// level counts.
+private struct LoadColumn: View {
+    let day: DayForecast
+    let strong: Bool
+
+    static let height: CGFloat = 30
+    static let booked = 0.55
+    static let todos = 0.55
+
+    var body: some View {
+        let (bookedHeight, todoHeight) = heights
+        ZStack(alignment: .bottom) {
+            Capsule().fill(Theme.text.opacity(0.055))
+            VStack(spacing: 1.5) {
+                if todoHeight > 0 {
+                    Capsule().fill(Theme.accent.opacity(Self.todos)).frame(height: todoHeight)
+                }
+                if bookedHeight > 0 {
+                    Capsule().fill(Theme.text.opacity(strong ? 0.8 : Self.booked)).frame(height: bookedHeight)
                 }
             }
         }
+        .frame(width: 10, height: Self.height)
+    }
+
+    /// Each part at least 4 points (a sliver still shows), together never over the top.
+    private var heights: (CGFloat, CGFloat) {
+        guard day.availableMinutes > 0 else { return (0, 0) }
+        let available = Double(day.availableMinutes)
+        let booked = min(1, Double(day.bookedMinutes) / available)
+        let todos = min(1 - booked, Double(day.todoMinutes) / available)
+        var bookedHeight = day.bookedMinutes > 0 ? max(4, Self.height * booked) : 0
+        var todoHeight = day.todoMinutes >= 15 ? max(4, Self.height * todos) : 0
+        if bookedHeight + todoHeight + 1.5 > Self.height, todoHeight > 0 {
+            todoHeight = max(4, Self.height - bookedHeight - 1.5)
+            bookedHeight = min(bookedHeight, Self.height - todoHeight - 1.5)
+        }
+        return (bookedHeight, todoHeight)
     }
 }
 
@@ -154,14 +219,8 @@ private struct DayStripCell: View {
                 Text(day.day.formatted(.dateTime.day()))
                     .font(Theme.mono(.subheadline, isSelected ? .medium : .light))
                     .foregroundStyle(isSelected ? Theme.text : .secondary)
-                GeometryReader { geo in
-                    Capsule().fill(Theme.muted.opacity(0.2))
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(Theme.text.opacity(0.55))
-                                .frame(width: geo.size.width * fraction)
-                        }
-                }
-                .frame(height: 3)
+                LoadColumn(day: day, strong: isSelected)
+                    .padding(.top, 2)
             }
             .padding(.vertical, Space.s)
             .padding(.horizontal, Space.xs)
@@ -173,13 +232,8 @@ private struct DayStripCell: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(isToday ? ", today" : "")")
+        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(day.todoMinutes >= 15 ? ", about \(Insights.hours(Double(day.todoMinutes) / 60)) of to-dos" : "")\(isToday ? ", today" : "")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var fraction: CGFloat {
-        guard day.availableMinutes > 0 else { return 0 }
-        return CGFloat(min(1, Double(day.bookedMinutes) / Double(day.availableMinutes)))
     }
 }
 
