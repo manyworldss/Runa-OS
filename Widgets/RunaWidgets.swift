@@ -433,12 +433,13 @@ private struct DayBar: View {
                 track(width: width, midY: midY, behind: finished ? width : nowX)
                 if !compact {
                     ForEach(Array(day.openAhead(after: now ?? day.date).enumerated()), id: \.offset) { _, stretch in
-                        let left = x(stretch.start, width: width) + 2
-                        let size = max(x(stretch.end, width: width) - 2 - left, trackHeight)
+                        let start = x(stretch.start, width: width), end = x(stretch.end, width: width)
+                        // Centred in its gap, so a short stretch stays between its neighbours.
+                        let size = max(end - start - 4, trackHeight)
                         Capsule()
                             .fill(WidgetPalette.openWash)
                             .frame(width: size, height: trackHeight)
-                            .position(x: left + size / 2, y: midY)
+                            .position(x: (start + end) / 2, y: midY)
                     }
                 }
                 ForEach(Array(Mark.ordered(day.blocks ?? []).enumerated()), id: \.offset) { _, block in

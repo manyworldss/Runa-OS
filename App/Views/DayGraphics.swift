@@ -404,7 +404,10 @@ enum DayDrawing {
 
         if open {
             for stretch in DayArc.openStretches(line.events, from: line.start, to: line.end, now: now, finishedNames: done) {
-                let rect = CGRect(x: x(stretch.start) + 2, y: track.minY, width: max(x(stretch.end) - x(stretch.start) - 4, track.height), height: track.height)
+                // Centred in its gap, so a stretch shorter than the bar is thick (half an
+                // hour before the gym) stays between its neighbours.
+                let size = max(x(stretch.end) - x(stretch.start) - 4, track.height)
+                let rect = CGRect(x: (x(stretch.start) + x(stretch.end)) / 2 - size / 2, y: track.minY, width: size, height: track.height)
                 canvas.fill(capsule(rect), with: .color(ink.openWash))
             }
         }

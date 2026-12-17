@@ -89,4 +89,12 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(sample.days[0].blocks?.contains { $0.hard } ?? false)
         XCTAssertTrue(sample.days[0].blocks?.contains { $0.plan } ?? false)
     }
+
+    func testTheGallerySampleCallsEveryGapOpen() {
+        let today = RunaSnapshot.sample.days[0]
+        // 8–9 AM, noon–1 PM, 3–4:30 PM, 6–6:30 PM before the gym and 7:30–10 PM; the
+        // 15 minutes between classes is too short to count.
+        XCTAssertEqual(today.free.map { $0.end.timeIntervalSince($0.start) / 3600 }, [1, 1, 1.5, 0.5, 2.5])
+        XCTAssertEqual(RunaSnapshot.sample.days[6].free.count, 1, "an empty day is one open stretch")
+    }
 }

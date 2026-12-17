@@ -117,6 +117,8 @@ struct RunaSnapshot: Codable, Equatable {
             days: (0..<7).map { offset in
                 let day = calendar.date(byAdding: .day, value: offset, to: today) ?? today
                 let minutes = booked[offset]
+                let window = Interval(start: day.addingTimeInterval(8 * 3600), end: day.addingTimeInterval(22 * 3600))
+                let blocks = sampleBlocks(on: day, offset: offset)
                 return Day(
                     date: day,
                     level: minutes >= 400 ? "heavy" : minutes >= 240 ? "steady" : "light",
@@ -124,12 +126,12 @@ struct RunaSnapshot: Codable, Equatable {
                     todoMinutes: offset < 2 ? 45 : 0,
                     percent: minutes * 100 / 900,
                     eventCount: minutes / 60,
-                    // Between the hard lab and the planned to-do, so the gallery's words
-                    // match its drawing (it said "Free 2–4 PM" over a lab until 3 PM).
-                    free: [Interval(start: day.addingTimeInterval(15 * 3600), end: day.addingTimeInterval(16.5 * 3600))],
+                    // Every gap the drawing shows as open, as the app would send, so the
+                    // gallery's tint, words and "Free left" agree with its blocks.
+                    free: sampleFree(blocks, in: window),
                     line: offset == 0 ? "3h with no break from 9 AM" : nil,
-                    window: Interval(start: day.addingTimeInterval(8 * 3600), end: day.addingTimeInterval(22 * 3600)),
-                    blocks: sampleBlocks(on: day, offset: offset)
+                    window: window,
+                    blocks: blocks
                 )
             },
             weekLine: "1.3× your usual week",
@@ -147,6 +149,18 @@ struct RunaSnapshot: Codable, Equatable {
         let full = [block(9, 10.5), block(10.75, 12), block(13, 15, hard: true), block(16.5, 18, plan: true), block(18.5, 19.5)]
         let light = [block(10, 11.5), block(14, 15)]
         return offset == 5 ? [block(11, 12)] : offset == 6 ? [] : offset % 2 == 0 ? full : light
+    }
+
+    /// The gaps of 30 minutes or more between a made-up day's blocks.
+    private static func sampleFree(_ blocks: [Block], in window: Interval) -> [Interval] {
+        var free: [Interval] = []
+        var cursor = window.start
+        for block in blocks.sorted(by: { $0.start < $1.start }) {
+            if block.start.timeIntervalSince(cursor) >= 30 * 60 { free.append(Interval(start: cursor, end: block.start)) }
+            cursor = max(cursor, block.end)
+        }
+        if window.end.timeIntervalSince(cursor) >= 30 * 60 { free.append(Interval(start: cursor, end: window.end)) }
+        return free
     }
 }
 
