@@ -137,4 +137,21 @@ final class PaletteTests: XCTestCase {
         }
         XCTAssertNil(Look.volt.dayLift)
     }
+
+    /// Open time's wash on the day graphics stands out from the card it's drawn on, by
+    /// day and by night, in every look with every accent (a wash too faint would hide the
+    /// open time the number in the middle counts).
+    func testOpenTimeWashShowsOnEveryCard() {
+        func over(_ colour: RGB, _ alpha: Double, _ card: RGB) -> RGB {
+            (card.0 + (colour.0 - card.0) * alpha, card.1 + (colour.1 - card.1) * alpha, card.2 + (colour.2 - card.2) * alpha)
+        }
+        for look in Look.allCases {
+            for accent in Accent.allCases {
+                let wash = accent.wash
+                let card = look.cardSurface
+                XCTAssertGreaterThanOrEqual(ratio(over(wash.shade.light, wash.day, card.light), card.light), 1.15, "\(accent.name) wash on \(look.name) by day")
+                XCTAssertGreaterThanOrEqual(ratio(over(wash.shade.dark, wash.night, card.dark), card.dark), 1.15, "\(accent.name) wash on \(look.name) at night")
+            }
+        }
+    }
 }

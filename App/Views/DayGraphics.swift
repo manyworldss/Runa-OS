@@ -55,6 +55,8 @@ struct DayInk {
     var text: Color
     var muted: Color
     var accent: Color
+    /// Open time ahead (see `Accent.wash`).
+    var openWash: Color
     var background: Color
     /// The bar's corners (rounded in every look).
     var corner: CGFloat
@@ -64,15 +66,23 @@ struct DayInk {
     /// The look and accent you've picked.
     static var current: DayInk {
         DayInk(text: Theme.text, muted: Theme.muted, accent: Theme.accent,
+               openWash: Self.wash(AccentStore.shared.accent),
                background: Theme.look.usesGlass ? Theme.cardBackground : Theme.background,
                corner: Theme.corner(9), lineScale: Theme.lineScale, label: Theme.mono(.caption2))
     }
 }
 
 extension DayInk {
+    /// An accent's wash for open time, at its own strength by day and by night.
+    static func wash(_ accent: Accent) -> Color {
+        let wash = accent.wash
+        return Color(light: wash.shade.light, lightAlpha: wash.day, dark: wash.shade.dark, darkAlpha: wash.night)
+    }
+
     /// A look's own colours and corners, for its tile in the look picker.
     init(look: Look) {
         self.init(text: Color(look.text), muted: Color(look.muted), accent: Color(look.accent.shade),
+                  openWash: Self.wash(look.accent),
                   background: Color(look.background), corner: (9 * look.cornerScale).rounded(),
                   lineScale: look.lineScale, label: Theme.mono(.caption2))
     }
@@ -101,7 +111,6 @@ enum DayDrawing {
     enum Weight {
         static let track = 0.05
         static let trackPast = 0.075
-        static let open = 0.18
         static let busy = 0.55
         static let busyPast = 0.26
         static let hard = 0.9
@@ -258,7 +267,7 @@ enum DayDrawing {
         // Open time still ahead.
         for stretch in day.open {
             base.stroke(dial.path(stretch.start, stretch.end, inset: w / 2 + (compact ? 1 : 2)),
-                        with: .color(ink.accent.opacity(Weight.open)),
+                        with: .color(ink.openWash),
                         style: StrokeStyle(lineWidth: w, lineCap: .round))
         }
 
@@ -396,7 +405,7 @@ enum DayDrawing {
         if open {
             for stretch in DayArc.openStretches(line.events, from: line.start, to: line.end, now: now, finishedNames: done) {
                 let rect = CGRect(x: x(stretch.start) + 2, y: track.minY, width: max(x(stretch.end) - x(stretch.start) - 4, track.height), height: track.height)
-                canvas.fill(capsule(rect), with: .color(ink.accent.opacity(Weight.open)))
+                canvas.fill(capsule(rect), with: .color(ink.openWash))
             }
         }
 
@@ -529,8 +538,9 @@ enum DayDrawing {
 
         let day = DialDay(start: line.start, end: line.end, blocks: data.blocks, open: data.openStretches,
                           now: nowInDay, finished: data.isFinished)
+        // No hour pips: the Ring has its hours outside, and pips crowded the words inside.
         drawDial(dial, day, in: &canvas, width: ring.width, thumbRadius: max(ring.width * 0.8, 7),
-                 pips: !compact, compact: compact, marker: marker, ink: ink, reveal: reveal, scrub: scrub)
+                 pips: false, compact: compact, marker: marker, ink: ink, reveal: reveal, scrub: scrub)
 
         if labels {
             let out = ring.radius + ring.width / 2 + 16

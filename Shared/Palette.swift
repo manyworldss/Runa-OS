@@ -274,6 +274,18 @@ enum Accent: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The light wash for open time on the day graphics, and how strong it is by day and
+    /// by night. It isn't text, so it needn't reach 4.5:1 (`PaletteTests` checks it still
+    /// stands out from the card). Night washes are stronger: a fifth of a colour on a dark
+    /// card read as murk. Gold washes with bright gold: its readable day shade is a dark
+    /// old gold, and a fifth of that on white is beige.
+    var wash: (shade: Shade, day: Double, night: Double) {
+        switch self {
+        case .gold: (Shade(0xE8B020, 0xF2C230), 0.32, 0.3)
+        default: (shade, 0.18, 0.28)
+        }
+    }
+
     /// The same as `shade`, as the tuples the views were written against.
     var rgb: (light: RGB, dark: RGB) { (shade.light, shade.dark) }
 
