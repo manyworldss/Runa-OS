@@ -312,7 +312,14 @@ public struct QuickAdd: Equatable, Sendable {
             // Friday; at the weekend, the coming Friday.
             due = due ?? coming(6)
         }
-        take(lead + #"(?:this\s+)?weekend"#) { _ in
+        // "at the weekend", "on the weekend", "over the weekend", "this weekend": all of
+        // it goes, or "call mom at the weekend" became "call mom at the" (Dec 17).
+        // "Next weekend" first, or the plain rule below would take its "weekend".
+        take(#"(?:(?:due|by|on|for|before|at|over|during)\s+)?next\s+weekend"#) { _ in
+            let current = calendar.component(.weekday, from: today)
+            due = due ?? (current == 1 ? days(6) : coming(7).flatMap { calendar.date(byAdding: .day, value: 7, to: $0) })
+        }
+        take(#"(?:(?:due|by|on|for|before|at|over|during)\s+)?(?:the\s+|this\s+)?weekend"#) { _ in
             let current = calendar.component(.weekday, from: today)
             due = due ?? (current == 1 ? today : coming(7))
         }
@@ -333,16 +340,18 @@ public struct QuickAdd: Equatable, Sendable {
             due = sameWeek ? calendar.date(byAdding: .day, value: 7, to: first) : first
         }
 
-        // How long.
-        take(#"(?:a\s+)?couple\s+(?:of\s+)?hours"#) { _ in size = size ?? .medium }
-        take(#"(?:a\s+)?few\s+hours|all\s+(?:day|morning|afternoon|evening)"#) { _ in size = size ?? .large }
-        take(#"half\s+an?\s+hour|(?:a\s+)?few\s+min(?:ute)?s"#) { _ in size = size ?? .small }
-        take(#"(\d+(?:\.\d+)?)\s*(?:hours|hour|hrs|hr)"#) { groups in
+        // How long. The words before a length go with it ("for an hour", "takes about
+        // 2 hours"), or "review notes for 1 hour" became "review notes for" (Dec 17).
+        let span = #"(?:(?:for|takes?|about|around|roughly)\s+){0,2}"#
+        take(span + #"(?:a\s+)?couple\s+(?:of\s+)?hours"#) { _ in size = size ?? .medium }
+        take(span + #"(?:a\s+)?few\s+hours|all\s+(?:day|morning|afternoon|evening)"#) { _ in size = size ?? .large }
+        take(span + #"half\s+an?\s+hour|"# + span + #"(?:a\s+)?few\s+min(?:ute)?s"#) { _ in size = size ?? .small }
+        take(span + #"(\d+(?:\.\d+)?)\s*(?:hours|hour|hrs|hr)"#) { groups in
             guard size == nil, let hours = Double(groups[1]) else { return }
             size = hours < 1 ? .small : hours <= 2 ? .medium : .large
         }
-        take(#"(?:an|one)\s+hour"#) { _ in size = size ?? .medium }
-        take(#"(\d+)\s*(?:minutes|minute|mins)"#) { groups in
+        take(span + #"(?:an|one)\s+hour"#) { _ in size = size ?? .medium }
+        take(span + #"(\d+)\s*(?:minutes|minute|mins)"#) { groups in
             guard size == nil, let minutes = Double(groups[1]) else { return }
             size = minutes < 60 ? .small : minutes <= 120 ? .medium : .large
         }
