@@ -79,6 +79,13 @@ Build 20 became the UX pass above (Dec 14), so the planned builds below moved up
 - **One-tap Add: defer difficulty, keep it (after the test).** Adding goes in with one tap; difficulty stays unset until Runa asks how hard, only when an answer would change the day's reading (the build 17 rule, extended to to-dos). Not dropped, not guessed: it feeds the tuning and survey Q5/Q5b. It changes what testers are asked, so it waits for the test to end.
 - **Keep the level reading.** The light / steady / heavy words are the day card's core insight and what Q1/Q2 measure; the numeric score is already internal. The cloud session's "scores removal" is not adopted. Calmer surfaces continue instead (build 20's More detail). Cleaning unused score fields out of the widget snapshot is fine.
 
+**Calls Claude made, Dec 17 (the owner: "I trust you to make all the calls, I'll let you know what needs changing").** Design and build calls only; anything about what Runa says, privacy, or what testers are asked still goes to the owner.
+
+- **The thumb keeps its hold before it drags.** The day graphic sits in a scrolling page, and a drag that starts at once would steal the scroll. "Hold and slide to read" teaches it once; build 29's test question (does anyone try to drag straight away?) checks whether that's enough.
+- **The accent keeps one rule, not two meanings.** Solid accent is always your to-dos (a planned block on Today, to-do work on Week); the pale wash is open time. Revisit only if testers read the wash as to-dos.
+- **The Lock Screen circular widget keeps the system gauge.** The Lock Screen draws widgets in one tinted tone, so the day's marks (events, to-dos, open time) would merge into one colour; the gauge is made for that rendering.
+- **Weekday capitals stay on the widget's week rows** ("THU 17"): the app's Week screen heads its days the same way, like a calendar's columns. The Lock Screen title keeps its style too.
+
 **Also safe during the test (not decided):**
 - **Carbon at night: accents on its panels.** Since build 18 every accent reads on every card by day, and at night in every look but Carbon, whose panels are the most filled and lit from above: cobalt is 4.2:1 on a Carbon card at night, and Carbon's own red 4.2:1 along the lit top. Two fixes, both visible: Carbon's night panels about 60% fainter (they'd barely show), or cobalt's night shade lighter (#6690FF) for every look, which is Steel's colour. Not decided.
 - **A thicker Ring.** It already draws events as rounded segments with gaps; heavier segments would read more solidly (from the Dynamic Island inspiration). Changes the Ring for everyone who uses it.
