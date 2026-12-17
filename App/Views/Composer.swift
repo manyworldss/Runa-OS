@@ -168,9 +168,18 @@ struct Composer: View {
         }
         .onAppear {
             if !initialText.isEmpty && line.isEmpty { line = initialText }
-            #if DEBUG && targetEnvironment(simulator)
-            if startVoice { dictation.fakeListening() }
-            #endif
+            // Opened to talk (the dock's mic, Siri, the Action button): start listening
+            // straight away, with no keyboard. Until Dec 17 this only worked in the
+            // simulator, so on a phone the mic opened an empty text bar.
+            if startVoice && !dictation.isActive {
+                #if DEBUG && targetEnvironment(simulator)
+                dictation.fakeListening()
+                #else
+                Haptic.firm.play()
+                dictation.vocabulary = model.voiceVocabulary()
+                Task { await dictation.start() }
+                #endif
+            }
             if autoFocus {
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(120))
@@ -741,7 +750,7 @@ private struct Listening: View {
         let pieces = QuickAdd.split(dictation.transcript, now: Date(), calendar: .current)
         VStack(alignment: .leading, spacing: Space.m) {
             HStack {
-                Theme.label(dictation.state == .finishing ? "Got it" : "Listening · pause to finish")
+                Theme.label(title)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .contentTransition(.opacity)
@@ -758,7 +767,12 @@ private struct Listening: View {
                 .frame(height: 132)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
-            if pieces.isEmpty {
+            if case .preparing = dictation.state {
+                Text("Once only: Apple's speech model is downloading to this iPhone, so Runa can hear you without sending your voice anywhere.")
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if pieces.isEmpty {
                 Text("Say your list: “essay due friday, it's hard. groceries tomorrow, easy.”")
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
@@ -804,6 +818,15 @@ private struct Listening: View {
         }
         .onChange(of: dictation.state == .finishing) { _, finishing in
             finishedAt = finishing ? Date() : nil
+        }
+    }
+
+    private var title: String {
+        switch dictation.state {
+        case .preparing(let done) where done > 0.01: return "Getting voice ready · \(Int(done * 100))%"
+        case .preparing: return "Getting voice ready"
+        case .finishing: return "Got it"
+        default: return "Listening · pause to finish"
         }
     }
 }

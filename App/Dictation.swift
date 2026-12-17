@@ -6,16 +6,27 @@ import Speech
 
 /// Saying a list out loud: "essay due friday, it's hard. groceries tomorrow, easy."
 ///
-/// Recognition runs on this phone only (`requiresOnDeviceRecognition`): if the phone
-/// can't do that for your language, voice is off rather than sending audio to a
-/// server. That keeps Runa's rule that what you say or type stays on your devices.
-/// Listening stops by itself after a short pause, so a list is: tap, talk, stop talking.
+/// Recognition runs on this phone only: nothing you say is sent to a server, which
+/// keeps Runa's rule that what you say or type stays on your devices.
+///
+/// Two engines (Dec 17, "voice doesn't work very well; why do I need the keyboard?"):
+/// - iOS 26 and later: Apple's SpeechAnalyzer (`SpeechTranscriber`), the newer
+///   on-device model. If this phone doesn't have it for your language yet, Runa asks
+///   the system to download it once ("Getting voice ready"), instead of turning voice
+///   off. That was the common reason Runa's mic said to use the keyboard's.
+/// - iOS 17 to 25: `SFSpeechRecognizer` with `requiresOnDeviceRecognition`, as before.
+///   If the phone can't do that for your language, voice is off rather than sending
+///   audio anywhere.
+///
+/// Listening stops by itself after a pause, so a list is: tap, talk, stop talking.
 @MainActor
 @Observable
 final class Dictation {
     enum State: Equatable {
         case idle
         case starting
+        /// Downloading Apple's on-device speech model, the first time (0 to 1).
+        case preparing(Double)
         case listening
         /// Audio stopped; waiting for the recognizer's last word.
         case finishing
@@ -35,8 +46,10 @@ final class Dictation {
     private(set) var level: Double = 0
     private(set) var heard: Heard?
 
-    /// How long a pause ends the list. Long enough to think of the next item.
-    static let pause: Duration = .seconds(2.2)
+    /// How long a pause ends the list. Long enough to think of the next item: 2.2
+    /// seconds cut people off mid-thought (Dec 17), so it's longer now, and the panel
+    /// says "pause to finish" so the rule is visible.
+    static let pause: Duration = .seconds(3)
 
     /// Words this person actually uses: their to-do names and calendar titles. Passed
     /// to the recogniser as `contextualStrings`, which biases it toward these phrases,
@@ -48,8 +61,16 @@ final class Dictation {
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var quiet: Task<Void, Never>?
+    /// The iOS 26 engine while it's in use (typed `Any` so this class still builds for
+    /// iOS 17; it's always a `ModernListener`).
+    @ObservationIgnored private var modern: Any?
 
-    var isActive: Bool { state == .starting || state == .listening || state == .finishing }
+    var isActive: Bool {
+        switch state {
+        case .starting, .preparing, .listening, .finishing: return true
+        case .idle, .unavailable: return false
+        }
+    }
 
     func toggle() {
         if isActive { stop() } else { Task { await start() } }
@@ -62,6 +83,11 @@ final class Dictation {
         state = .starting
         guard await Self.permitted() else {
             state = .unavailable("To hear a list, Runa needs the microphone and speech recognition. Turn them on in Settings → Runa.")
+            return
+        }
+        if #available(iOS 26, *), SpeechTranscriber.isAvailable,
+           let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) {
+            await startModern(locale: locale)
             return
         }
         guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
@@ -98,12 +124,63 @@ final class Dictation {
         }
     }
 
+    /// The iOS 26 engine: downloads the speech model the first time (shown as
+    /// "Getting voice ready"), then streams the microphone into it. Results arrive as
+    /// finished stretches plus the words still being worked out, joined into one live
+    /// transcript, so the panel shows what you're saying as you say it.
+    @available(iOS 26, *)
+    private func startModern(locale: Locale) async {
+        do {
+            let listener = try await ModernListener.make(locale: locale) { [weak self] fraction in
+                guard let self, self.isActive else { return }
+                self.state = .preparing(fraction)
+            }
+            // Cancelled while the model downloaded.
+            guard isActive else { await listener?.cancel(); return }
+            guard let listener else {
+                state = .unavailable("Couldn't get voice ready on this iPhone. Try again in a moment, or use the keyboard's mic: say your list there and Runa splits it.")
+                return
+            }
+            modern = listener
+
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+
+            try await listener.begin { [weak self] text, final in
+                Task { @MainActor in self?.received(text, final: final) }
+            }
+            try Self.installTap(on: engine.inputNode, converting: listener.format, into: listener.input) { [weak self] level in
+                Task { @MainActor in self?.level = level }
+            }
+            engine.prepare()
+            try engine.start()
+            state = .listening
+            waitForPause()
+        } catch {
+            if let listener = modern as? ModernListener { await listener.cancel() }
+            modern = nil
+            stopAudio()
+            state = .unavailable("Couldn't start listening: \(error.localizedDescription)")
+        }
+    }
+
     /// Stop listening and hand over what was heard.
     func stop() {
         guard isActive else { return }
         quiet?.cancel()
+        if case .preparing = state {
+            // Still downloading: nothing was heard yet, so there's nothing to hand over.
+            cancel()
+            return
+        }
         stopAudio()
         state = .finishing
+        if #available(iOS 26, *), let listener = modern as? ModernListener {
+            // Tell the analyzer the audio has ended, so it finalizes the last words now
+            // instead of waiting; its results then end and deliver what was heard.
+            Task { await listener.finish() }
+        }
         // The final result usually arrives within a moment; don't wait on it forever.
         quiet = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.2))
@@ -117,6 +194,10 @@ final class Dictation {
         quiet?.cancel()
         task?.cancel()
         task = nil
+        if #available(iOS 26, *), let listener = modern as? ModernListener {
+            Task { await listener.cancel() }
+        }
+        modern = nil
         stopAudio()
         transcript = ""
         state = .idle
@@ -153,6 +234,10 @@ final class Dictation {
         quiet?.cancel()
         task?.cancel()
         task = nil
+        if #available(iOS 26, *), let listener = modern as? ModernListener {
+            Task { await listener.cancel() }
+        }
+        modern = nil
         stopAudio()
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         state = .idle
@@ -192,6 +277,42 @@ final class Dictation {
         }
     }
 
+    /// The microphone into the iOS 26 analyzer. It doesn't convert audio itself, so
+    /// each buffer is converted to the format it asked for (usually 16 kHz mono).
+    @available(iOS 26, *)
+    nonisolated private static func installTap(on input: AVAudioInputNode, converting format: AVAudioFormat,
+                                               into stream: AsyncStream<AnalyzerInput>.Continuation,
+                                               level: @escaping @Sendable (Double) -> Void) throws {
+        let source = input.outputFormat(forBus: 0)
+        guard let converter = AVAudioConverter(from: source, to: format) else {
+            throw NSError(domain: "Runa.Dictation", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "This microphone's audio can't be read on this iPhone."])
+        }
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: source) { buffer, _ in
+            level(loudness(of: buffer))
+            let ratio = format.sampleRate / source.sampleRate
+            let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 16
+            guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return }
+            // Each buffer is handed to the converter once. A small box rather than a
+            // captured `var`: these callbacks may run concurrently.
+            let given = Given()
+            var error: NSError?
+            _ = converter.convert(to: converted, error: &error) { _, status in
+                if given.done {
+                    status.pointee = .noDataNow
+                    return nil
+                }
+                given.done = true
+                status.pointee = .haveData
+                return buffer
+            }
+            if error == nil, converted.frameLength > 0 {
+                stream.yield(AnalyzerInput(buffer: converted))
+            }
+        }
+    }
+
     nonisolated private static func recognize(with recognizer: SFSpeechRecognizer,
                                               request: SFSpeechAudioBufferRecognitionRequest,
                                               update: @escaping @Sendable (String?, Bool) -> Void) -> SFSpeechRecognitionTask {
@@ -209,6 +330,85 @@ final class Dictation {
         let rms = sqrt(sum / Float(count))
         let decibels = 20 * log10(max(rms, 0.000_01))
         return Double(min(max((decibels + 50) / 50, 0), 1))
+    }
+}
+
+/// Whether a buffer has been handed to the converter yet (see `installTap`).
+private final class Given: @unchecked Sendable {
+    var done = false
+}
+
+/// Apple's iOS 26 on-device transcriber, set up for one listen: the model (downloaded
+/// first if this phone doesn't have it), the analyzer, the stream the microphone
+/// feeds, and the loop that reads results back.
+@available(iOS 26, *)
+final class ModernListener {
+    let format: AVAudioFormat
+    let input: AsyncStream<AnalyzerInput>.Continuation
+    private let stream: AsyncStream<AnalyzerInput>
+    private let analyzer: SpeechAnalyzer
+    private let transcriber: SpeechTranscriber
+    private var reading: Task<Void, Never>?
+
+    private init(format: AVAudioFormat, analyzer: SpeechAnalyzer, transcriber: SpeechTranscriber) {
+        self.format = format
+        self.analyzer = analyzer
+        self.transcriber = transcriber
+        (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+    }
+
+    /// Nil if the system has no audio format for it (shouldn't happen once the model is
+    /// installed). `progress` hears how far a first-time download has got.
+    static func make(locale: Locale, progress: @escaping @MainActor (Double) -> Void) async throws -> ModernListener? {
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [],
+                                            reportingOptions: [.volatileResults], attributeOptions: [])
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            let watching = Task { @MainActor in
+                while !Task.isCancelled {
+                    progress(request.progress.fractionCompleted)
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+            defer { watching.cancel() }
+            try await request.downloadAndInstall()
+        }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return nil }
+        return ModernListener(format: format, analyzer: SpeechAnalyzer(modules: [transcriber]), transcriber: transcriber)
+    }
+
+    /// Starts analysing, and reads results until the analyzer finishes: each final
+    /// stretch is kept, and the words still being worked out are shown after them.
+    /// `update` gets the whole transcript so far, and `final` once it's complete.
+    func begin(update: @escaping @Sendable (String, Bool) -> Void) async throws {
+        let results = transcriber.results
+        reading = Task {
+            var settled = ""
+            do {
+                for try await result in results {
+                    let text = String(result.text.characters)
+                    if result.isFinal {
+                        settled += text
+                        update(settled, false)
+                    } else {
+                        update(settled + text, false)
+                    }
+                }
+            } catch {}
+            update(settled, true)
+        }
+        try await analyzer.start(inputSequence: stream)
+    }
+
+    /// The audio has ended: finalize the last words, then the results end.
+    func finish() async {
+        input.finish()
+        try? await analyzer.finalizeAndFinishThroughEndOfInput()
+    }
+
+    func cancel() async {
+        input.finish()
+        reading?.cancel()
+        try? await analyzer.cancelAndFinishNow()
     }
 }
 

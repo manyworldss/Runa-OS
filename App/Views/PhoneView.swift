@@ -23,6 +23,8 @@ struct PhoneView: View {
     @State private var showingQuickAdd = false
     @State private var quickAddSeed = ""
     @State private var quickAddVoice = false
+    /// Siri, the Action button or a shortcut asked to talk to Runa (`SayToRunaIntent`).
+    private let voiceLaunch = VoiceLaunch.shared
 
     var body: some View {
         Group {
@@ -106,7 +108,8 @@ struct PhoneView: View {
                             quickAddSeed = ""
                             quickAddVoice = false
                             withAnimation(.snappy(duration: 0.28)) { showingQuickAdd = true }
-                        }
+                        },
+                        openVoice: openListening
                     )
                 }
                 .padding(.bottom, Space.s)
@@ -131,6 +134,12 @@ struct PhoneView: View {
             .runaSurface()
             .statusBarFade()
             .toolbar(.hidden, for: .navigationBar)
+            // From outside the app: open already listening. Checked on appear too, for
+            // a cold start, where the request lands before this view exists.
+            .onAppear { if voiceLaunch.take() { openListening() } }
+            .onChange(of: voiceLaunch.requested) { _, requested in
+                if requested != nil, voiceLaunch.take() { openListening() }
+            }
             .navigationDestination(isPresented: $showingSettings) {
                 SettingsView(model: model)
             }
@@ -153,6 +162,25 @@ struct PhoneView: View {
             }
             #endif
         }
+    }
+}
+
+extension PhoneView {
+    /// Quick add, already listening, with no keyboard: one tap from the dock, or a word
+    /// to Siri. Reopens it if it was open to type, so the mic takes over.
+    fileprivate func openListening() {
+        quickAddSeed = ""
+        if showingQuickAdd && !quickAddVoice {
+            showingQuickAdd = false
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(60))
+                quickAddVoice = true
+                withAnimation(.snappy(duration: 0.28)) { showingQuickAdd = true }
+            }
+            return
+        }
+        quickAddVoice = true
+        withAnimation(.snappy(duration: 0.28)) { showingQuickAdd = true }
     }
 }
 
@@ -290,6 +318,8 @@ struct ScreenHeader: View {
 private struct FloatingDock: View {
     @Binding var selection: AppTab
     let openQuickAdd: () -> Void
+    /// Straight to listening (Dec 17: "why does the user need the keyboard to start?").
+    let openVoice: () -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -297,7 +327,8 @@ private struct FloatingDock: View {
     var body: some View {
         let dark = scheme == .dark
         let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
-        HStack(spacing: Space.m) {
+        // Tabs, mic, +: 10 pt apart so all three fit a 375 pt iPhone at large text sizes.
+        HStack(spacing: Space.s + 2) {
             HStack(spacing: Space.xs) {
                 ForEach(AppTab.allCases) { item in
                     let active = selection == item
@@ -327,6 +358,22 @@ private struct FloatingDock: View {
             .padding(4)
             .navigationSurface(Capsule())
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+
+            // The mic: as easy to reach as +, so talking is never a step behind typing.
+            Button {
+                Haptic.firm.play()
+                openVoice()
+            } label: {
+                Image(systemName: "mic")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 52, height: 52)
+                    .navigationSurface(Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Talk to Runa")
+            .accessibilityHint("Opens quick add listening. Say a to-do, a list or an appointment.")
 
             Button(action: openQuickAdd) {
                 Image(systemName: "plus")
