@@ -88,10 +88,16 @@ extension RunaModel {
         return added
     }
 
+    /// How many free times to offer where you're scheduling or moving something (the
+    /// times after adding, Push to…, the editor's push row). Three felt like too few
+    /// to choose from (owner, Dec 17).
+    static let moreTimes = 8
+
     /// Free stretches for a to-do, right now (see `Insights.slots`). Empty without a calendar.
-    func slots(for todo: Todo, avoiding: [DateInterval]) -> [DateInterval] {
+    /// `limit`: 3 for a suggestion, more where you're choosing a time (`moreTimes`).
+    func slots(for todo: Todo, avoiding: [DateInterval], limit: Int = 3) -> [DateInterval] {
         guard let week else { return [] }
-        return Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding)
+        return Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding, limit: limit)
     }
 
     /// Puts a to-do on your calendar at a slot you picked, as "Focus · name" (no to-do:
@@ -245,7 +251,7 @@ extension RunaModel {
     /// due, not counting the block it's in now. For "Push".
     func pushOptions(for todo: Todo) -> [DateInterval] {
         let current = plannedTodos[todo.name]
-        return slots(for: todo, avoiding: []).filter { slot in
+        return slots(for: todo, avoiding: [], limit: Self.moreTimes + 1).filter { slot in
             current.map { abs(slot.start.timeIntervalSince($0)) > 60 } ?? true
         }
     }

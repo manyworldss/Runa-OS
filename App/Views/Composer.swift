@@ -1187,7 +1187,7 @@ private struct PlaceRow: View {
                         .foregroundStyle(.secondary)
                 }
             } else if model.week != nil {
-                let slots = model.slots(for: todo, avoiding: avoiding)
+                let slots = model.slots(for: todo, avoiding: avoiding, limit: RunaModel.moreTimes)
                 if slots.isEmpty {
                     Text(todo.due == nil ? "No free stretch long enough this week." : "No free stretch long enough before it's due.")
                         .font(Theme.sans(.caption))

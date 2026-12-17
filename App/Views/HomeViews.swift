@@ -465,7 +465,7 @@ private struct TodoCard: View {
                 Button("Plan it at the suggested time") { Haptic.success.play(); model.planTodo(todo) }
             }
             if !todo.done, model.plannedTodos[todo.name] != nil {
-                let options = model.pushOptions(for: todo).prefix(3)
+                let options = model.pushOptions(for: todo)
                 if !options.isEmpty {
                     Menu("Push to…") {
                         ForEach(Array(options), id: \.start) { slot in
@@ -755,7 +755,7 @@ private struct TodoEditor: View {
                     // Planned, but the time no longer suits: Runa offers the next free
                     // times and moves the block in one tap.
                     if !todo.done, let start = model.plannedTodos[todo.name] {
-                        let options = model.pushOptions(for: todo).prefix(3)
+                        let options = model.pushOptions(for: todo)
                         ChoiceRow(label: "Planned \(PushTimes.label(start, now: model.now)) · push to") {
                             if options.isEmpty {
                                 Text("No other free time before it's due")

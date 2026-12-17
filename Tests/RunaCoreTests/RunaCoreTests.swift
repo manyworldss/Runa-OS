@@ -540,6 +540,28 @@ final class InsightTests: XCTestCase {
             .allSatisfy { calendar.isDate($0.start, inSameDayAs: now) })
     }
 
+    func testChoosingATimeOffersMoreThanThree() {
+        // Dec 17: "it should offer more open times when scheduling or rescheduling".
+        let items = [event("Class", day: 0, 9, 11)]
+        let now = at(0, 9, 7)
+        let week = Insights.week(upcoming: items, past: [], now: now, window: window, profile: .general,
+                                 todos: [], calendar: calendar)
+        let laundry = todo("Laundry", .easy, .small, dueDay: nil)
+        let few = Insights.slots(for: laundry, in: week, now: now, calendar: calendar)
+        let more = Insights.slots(for: laundry, in: week, now: now, calendar: calendar, limit: 8)
+        XCTAssertEqual(more.count, 8)
+        // The three suggestions are all still offered, among the rest.
+        XCTAssertTrue(Set(few.map(\.start)).isSubset(of: Set(more.map(\.start))))
+        XCTAssertTrue(more.allSatisfy { $0.start >= now })
+        XCTAssertEqual(Set(more.map(\.start)).count, 8, "no time offered twice")
+        // Days in order, and nothing overlaps an event.
+        XCTAssertEqual(more.map { calendar.startOfDay(for: $0.start) }, more.map { calendar.startOfDay(for: $0.start) }.sorted())
+        XCTAssertFalse(more.contains { $0.start < at(0, 11) && $0.end > at(0, 9) })
+        // Later starts in a long stretch are on the hour.
+        let today = more.filter { calendar.isDate($0.start, inSameDayAs: now) }
+        XCTAssertTrue(today.dropFirst().allSatisfy { calendar.component(.minute, from: $0.start) == 0 })
+    }
+
     func testWhatYouLastSaidAboutAnEventIsWhatCounts() {
         let hard = LoadProfile.learn(days: [], events: [(kind: "stats lab", rating: 1), (kind: "stats lab", rating: 5)])
         XCTAssertEqual(hard.weight(for: "stats lab"), 1.3, accuracy: 0.001)

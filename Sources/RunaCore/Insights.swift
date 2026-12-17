@@ -404,13 +404,16 @@ public enum Insights {
     /// and "here's a good free stretch for this one" with a block to protect it.
     /// Only to-dos due within the week Runa can see. Free time counts stretches of 30
     /// minutes or more; anything shorter is hard to use for real work.
-    /// Up to three free stretches for a to-do, days in order, on different days where
-    /// possible. Before its due day if it has one (on the day itself if it's due today or
+    /// Up to `limit` free stretches for a to-do (three by default), days in order, on
+    /// different days where possible. With a higher limit (scheduling or moving
+    /// something, Dec 17: "it should offer more open times"), a long free stretch also
+    /// offers later starts on the hour, up to three per stretch, so a free afternoon
+    /// reads as 1, 2 and 3 PM rather than just 1. Before its due day if it has one (on the day itself if it's due today or
     /// overdue); any day this week if it doesn't. Each is as long as the to-do needs, from
     /// 30 minutes up to 2 hours (a first session for anything bigger), starts after now,
     /// and doesn't overlap anything in `avoiding` (slots already picked).
     public static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
-                             avoiding: [DateInterval] = []) -> [DateInterval] {
+                             avoiding: [DateInterval] = [], limit: Int = 3) -> [DateInterval] {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
         let wanted = max(30, min(todo.blockMinutes, 120)) * 60
@@ -438,19 +441,39 @@ public enum Insights {
                     guard room >= 0 else { return nil }
                     return (DateInterval(start: start, duration: wanted), room)
                 }
-                switch todo.difficulty {
-                case .hard: return fitting.sorted { $0.room > $1.room }.map(\.slot)
-                case .easy: return fitting.sorted { $0.room < $1.room }.map(\.slot)
-                case .medium: return fitting.map(\.slot)
+                // More starts in the same stretch, only when more times were asked for,
+                // so the three-time suggestions stay exactly as they were.
+                let later: [(slot: DateInterval, room: Double)] = limit <= 3 ? [] : fitting.flatMap { first in
+                    var extra: [(slot: DateInterval, room: Double)] = []
+                    let hour = 3600.0
+                    var next = (first.slot.start.timeIntervalSinceReferenceDate / hour).rounded(.down) * hour + hour
+                    let end = first.slot.start.addingTimeInterval(first.room + wanted)
+                    while extra.count < 2 {
+                        let start = Date(timeIntervalSinceReferenceDate: next)
+                        let slot = DateInterval(start: start, duration: wanted)
+                        guard slot.end <= end else { break }
+                        if !avoiding.contains(where: { $0.start < slot.end && $0.end > slot.start }) {
+                            extra.append((slot, end.timeIntervalSince(slot.end)))
+                        }
+                        next += hour
+                    }
+                    return extra
                 }
+                let ordered: [DateInterval]
+                switch todo.difficulty {
+                case .hard: ordered = fitting.sorted { $0.room > $1.room }.map(\.slot)
+                case .easy: ordered = fitting.sorted { $0.room < $1.room }.map(\.slot)
+                case .medium: ordered = fitting.map(\.slot)
+                }
+                return ordered + later.map(\.slot)
             }
         var options: [DateInterval] = []
-        for slot in candidates where options.count < 3 {
+        for slot in candidates where options.count < limit {
             guard !options.contains(where: { calendar.isDate($0.start, inSameDayAs: slot.start) }) else { continue }
             options.append(slot)
         }
-        // Fewer than three days free: fill up with other stretches on the same days.
-        for slot in candidates where options.count < 3 && !options.contains(where: { $0.start == slot.start }) {
+        // Fewer days free than times wanted: fill up with other stretches on the same days.
+        for slot in candidates where options.count < limit && !options.contains(where: { $0.start == slot.start }) {
             options.append(slot)
         }
         // Days in order; within a day keep the difficulty order above (a plain sort by
