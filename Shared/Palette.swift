@@ -41,6 +41,33 @@ enum Look: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
 
+    /// The looks the picker offers. Steel and Graphite are left out (Dec 18; the owner:
+    /// "some of the looks are very similar"): measured, their pages were 1 to 3 apart from
+    /// Slate's (ΔE; about 2 is the least anyone notices), and Steel came with Slate's
+    /// cobalt. What tells the five apart now is more than a tint: warm paper and soft
+    /// shadows (Soft), white cards and glass (Slate), cream and brown (Clay), metal panels
+    /// lit from above (Carbon), black and white outlines (Volt). Anyone who picked Steel
+    /// or Graphite keeps it.
+    static func offered(keeping selected: Look?) -> [Look] {
+        allCases.filter { ![.steel, .graphite].contains($0) || $0 == selected }
+    }
+
+    /// How far cards sit off the page: the shadow under them, by day and at night, how
+    /// soft it is and how far it falls. Depth by shadow as well as by lightness (the
+    /// owner, Dec 18: "more shadows on certain looks… adds good depth"). Volt stays flat:
+    /// its cards are outlines. Night shadows are stronger, since a soft one barely shows
+    /// on a dark page.
+    var elevation: (day: Double, night: Double, radius: Double, y: Double) {
+        switch self {
+        case .soft: (0.08, 0.40, 16, 6)
+        case .clay: (0.10, 0.45, 16, 6)
+        case .slate: (0.07, 0.40, 18, 6)
+        case .carbon: (0.14, 0.50, 10, 4)
+        case .graphite, .steel: (0.06, 0.35, 12, 4)
+        case .volt: (0, 0, 0, 0)
+        }
+    }
+
     /// A few words for the picker.
     var summary: String {
         switch self {
@@ -306,7 +333,7 @@ enum Accent: String, CaseIterable, Identifiable {
     /// old gold, and a fifth of that on white is beige.
     var wash: (shade: Shade, day: Double, night: Double) {
         switch self {
-        case .gold: (Shade(0xE8B020, 0xF2C230), 0.32, 0.3)
+        case .gold, .volt: (fill, 0.32, 0.3)
         default: (shade, 0.18, 0.28)
         }
     }
@@ -314,16 +341,42 @@ enum Accent: String, CaseIterable, Identifiable {
     /// The same as `shade`, as the tuples the views were written against.
     var rgb: (light: RGB, dark: RGB) { (shade.light, shade.dark) }
 
-    /// Filled controls (Plan it, Continue): the accent itself, with the background
-    /// colour for the words on it. One accent, one colour, by day and by night: until
-    /// build 16 Volt's buttons stayed bright green by day while its text and line were
-    /// a deep olive (bright green is unreadable as text on white), so one screen showed
-    /// two greens. Now Volt is olive by day and bright green by night, everywhere.
-    var fill: Shade { shade }
+    /// The colour itself, as you'd name it: the swatch, filled buttons, the day drawings,
+    /// rings and dots. Most accents read as text at their true colour, so this is `shade`.
+    ///
+    /// Gold and Volt can't: yellow and yellow-green are so light that a version readable
+    /// as words on white (4.5:1) is a different colour, mustard and olive. Build 16 used
+    /// that dark version everywhere by day, so there'd be one green on a screen, and the
+    /// owner saw it for what it was (Dec 18): "gold and volt turn into very dark
+    /// versions". Now they stay gold and volt on everything that isn't words, with dark
+    /// words on their buttons, and words that would have been in them use the look's
+    /// text colour by day (`dayWordsInInk`). Material's colour roles and Apple's own
+    /// yellow split the same way: a bright colour for fills, never for small text.
+    var fill: Shade {
+        switch self {
+        case .gold: Shade(0xE3A914, 0xF2C230)
+        case .volt: Shade(0x9FD21A, 0xC8F23C)
+        default: shade
+        }
+    }
 
-    /// The words on a filled control, when they aren't simply the background colour.
-    /// None now; kept so a future accent can ask for black words.
-    var inkOnFill: Shade? { nil }
+    /// The words on a filled control, when they aren't simply the background colour:
+    /// near-black on gold and volt, which are light in both modes.
+    var inkOnFill: Shade? {
+        switch self {
+        case .gold, .volt: Shade(0x17150F, 0x17150F)
+        default: nil
+        }
+    }
+
+    /// By day, words that would be in the accent use the look's text colour instead,
+    /// because the only readable version of this colour is a different colour.
+    var dayWordsInInk: Bool { self == .gold || self == .volt }
+
+    /// The colour words in the accent take on a look ("Due tomorrow", "Pick time").
+    func words(on look: Look) -> Shade {
+        dayWordsInInk ? Shade(look.text.light, shade.dark) : shade
+    }
 }
 
 /// WCAG 2.1 contrast ratio between two colours, 1 to 21.

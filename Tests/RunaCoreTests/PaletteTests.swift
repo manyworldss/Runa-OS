@@ -20,8 +20,9 @@ final class PaletteTests: XCTestCase {
     func testEveryAccentReadsOnEveryLook() {
         for look in Look.allCases {
             for accent in Accent.allCases {
-                XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, look.background.light), 4.5, "\(accent.name) on \(look.name) by day")
-                XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, look.background.dark), 4.5, "\(accent.name) on \(look.name) by night")
+                let words = accent.words(on: look)
+                XCTAssertGreaterThanOrEqual(ratio(words.light, look.background.light), 4.5, "\(accent.name) on \(look.name) by day")
+                XCTAssertGreaterThanOrEqual(ratio(words.dark, look.background.dark), 4.5, "\(accent.name) on \(look.name) by night")
             }
         }
     }
@@ -39,10 +40,11 @@ final class PaletteTests: XCTestCase {
     }
 
     /// One accent, one colour: a button is the same colour as the accent's text and
-    /// lines, by day and by night. (Until build 16 Volt's buttons stayed bright green
-    /// by day next to olive text, so one screen showed two greens.)
+    /// lines, by day and by night. Gold and Volt are the exception (Dec 18): their
+    /// readable day shades were other colours, so by day their words are in the text
+    /// colour and only the true colour is shown, never two golds or two greens.
     func testButtonsAreTheAccentItself() {
-        for accent in Accent.allCases {
+        for accent in Accent.allCases where !accent.dayWordsInInk {
             for (fill, shade, when) in [(accent.fill.light, accent.shade.light, "day"), (accent.fill.dark, accent.shade.dark, "night")] {
                 XCTAssertEqual(fill.0, shade.0, accuracy: 0.0001, "\(accent.name) by \(when)")
                 XCTAssertEqual(fill.1, shade.1, accuracy: 0.0001, "\(accent.name) by \(when)")
@@ -88,7 +90,7 @@ final class PaletteTests: XCTestCase {
         for look in Look.allCases {
             for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.surface(look.card.fill * 1.6), look.surface(0.06), look.surface(0.08), look.cardSurface] {
                 for accent in Accent.allCases {
-                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.light, surface.light), 4.5, "\(accent.name) on \(look.name) by day")
+                    XCTAssertGreaterThanOrEqual(ratio(accent.words(on: look).light, surface.light), 4.5, "\(accent.name) on \(look.name) by day")
                 }
             }
         }
@@ -99,7 +101,7 @@ final class PaletteTests: XCTestCase {
         for look in Look.allCases where look != .carbon {
             for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.cardSurface] {
                 for accent in Accent.allCases {
-                    XCTAssertGreaterThanOrEqual(ratio(accent.shade.dark, surface.dark), 4.5, "\(accent.name) on \(look.name) at night")
+                    XCTAssertGreaterThanOrEqual(ratio(accent.words(on: look).dark, surface.dark), 4.5, "\(accent.name) on \(look.name) at night")
                 }
             }
         }
@@ -180,13 +182,40 @@ final class PaletteTests: XCTestCase {
         XCTAssertTrue(Accent.featured.allSatisfy(offered.contains))
         for (i, a) in offered.enumerated() {
             for b in offered[(i + 1)...] {
-                XCTAssertGreaterThanOrEqual(distance(a.shade.light, b.shade.light), 10, "\(a.name) and \(b.name) by day")
-                XCTAssertGreaterThanOrEqual(distance(a.shade.dark, b.shade.dark), 10, "\(a.name) and \(b.name) at night")
+                // The swatch shows the colour itself (`fill`).
+                XCTAssertGreaterThanOrEqual(distance(a.fill.light, b.fill.light), 10, "\(a.name) and \(b.name) by day")
+                XCTAssertGreaterThanOrEqual(distance(a.fill.dark, b.fill.dark), 10, "\(a.name) and \(b.name) at night")
             }
         }
         let names = Accent.allCases.map(\.name)
         XCTAssertEqual(Set(names).count, names.count, "two accents share a name")
         XCTAssertTrue(Set(names).isDisjoint(with: Look.allCases.filter { $0 != .volt }.map(\.name)),
                       "an accent shares its name with a look it doesn't come with")
+    }
+
+    /// Gold and Volt look like gold and volt by day (Dec 18, the owner: "they turn into
+    /// very dark versions"): their day colour is within 15 (ΔE) of their night colour's
+    /// lightness band, measured as CIELAB lightness, and never the dark text shade.
+    func testGoldAndVoltStayBrightByDay() {
+        func lightness(_ c: RGB) -> Double {
+            func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            let y = 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+            return y > 0.008856 ? 116 * pow(y, 1.0 / 3) - 16 : 903.3 * y
+        }
+        for accent in [Accent.gold, .volt] {
+            XCTAssertGreaterThan(lightness(accent.fill.light), 70, "\(accent.name) by day is dark")
+            XCTAssertLessThan(abs(lightness(accent.fill.light) - lightness(accent.fill.dark)), 15, accent.name)
+            XCTAssertTrue(accent.dayWordsInInk)
+        }
+    }
+
+    /// The looks on offer are told apart by their page as well as their style: no two
+    /// share their page colour and their accent.
+    func testOfferedLooksAreDistinct() {
+        let offered = Look.offered(keeping: nil)
+        XCTAssertFalse(offered.contains(.steel))
+        XCTAssertFalse(offered.contains(.graphite))
+        XCTAssertTrue(Look.offered(keeping: .steel).contains(.steel), "a saved Steel stays selectable")
+        XCTAssertEqual(Set(offered.map(\.accent)).count, offered.count, "two looks on offer come in the same colour")
     }
 }

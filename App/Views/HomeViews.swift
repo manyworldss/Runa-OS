@@ -28,7 +28,7 @@ struct SectionHeader: View {
                 ShareLink(item: send, subject: Text(title), preview: SharePreview(title)) {
                     Image(systemName: "square.and.arrow.up")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         // A full 44 pt target without making the header taller.
                         .frame(width: Metrics.target, height: Metrics.target)
                         .contentShape(Rectangle())
@@ -106,7 +106,7 @@ struct ScheduleView: View {
                             .minimumScaleFactor(0.85)
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                     VStack(alignment: .leading, spacing: Space.xs) {
                         HStack {
@@ -115,7 +115,7 @@ struct ScheduleView: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.accentText)
                         }
                         Text(summary(count: upcoming.items.count, free: free))
                             .font(Theme.mono(.caption2))
@@ -145,7 +145,7 @@ struct ScheduleView: View {
                     Image(systemName: "arrow.right")
                 }
                 .font(Theme.sans(.subheadline, .semibold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .padding(.top, Space.m)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -208,7 +208,7 @@ struct EventRow: View {
             } else if item.looksLikeDeadline {
                 Text("DUE")
                     .font(Theme.mono(.caption2, .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
             }
             Spacer(minLength: Space.s)
             if !item.isPrivate && (detailed || model.settings.moreDetail || model.eventDifficulty[item.kindKey] != nil) {
@@ -261,7 +261,7 @@ private struct DifficultyMenu: View {
         } label: {
             Text(current?.label ?? "how hard?")
                 .font(Theme.mono(.caption))
-                .foregroundStyle(current == .hard ? Theme.accent : (current == nil ? Theme.muted : Theme.text))
+                .foregroundStyle(current == .hard ? Theme.accentText : (current == nil ? Theme.muted : Theme.text))
                 .padding(.horizontal, Space.s + 2)
                 .padding(.vertical, Space.xs)
                 .overlay(ControlShape().strokeBorder(Theme.muted.opacity(current == nil ? 0.35 : 0.7), lineWidth: 1))
@@ -328,7 +328,7 @@ struct TodoListView: View {
                             Image(systemName: "arrow.right")
                                 .font(.caption.weight(.semibold))
                         }
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .padding(.horizontal, Space.m)
                         .frame(minHeight: Metrics.target)
                         .contentShape(Rectangle())
@@ -460,7 +460,7 @@ private struct TodoCard: View {
                 let day = due.prefix(1).uppercased() + due.dropFirst()
                 Text(tight ? "Tight · " + day : day)
                     .font(Theme.sans(.caption, .medium))
-                    .foregroundStyle(urgent || tight ? Theme.accent : Theme.muted)
+                    .foregroundStyle(urgent || tight ? Theme.accentText : Theme.muted)
                     .padding(.horizontal, Space.s)
                     .padding(.vertical, 3)
                     .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent : .clear, lineWidth: 1))
@@ -540,7 +540,7 @@ private struct PlanStatus: View {
         if let start = model.plannedTodos[todo.name] {
             Text("● \(TodoLoad.dayText(start, now: model.now, calendar: calendar).capitalizedFirst) \(Formats.time(start, calendar: calendar))")
                 .font(Theme.mono(.caption2))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .accessibilityLabel("Planned \(TodoLoad.dayText(start, now: model.now, calendar: calendar)) at \(Formats.time(start, calendar: calendar))")
         } else if let start = model.todoFits[todo.name] {
             Text("fits \(TodoLoad.dayText(start, now: model.now, calendar: calendar)) \(Formats.time(start, calendar: calendar))")
@@ -576,7 +576,7 @@ private struct TodoReceipt: View {
                     Button("Undo") { withAnimation(.snappy) { model.undoRecentTodo() } }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.caption, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .fixedSize()
                 }
                 .transition(.opacity)
@@ -600,7 +600,7 @@ private struct QuickAddField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
-                Text("+").font(Theme.mono(.body)).foregroundStyle(Theme.accent)
+                Text("+").font(Theme.mono(.body)).foregroundStyle(Theme.accentText)
                 TextField("Add a to-do: essay due fri, hard", text: $line)
                     .textFieldStyle(.plain)
                     .font(Theme.sans(.body))
@@ -613,7 +613,7 @@ private struct QuickAddField: View {
                     Button("Next", action: read)
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
             .padding(.vertical, Space.m)
@@ -844,7 +844,7 @@ private struct TodoEditor: View {
                         }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .frame(minHeight: 44)
                     }
                     if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
@@ -855,7 +855,7 @@ private struct TodoEditor: View {
                         }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .frame(minHeight: 44)
                     }
                 }) { edited in
@@ -932,7 +932,7 @@ struct StatusNotes: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let error = model.lastError {
-            Text(error).font(Theme.sans(.caption)).foregroundStyle(Theme.accent)
+            Text(error).font(Theme.sans(.caption)).foregroundStyle(Theme.accentText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

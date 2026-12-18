@@ -256,7 +256,7 @@ private struct DaySummary: View {
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 Text(day.level.capitalized)
                     .font(WidgetType.sans(26, emphasis: true))
-                    .foregroundStyle(day.level == "heavy" ? WidgetPalette.accent : WidgetPalette.text)
+                    .foregroundStyle(day.level == "heavy" ? WidgetPalette.accentText : WidgetPalette.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
@@ -670,7 +670,7 @@ private struct LevelWord: View {
     var body: some View {
         Text(level)
             .font(WidgetType.mono(9, medium: level == "heavy"))
-            .foregroundStyle(level == "heavy" ? WidgetPalette.accent : WidgetPalette.muted)
+            .foregroundStyle(level == "heavy" ? WidgetPalette.accentText : WidgetPalette.muted)
             .lineLimit(1)
     }
 }
@@ -813,8 +813,10 @@ private enum WidgetPalette {
     static var background: Color { dynamic(Look.saved.background) }
     static var text: Color { dynamic(Look.saved.text) }
     static var muted: Color { dynamic(Look.saved.muted) }
-    /// The colour you chose in the app.
-    static var accent: Color { dynamic(Accent.saved.shade) }
+    /// The colour you chose in the app, as itself: marks, rings, dots (`Accent.fill`).
+    static var accent: Color { dynamic(Accent.saved.fill) }
+    /// Words in the accent, readable on the widget's background (`Accent.words`).
+    static var accentText: Color { dynamic(Accent.saved.words(on: Look.saved)) }
     /// Open time ahead on the day drawings: your accent's wash, at its own strength by
     /// day and by night (see `Accent.wash`), as in the app.
     static var openWash: Color {

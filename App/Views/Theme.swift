@@ -10,11 +10,18 @@ enum Theme {
     /// `AccentStore`, which SwiftUI observes, so every screen repaints the moment it
     /// changes. Canvas drawings read it in `body` and pass it in, since a Canvas's
     /// drawing closure isn't observed.
+    ///
+    /// This is the colour itself (`Accent.fill`): for drawings, rings, dots, outlines
+    /// and swatches. Words use `accentText`.
     static var accent: Color { color(for: AccentStore.shared.accent) }
 
     static func color(for accent: Accent) -> Color {
-        Color(accent.shade)
+        Color(accent.fill)
     }
+
+    /// Words in the accent ("Due tomorrow", "Pick time"): readable at 4.5:1 on every look.
+    /// Gold and Volt use the text colour by day (`Accent.dayWordsInInk`).
+    static var accentText: Color { Color(AccentStore.shared.accent.words(on: look)) }
 
     /// Filled controls (Plan it, Continue): the accent, solid, never tinted glass.
     static var accentFill: Color { Color(AccentStore.shared.accent.fill) }
@@ -342,7 +349,7 @@ private struct RunaSurfaceModifier: ViewModifier {
         content
             .font(Theme.sans())
             .foregroundStyle(Theme.text)
-            .tint(Theme.accent)
+            .tint(Theme.accentText)
             .background {
                 ZStack(alignment: .top) {
                     Theme.background
@@ -473,13 +480,20 @@ struct CardFrameModifier: ViewModifier {
             }
             return Theme.cardEdge
         }()
+        // The look's depth, on the card's shape only: a shadow on the whole card also
+        // shadowed every letter in it, which blurred text and cost time while scrolling.
+        // A close contact shadow under a wide soft one, as light falls on paper.
+        let depth = Theme.look.elevation
+        let strength = contrast == .increased ? 0 : (dark ? depth.night : depth.day)
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(Theme.cardFill))
+            .background(
+                shape.fill(Theme.cardFill)
+                    .shadow(color: Color.black.opacity(strength * 0.5), radius: 1.5, y: 1)
+                    .shadow(color: Color.black.opacity(strength), radius: depth.radius, y: depth.y)
+            )
             .overlay(shape.strokeBorder(border, lineWidth: Theme.look.card.edgeWidth))
-            .shadow(color: Color.black.opacity(lifted ? (dark ? 0.32 : 0.055) : 0),
-                    radius: lifted ? 16 : 0, y: lifted ? 5 : 0)
     }
 }
 

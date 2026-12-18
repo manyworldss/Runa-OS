@@ -237,7 +237,7 @@ private struct HeroDeck: View {
                         Text(figure)
                             .font(Theme.sans(.title, .semibold))
                             .tracking(-0.6)
-                            .foregroundStyle(lens.kind == .day && card.forecast.level == .heavy ? Theme.accent : Theme.text)
+                            .foregroundStyle(lens.kind == .day && card.forecast.level == .heavy ? Theme.accentText : Theme.text)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -290,7 +290,7 @@ private struct HeroDeck: View {
                             HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                                 Text(fact.label.sentenceCased)
                                     .font(Theme.sans(.footnote, .medium))
-                                    .foregroundStyle(fact.label == "TIGHT" ? Theme.accent : Theme.muted)
+                                    .foregroundStyle(fact.label == "TIGHT" ? Theme.accentText : Theme.muted)
                                     .frame(minWidth: 68, alignment: .leading)
                                     .lineLimit(1)
                                 Text(fact.text)
@@ -384,7 +384,7 @@ private struct PlanRow: View {
             HStack(spacing: Space.xs + 2) {
                 Image(systemName: "calendar.badge.plus")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .accessibilityHidden(true)
                 Theme.label("Next step")
                 Spacer(minLength: Space.s)
@@ -392,7 +392,7 @@ private struct PlanRow: View {
                     let dayText = TodoLoad.dayText(due, now: model.now, calendar: .current)
                     Text(dayText == "overdue" ? "Overdue" : "Due \(dayText)")
                         .font(Theme.sans(.footnote, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
 
@@ -445,7 +445,7 @@ private struct PlanRow: View {
         Button("Pick time") { Haptic.choice.play(); choosing = true }
             .buttonStyle(.plain)
             .font(Theme.sans(.subheadline, .medium))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.accentText)
             .lineLimit(1)
             .fixedSize()
             .frame(minHeight: Metrics.target)
@@ -497,7 +497,7 @@ private struct AnsweredLine: View {
         HStack {
             Image(systemName: "checkmark.circle.fill")
                 .font(.subheadline)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .accessibilityHidden(true)
             Text(model.lastAnswer?.focusEventID != nil || model.answer(for: card) == "planned" || model.answer(for: card) == "blocked"
                  ? "Planned. It's on your calendar." : "Left open for now.")
@@ -508,7 +508,7 @@ private struct AnsweredLine: View {
                 Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
                     .buttonStyle(.plain)
                     .font(Theme.sans(.subheadline, .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .frame(minHeight: Metrics.target)
             }
         }
@@ -529,7 +529,7 @@ private struct PlannedLine: View {
             ForEach(planned, id: \.key) { name, start in
                 HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                     Text(Formats.time(start, calendar: calendar))
-                        .font(Theme.mono(.footnote)).foregroundStyle(Theme.accent)
+                        .font(Theme.mono(.footnote)).foregroundStyle(Theme.accentText)
                         .frame(minWidth: 68, alignment: .leading)
                     Text(Todo.shownName(name)).font(Theme.sans(.subheadline)).lineLimit(1)
                 }

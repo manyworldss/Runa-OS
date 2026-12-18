@@ -69,7 +69,7 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.plain)
                             .font(Theme.sans(.subheadline))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                         }
                         Text(CalendarToggles.addAccountHint)
                             .font(Theme.sans(.caption)).foregroundStyle(.secondary)
@@ -94,7 +94,7 @@ struct SettingsView: View {
                                 Button("Show") { Haptic.choice.play(); model.unhideEvent(kind: kind) }
                                     .buttonStyle(.plain)
                                     .font(Theme.sans(.subheadline, .medium))
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(Theme.accentText)
                             }
                         }
                     }
@@ -123,7 +123,7 @@ struct SettingsView: View {
                     }
                     if notificationsBlocked {
                         Text("Notifications are off for Runa. Turn them on in the Settings app, then try again.")
-                            .font(Theme.sans(.caption)).foregroundStyle(Theme.accent)
+                            .font(Theme.sans(.caption)).foregroundStyle(Theme.accentText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -184,7 +184,7 @@ struct SettingsView: View {
                     Button("How Runa works") { showingHow = true }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
             .padding(.horizontal, Space.l + Space.xs)
@@ -204,7 +204,7 @@ struct SettingsView: View {
                         Button("Done") { showingHow = false }
                             .buttonStyle(.plain)
                             .font(Theme.sans(.body, .semibold))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                     IntroStep()
                 }
@@ -419,7 +419,8 @@ struct LookPicker: View {
     var labeled = true
     let pick: (Look) -> Void
 
-    private var matteLooks: [Look] { Look.allCases.filter { $0 != .slate } }
+    /// Steel and Graphite only for whoever already has them (`Look.offered`).
+    private var matteLooks: [Look] { Look.offered(keeping: selection).filter { $0 != .slate } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {

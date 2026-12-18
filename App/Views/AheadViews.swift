@@ -81,7 +81,7 @@ private struct DueRow: View {
                 }
                 .buttonStyle(.plain)
                 .font(Theme.sans(.subheadline, .semibold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
             }
         }
     }
@@ -163,7 +163,7 @@ struct DayPeek: View {
                     Button("Done") { dismiss() }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.body, .semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
 
                 // The day's concise summary plus key facts moved here from the main Today
@@ -209,7 +209,7 @@ struct DayPeek: View {
                         }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.subheadline, .semibold))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .frame(minHeight: 44)
                     }
                     .cardFrame()
@@ -251,7 +251,7 @@ struct DayPeek: View {
                                     // In the accent, like every other action, so it reads as one.
                                     Text("Plan…")
                                         .font(Theme.sans(.subheadline, .semibold))
-                                        .foregroundStyle(Theme.accent)
+                                        .foregroundStyle(Theme.accentText)
                                         .frame(minHeight: 44)
                                         .contentShape(Rectangle())
                                 }
@@ -332,7 +332,7 @@ private struct FocusBlockRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Todo.shownName(name))
                     .font(Theme.sans(.body, .medium))
-                    .foregroundStyle(finished ? Theme.muted : Theme.accent)
+                    .foregroundStyle(finished ? Theme.muted : Theme.accentText)
                     .strikethrough(finished)
                 Text(Formats.range(block.start, block.end, calendar: calendar))
                     .font(Theme.mono(.caption))
@@ -343,7 +343,7 @@ private struct FocusBlockRow: View {
                 Button("Done") { Haptic.success.play(); model.toggleDone(todo) }
                     .buttonStyle(.plain)
                     .font(Theme.sans(.subheadline, .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .frame(minHeight: 44)
             }
             Button("Free up") { Haptic.soft.play(); model.freeUp(FreeUp(title: block.title, start: block.start)) }

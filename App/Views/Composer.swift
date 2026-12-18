@@ -588,7 +588,7 @@ private struct Preview: View {
                         .font(Theme.sans(.footnote, .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .foregroundStyle(draft.difficulty == nil ? Theme.accent : Theme.muted)
+                        .foregroundStyle(draft.difficulty == nil ? Theme.accentText : Theme.muted)
                 }
             }
             if kind == .event {
@@ -633,7 +633,7 @@ private struct SplitButton: View {
                 Spacer(minLength: Space.s)
                 Text("Split")
                     .font(Theme.sans(.subheadline, .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
             }
             .padding(.horizontal, Space.m)
             .frame(maxWidth: .infinity, minHeight: 44)
@@ -831,7 +831,7 @@ private struct Listening: View {
                         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                             Text("\(index + 1)")
                                 .font(Theme.mono(.caption2))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.accentText)
                                 .frame(width: 14, alignment: .leading)
                             Text(piece)
                                 .font(Theme.sans(.subheadline))
@@ -1227,7 +1227,7 @@ private struct PlacePanel: View {
                     if showsRenameHint {
                         Label(todos.count == 1 ? "Tap the name to change it." : "Tap a name to change it.", systemImage: "pencil")
                             .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                     }
                 }
             }
@@ -1337,7 +1337,7 @@ private struct PlaceRow: View {
                 HStack {
                     Text("● \(label(placement.slot.start)) · \(Formats.range(placement.slot.start, placement.slot.end, calendar: calendar))")
                         .font(Theme.mono(.caption))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                     Spacer()
                     Button("Undo", action: undo)
                         .buttonStyle(.plain)
@@ -1381,7 +1381,7 @@ private struct EventAddedRow: View {
             Spacer()
             Text("● \(TodoLoad.dayText(event.start, now: Date(), calendar: calendar).capitalizedFirst) \(Formats.time(event.start, calendar: calendar))")
                 .font(Theme.mono(.caption))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
@@ -1412,7 +1412,7 @@ struct UndoLine: View {
             Button("Undo", action: undo)
                 .buttonStyle(.plain)
                 .font(Theme.sans(.subheadline, .semibold))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .fixedSize()
         }
         .padding(.horizontal, Space.l)

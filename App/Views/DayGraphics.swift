@@ -81,7 +81,7 @@ extension DayInk {
 
     /// A look's own colours and corners, for its tile in the look picker.
     init(look: Look) {
-        self.init(text: Color(look.text), muted: Color(look.muted), accent: Color(look.accent.shade),
+        self.init(text: Color(look.text), muted: Color(look.muted), accent: Color(look.accent.fill),
                   openWash: Self.wash(look.accent),
                   background: Color(look.background), corner: (9 * look.cornerScale).rounded(),
                   lineScale: look.lineScale, label: Theme.mono(.caption2))

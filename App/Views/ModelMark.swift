@@ -20,7 +20,7 @@ struct ModelMark: View {
         } label: {
             Text("✦")
                 .font(Theme.sans(.caption))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .frame(minWidth: 24, minHeight: 24)
                 .contentShape(Rectangle())
         }
@@ -30,7 +30,7 @@ struct ModelMark: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 Text("✦ On-device model")
                     .font(Theme.sans(.footnote, .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                 Text(explanation)
                     .font(Theme.sans(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
@@ -46,7 +46,7 @@ struct ModelMark: View {
                     }
                     .buttonStyle(.plain)
                     .font(Theme.sans(.subheadline, .semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .padding(.top, Space.xs)
                 }
             }

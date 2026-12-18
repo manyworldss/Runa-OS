@@ -82,7 +82,7 @@ struct PickTimeSheet: View {
                                 .multilineTextAlignment(.leading)
                             Image(systemName: "chevron.up.chevron.down")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.accentText)
                         }
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -117,7 +117,7 @@ struct PickTimeSheet: View {
                 // What it runs into, or that it's free, with the time it would take.
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     Image(systemName: clash == nil ? "checkmark.circle" : "exclamationmark.circle")
-                        .foregroundStyle(clash == nil ? Theme.muted : Theme.accent)
+                        .foregroundStyle(clash == nil ? Theme.muted : Theme.accentText)
                         .accessibilityHidden(true)
                     Text(clash ?? "Free then, \(Formats.range(interval.start, interval.end, calendar: calendar)).")
                         .font(Theme.sans(.subheadline))

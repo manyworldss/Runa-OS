@@ -159,7 +159,7 @@ struct WeekView: View {
             }
             .buttonStyle(.plain)
             .font(Theme.sans(.subheadline, .semibold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.accentText)
         }
         .cardFrame()
     }
@@ -458,7 +458,7 @@ private struct LookingBackButton: View {
                     .font(.caption.weight(.semibold))
                     .rotationEffect(.degrees(open ? 180 : 0))
             }
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.accentText)
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
@@ -691,7 +691,7 @@ private struct QuestionReceipt: View {
                 }
                 .buttonStyle(.plain)
                 .font(Theme.sans(.caption, .medium))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .fixedSize()
                 .padding(-Space.m)
             }
@@ -806,7 +806,7 @@ struct InsightReceipt: View {
                     }
                     .buttonStyle(.plain)
                     .font(Theme.sans(.caption, .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .padding(-Space.m)
                 }
                 if let group = answered.offerToStop,
@@ -822,7 +822,7 @@ struct InsightReceipt: View {
                         }
                         .buttonStyle(.plain)
                         .font(Theme.sans(.caption, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                         .fixedSize()
                         .padding(-Space.m)
                         .accessibilityHint("You can turn it back on in Settings, under What Runa watches for.")
@@ -876,7 +876,7 @@ struct BlockedNote: View {
                 Button("Undo") { Haptic.soft.play(); model.undoRecentBlock() }
                     .buttonStyle(.plain)
                     .font(Theme.sans(.caption, .medium))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
             }
         }
     }
@@ -896,7 +896,7 @@ private struct ModelRecord: View {
         let deadlineCount = flagged.filter { $0.reading.deadline && $0.reading.userDeadline == nil }.count
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.xs + 2) {
-                Text("✦").foregroundStyle(Theme.accent)
+                Text("✦").foregroundStyle(Theme.accentText)
                 Theme.label("On-device model")
             }
             Text(model.intelligence.note)
@@ -936,7 +936,7 @@ private struct ModelRecord: View {
                             }
                             .buttonStyle(.plain)
                             .font(Theme.sans(.subheadline, .medium))
-                            .foregroundStyle(Theme.accent)
+                            .foregroundStyle(Theme.accentText)
                         }
                         .padding(.vertical, Space.xs)
                     }

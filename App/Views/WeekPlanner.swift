@@ -54,7 +54,7 @@ struct WeekPlanner: View {
                 if mode == .time, todo != nil {
                     Text("Tap a time")
                         .font(Theme.sans(.footnote, .medium))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Theme.accentText)
                 }
             }
             if mode == .time {
@@ -215,7 +215,7 @@ private struct DayStripCell: View {
             VStack(spacing: Space.xs) {
                 Text(day.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
                     .font(Theme.mono(.caption2, .medium))
-                    .foregroundStyle(isToday ? Theme.accent : .secondary)
+                    .foregroundStyle(isToday ? Theme.accentText : .secondary)
                 Text(day.day.formatted(.dateTime.day()))
                     .font(Theme.mono(.subheadline, isSelected ? .medium : .light))
                     .foregroundStyle(isSelected ? Theme.text : .secondary)
@@ -510,7 +510,7 @@ private struct TaskRow: View {
             if let planned {
                 HStack(spacing: Space.s) {
                     Text("● \(TodoLoad.dayText(planned, now: model.now, calendar: calendar).capitalizedFirst) \(Formats.time(planned, calendar: calendar))")
-                        .font(Theme.mono(.caption)).foregroundStyle(Theme.accent)
+                        .font(Theme.mono(.caption)).foregroundStyle(Theme.accentText)
                     Spacer(minLength: Space.s)
                     Button("Move…") { picking = true }
                         .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(.secondary)
@@ -541,7 +541,7 @@ private struct TaskRow: View {
                     Text("No free stretch before it's due.").font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     Spacer(minLength: Space.s)
                     Button("Pick…") { picking = true }
-                        .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.accent)
+                        .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.accentText)
                         .frame(minHeight: Metrics.target)
                 }
             }

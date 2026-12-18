@@ -147,7 +147,7 @@ private struct WelcomeStep: View {
                 #else
                 Image(systemName: "r.circle")
                     .font(.system(size: 56, weight: .light))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.accentText)
                     .accessibilityHidden(true)
                 #endif
 
@@ -250,7 +250,7 @@ private struct HowStep<Content: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text("\(number)")
                 .font(Theme.mono(.callout, .medium))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.accentText)
                 .frame(width: 18, alignment: .leading)
             VStack(alignment: .leading, spacing: Space.xs + 2) {
                 Text(title).font(Theme.sans(.headline))

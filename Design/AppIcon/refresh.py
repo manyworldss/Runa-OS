@@ -8,8 +8,11 @@ unchanged in shape and lighting. Only two things change, to match the app:
   - The salmon tail becomes the app's salmon: #F0A08A at night, #A44E39 by day, so the
     icon and the app's buttons are one colour.
 
-Writes the iOS icons (light, dark), the Mac icons, the opening screen's letter (day and
-night, 2x and 3x) and preview-sizes.png. The tinted icon is left as it is.
+Since Dec 18 the bead is taken off the R (owner: "remove the ball from the icon"); see
+unbead.py. The tinted icon (source/ribbon-tinted.png, white on black) changes only there.
+
+Writes the iOS icons (light, dark, tinted), the Mac icons, the opening screen's letter (day
+and night, 2x and 3x) and preview-sizes.png.
 
     python3 -m pip install numpy scipy pillow
     python3 Design/AppIcon/refresh.py          (from the repo root)
@@ -26,6 +29,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
+
+from unbead import remove_bead
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -175,7 +180,13 @@ def refresh(img, field, new_bg, salmon):
 
 night, night_tail = refresh(dark, dark_bg, NIGHT_BG, NIGHT_SALMON)
 day, day_tail = refresh(light, light_bg, DAY_BG, DAY_SALMON)
-night_icon, day_icon = to_image(night), to_image(day)
+
+# The bead comes off. By day its glow is fainter and the edge is found by colour; the
+# hidden stretch is read wider there, where its contact shadow sits on the ribbon.
+night = remove_bead(night, glow=125, grain=0.5)
+day = remove_bead(day, glow=110, colour=True, span=(465.0, 533.0), grain=0.55)
+tinted = remove_bead(load(HERE / "source/ribbon-tinted.png"), glow=34, grain=0.45)
+night_icon, day_icon, tinted_icon = to_image(night), to_image(day), to_image(tinted)
 
 
 # 4. Icons. iOS: 1024 px, square, no transparency (the system rounds the corners).
@@ -197,10 +208,12 @@ mac = mac_icon(night_icon)
 for folder in ICON_SETS:
     day_icon.save(folder / "icon-light.png")
     night_icon.save(folder / "icon-dark.png")
+    tinted_icon.save(folder / "icon-tinted.png")
     for px in (16, 32, 64, 128, 256, 512, 1024):
         mac.resize((px, px), Image.LANCZOS).save(folder / f"mac-{px}.png")
 day_icon.save(HERE / "runa-icon-light-1024.png")
 night_icon.save(HERE / "runa-icon-dark-1024.png")
+tinted_icon.save(HERE / "runa-icon-tinted-1024.png")
 
 
 # 5. The opening screen's letter: a square around the letter, its edges fading to the
@@ -236,7 +249,7 @@ launch_mark(day, DAY_BG, "launch-day")
 # 6. preview-sizes.png: light, dark and tinted at Home Screen sizes, each on its own
 # background, as the icon will be seen.
 def preview():
-    tinted = Image.open(HERE / "runa-icon-tinted-1024.png").convert("RGB")
+    tinted = tinted_icon
     rows = [("light", day_icon, (0xED, 0xEB, 0xE4), (90, 90, 90)),
             ("dark", night_icon, (0x12, 0x11, 0x10), (150, 150, 150)),
             ("tinted", tinted, (0x12, 0x11, 0x10), (150, 150, 150))]
