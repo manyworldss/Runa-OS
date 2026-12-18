@@ -156,8 +156,12 @@ struct SettingsView: View {
                     IntelligenceToggle(model: model, settings: settings)
                 }
 
-                // Looks last (Dec 17 UX pass): Settings opened on 7 looks and 15 colours,
-                // with the calendars, your day and voice a long scroll below.
+                // How much Home shows, then looks last (Dec 17 UX pass): Settings opened on
+                // 7 looks and 15 colours, with the calendars and your day a long scroll below.
+                SettingsGroup("Home") {
+                    HomeChoice(settings: settings)
+                }
+
                 SettingsGroup("Look") {
                     LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
@@ -166,19 +170,10 @@ struct SettingsView: View {
                     DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
                     AppearancePicker(settings: settings)
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
-                    Toggle(isOn: $settings.moreDetail) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("More detail")
-                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
-                                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
                 }
 
                 SettingsGroup("About") {
-                    Text("Runa reads your calendar on this device and only writes to it when you tap a time. Nothing leaves your devices except iCloud sync to your own account.")
+                    Text("Runa reads your calendar on this device and only writes to it when you tap a time or add a runway. Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -248,6 +243,69 @@ struct SettingsView: View {
                 notificationsBlocked = true
             }
             model.scheduleInsightsUpdate()
+        }
+    }
+}
+
+/// How much Home shows: Simple, Standard or Full, then each section on or off, and the
+/// fuller detail (what "More detail" used to be on its own).
+struct HomeChoice: View {
+    @Bindable var settings: RunaSettings
+    var customise = true
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Picker("Home", selection: Binding(get: { settings.homeStyle }, set: { style in
+                if let style { Haptic.choice.play(); withAnimation(.snappy) { settings.applyHome(style) } }
+            })) {
+                ForEach(HomeStyle.allCases) { Text($0.title).tag(Optional($0)) }
+                if settings.homeStyle == nil { Text("Custom").tag(HomeStyle?.none) }
+            }
+            .pickerStyle(.segmented)
+            Text(settings.homeStyle?.summary ?? "Your own mix of sections.")
+                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if customise {
+                Button {
+                    Haptic.choice.play()
+                    withAnimation(.snappy) { open.toggle() }
+                } label: {
+                    HStack {
+                        Text("Choose sections")
+                        Spacer()
+                        Image(systemName: "chevron.down").rotationEffect(.degrees(open ? 180 : 0))
+                    }
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.accentText)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if open {
+                    ForEach(HomeSection.allCases) { section in
+                        Toggle(isOn: Binding(get: { settings.shows(section) }, set: { settings.setShows(section, $0) })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(section.title)
+                                Text(section.detail)
+                                    .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    Toggle(isOn: $settings.moreDetail) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("More detail")
+                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
+                                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Text("What to do next always shows: it's the one thing Runa is for.")
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 }

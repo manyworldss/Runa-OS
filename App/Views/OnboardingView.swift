@@ -1,7 +1,8 @@
 import EventKit
 import SwiftUI
 
-/// First launch, about a minute: what Runa is (including Runway), how you want it to look, what it reads,
+/// First launch, about a minute: what Runa is (including Runway), how you want it to look (and how much
+/// Home shows), what it reads,
 /// your calendars, your day, and whether you want an evening nudge. Everything here
 /// can be changed later in Settings.
 struct OnboardingView: View {
@@ -446,6 +447,11 @@ private struct LookStep: View {
                     .transition(.opacity)
                 AppearancePicker(settings: settings)
                     .transition(.opacity)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Theme.label("How much Home shows")
+                    HomeChoice(settings: settings, customise: false)
+                }
+                .transition(.opacity)
                 Text("You can change all of this later in Settings.")
                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
             }

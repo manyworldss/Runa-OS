@@ -24,16 +24,19 @@ struct PanelView: View {
                         CalendarAccessNote(model: model)
                         // The one thing to decide first, as on the phone (Dec 17).
                         NextStepCard(model: model)
-                        LoopFieldView(model: model)
-                        DayCardView(model: model)
+                        // What shows is yours to choose (`HomeStyle`), as on the phone.
+                        let settings = model.settings
+                        if settings.shows(.graphic) { LoopFieldView(model: model) }
+                        if settings.shows(.card) { DayCardView(model: model) }
                         CheckInView(model: model)
                         BlockedNote(model: model)
-                        TodoListView(model: model)
+                        if settings.shows(.todos) { TodoListView(model: model) }
                         let worth = model.homeInsights
-                        if !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
+                        if settings.shows(.worth),
+                           !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
                             WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
                         }
-                        if model.calendarService.hasAccess {
+                        if settings.shows(.schedule), model.calendarService.hasAccess {
                             ScheduleView(model: model)
                         }
                         StatusNotes(model: model)

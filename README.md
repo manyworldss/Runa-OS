@@ -63,7 +63,7 @@ Each is optional, so you choose how many you get. Runa keeps them up to date eve
 
 ### Settings
 
-The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, fifteen accent colours (six flagship architectural swatches including monochrome **Slate**, plus nine more), how the day is drawn (bar, ring or line), Day or Night, which calendars count (every calendar counts unless you turn it off, including ones you add later), your usual hours, notifications, what Runa watches for, and on-device intelligence. **More detail** (under Look, off by default) brings back the fuller home screen: each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.
+The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, fifteen accent colours (six flagship architectural swatches including monochrome **Slate**, plus nine more), how the day is drawn (bar, ring or line), Day or Night, which calendars count (every calendar counts unless you turn it off, including ones you add later), your usual hours, notifications, what Runa watches for, and on-device intelligence. **Home** sets how much the home screen shows: **Simple** (what to do next, your day drawn, your to-dos), **Standard** (everything, kept light) or **Full** (everything, plus each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned). **Choose sections** switches each part on or off; what to do next always shows. Setup asks the same question on the look step. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
 ### Looks
 
@@ -253,6 +253,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Ancker, J. S., et al. (2017). Effects of workload, work complexity, and repeated alerts on alert fatigue in a clinical decision support system. *BMC Medical Informatics and Decision Making, 17*, 36.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
+- Findlater, L., & McGrenere, J. (2004). A comparison of static, adaptive, and adaptable menus. *CHI 2004*, 89–96.
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668.
 - Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126.

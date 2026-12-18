@@ -208,29 +208,38 @@ private struct TodayScrollView: View {
                     // below four numbers about the day. Hidden when nothing needs deciding.
                     NextStepCard(model: model)
 
+                    // What Home shows is yours to choose (`HomeStyle`, Settings → Home).
+                    let settings = model.settings
                     // The day instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
-                    LoopFieldView(model: model)
+                    if settings.shows(.graphic) {
+                        LoopFieldView(model: model)
+                    }
 
                     // The day card: level, one sentence, events and to-dos
-                    DayCardView(model: model) {
-                        withAnimation(.snappy) {
-                            proxy.scrollTo("todos-section", anchor: .top)
+                    if settings.shows(.card) {
+                        DayCardView(model: model) {
+                            withAnimation(.snappy) {
+                                proxy.scrollTo("todos-section", anchor: .top)
+                            }
                         }
                     }
 
                     CheckInView(model: model)
                     BlockedNote(model: model)
 
-                    TodoListView(model: model, homeLimit: 3, onSeeAll: openWeekTasks)
-                        .id("todos-section")
-                        .padding(.top, Space.xs)
+                    if settings.shows(.todos) {
+                        TodoListView(model: model, homeLimit: 3, onSeeAll: openWeekTasks)
+                            .id("todos-section")
+                            .padding(.top, Space.xs)
+                    }
 
                     let worth = model.homeInsights
-                    if !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
+                    if settings.shows(.worth),
+                       !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
                         WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
                     }
 
-                    if model.calendarService.hasAccess {
+                    if settings.shows(.schedule), model.calendarService.hasAccess {
                         ScheduleView(model: model)
                     }
 

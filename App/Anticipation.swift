@@ -58,6 +58,26 @@ final class RunaSettings {
     /// event is beside it, and how the levels are tuned on the card. Off by default:
     /// testers found the full screen busy (Dec 15), so the detail waits a tap away.
     var moreDetail: Bool { didSet { defaults.set(moreDetail, forKey: "moreDetail") } }
+    /// Home sections you've switched off (`HomeSection`), so a section added later shows.
+    var hiddenHomeSections: Set<String> { didSet { defaults.set(Array(hiddenHomeSections), forKey: "hiddenHomeSections") } }
+
+    func shows(_ section: HomeSection) -> Bool { !hiddenHomeSections.contains(section.rawValue) }
+
+    func setShows(_ section: HomeSection, _ on: Bool) {
+        if on { hiddenHomeSections.remove(section.rawValue) } else { hiddenHomeSections.insert(section.rawValue) }
+    }
+
+    /// The preset Home matches now, or nil when you've customised it.
+    var homeStyle: HomeStyle? {
+        HomeStyle.allCases.first { style in
+            style.detail == moreDetail && HomeSection.allCases.allSatisfy { style.sections.contains($0) == shows($0) }
+        }
+    }
+
+    func applyHome(_ style: HomeStyle) {
+        hiddenHomeSections = Set(HomeSection.allCases.filter { !style.sections.contains($0) }.map(\.rawValue))
+        moreDetail = style.detail
+    }
     /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
     /// widget matches.
     var look: Look {
@@ -93,6 +113,7 @@ final class RunaSettings {
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
         moreDetail = defaults.bool(forKey: "moreDetail")
+        hiddenHomeSections = Set(defaults.stringArray(forKey: "hiddenHomeSections") ?? [])
         // Read-back was removed on Dec 18; forget its settings.
         defaults.removeObject(forKey: "readBack")
         defaults.removeObject(forKey: "readBackVoice")
