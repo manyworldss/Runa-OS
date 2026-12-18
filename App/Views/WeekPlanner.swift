@@ -2,14 +2,15 @@
 import SwiftUI
 import TipKit
 
-/// The Week planner: two ways into the same week. **By time** is one day on an hour grid
-/// with a 7-day strip to move between days, events in lanes where they overlap, so you
-/// can tap the time you want for a picked to-do. **By task** groups the to-dos by when
-/// they're due, each with its time to take or pick. The old seven-lines view stays on the Mac.
+/// The Week planner. Week opens on **Days**: the seven days as lines on one clock (in
+/// WeekView), so the shape of the week reads first. Tapping a day opens `DayHours`: that
+/// day on an hour grid with a 7-day strip to move between days, events in lanes where they
+/// overlap, so you can tap the time you want for a picked to-do. **To-dos** groups the
+/// to-dos by when they're due, each with its time to take or pick.
 ///
-/// One day at full width, not seven narrow columns: a phone can't hold seven readable
-/// days, and one day can, with names and room to tap (Apple's iPhone Calendar makes the
-/// same choice). The strip keeps the week comparable. The layout rules live in `Planner`
+/// Inside a day, one day at full width, not seven narrow columns: a phone can't hold seven
+/// readable days, and one day can, with names and room to tap (Apple's iPhone Calendar makes
+/// the same choice). The strip keeps the week comparable. The layout rules live in `Planner`
 /// (tested), not here, and nothing goes on the calendar without a tap.
 struct WeekPlanner: View {
     let model: RunaModel
@@ -25,7 +26,8 @@ struct WeekPlanner: View {
     var showsPicker = true
 
     enum Mode: String, CaseIterable, Identifiable {
-        case time = "By time", task = "By task"
+        // Days: the seven lines, with each day's hours one tap in (Dec 18).
+        case time = "Days", task = "To-dos"
         var id: String { rawValue }
     }
 
@@ -46,7 +48,55 @@ struct WeekPlanner: View {
     }
 }
 
-/// By time / By task, and a short hint beside it.
+/// A day's hours, opened from its line on Week: the hour grid with the 7-day strip to
+/// move between days. Drag your own blocks, tap a time to place a picked to-do, see a
+/// Runway draft dashed. Tap an event or empty time for the day's details.
+struct DayHours: View {
+    let model: RunaModel
+    let week: Insights.Week
+    let day: Date
+    let todo: Todo?
+    let commit: (Todo, DateInterval) -> Void
+    var draft: [Runway.Leg] = []
+    @Environment(\.dismiss) private var dismiss
+    @State private var peek: PeekDay?
+
+    var body: some View {
+        let calendar = Calendar.current
+        let index = week.days.firstIndex { calendar.isDate($0.day, inSameDayAs: day) } ?? 0
+        VerticalPage {
+            VStack(alignment: .leading, spacing: Space.l) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Theme.label("Hour by hour")
+                        Text(todo.map { "Tap a time for “\(Todo.shownName($0.name))”" } ?? "Your days, hour by hour")
+                            .font(Theme.sans(.title3, .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: Space.s)
+                    Button("Done") { dismiss() }
+                        .buttonStyle(.plain)
+                        .font(Theme.sans(.body, .semibold))
+                        .foregroundStyle(Theme.accentText)
+                        .frame(minHeight: Metrics.target)
+                }
+                if !model.plannedTodos.isEmpty {
+                    TipView(DragBlockTip()).runaTip()
+                }
+                DayGrid(model: model, week: week, todo: todo, open: { peek = PeekDay(day: $0) },
+                        commit: { todo, block in commit(todo, block); dismiss() },
+                        draft: draft, initialDay: index)
+            }
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.vertical, Space.l)
+        }
+        .runaSurface()
+        .presentationDragIndicator(.visible)
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+    }
+}
+
+/// Days / To-dos, and a short hint beside it.
 struct PlannerModePicker: View {
     @Binding var mode: WeekPlanner.Mode
     var hint: String? = nil
@@ -86,7 +136,7 @@ struct PlannerModePicker: View {
     }
 }
 
-// MARK: - By time
+// MARK: - Hour by hour (inside a day)
 
 /// One day on an hour grid, with a 7-day strip above to move between days. The selected
 /// day draws at full width, so events keep their names and there's room to tap a time.
@@ -98,6 +148,8 @@ private struct DayGrid: View {
     let open: (Date) -> Void
     let commit: (Todo, DateInterval) -> Void
     var draft: [Runway.Leg] = []
+    /// The day to open on (its index in the week).
+    var initialDay = 0
 
     @State private var selected = 0
     private let hourHeight: CGFloat = 52
@@ -136,6 +188,7 @@ private struct DayGrid: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(20), style: .continuous)
                 .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
         }
+        .onAppear { selected = initialDay }
         #if DEBUG && targetEnvironment(simulator)
         .onAppear {
             if let text = UserDefaults.standard.string(forKey: "RunaPlannerDay"),
@@ -547,7 +600,7 @@ private struct EventBlock: View {
     }
 }
 
-// MARK: - By task
+// MARK: - To-dos
 
 /// The open to-dos grouped by when they're due: Today (and overdue), This week, Later.
 /// Each takes Runa's time in one tap, or a time you pick.

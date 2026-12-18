@@ -295,7 +295,7 @@ private struct DifficultyMenu: View {
 struct TodoListView: View {
     let model: RunaModel
     /// When set (on iPhone Home), shows only the tightest items to keep Home calm, with a
-    /// clean jump to Week → By task for the full list.
+    /// clean jump to Week → To-dos for the full list.
     var homeLimit: Int? = nil
     var onSeeAll: (() -> Void)? = nil
     @State private var showDone = false

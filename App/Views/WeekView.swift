@@ -23,6 +23,9 @@ struct WeekView: View {
     @State private var followThrough = FollowThrough()
     @State private var scorecard: [String] = []
     @State private var peek: PeekDay?
+    /// The day whose hours are open (iPhone): Week leads with the seven lines and the
+    /// hour grid sits inside a day (owner's call, Dec 18: "forecast first").
+    @State private var hours: PeekDay?
     /// The to-do you picked, to place in one of the days.
     @State private var picked: UUID?
     @State private var placed: (todo: String, eventID: String, start: Date)?
@@ -75,7 +78,7 @@ struct WeekView: View {
                     // One way to place things at a time: while a runway draft is open, the
                     // one-at-a-time picker waits.
                     #if os(iOS)
-                    PlannerModePicker(mode: $plannerMode)
+                    PlannerModePicker(mode: $plannerMode, hint: plannerMode == .time && pickedTodo != nil ? "Pick a time below" : nil)
                     if plannerMode == .time && runway == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)
                     }
@@ -86,10 +89,18 @@ struct WeekView: View {
                     #endif
                     if let placed { placedNote(placed, calendar: calendar) }
                     #if os(iOS)
-                    WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit,
-                                draft: runway?.legs ?? [], showsPicker: false)
+                    // Forecast first: what only Runa shows, each day's shape on one clock and
+                    // how it reads. A planner's hour grid is one tap into a day.
+                    if plannerMode == .time {
+                        WeekLines(model: model, week: week, todo: pickedTodo, open: { hours = PeekDay(day: $0) }, place: place,
+                                  draft: runway?.legs ?? [])
+                    } else {
+                        WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit,
+                                    draft: runway?.legs ?? [], showsPicker: false)
+                    }
                     #else
-                    WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
+                    WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
+                              draft: runway?.legs ?? [])
                     #endif
                     if sunday { LookingBack(model: model, followThrough: followThrough, scorecard: scorecard) }
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
@@ -120,6 +131,13 @@ struct WeekView: View {
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+        #if os(iOS)
+        .sheet(item: $hours) { open in
+            if let week = model.week {
+                DayHours(model: model, week: week, day: open.day, todo: pickedTodo, commit: commit, draft: runway?.legs ?? [])
+            }
+        }
+        #endif
         // Further ahead and further back: worked out when you open Week and when your
         // to-dos or plans change, not on every tick.
         .onAppear {
@@ -209,7 +227,7 @@ private struct ToPlace: View {
             .sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         if !open.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text(picked == nil ? "Give a to-do a time: pick one, then tap a time." : "Now tap a time below.")
+                Text(picked == nil ? "Give a to-do a time: pick one, then a free time below." : "Now pick a free time below.")
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(picked == nil ? Theme.muted : Theme.accentText)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -269,6 +287,8 @@ private struct WeekLines: View {
     let todo: Todo?
     let open: (Date) -> Void
     let place: (DateInterval) -> Void
+    /// A Runway draft being looked at: drawn dashed on each day's line.
+    var draft: [Runway.Leg] = []
 
     var body: some View {
         let calendar = Calendar.current
@@ -278,7 +298,7 @@ private struct WeekLines: View {
         let endOffset = zip(week.days, lines).map { $1.end.timeIntervalSince(calendar.startOfDay(for: $0.day)) }.max() ?? 22 * 3600
         let heaviest = week.days.map(\.requiredMinutes).max() ?? 0
         VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "Next 7 days", trailing: clock(startOffset) + " – " + clock(endOffset))
+            SectionHeader(title: "Day by day", trailing: clock(startOffset) + " – " + clock(endOffset))
             ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                 let midnight = calendar.startOfDay(for: day.day)
                 DayRow(
@@ -292,7 +312,8 @@ private struct WeekLines: View {
                     due: week.todos.filter { $0.due.map { calendar.isDate($0, inSameDayAs: day.day) } ?? false },
                     todo: todo,
                     open: { open(day.day) },
-                    place: place
+                    place: place,
+                    legs: draft.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) }
                 )
                 .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
             }
@@ -317,6 +338,7 @@ private struct DayRow: View {
     let todo: Todo?
     let open: () -> Void
     let place: (DateInterval) -> Void
+    var legs: [Runway.Leg] = []
 
     var body: some View {
         let calendar = Calendar.current
@@ -340,18 +362,18 @@ private struct DayRow: View {
                     }
                     .frame(width: 36, alignment: .leading)
                     WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
-                                free: todo == nil ? [] : fitting, done: model.finishedNames)
+                                free: todo == nil ? [] : fitting, done: model.finishedNames,
+                                drafted: legs.map(\.slot))
                         .frame(height: 38)
+                    // How the day reads, for every day: the forecast is the point of Week.
                     VStack(alignment: .trailing, spacing: 0) {
                         Text(Insights.hours(Double(day.bookedMinutes) / 60))
                             .font(Theme.mono(.caption))
-                        if day.level == .heavy || isHeaviest {
-                            Text(day.level == .heavy ? "heavy" : "most")
-                                .font(Theme.mono(.caption2))
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(day.level.rawValue)
+                            .font(Theme.mono(.caption2, day.level == .heavy ? .medium : .regular))
+                            .foregroundStyle(day.level == .heavy ? Theme.accentText : .secondary)
                     }
-                    .frame(width: 44, alignment: .trailing)
+                    .frame(width: 48, alignment: .trailing)
                 }
                 .contentShape(Rectangle())
             }
@@ -365,6 +387,13 @@ private struct DayRow: View {
                 Text(summary(calendar: calendar))
                     .font(Theme.mono(.caption2))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.leading, 36 + Space.m)
+            }
+            if !legs.isEmpty {
+                Text("Runway: " + legs.map { Formats.time($0.slot.start, calendar: calendar) + " " + Todo.shownName($0.todo.name) }.joined(separator: " · "))
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(Theme.accentText)
                     .lineLimit(1)
                     .padding(.leading, 36 + Space.m)
             }
@@ -411,7 +440,7 @@ private struct DayRow: View {
         var parts = [day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
                      Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
         if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
-        if day.level == .heavy { parts.append("heavy") }
+        parts.append(day.level.rawValue)
         if !due.isEmpty { parts.append("due: " + due.map(\.name).joined(separator: ", ")) }
         return parts.joined(separator: ", ")
     }
@@ -429,6 +458,8 @@ private struct WeekDayLine: View {
     let free: [DateInterval]
     /// Finished to-dos: their blocks draw in plain ink, not the accent.
     var done: Set<String> = []
+    /// Where a Runway draft would put to-dos: dashed, not on the calendar yet.
+    var drafted: [DateInterval] = []
 
     var body: some View {
         let ink = DayInk.current
@@ -442,6 +473,11 @@ private struct WeekDayLine: View {
             for stretch in free {
                 let rect = CGRect(x: x(stretch.start), y: size.height - 4, width: max(x(stretch.end) - x(stretch.start), 3), height: 3)
                 canvas.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(ink.accent))
+            }
+            for slot in drafted {
+                let rect = CGRect(x: x(slot.start), y: size.height - 7, width: max(x(slot.end) - x(slot.start), 5), height: 6)
+                canvas.stroke(Path(roundedRect: rect, cornerRadius: 2), with: .color(ink.accent),
+                              style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
             }
             if graphic != .line {
                 let track = CGRect(x: 4, y: (size.height - 12) / 2 - 2, width: max(size.width - 8, 1), height: 12)
