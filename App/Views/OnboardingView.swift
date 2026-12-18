@@ -547,8 +547,10 @@ private struct CalendarStep: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.s)
-                ScrollView { CalendarToggles(model: model) }
-                    .frame(maxHeight: 220)
+                // In the page itself, not a small scroll box of its own: a scroll view
+                // clipped the switches' right edges, and two scrolls in one screen is
+                // one too many. Most people have a handful of calendars.
+                CalendarToggles(model: model)
                 Text(CalendarToggles.addAccountHint)
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
