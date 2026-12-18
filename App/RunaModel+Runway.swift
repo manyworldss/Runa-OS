@@ -8,11 +8,12 @@ extension RunaModel {
         todos.filter { !$0.done && plannedTodos[$0.name] == nil }
     }
 
-    /// The draft for the open to-dos right now. Nil without a calendar.
+    /// The draft for the open to-dos right now, leaning toward the hours your planned
+    /// blocks tend to get done (`learnedHours`). Nil without a calendar.
     func runwayDraft() -> Runway.Draft? {
         guard let week else { return nil }
         return Runway.draft(week: week, todos: todos, planned: Set(plannedTodos.keys),
-                            stillOpen: stillOpenTodos, now: Date(), calendar: .current)
+                            stillOpen: stillOpenTodos, hours: learnedHours(), now: Date(), calendar: .current)
     }
 
     /// The draft in one line ("5 to-dos over 4 days. …").

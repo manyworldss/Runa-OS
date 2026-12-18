@@ -22,6 +22,8 @@ struct RunwayCard: View {
     let model: RunaModel
     @Binding var draft: Runway.Draft?
     @Binding var taken: RunwayTaken?
+    /// How many the draft had when it was built, for the scorecard.
+    @State private var suggested = 0
 
     var body: some View {
         if let taken {
@@ -55,7 +57,9 @@ struct RunwayCard: View {
             }
             PillButton(title: "Build my runway") {
                 Haptic.firm.play()
-                withAnimation(.snappy) { draft = model.runwayDraft() }
+                let built = model.runwayDraft()
+                suggested = built?.legs.count ?? 0
+                withAnimation(.snappy) { draft = built }
             }
         }
         .cardFrame()
@@ -98,10 +102,10 @@ struct RunwayCard: View {
                     ForEach(legs) { leg in
                         LegRow(leg: leg, now: model.now) {
                             Haptic.soft.play()
-                            withAnimation(.snappy) {
-                                let rest = draft.removing(leg.id)
-                                self.draft = rest.isEmpty ? nil : rest
-                            }
+                            let rest = draft.removing(leg.id)
+                            // The last one taken off ends the draft: all taken off, none added.
+                            if rest.legs.isEmpty { finish(added: 0, left: 0) }
+                            withAnimation(.snappy) { self.draft = rest.isEmpty ? nil : rest }
                         }
                     }
                 }
@@ -120,6 +124,7 @@ struct RunwayCard: View {
                     PillButton(title: draft.legs.count == 1 ? "Add it" : "Add all \(draft.legs.count)") { add(draft) }
                     Button("Not now") {
                         Haptic.soft.play()
+                        finish(added: 0, left: draft.legs.count)
                         withAnimation(.snappy) { self.draft = nil }
                     }
                     .buttonStyle(.plain)
@@ -143,9 +148,18 @@ struct RunwayCard: View {
         return day.formatted(.dateTime.weekday(.wide).day())
     }
 
+    /// Counts the draft for the scorecard: how many were added, and how many you took
+    /// off with × (the ones left when you put it away aren't counted as taken off).
+    private func finish(added: Int, left: Int) {
+        guard suggested > 0 else { return }
+        model.recordRunway(suggested: suggested, added: added, takenOff: max(0, suggested - left - added))
+        suggested = 0
+    }
+
     private func add(_ draft: Runway.Draft) {
         let result = model.takeRunway(draft.legs)
         if result.eventIDs.isEmpty && result.skipped == 0 { return }
+        finish(added: result.eventIDs.count, left: draft.legs.count - result.eventIDs.count)
         Haptic.success.play()
         withAnimation(.snappy) {
             self.draft = nil

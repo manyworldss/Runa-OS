@@ -73,20 +73,28 @@ public enum Runway {
     /// Added per day from today: sooner wins a tie, which leaves slack before the due
     /// date (the planning fallacy; Buehler, Griffin & Ross, 1994).
     static let laterDayCost = 30.0
+    /// Times the share of planned blocks you *don't* get done in that part of the day
+    /// (`Scorecard.Hours`), once there are enough of them: a part of the day where
+    /// planned work rarely happens costs up to two hours' worth of load.
+    static let missedHoursCost = 120.0
 
     /// The draft for these to-dos over `week`.
     /// - Parameters:
     ///   - planned: names of to-dos that already have a block ahead; they're left alone.
     ///   - stillOpen: names of open to-dos whose last block has passed, and when it started
     ///     (`stillOpen(todos:earlier:planned:now:calendar:)`).
+    ///   - hours: when your planned blocks tend to get done (`Scorecard.hours`). Used only
+    ///     once it has enough blocks behind it.
     public static func draft(
         week: Insights.Week,
         todos: [Todo],
         planned: Set<String>,
         stillOpen: [String: Date] = [:],
+        hours: Scorecard.Hours? = nil,
         now: Date,
         calendar: Calendar
     ) -> Draft {
+        let learned = hours.flatMap { $0.isMeaningful ? $0 : nil }
         guard let lastDay = week.days.last?.day else { return Draft() }
         let afterWeek = calendar.date(byAdding: .day, value: 1, to: lastDay) ?? lastDay
         // Due soonest first (no date last); then the ones still open from an earlier
@@ -113,8 +121,14 @@ public enum Runway {
         var noRoom: [Todo] = []
 
         for todo in open {
-            let options = Insights.slots(for: todo, in: week, now: now, calendar: calendar,
+            var options = Insights.slots(for: todo, in: week, now: now, calendar: calendar,
                                          avoiding: taken, limit: 21)
+            // With hours learned, also try the start of each part of the day inside free
+            // stretches, so an afternoon can win even where a stretch starts at 8 AM.
+            if learned != nil {
+                options += partStarts(for: todo, in: week, now: now, calendar: calendar, avoiding: taken)
+                    .filter { start in !options.contains { $0.start == start.start } }
+            }
             var best: (slot: DateInterval, index: Int, cost: Double)?
             // Options come day by day, and within a day in the order `slots` prefers for
             // the difficulty (roomiest stretch for hard work), so the first of equal cost wins.
@@ -125,6 +139,10 @@ public enum Runway {
                 cost += Double(max(0, count[index] - perDay + 1)) * crowdedDayCost
                 if week.days[index].level == .heavy { cost += heavyDayCost }
                 if todo.difficulty == .hard && hasHard[index] { cost += secondHardCost }
+                if let learned {
+                    let part = Scorecard.Part(hour: calendar.component(.hour, from: slot.start))
+                    cost += (1 - learned.rate(part)) * missedHoursCost
+                }
                 if best == nil || cost < best!.cost { best = (slot, index, cost) }
             }
             guard let best else {
@@ -140,6 +158,31 @@ public enum Runway {
             if todo.difficulty == .hard { hasHard[best.index] = true }
         }
         return Draft(legs: legs.sorted { $0.slot.start < $1.slot.start }, noRoom: noRoom)
+    }
+
+    /// Blocks starting at noon, 5 PM and 9 PM (the parts of the day after the morning)
+    /// wherever one fits in a free stretch before the to-do is due, not before now and
+    /// not on anything already taken. The same length and due-day rule as `Insights.slots`.
+    static func partStarts(for todo: Todo, in week: Insights.Week, now: Date, calendar: Calendar,
+                           avoiding: [DateInterval]) -> [DateInterval] {
+        let today = calendar.startOfDay(for: now)
+        let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
+        let wanted = max(30, min(todo.blockMinutes, 120)) * 60
+        return week.days
+            .filter { day in
+                guard let dueDay else { return true }
+                return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
+            }
+            .flatMap { day in
+                [12, 17, 21].compactMap { hour -> DateInterval? in
+                    guard let start = calendar.date(byAdding: .hour, value: hour, to: calendar.startOfDay(for: day.day)),
+                          start >= now else { return nil }
+                    let slot = DateInterval(start: start, duration: wanted)
+                    guard day.freeBlocks.contains(where: { $0.start <= slot.start && $0.end >= slot.end }),
+                          !avoiding.contains(where: { $0.start < slot.end && $0.end > slot.start }) else { return nil }
+                    return slot
+                }
+            }
     }
 
     /// Open to-dos whose latest block has already ended (in the last 7 days) and that have

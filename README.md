@@ -148,6 +148,8 @@ Events that look like health or personal appointments (doctor, dentist, therapy�
 
 In the evening Runa may ask "How heavy did today feel?" (1–5, or skip). Each answer pairs the calendar's score with how the day felt. Over time Runa moves the light / steady / heavy cut-offs to where your days actually change, but only if busier days really did feel heavier (Paas, 1992). Everything is computed on your devices; no model is trained anywhere.
 
+**The scorecard** (Week → Looking back) scores Runa's own plans, from what's already on your device: how many planned blocks ended with the to-do done that day, which part of the day your planned work tends to get done in, what you did with Runway drafts, and how often light / steady / heavy matched how a rated day felt. Each line appears only once there's enough behind it. Once at least 6 blocks have been judged, Runway leans toward the parts of the day where your planned blocks get done (a part of the day with a poor record costs it up to two hours' worth of load), so planning learns from what you do, not only from how hard you said something is. Judging from your own record of similar work is the standard fix for over-optimistic plans (Kahneman & Tversky, 1979). Nothing is sent anywhere; the Runway counts have no names or times.
+
 ### When Runa asks
 
 Runa asks one other question, and only when the answer matters: how hard a kind of event is. For every event this week you haven't rated, Runa works out what easy, medium and hard would each make of the days it's on. If no answer would move any day between light, steady and heavy, Runa doesn't ask. When one would, Worth knowing asks about the event that changes the most days and says which: "How hard is “Work shift”? Your answer decides whether tomorrow reads steady or heavy." The answer counts straight away for every event with that name, and the line underneath shows what it changed, with Undo. Runa asks once a day at most, "Not now" puts that event off for two weeks, and private events are never asked about.
@@ -259,6 +261,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
 - Howard, R. A. (1966). Information value theory. *IEEE Transactions on Systems Science and Cybernetics, 2*(1), 22–26.
+- Kahneman, D., & Tversky, A. (1979). Intuitive prediction: Biases and corrective procedures. *TIMS Studies in Management Science, 12*, 313–327.
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.

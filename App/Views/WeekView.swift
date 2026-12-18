@@ -21,6 +21,7 @@ struct WeekView: View {
     var openSettings: (() -> Void)? = nil
     @State private var crunch: Insights.Crunch?
     @State private var followThrough = FollowThrough()
+    @State private var scorecard: [String] = []
     @State private var peek: PeekDay?
     /// The to-do you picked, to place in one of the days.
     @State private var picked: UUID?
@@ -80,7 +81,7 @@ struct WeekView: View {
                     #else
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
                     #endif
-                    if sunday { LookingBack(model: model, followThrough: followThrough) }
+                    if sunday { LookingBack(model: model, followThrough: followThrough, scorecard: scorecard) }
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
                     WorthKnowing(model: model, insights: model.insights)
                     if !sunday {
@@ -88,7 +89,7 @@ struct WeekView: View {
                             Haptic.choice.play()
                             withAnimation(.snappy) { lookingBack.toggle() }
                         }
-                        if lookingBack { LookingBack(model: model, followThrough: followThrough) }
+                        if lookingBack { LookingBack(model: model, followThrough: followThrough, scorecard: scorecard) }
                     }
                 } else {
                     Text("Connect your calendar in Settings and Runa will lay out your week.")
@@ -127,6 +128,7 @@ struct WeekView: View {
         #endif
         .onChange(of: model.todos) { _, _ in lookAround() }
         .onChange(of: model.plannedTodos) { _, _ in lookAround() }
+        .onChange(of: runwayTaken) { _, _ in scorecard = model.scorecardLines() }
     }
 
     private var pickedTodo: Todo? {
@@ -136,6 +138,7 @@ struct WeekView: View {
     private func lookAround() {
         crunch = model.crunch()
         followThrough = model.followThrough()
+        scorecard = model.scorecardLines()
     }
 
     /// Puts the picked to-do at the start of a free stretch, then lets go of it.
@@ -487,15 +490,49 @@ private struct LookingBackButton: View {
     }
 }
 
+/// How Runa's plans have gone, in a few plain lines, and what it does with that. Until
+/// there's enough to say, it says what it will show and when. Scoring its own calls is
+/// how Runa gets better at them; showing the score is what lets you trust it the right
+/// amount (Lee & See, 2004).
+private struct ScorecardCard: View {
+    let lines: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Theme.label("Runa's scorecard")
+            if lines.isEmpty {
+                Text("Nothing to score yet. Once a few planned blocks have passed, Runa shows here how they went, and plans around the times that work for you.")
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(lines, id: \.self) { line in
+                    Text(line)
+                        .font(Theme.sans(.subheadline))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Text("Worked out on this device from your calendar and to-dos. Nothing is sent anywhere.")
+                .font(Theme.sans(.caption))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .cardFrame()
+    }
+}
+
 /// The Sunday reflection: did giving to-dos a time help, and which kinds of events
 /// you've said are hard. Two short facts to carry into the week, not a report.
 private struct LookingBack: View {
     let model: RunaModel
     let followThrough: FollowThrough
+    /// How Runa's plans turned out (`Scorecard.lines`).
+    var scorecard: [String] = []
 
     var body: some View {
         let hard = heavyKinds
         VStack(alignment: .leading, spacing: Space.m) {
+            ScorecardCard(lines: scorecard)
             if followThrough.isMeaningful { FollowThroughCard(result: followThrough) }
             VStack(alignment: .leading, spacing: Space.s) {
                 Theme.label("What makes your days heavy")
