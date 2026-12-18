@@ -207,6 +207,8 @@ final class RunaModel {
         calendarService.refreshAccess()
         refresh()
         loadAnsweredCards()
+        // Out-of-date notifications off the lock screen (see `EveningNudge.clearStale`).
+        EveningNudge.clearStale(done: Set(todos.filter(\.done).map(\.name)).subtracting(todos.filter { !$0.done }.map(\.name)))
     }
 
     /// What the week was last worked out from on the tick.

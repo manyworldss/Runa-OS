@@ -18,6 +18,7 @@ struct RunaApp: App {
         let (container, syncNote) = Self.makeContainer()
         let model = RunaModel(container: container, syncNote: syncNote)
         _model = State(initialValue: model)
+        NotificationActions.shared.start(model: model)
     }
 
     var body: some Scene {

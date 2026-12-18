@@ -284,8 +284,10 @@ extension RunaModel {
         }
     }
 
-    func planTodo(_ todo: Todo) {
-        guard let start = todoFits[todo.name] else { return }
+    /// Plans a to-do at Runa's best time for it, or at `start` (from a notification's
+    /// Plan it), with Undo for a few seconds.
+    func planTodo(_ todo: Todo, at chosen: Date? = nil) {
+        guard let start = chosen ?? todoFits[todo.name] else { return }
         let slot = DateInterval(start: start, duration: max(30, min(todo.plannedMinutes, 120)) * 60)
         do {
             let title = Todo.blockTitle(for: todo.name)

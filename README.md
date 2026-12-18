@@ -55,10 +55,11 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 
 ### Notifications (optional)
 
-- **Evening summary:** tomorrow in a line, at your evening hour.
-- **Morning note:** only on days something is due or planned. "Due today: Essay. Free 2–4 PM."
+- **Evening summary:** tomorrow in a line, at your evening hour. When Runa has a time for a to-do it says so ("Runa suggests “essay” at 2 PM.") with a **Plan it** button, instead of asking a question the notification can't answer.
+- **Morning note:** only on days something is due or planned. "Due today: Essay. “Essay” is planned for 2:00 PM."
+- **Before a planned block:** off, or 5, 10, 15 or 30 minutes before each focus block ("“Essay” in 10 min"), with **Done** to tick it off from the notification.
 
-At most one of each a day. Runa keeps them up to date even when it's closed, by re-reading your calendar in the background now and then.
+Each is optional, so you choose how many you get. Runa keeps them up to date even when it's closed, by re-reading your calendar in the background now and then, and clears its own out-of-date ones whenever it runs: last night's "Tomorrow: …" once that day has started, a morning note once its day is over, a block reminder once the block ends or the to-do is done. None names an event from your calendar.
 
 ### Settings
 

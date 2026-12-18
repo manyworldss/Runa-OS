@@ -106,9 +106,9 @@ struct OnboardingView: View {
         guard step == lastStep else { go(1); return }
         let settings = model.settings
         Task {
-            if settings.eveningNudge || settings.morningNote {
+            if settings.anyNotifications {
                 let allowed = await EveningNudge.schedule(hour: settings.eveningHour)
-                if !allowed { settings.eveningNudge = false; settings.morningNote = false }
+                if !allowed { settings.eveningNudge = false; settings.morningNote = false; settings.blockReminder = 0 }
             } else {
                 EveningNudge.cancel()
             }
@@ -459,15 +459,29 @@ private struct NudgeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("One quiet summary").font(Theme.sans(.title2))
-            Text("One notification at \(Formats.hour(settings.eveningHour, calendar: .current)) with tomorrow in a line, like \"Tomorrow: packed morning, light afternoon. First break 12:30 PM, 30 min. Starts 9 AM.\" It never names an event from your calendar, since others can see your lock screen. At the start of your week it adds how the week compares with your usual. If you use Runa on a Mac too, turn this on for one device only.")
+            Text("Notifications, as many as you want").font(Theme.sans(.title2))
+            Text("Each is optional, and old ones clear themselves. None names an event from your calendar, since others can see your lock screen. If you use Runa on a Mac too, turn these on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Toggle("Evening summary", isOn: $settings.eveningNudge)
+            Toggle(isOn: $settings.eveningNudge) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Tomorrow, at \(Formats.hour(settings.eveningHour, calendar: .current))")
+                    Text("“Tomorrow: packed morning, light afternoon. First break 12:30 PM.” With Plan it when Runa has a time for a to-do.")
+                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Toggle(isOn: $settings.morningNote) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Morning note")
                     Text("Only on days something is due or planned.")
+                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            Toggle(isOn: Binding(get: { settings.blockReminder > 0 }, set: { settings.blockReminder = $0 ? 10 : 0 })) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Before a planned block")
+                    Text("“Essay in 10 min”, with Done. Change the time in Settings.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                 }
             }

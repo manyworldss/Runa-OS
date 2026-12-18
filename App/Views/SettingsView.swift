@@ -121,6 +121,26 @@ struct SettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    // As many reminders as you want (owner, Dec 18): one before each planned block.
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Before a planned block")
+                            Text("A reminder before each focus block, with Done to tick it off from there.")
+                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: Space.s)
+                        Picker("Before a planned block", selection: $settings.blockReminder) {
+                            Text("Off").tag(0)
+                            ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .tint(Theme.accentText)
+                    }
+                    Text("Old notifications clear themselves once they're out of date. None names an event from your calendar, since others can see your lock screen.")
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                     if notificationsBlocked {
                         Text("Notifications are off for Runa. Turn them on in the Settings app, then try again.")
                             .font(Theme.sans(.caption)).foregroundStyle(Theme.accentText)
@@ -211,6 +231,7 @@ struct SettingsView: View {
         .onChange(of: settings.excludedCalendarIDs) { _, _ in model.scheduleInsightsUpdate() }
         .onChange(of: settings.eveningNudge) { _, on in notificationsChanged(on: on) }
         .onChange(of: settings.morningNote) { _, on in notificationsChanged(on: on) }
+        .onChange(of: settings.blockReminder) { _, minutes in notificationsChanged(on: minutes > 0) }
     }
 
     /// Turning a notification on asks for permission; if it's refused, the switch goes
@@ -223,6 +244,7 @@ struct SettingsView: View {
             if !allowed {
                 settings.eveningNudge = false
                 settings.morningNote = false
+                settings.blockReminder = 0
                 notificationsBlocked = true
             }
             model.scheduleInsightsUpdate()

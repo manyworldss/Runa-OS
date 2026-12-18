@@ -28,6 +28,11 @@ final class RunaSettings {
     var eveningNudge: Bool { didSet { defaults.set(eveningNudge, forKey: "eveningNudge") } }
     /// A note at the start of the day, only on days something is due or planned.
     var morningNote: Bool { didSet { defaults.set(morningNote, forKey: "morningNote") } }
+    /// Minutes before a planned focus block to remind you; 0 is off (owner, Dec 18: "the
+    /// user can decide how many notis they want… maybe they need the reminder?").
+    var blockReminder: Int { didSet { defaults.set(blockReminder, forKey: "blockReminder") } }
+    /// Any notification is on.
+    var anyNotifications: Bool { eveningNudge || morningNote || blockReminder > 0 }
     /// Insight groups switched off in Setup (see `Insight.groups`).
     var hiddenInsights: Set<String> { didSet { defaults.set(Array(hiddenInsights), forKey: "hiddenInsights") } }
     /// Use Apple's on-device model where available (see `Intelligence`). On by default:
@@ -83,6 +88,7 @@ final class RunaSettings {
         excludedCalendarIDs = Set(defaults.stringArray(forKey: "excludedCalendarIDs") ?? [])
         eveningNudge = defaults.bool(forKey: "eveningNudge")
         morningNote = defaults.bool(forKey: "morningNote")
+        blockReminder = defaults.integer(forKey: "blockReminder")
         hiddenInsights = Set(defaults.stringArray(forKey: "hiddenInsights") ?? [])
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
@@ -581,13 +587,14 @@ extension RunaModel {
     /// interruption costs attention (Adamczyk & Bailey, 2004), and a note that comes
     /// every day whatever happens soon stops being read.
     private func planNudges(week: Insights.Week, upcoming: [CalendarItem]) {
-        guard settings.eveningNudge || settings.morningNote else {
+        guard settings.anyNotifications else {
             if !plannedNudges.isEmpty { EveningNudge.cancel(); plannedNudges = [] }
             return
         }
         let calendar = Calendar.current
-        var plan: [(date: Date, title: String, body: String)] = []
+        var plan: [Nudge] = []
         if settings.morningNote { plan += morningNotes(week: week, calendar: calendar) }
+        if settings.blockReminder > 0 { plan += blockReminders(upcoming: upcoming, calendar: calendar) }
         for offset in 0..<6 where settings.eveningNudge {
             guard let evening = calendar.date(bySettingHour: settings.eveningHour, minute: 0, second: 0,
                                               of: calendar.date(byAdding: .day, value: offset, to: now) ?? now),
@@ -632,8 +639,12 @@ extension RunaModel {
                     parts.append("Free \(fact.text).")
                 }
             }
-            if let question = brief.plan?.question, brief.plan?.todo != nil {
-                parts.append(question.components(separatedBy: "?").first.map { $0 + "?" } ?? question)
+            // The suggestion as a statement with a button to take it, not a question the
+            // notification can't answer (owner, Dec 18: "hard to decipher what to do with them").
+            var action: (category: String, info: [String: String])?
+            if let plan = brief.plan, let todo = plan.todo {
+                parts.append("Runa suggests “\(todo.name)” at \(Formats.time(plan.slot.start, calendar: calendar)).")
+                action = (EveningNudge.planCategory, ["todo": todo.name, "start": String(plan.slot.start.timeIntervalSince1970)])
             }
             var body = parts.isEmpty ? "Nothing booked. A free day." : parts.joined(separator: " ")
             // Sunday evening (or whatever evening starts your week): the week as a whole.
@@ -641,21 +652,64 @@ extension RunaModel {
                let weekly = insights.first(where: { $0.kind == .heavierWeek || $0.kind == .lighterWeek }) {
                 body = "\(weekly.title). " + body
             }
-            plan.append((evening, title, body))
+            // "Tomorrow: …" is wrong once tomorrow has begun, so it's cleared from midnight.
+            let midnight = calendar.startOfDay(for: tomorrow.day)
+            plan.append(Nudge(id: "\(EveningNudge.prefix).evening.\(Int(evening.timeIntervalSince1970))",
+                              date: evening, title: title, body: body, staleAfter: midnight,
+                              category: action?.category, info: action?.info ?? [:]))
         }
         plan.sort { $0.date < $1.date }
-        let signature = plan.map { "\($0.date.timeIntervalSince1970)|\($0.title)|\($0.body)" }
+        let signature = plan.map { "\($0.id)|\($0.title)|\($0.body)|\($0.category ?? "")" }
         guard signature != plannedNudges else { return }
         plannedNudges = signature
         EveningNudge.replace(with: plan)
     }
+
+    /// "Essay in 10 min": before each planned focus block in the next week, at the lead
+    /// time chosen in Settings, with Done to tick it off from the notification. At most
+    /// 40, since iOS keeps 64 waiting per app.
+    func blockReminders(upcoming: [CalendarItem], calendar: Calendar) -> [Nudge] {
+        let lead = TimeInterval(settings.blockReminder * 60)
+        return upcoming
+            .filter { $0.title.hasPrefix("Focus · ") && $0.start.addingTimeInterval(-lead) > now }
+            .sorted { $0.start < $1.start }
+            .compactMap { block -> Nudge? in
+                let name = String(block.title.dropFirst("Focus · ".count))
+                guard !finishedNames.contains(name) else { return nil }
+                let plain = name == Todo.plainFocus
+                let shown = plain ? "Focus time" : "“\(name)”"
+                return Nudge(
+                    id: "\(EveningNudge.prefix).block.\(Int(block.start.timeIntervalSince1970))",
+                    date: block.start.addingTimeInterval(-lead),
+                    title: "\(shown) in \(settings.blockReminder) min",
+                    body: "Planned \(Formats.range(block.start, block.end, calendar: calendar))."
+                        + (plain ? "" : " Done already? Tap Done."),
+                    staleAfter: block.end,
+                    category: plain ? nil : EveningNudge.blockCategory,
+                    info: plain ? [:] : ["todo": name])
+            }
+            .prefix(40)
+            .map { $0 }
+    }
+}
+
+/// One notification Runa plans: when, what it says, when it's out of date (cleared from
+/// the lock screen the next time Runa runs after that), and its button, if any.
+struct Nudge: Equatable {
+    let id: String
+    let date: Date
+    let title: String
+    let body: String
+    let staleAfter: Date
+    var category: String? = nil
+    var info: [String: String] = [:]
 }
 
 extension RunaModel {
     /// "Due today: Essay" at your day-start hour, with when it's planned or where the
     /// longest free stretch is. Only for days with something due or planned.
-    func morningNotes(week: Insights.Week, calendar: Calendar) -> [(date: Date, title: String, body: String)] {
-        var notes: [(date: Date, title: String, body: String)] = []
+    func morningNotes(week: Insights.Week, calendar: Calendar) -> [Nudge] {
+        var notes: [Nudge] = []
         for (offset, forecast) in week.days.enumerated().prefix(6) {
             guard let morning = calendar.date(bySettingHour: settings.dayStartHour, minute: 0, second: 0, of: forecast.day),
                   morning > now else { continue }
@@ -671,7 +725,8 @@ extension RunaModel {
                 : "Due today: " + names(due.map(\.name))
             var parts: [String] = []
             for (name, start) in planned.prefix(2) {
-                parts.append("\(Todo.shownName(name)) at \(Formats.time(start, calendar: calendar)).")
+                let shown = name == Todo.plainFocus ? "Focus time" : "“\(name)”"
+                parts.append("\(shown) is planned for \(Formats.time(start, calendar: calendar)).")
             }
             if planned.isEmpty, let free = forecast.longestFree, free.duration >= 30 * 60 {
                 parts.append("Free \(Formats.range(free.start, free.end, calendar: calendar)).")
@@ -679,7 +734,11 @@ extension RunaModel {
             if offset < week.itemsByDay.count, let first = week.itemsByDay[offset].first(where: { $0.start >= morning }) {
                 parts.append("First up \(Formats.time(first.start, calendar: calendar)).")
             }
-            notes.append((morning, title, parts.isEmpty ? "Nothing else booked." : parts.joined(separator: " ")))
+            let nextDay = calendar.date(byAdding: .day, value: 1, to: forecast.day) ?? forecast.day
+            notes.append(Nudge(id: "\(EveningNudge.prefix).morning.\(Int(morning.timeIntervalSince1970))",
+                               date: morning, title: title,
+                               body: parts.isEmpty ? "Nothing else booked." : parts.joined(separator: " "),
+                               staleAfter: nextDay))
         }
         return notes
     }
@@ -696,24 +755,60 @@ enum EveningNudge {
         return (try? await center.requestAuthorization(options: [.alert, .sound])) == true
     }
 
-    static func replace(with plan: [(date: Date, title: String, body: String)]) {
+    /// Buttons: "Plan it" on an evening suggestion, "Done" on a block reminder
+    /// (`NotificationActions` handles them).
+    static let planCategory = "runa.plan"
+    static let blockCategory = "runa.block"
+
+    /// Replaces every waiting Runa notification with `plan`.
+    static func replace(with plan: [Nudge]) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
         let calendar = Calendar.current
-        for (index, item) in plan.enumerated() {
+        let requests = plan.map { item -> UNNotificationRequest in
             let content = UNMutableNotificationContent()
             content.title = item.title
             content.body = item.body
+            content.threadIdentifier = item.id.components(separatedBy: ".").dropLast().joined(separator: ".")
+            if let category = item.category { content.categoryIdentifier = category }
+            var info: [String: Any] = item.info
+            info["staleAfter"] = item.staleAfter.timeIntervalSince1970
+            content.userInfo = info
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: item.date)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
-            center.add(UNNotificationRequest(identifier: "\(prefix).\(index)", content: content, trigger: trigger))
+            return UNNotificationRequest(identifier: item.id, content: content, trigger: trigger)
+        }
+        center.getPendingNotificationRequests { pending in
+            let ours = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
+            center.removePendingNotificationRequests(withIdentifiers: ours)
+            for request in requests { center.add(request) }
         }
     }
 
-    /// Up to 6 evenings and 6 mornings ahead, so room for 16.
-    static let identifiers = (0..<16).map { "\(prefix).\($0)" } + [prefix]
-
     static func cancel() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
+        }
+    }
+
+    /// Takes Runa's out-of-date notifications off the lock screen and out of Notification
+    /// Centre (owner, Dec 18: "notifications that are stale and just sit on the screen"):
+    /// last night's "Tomorrow: …" once that day has begun, a morning note once its day is
+    /// over, a block reminder once the block has ended or its to-do is done. iOS can't
+    /// expire them on its own, so this runs whenever Runa does.
+    static func clearStale(done: Set<String>) {
+        let center = UNUserNotificationCenter.current()
+        let now = Date().timeIntervalSince1970
+        center.getDeliveredNotifications { delivered in
+            let stale = delivered.filter { note in
+                let info = note.request.content.userInfo
+                guard note.request.identifier.hasPrefix(prefix) else { return false }
+                if let after = info["staleAfter"] as? Double, after <= now { return true }
+                if let name = info["todo"] as? String, done.contains(name) { return true }
+                // From before this build: numbered, with no date to go by. Gone after a day.
+                return note.date.timeIntervalSince1970 < now - 86_400
+            }
+            center.removeDeliveredNotifications(withIdentifiers: stale.map(\.request.identifier))
+        }
     }
 }
