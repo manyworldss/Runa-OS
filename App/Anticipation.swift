@@ -650,6 +650,7 @@ extension RunaModel {
         if slack != todoSlack { todoSlack = slack }
         let summary = followThrough()
         if summary != followThroughSummary { followThroughSummary = summary }
+        refreshWraps(week: newWeek)
         intelligence.readNewTitles(in: calendarService)
         planNudges(week: newWeek, upcoming: upcoming)
         publishSnapshot(week: newWeek, upcoming: upcoming)

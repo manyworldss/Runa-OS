@@ -53,6 +53,14 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
   - **It follows the calendar as it changes.** An event added in the Calendar app, or a sync from another device, reaches Worth knowing and Week straight away.
 - **Looking back,** on Sundays (folded away the rest of the week): of the to-dos you gave a time to, and the ones you didn't, how many got done; and which kinds of events you've said are hard.
 
+### Debrief and Briefing
+
+Runa drafts both; there's nothing to write or rate.
+
+- **Debrief**, on Home from your evening hour: the to-dos still open from today, with **Move to tomorrow** (one tap, undoable) for the ones that were due, and **Find new times** for ones whose planned time ended. What you ticked off sits in one quiet line. It closes loops rather than grading the day: planning an unfinished task is what stops it nagging (Masicampo & Baumeister, 2011), and Runa doesn't score days. If the day card is switched off, Debrief also says what tomorrow holds, in times and hours only ("Tomorrow looks heavy: 6.5h booked, from 9 AM.").
+- **Briefing**, on Home on the day your week starts: the next 7 days first (hours booked, the busiest day, and how it compares with your usual week once there's history), what's due first, then one line looking back (to-dos done, and how many planned blocks ended with the to-do done). **Plan the week** opens Week, where Runway can lay things out.
+- **Why these names.** Other planners make the summary a ritual you perform. Runa's identity is the forecast, and the words come from the same place as Runway: in aviation a briefing sets up what's ahead and a debrief closes what happened, so nothing is carried loose into the next flight. Settings → Home → Choose sections can switch them off.
+
 ### Notifications (optional)
 
 - **Evening summary:** tomorrow in a line, at your evening hour. When Runa has a time for a to-do it says so ("Runa suggests “essay” at 2 PM.") with a **Plan it** button, instead of asking a question the notification can't answer.
@@ -63,7 +71,7 @@ Each is optional, so you choose how many you get. Runa keeps them up to date eve
 
 ### Settings
 
-The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, fifteen accent colours (six flagship architectural swatches including monochrome **Slate**, plus nine more), how the day is drawn (bar, ring or line), Day or Night, which calendars count (every calendar counts unless you turn it off, including ones you add later), your usual hours, notifications, what Runa watches for, and on-device intelligence. **Home** sets how much the home screen shows: **Simple** (what to do next, your day drawn, your to-dos), **Standard** (everything, kept light) or **Full** (everything, plus each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned). **Choose sections** switches each part on or off; what to do next always shows. Setup asks the same question on the look step. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
+The gear on the home screen (or **Settings**, ⌘, on the Mac): the look, fifteen accent colours (six flagship architectural swatches including monochrome **Slate**, plus nine more), how the day is drawn (bar, ring or line), Day or Night, which calendars count (every calendar counts unless you turn it off, including ones you add later), your usual hours, notifications, what Runa watches for, and on-device intelligence. **Home** sets how much the home screen shows: **Simple** (what to do next, your day drawn, your to-dos, and the evening Debrief), **Standard** (everything, kept light) or **Full** (everything, plus each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned). **Choose sections** switches each part on or off; what to do next always shows. Setup asks the same question on the look step. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
 ### Looks
 

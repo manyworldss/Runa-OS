@@ -8,12 +8,13 @@ import Foundation
 ///
 /// What to do next (the suggestion card) always shows: it's the one thing Runa exists for.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case graphic, card, todos, worth, schedule
+    case debrief, graphic, card, todos, worth, schedule
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .debrief: return "Debrief and Briefing"
         case .graphic: return "Day graphic"
         case .card: return "Day card"
         case .todos: return "To-dos"
@@ -24,6 +25,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
+        case .debrief: return "Debrief, in the evening: what's still open from today, with one tap to move it. Briefing, on the day your week starts: the week ahead."
         case .graphic: return "Your day drawn as a bar, ring, arc or line."
         case .card: return "Today or tomorrow in a sentence, with its events and what's due."
         case .todos: return "Your next few to-dos."
@@ -48,7 +50,7 @@ enum HomeStyle: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .simple: return "What to do next, your day drawn, and your to-dos. Nothing else."
+        case .simple: return "What to do next, your day drawn, your to-dos, and the evening Debrief. Nothing else."
         case .standard: return "Everything, kept light: the day card, Worth knowing and what's coming up."
         case .full: return "Everything, plus each to-do's difficulty and size and how hard each event is."
         }
@@ -56,7 +58,9 @@ enum HomeStyle: String, CaseIterable, Identifiable {
 
     var sections: Set<HomeSection> {
         switch self {
-        case .simple: return [.graphic, .todos]
+        // Debrief and Briefing are in Simple too: they show only in the evening and on
+        // the week's first day, and each ends in something to do, like the to-dos.
+        case .simple: return [.debrief, .graphic, .todos]
         case .standard, .full: return Set(HomeSection.allCases)
         }
     }

@@ -216,6 +216,11 @@ private struct TodayScrollView: View {
 
                     // What Home shows is yours to choose (`HomeStyle`, Settings → Home).
                     let settings = model.settings
+                    // Debrief in the evening, Briefing on the day your week starts (`Wrap`).
+                    // Hidden the rest of the time.
+                    if settings.shows(.debrief) {
+                        WrapCard(model: model, openWeek: openWeek)
+                    }
                     // The day instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
                     if settings.shows(.graphic) {
                         LoopFieldView(model: model)

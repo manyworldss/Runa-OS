@@ -1,0 +1,146 @@
+import SwiftUI
+
+/// Debrief, in the evening, and Briefing, on the day your week starts (`Wrap`), as one
+/// card on Home. Debrief closes loops: what's still open from today, with one tap to
+/// move it. Briefing looks at the week ahead first, then back in one line. Nothing to
+/// write and nothing scored; Runa drafts both from your calendar and to-dos.
+struct WrapCard: View {
+    let model: RunaModel
+    var openWeek: (() -> Void)? = nil
+
+    var body: some View {
+        let day = model.debrief
+        let week = model.briefing
+        if day != nil || week != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(title: day != nil ? "Debrief" : "Briefing", trailing: day != nil ? "Tonight" : "The week ahead")
+                if let day {
+                    // From the evening the day card already describes tomorrow, so the
+                    // line here only when that card is switched off.
+                    WrapDayPart(model: model, wrap: day, showsTomorrow: !model.settings.shows(.card), openWeek: openWeek)
+                }
+                if let week {
+                    WrapWeekPart(wrap: week, labelled: day != nil, openWeek: openWeek)
+                }
+            }
+            .cardFrame()
+            .animation(.snappy, value: day)
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
+private struct WrapDayPart: View {
+    let model: RunaModel
+    let wrap: Wrap.Debrief
+    var showsTomorrow = true
+    var openWeek: (() -> Void)?
+
+    var body: some View {
+        let calendar = Calendar.current
+        let stillOpen = !wrap.leftOver.isEmpty || !wrap.missedBlocks.isEmpty
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(wrap.title)
+                .font(Theme.sans(.body, .medium))
+                .fixedSize(horizontal: false, vertical: true)
+            if stillOpen {
+                VStack(alignment: .leading, spacing: Space.xs + 2) {
+                    ForEach(wrap.leftOver) { todo in
+                        line(todo.name, note: todo.due.map { TodoLoad.dueLabel($0, now: model.now, calendar: calendar) })
+                    }
+                    ForEach(wrap.missedBlocks, id: \.self) { name in
+                        line(name, note: "Its time today ended")
+                    }
+                }
+            }
+            if !wrap.done.isEmpty {
+                Text((stillOpen ? "Done today: " : "") + wrap.done.joined(separator: ", "))
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+            }
+            if showsTomorrow {
+                Text(wrap.tomorrow)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if stillOpen {
+                HStack(spacing: Space.l) {
+                    if !wrap.leftOver.isEmpty {
+                        PillButton(title: wrap.leftOver.count == 1 ? "Move to tomorrow" : "Move \(wrap.leftOver.count) to tomorrow") {
+                            Haptic.success.play()
+                            withAnimation(.snappy) { model.moveToTomorrow(wrap.leftOver) }
+                        }
+                        .accessibilityHint("Gives each one tomorrow's date. You can undo it.")
+                    }
+                    if !wrap.missedBlocks.isEmpty, let openWeek {
+                        QuietPillButton(title: "Find new times") { openWeek() }
+                            .accessibilityHint("Opens Week, where Runway can lay them out again.")
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, Space.xs)
+            }
+        }
+        .padding(.vertical, Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hairlineAbove()
+    }
+
+    private func line(_ name: String, note: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(name)
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+            Spacer(minLength: Space.s)
+            if let note {
+                Text(note)
+                    .font(Theme.mono(.caption2))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct WrapWeekPart: View {
+    let wrap: Wrap.Briefing
+    /// Under the day's part it needs its own small label; alone, the card's header says it.
+    let labelled: Bool
+    var openWeek: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if labelled { Theme.label("Briefing · the week ahead") }
+            // Ahead first and stronger: Runa's job is the week to come. The look back is
+            // one quiet line.
+            Text(wrap.ahead)
+                .font(Theme.sans(.body, .medium))
+                .fixedSize(horizontal: false, vertical: true)
+            if let due = wrap.due {
+                Text(due)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(wrap.lookingBack)
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if let openWeek {
+                HStack {
+                    QuietPillButton(title: wrap.openTodos >= 2 ? "Plan the week" : "Open Week") { openWeek() }
+                        .accessibilityHint(wrap.openTodos >= 2 ? "Opens Week, where Runway can lay out your to-dos." : "Opens Week.")
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, Space.xs)
+            }
+        }
+        .padding(.vertical, Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hairlineAbove()
+    }
+}

@@ -77,6 +77,24 @@ extension RunaModel {
         updateTodo(changed)
     }
 
+    /// Debrief's Move to tomorrow: each to-do keeps its time of day on tomorrow's
+    /// date, all at once, undoable as one.
+    func moveToTomorrow(_ moving: [Todo]) {
+        let calendar = Calendar.current
+        guard !moving.isEmpty,
+              let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else { return }
+        var before: [UUID: Date?] = [:]
+        for todo in moving {
+            guard let entry = todoEntry(todo.id) else { continue }
+            before[todo.id] = entry.due
+            entry.due = entry.due.map { TodoLoad.moved($0, to: tomorrow, calendar: calendar) } ?? tomorrow
+        }
+        guard !before.isEmpty else { return }
+        saveTodos()
+        showReceipt(RecentTodo(change: .redated(before),
+                               summary: moving.count == 1 ? "Moved “\(moving[0].name)” to tomorrow" : "Moved \(moving.count) to-dos to tomorrow"))
+    }
+
     /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
     /// the composer can offer times for each.
     @discardableResult
@@ -176,6 +194,10 @@ extension RunaModel {
         case .freed(let title, let interval):
             do { try calendarService.protect(interval, title: title) } catch {
                 noteError("Couldn't put it back: \(error.localizedDescription)")
+            }
+        case .redated(let before):
+            for (id, due) in before {
+                if let entry = todoEntry(id) { entry.due = due }
             }
         }
         saveTodos()
@@ -358,6 +380,9 @@ struct RecentTodo: Equatable {
         case done(UUID)
         /// A finished to-do's block, taken off the calendar.
         case freed(title: String, interval: DateInterval)
+        /// To-dos given a new date at once (Debrief's Move to tomorrow), with the
+        /// dates they had.
+        case redated([UUID: Date?])
     }
 
     let id = UUID()

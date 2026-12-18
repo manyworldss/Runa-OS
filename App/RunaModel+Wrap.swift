@@ -1,0 +1,53 @@
+import Foundation
+import SwiftData
+
+/// Debrief and Briefing (`Wrap` in RunaCore), worked out on this device from your calendar and
+/// your to-dos, once a minute with the rest of the week. Nothing here is sent anywhere.
+extension RunaModel {
+    func refreshWraps(week: Insights.Week) {
+        let calendar = Calendar.current
+        let entries = (try? context.fetch(FetchDescriptor<TodoEntry>())) ?? []
+        let finished = entries.sorted { $0.createdAt < $1.createdAt }
+            .map { Scorecard.Finished(name: $0.name, doneAt: $0.done ? $0.doneAt : nil) }
+
+        var day: Wrap.Debrief?
+        if Wrap.isEvening(now, eveningHour: settings.eveningHour, calendar: calendar) {
+            let today = calendar.startOfDay(for: now)
+            let blocks = calendar.date(byAdding: .day, value: 1, to: today).map {
+                calendarService.items(from: today, to: $0, excluding: []).filter { $0.title.hasPrefix("Focus · ") }
+            } ?? []
+            var load: Wrap.DayLoad?
+            var start: Date?
+            if week.days.count > 1 {
+                let tomorrow = week.days[1]
+                load = Wrap.DayLoad(day: tomorrow.day, bookedMinutes: tomorrow.bookedMinutes, level: tomorrow.level)
+                // The first thing with a time, from when your day starts: an early pill
+                // reminder isn't when tomorrow starts.
+                let dayStart = calendar.date(bySettingHour: settings.dayStartHour, minute: 0, second: 0, of: tomorrow.day) ?? tomorrow.day
+                start = week.itemsByDay[1]
+                    .filter { !$0.isAllDay && !$0.isMedicine && $0.end > dayStart }
+                    .map { max($0.start, dayStart) }
+                    .min()
+            }
+            let wrap = Wrap.debrief(todos: todos, finished: finished, blocks: blocks, tomorrow: load, tomorrowStart: start,
+                                now: now, calendar: calendar)
+            day = wrap.isEmpty ? nil : wrap
+        }
+        if day != debrief { debrief = day }
+
+        var weekly: Wrap.Briefing?
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaBriefing YES`: show Briefing on any day, for screenshots.
+        let weekStart = Wrap.isWeekStart(now, calendar: calendar) || UserDefaults.standard.bool(forKey: "RunaBriefing")
+        #else
+        let weekStart = Wrap.isWeekStart(now, calendar: calendar)
+        #endif
+        if weekStart {
+            let days = week.days.map { Wrap.DayLoad(day: $0.day, bookedMinutes: $0.bookedMinutes, level: $0.level) }
+            weekly = Wrap.briefing(finished: finished, outcomes: blockOutcomes(), days: days,
+                               upcomingHours: week.upcomingHours, usualHours: week.usualHours, change: week.change,
+                               todos: todos, now: now, calendar: calendar)
+        }
+        if weekly != briefing { briefing = weekly }
+    }
+}
