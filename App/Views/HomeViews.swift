@@ -224,6 +224,17 @@ struct EventRow: View {
         .contextMenu {
             let intelligence = model.intelligence
             let service = model.calendarService
+            if item.title.hasPrefix("Focus · ") {
+                // Runa's own block: finish the to-do, or give the time back.
+                let name = String(item.title.dropFirst("Focus · ".count))
+                if let todo = model.todos.first(where: { $0.name == name && !$0.done }) {
+                    Button("Done", systemImage: "checkmark") { Haptic.success.play(); model.toggleDone(todo) }
+                }
+                Button("Take off calendar", systemImage: "calendar.badge.minus", role: .destructive) {
+                    Haptic.soft.play()
+                    model.freeUp(FreeUp(title: item.title, start: item.start))
+                }
+            } else {
             Button("Not relevant: hide it", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
             if item.isPrivate {
                 Button("Not private: show it") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
@@ -239,6 +250,7 @@ struct EventRow: View {
                 } else {
                     Button("Mark as a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, true, in: service) }
                 }
+            }
             }
         }
     }
@@ -314,6 +326,9 @@ struct TodoListView: View {
                     .cardFrame()
             }
             #endif
+            if !open.isEmpty {
+                TipView(HoldTodoTip()).runaTip()
+            }
             if let homeLimit {
                 ForEach(sortedOpen.prefix(homeLimit)) { todo in
                     TodoCard(model: model, todo: todo)
@@ -503,12 +518,18 @@ private struct TodoCard: View {
                 }
             }
             #if os(iOS)
-            Button("Rename", systemImage: "pencil") { renaming = true; editing = true }
+            Button("Rename", systemImage: "pencil") { HoldTodoTip().invalidate(reason: .actionPerformed); renaming = true; editing = true }
             #endif
             ShareLink(item: SharedList.line(todo, calendar: .current), preview: SharePreview(todo.name)) {
                 Label("Send…", systemImage: "square.and.arrow.up")
             }
-            Button("Delete", role: .destructive) { model.deleteTodo(todo) }
+            if !todo.done, let planned = model.plannedTodos[todo.name] {
+                Button("Take off calendar", systemImage: "calendar.badge.minus") {
+                    HoldTodoTip().invalidate(reason: .actionPerformed)
+                    model.freeUp(FreeUp(title: Todo.blockTitle(for: todo.name), start: planned))
+                }
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) { HoldTodoTip().invalidate(reason: .actionPerformed); model.deleteTodo(todo) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -804,7 +825,7 @@ private struct ConfirmTodo<Trailing: View>: View {
 #if os(iOS)
 /// Changing a to-do: the same fields as adding, plus plan and delete. A sheet you can
 /// swipe away; nothing changes unless you tap Save.
-private struct TodoEditor: View {
+struct TodoEditor: View {
     let model: RunaModel
     let todo: Todo
     /// Opened with Rename from the long-press menu.

@@ -60,6 +60,9 @@ struct WeekPlanner: View {
                 }
             }
             if mode == .time {
+                if !model.plannedTodos.isEmpty {
+                    TipView(DragBlockTip()).runaTip()
+                }
                 DayGrid(model: model, week: week, todo: todo, open: open, commit: commit, draft: draft)
             } else {
                 TaskGroups(model: model, week: week, open: open, commit: commit)
@@ -333,6 +336,23 @@ private struct DayColumn: View {
                         .zIndex(active ? 1 : 0)
                         .onTapGesture { Haptic.choice.play(); open() }
                         .gesture(dragGesture(for: block, from: from, to: to))
+                        .contextMenu {
+                            // Runa's own blocks only: your real meetings aren't Runa's to change.
+                            if block.item.title.hasPrefix("Focus · ") {
+                                let name = String(block.item.title.dropFirst("Focus · ".count))
+                                if let todo = model.todos.first(where: { $0.name == name && !$0.done }) {
+                                    Button("Done", systemImage: "checkmark") {
+                                        DragBlockTip().invalidate(reason: .actionPerformed)
+                                        Haptic.success.play(); model.toggleDone(todo)
+                                    }
+                                }
+                                Button("Take off calendar", systemImage: "calendar.badge.minus", role: .destructive) {
+                                    DragBlockTip().invalidate(reason: .actionPerformed)
+                                    Haptic.soft.play()
+                                    model.freeUp(FreeUp(title: block.item.title, start: block.item.start))
+                                }
+                            }
+                        }
                 }
                 // The Runway draft, dashed: where each to-do would go, not on the calendar yet.
                 ForEach(draft.filter { $0.slot.end > from && $0.slot.start < to }) { leg in
@@ -396,6 +416,7 @@ private struct DayColumn: View {
                 dragging = nil
                 if target.start != block.interval.start {
                     Haptic.success.play()
+                    DragBlockTip().invalidate(reason: .actionPerformed)
                     model.push(todo, to: target)
                 }
             }
@@ -557,6 +578,7 @@ private struct TaskRow: View {
     let todo: Todo
     let commit: (Todo, DateInterval) -> Void
     @State private var picking = false
+    @State private var editing = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -570,6 +592,18 @@ private struct TaskRow: View {
                     Text(day == "overdue" ? "Overdue" : "Due " + day)
                         .font(Theme.sans(.caption, .medium)).foregroundStyle(.secondary)
                 }
+                // In sight, not only behind a hold (owner, Dec 18: delete in all areas).
+                Menu {
+                    actions(planned: planned)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 36, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuIndicator(.hidden)
+                .accessibilityLabel("More for \(todo.name)")
             }
             if let planned {
                 HStack(spacing: Space.s) {
@@ -615,6 +649,8 @@ private struct TaskRow: View {
             .fill(Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(0.04)))
         .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
             .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
+        .contextMenu { actions(planned: planned) }
+        .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: false) }
         .sheet(isPresented: $picking) {
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
                           suggested: planned ?? model.slots(for: todo, avoiding: []).first?.start,
@@ -624,6 +660,24 @@ private struct TaskRow: View {
                 if planned == nil { commit(todo, interval) } else { model.push(todo, to: interval) }
             }
         }
+    }
+
+    /// The same actions in the ••• menu and on a hold.
+    @ViewBuilder
+    private func actions(planned: Date?) -> some View {
+        Button("Edit", systemImage: "pencil") { editing = true }
+        Button("Done", systemImage: "checkmark") { Haptic.success.play(); model.toggleDone(todo) }
+        ShareLink(item: SharedList.line(todo, calendar: .current), preview: SharePreview(todo.name)) {
+            Label("Send…", systemImage: "square.and.arrow.up")
+        }
+        if let planned {
+            Button("Take off calendar", systemImage: "calendar.badge.minus") {
+                Haptic.soft.play()
+                model.freeUp(FreeUp(title: Todo.blockTitle(for: todo.name), start: planned))
+            }
+        }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) { model.deleteTodo(todo) }
     }
 }
 #endif
