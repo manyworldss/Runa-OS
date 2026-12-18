@@ -147,13 +147,21 @@ struct OnboardingView: View {
     }
 }
 
-/// The opening screen. Light rises behind the mark, the one sentence of what Runa does
-/// comes into focus word by word, and the privacy promise sits right under the button,
-/// so it's said before anything is asked.
+/// The opening screen. It starts as the launch screen (the mark, large and centred), then
+/// comes alive: the mark glides up into its tile, light rises behind it, the one sentence
+/// of what Runa does comes into focus word by word, and the privacy promise sits right
+/// under the button, so it's said before anything is asked.
 private struct WelcomeStep: View {
     let start: () -> Void
     @State private var shown = false
+    /// Where the tile sits once settled, and the middle of the screen, where the launch
+    /// screen drew the mark: the difference is how far it glides.
+    @State private var tileMidY: CGFloat = 0
+    @State private var screenMidY: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The launch screen draws the mark at its natural 180 pt; in the tile it's 80 pt.
+    private static let launchScale: CGFloat = 180.0 / 80.0
 
     var body: some View {
         ZStack {
@@ -165,9 +173,6 @@ private struct WelcomeStep: View {
 
                 VStack(spacing: Space.xl) {
                     mark
-                        .scaleEffect(shown || reduceMotion ? 1 : 0.86)
-                        .opacity(shown ? 1 : 0)
-                        .animation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.9, dampingFraction: 0.72).delay(0.1), value: shown)
 
                     WordReveal(
                         text: "Find time for what you need to do, around what's already on your calendar.",
@@ -175,7 +180,7 @@ private struct WelcomeStep: View {
                         tracking: -0.5,
                         spacing: 6,
                         centered: true,
-                        delay: 0.55
+                        delay: reduceMotion ? 0 : 0.8
                     )
                     .padding(.horizontal, Space.m)
                 }
@@ -205,37 +210,60 @@ private struct WelcomeStep: View {
                 }
                 .opacity(shown ? 1 : 0)
                 .offset(y: shown || reduceMotion ? 0 : 14)
-                .animation(.easeOut(duration: 0.6).delay(reduceMotion ? 0 : 1.5), value: shown)
+                .animation(.easeOut(duration: 0.6).delay(reduceMotion ? 0 : 1.6), value: shown)
                 .padding(.horizontal, Space.l + Space.xs)
                 .padding(.bottom, Space.xl)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear { shown = true }
+        .background {
+            Color.clear
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { screenMidY = $0 }
+        }
+        .task {
+            // Hold the launch screen's picture for a moment, then let it move.
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(250)) }
+            shown = true
+        }
     }
 
     @ViewBuilder private var mark: some View {
         #if os(iOS)
-        ZStack {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(Color(.launchBackground))
-            Image(.launchMark)
-                .resizable()
-                .scaledToFit()
-                .padding(14)
-        }
-        .frame(width: 108, height: 108)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1)
-        )
-        .shadow(color: Theme.accent.opacity(0.22), radius: 28, y: 10)
-        .accessibilityHidden(true)
+        // The tile's place is held by a clear square, measured; the mark is drawn over it
+        // and, until it settles, scaled and moved to exactly where the launch screen had it.
+        let settled = shown || reduceMotion
+        Color.clear
+            .frame(width: 108, height: 108)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { tileMidY = $0 }
+            .overlay {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .fill(Color(.launchBackground))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                                .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1)
+                        )
+                        .shadow(color: Theme.accent.opacity(0.22), radius: 28, y: 10)
+                        .opacity(settled ? 1 : 0)
+                    Image(.launchMark)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(14)
+                }
+                .scaleEffect(settled ? 1 : Self.launchScale)
+                .offset(y: settled ? 0 : screenMidY - tileMidY)
+                .opacity(tileMidY == 0 && !settled ? 0 : 1)
+                .animation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.95, dampingFraction: 0.8), value: settled)
+            }
+            .accessibilityHidden(true)
         #else
         Image(systemName: "r.circle")
             .font(.system(size: 56, weight: .light))
             .foregroundStyle(Theme.accentText)
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.86)
+            .animation(.spring(response: 0.9, dampingFraction: 0.72), value: shown)
             .accessibilityHidden(true)
         #endif
     }
