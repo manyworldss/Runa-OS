@@ -154,4 +154,39 @@ final class PaletteTests: XCTestCase {
             }
         }
     }
+
+    /// No two swatches in the picker look alike, by day or at night, and every colour has
+    /// its own name (Dec 18). Gold and Ochre were 9 apart by day, the same old gold to the
+    /// eye, so Ochre is offered only to whoever already has it. CIE76 ΔE in CIELAB (D65):
+    /// about 2 is the smallest difference people notice side by side; under 10 reads as
+    /// "the same colour" at swatch size.
+    func testEverySwatchInThePickerLooksDifferent() {
+        func lab(_ c: RGB) -> (Double, Double, Double) {
+            func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            let (r, g, b) = (lin(c.0), lin(c.1), lin(c.2))
+            let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+            let y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+            func f(_ t: Double) -> Double { t > 0.008856 ? pow(t, 1.0 / 3) : 7.787 * t + 16.0 / 116 }
+            return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
+        }
+        func distance(_ a: RGB, _ b: RGB) -> Double {
+            let (p, q) = (lab(a), lab(b))
+            return ((p.0 - q.0) * (p.0 - q.0) + (p.1 - q.1) * (p.1 - q.1) + (p.2 - q.2) * (p.2 - q.2)).squareRoot()
+        }
+        let offered = Accent.offered(keeping: .cobalt)
+        XCTAssertFalse(offered.contains(.ochre))
+        XCTAssertTrue(Accent.offered(keeping: .ochre).contains(.ochre), "a saved Ochre stays selectable")
+        XCTAssertTrue(Accent.featured.allSatisfy(offered.contains))
+        for (i, a) in offered.enumerated() {
+            for b in offered[(i + 1)...] {
+                XCTAssertGreaterThanOrEqual(distance(a.shade.light, b.shade.light), 10, "\(a.name) and \(b.name) by day")
+                XCTAssertGreaterThanOrEqual(distance(a.shade.dark, b.shade.dark), 10, "\(a.name) and \(b.name) at night")
+            }
+        }
+        let names = Accent.allCases.map(\.name)
+        XCTAssertEqual(Set(names).count, names.count, "two accents share a name")
+        XCTAssertTrue(Set(names).isDisjoint(with: Look.allCases.filter { $0 != .volt }.map(\.name)),
+                      "an accent shares its name with a look it doesn't come with")
+    }
 }

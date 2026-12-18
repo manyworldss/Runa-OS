@@ -45,7 +45,7 @@ enum Look: String, CaseIterable, Identifiable {
     var summary: String {
         switch self {
         case .soft: "Warm, rounded, pastel"
-        case .graphite: "Neutral, bold, signal orange"
+        case .graphite: "Neutral, bold, orange"
         case .steel: "Cool, technical, cobalt"
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
@@ -246,7 +246,32 @@ enum Accent: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var name: String { rawValue.capitalized }
+    /// What the picker calls it. A name has to be true by day and at night (Dec 18; the
+    /// owner: "make sure the names pair with the correct color"). The day shade is dark
+    /// enough for text to read on a light page (4.5:1), so a name that means a pale
+    /// colour landed on a dark one: by day "Apricot" was brown, "Salmon" terracotta,
+    /// "Sky" a denim blue (and a cornflower at night, not a sky). So these name a hue,
+    /// not how light it is, and match the swatch both ways. "Signal" didn't say a colour
+    /// at all, and the black-and-white accent shared "Slate" with a look that comes in
+    /// cobalt. The raw values are unchanged: they're what's saved.
+    var name: String {
+        switch self {
+        case .salmon: "Terracotta"
+        case .signal: "Orange"
+        case .apricot: "Copper"
+        case .fern: "Jade"
+        case .sky: "Cornflower"
+        case .slate: "Mono"
+        default: rawValue.capitalized
+        }
+    }
+
+    /// The accents the picker offers. Ochre is left out: by day it's all but Gold (the
+    /// same deep old gold, ΔE 9), so two swatches looked the same and tapping between
+    /// them changed nothing you could see. Anyone who already picked it keeps it.
+    static func offered(keeping selected: Accent) -> [Accent] {
+        allCases.filter { $0 != .ochre || selected == .ochre }
+    }
 
     /// The colour by day and by night. Contrast against the Soft backgrounds
     /// (#EDEBE4 / #121110) in the comments; every look is checked in `PaletteTests`.

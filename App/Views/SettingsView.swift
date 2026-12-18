@@ -511,15 +511,15 @@ struct AccentChoice: View {
     }
 }
 
-/// Live colour-swatch chips: six flagship architectural accents (including monochrome Slate)
-/// surfaced first, with the remaining nine spectrum accents cleanly tucked underneath so
-/// every existing choice stays available without visual clutter.
+/// Colour swatches: the featured accents first (Mono is black and white), the rest
+/// under "More accents". Each is named for what it looks like by day and at night
+/// (`Accent.name`); Ochre, a twin of Gold by day, is offered only to whoever has it.
 struct AccentPicker: View {
     @Binding var selection: Accent
     @State private var showAll = false
 
     private var moreAccents: [Accent] {
-        Accent.allCases.filter { !Accent.featured.contains($0) }
+        Accent.offered(keeping: selection).filter { !Accent.featured.contains($0) }
     }
 
     private let columns = [
@@ -567,7 +567,7 @@ struct AccentPicker: View {
                     .fill(color)
                     .frame(width: 16, height: 16)
                     .overlay(Circle().strokeBorder(Theme.text.opacity(0.15), lineWidth: 0.5))
-                Text(accent == .slate ? "Slate (Mono)" : accent.name)
+                Text(accent.name)
                     .font(Theme.sans(.subheadline, selected ? .semibold : .regular))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -586,7 +586,7 @@ struct AccentPicker: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(accent == .slate ? "Slate monochrome" : accent.name)
+        .accessibilityLabel(accent == .slate ? "Mono, black and white" : accent.name)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
