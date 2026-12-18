@@ -6,3 +6,4 @@ xcuserdata/
 .DS_Store
 build/
 Testing/shots/
+node_modules/

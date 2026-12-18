@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The opening: Runa's letter on the default background for about a second, then out
+/// The opening: Runa's icon on the default background for about a second, then out
 /// of the way. Shown the first time Runa opens, and when you come back after a few
 /// hours away; otherwise you go straight in.
 ///
@@ -15,11 +15,11 @@ import UIKit
 /// every time for people who swipe their apps closed; the hours rule is for them, so
 /// it marks the first open of the morning or after an afternoon away, not every open.
 ///
-/// The letter is on the system launch screen itself (Info.plist, UILaunchScreen), which
+/// The icon is on the system launch screen itself (Info.plist, UILaunchScreen), which
 /// shows while Runa loads on every start; iOS gives no way to show it only sometimes.
 /// This cover takes over from it on the first frame, in the same place: after time away
 /// it stays a moment and hands over to the home screen, where the day draws itself in;
-/// otherwise it fades at once, so even a quick start doesn't cut from the letter to the
+/// otherwise it fades at once, so even a quick start doesn't cut from the icon to the
 /// app.
 ///
 /// On the Mac there's no opening: a window just opens.
@@ -49,7 +49,7 @@ enum Opening {
         return started.timeIntervalSince(lastLeft) >= away
     }
 
-    /// The letter leaves no earlier than this after Runa started, so a fast launch reads
+    /// The icon leaves no earlier than this after Runa started, so a fast launch reads
     /// as a moment rather than a flicker...
     static let least: TimeInterval = 0.6
     /// ...and no earlier than this after the first frame, so a slow launch doesn't drop
@@ -57,7 +57,7 @@ enum Opening {
     /// Runa itself is slow to load.
     static let afterFirstFrame: TimeInterval = 0.2
 
-    /// When the letter starts to leave. Fixed the first time anything asks (the cover
+    /// When the icon starts to leave. Fixed the first time anything asks (the cover
     /// and the day graphic both ask on the first frame), so they agree. At once when
     /// you haven't been away.
     static let leaves: Date = beenAway
@@ -116,8 +116,8 @@ struct OpeningCover: View {
             }
             .ignoresSafeArea()
             .environment(\.colorScheme, system)
-            // One layer, so the letter (partly see-through: it's cut to sit on exactly
-            // this background) fades together with the background, not over the app.
+            // One layer, so the icon (see-through at its rounded corners) fades together
+            // with the background, not over the app.
             .compositingGroup()
             .opacity(leaving ? 0 : 1)
             .allowsHitTesting(false)

@@ -147,8 +147,8 @@ struct OnboardingView: View {
     }
 }
 
-/// The opening screen. It starts as the launch screen (the mark, large and centred), then
-/// comes alive: the mark glides up into its tile, light rises behind it, the one sentence
+/// The opening screen. It starts as the launch screen (the icon, large and centred), then
+/// comes alive: the icon glides up into place, light rises behind it, the one sentence
 /// of what Runa does comes into focus word by word, and the privacy promise sits right
 /// under the button, so it's said before anything is asked.
 private struct WelcomeStep: View {
@@ -160,8 +160,8 @@ private struct WelcomeStep: View {
     @State private var screenMidY: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The launch screen draws the mark at its natural 180 pt; in the tile it's 80 pt.
-    private static let launchScale: CGFloat = 180.0 / 80.0
+    /// The launch screen draws the icon tile at its natural 180 pt; here it settles at 108.
+    private static let launchScale: CGFloat = 180.0 / 108.0
 
     var body: some View {
         ZStack {
@@ -230,37 +230,30 @@ private struct WelcomeStep: View {
 
     @ViewBuilder private var mark: some View {
         #if os(iOS)
-        // The tile's place is held by a clear square, measured; the mark is drawn over it
+        // The tile's place is held by a clear square, measured; the icon is drawn over it
         // and, until it settles, scaled and moved to exactly where the launch screen had it.
+        // Its glow comes up as it settles.
         let settled = shown || reduceMotion
         Color.clear
             .frame(width: 108, height: 108)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { tileMidY = $0 }
             .overlay {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(Color(.launchBackground))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                                .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1)
-                        )
-                        .shadow(color: Theme.accent.opacity(0.22), radius: 28, y: 10)
-                        .opacity(settled ? 1 : 0)
-                    Image(.launchMark)
-                        .resizable()
-                        .scaledToFit()
-                        .padding(14)
-                }
-                .scaleEffect(settled ? 1 : Self.launchScale)
-                .offset(y: settled ? 0 : screenMidY - tileMidY)
-                .opacity(tileMidY == 0 && !settled ? 0 : 1)
-                .animation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.95, dampingFraction: 0.8), value: settled)
+                Image(.launchMark)
+                    .resizable()
+                    .scaledToFit()
+                    .shadow(color: Theme.accent.opacity(settled ? 0.28 : 0), radius: 28, y: 10)
+                    .scaleEffect(settled ? 1 : Self.launchScale)
+                    .offset(y: settled ? 0 : screenMidY - tileMidY)
+                    .opacity(tileMidY == 0 && !settled ? 0 : 1)
+                    .animation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.95, dampingFraction: 0.8), value: settled)
             }
             .accessibilityHidden(true)
         #else
-        Image(systemName: "r.circle")
-            .font(.system(size: 56, weight: .light))
-            .foregroundStyle(Theme.accentText)
+        Image(.launchMark)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 88, height: 88)
+            .shadow(color: Theme.accent.opacity(0.24), radius: 22, y: 8)
             .opacity(shown ? 1 : 0)
             .scaleEffect(shown || reduceMotion ? 1 : 0.86)
             .animation(.spring(response: 0.9, dampingFraction: 0.72), value: shown)

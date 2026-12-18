@@ -11,10 +11,11 @@
 	<!-- iOS only (ignored on the Mac). remote-notification: CloudKit pushes wake the app
 	     to sync. fetch: BGAppRefreshTask (BackgroundRefresh.swift). Must live here:
 	     INFOPLIST_KEY_UIBackgroundModes isn't a generated key, so Xcode drops it. -->
-	<!-- The launch screen: Runa's letter on its default background (Assets: LaunchMark,
-	     LaunchBackground, Soft's colours by day and night), shown while the app loads.
-	     OpeningCover takes over from it on the first frame, same image, same place, and
-	     fades it into the home screen. The letter is made by Design/AppIcon/refresh.py. -->
+	<!-- The launch screen: Runa's icon as a tile on its default background (Assets:
+	     LaunchMark, LaunchBackground, Slate's colours by day and night), shown while the
+	     app loads. OpeningCover takes over from it on the first frame, same image, same
+	     place, and fades it into the home screen. The tile is made by
+	     Design/AppIcon/make-icon.js, with the app icon. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

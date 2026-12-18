@@ -108,9 +108,9 @@ Every animation in setup has a Reduce Motion version that simply fades.
 
 ### The icon and the opening
 
-The icon is the ribbon R, one ribbon folded into the letter, with dark, light and tinted versions.
+The icon is the moon rising over your day: two ribbons follow the arc Runa draws your day on, the outer one your waking day and the inner one what's booked, and the moon rises from behind the outer one, on a dusk that runs from indigo into crimson. It shows what Runa does rather than spelling its name. It has default, dark and tinted versions, and the Mac gets its own rounded square.
 
-The first time you open Runa, and when you come back after three hours or more, the R shows for about a second and fades into Today. Otherwise you go straight in: Runa is an app you glance at several times a day, and a pause every time would be a wait. With Reduce Motion on it only fades. The Mac has no opening.
+The first time you open Runa, and when you come back after three hours or more, the icon shows for about a second and fades into Today; on the first open it then glides up into setup's welcome screen. Otherwise you go straight in: Runa is an app you glance at several times a day, and a pause every time would be a wait. With Reduce Motion on it only fades. The Mac has no opening.
 
 ---
 
@@ -227,8 +227,8 @@ Shared/              code shared with the widget
 Widgets/             Home Screen and Lock Screen widgets (iPhone)
 Tests/RunaCoreTests/ tests for RunaCore
 Runa/                the Xcode project
-Design/AppIcon/      the icon: the original ribbon renders, and refresh.py, which makes
-                     every icon size and the opening screen's R from them
+Design/AppIcon/      the icon: make-icon.js draws it and writes every size, the launch
+                     screen's tile, and flat layers for Icon Composer
 ```
 
 The Xcode project compiles `App/`, `Sources/RunaCore/` and `Shared/` directly. `Package.swift` exists only for `swift test` (it also builds `Shared/Palette.swift`, so the colours can be tested). Targets: iOS 17 and macOS 14.
