@@ -163,15 +163,20 @@ struct ForecastGlow: View {
         case .heavy?, nil: 500
         }
         let off = contrast == .increased || reduceTransparency
+        // Brightest behind the sentence, and faded to nothing at the top, where the
+        // status bar's strip is solid: no seam where the two meet.
         EllipticalGradient(
             colors: [Theme.accent.opacity(off ? 0 : strength * (scheme == .dark ? 0.85 : 1)), Theme.accent.opacity(0)],
-            center: UnitPoint(x: 0.2, y: 0),
+            center: UnitPoint(x: 0.25, y: 0.28),
             startRadiusFraction: 0,
-            endRadiusFraction: 1
+            endRadiusFraction: 0.8
         )
+        .mask {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16)],
+                           startPoint: .top, endPoint: .bottom)
+        }
         .frame(height: reach)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .animation(.easeInOut(duration: 0.8), value: level)
