@@ -1,0 +1,191 @@
+import XCTest
+@testable import RunaCore
+
+/// Runway lays open to-dos across the next 7 days as a draft: due soonest first, hard
+/// work on lighter days, before it's due, never on top of an event or another to-do.
+/// The day here is 8 AM to 10 PM (840 minutes); a day is heavy from 65% booked.
+final class RunwayTests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar
+    }
+
+    /// Day 0 is Monday 2026-12-14.
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 14 + day, hour: hour, minute: minute))!
+    }
+
+    private func event(_ title: String, day: Int, _ from: Int, _ to: Int) -> CalendarItem {
+        CalendarItem(title: title, start: at(day, from), end: at(day, to))
+    }
+
+    private func todo(_ name: String, _ difficulty: Todo.Difficulty, _ size: Todo.Size = .medium,
+                      due: Int?, done: Bool = false) -> Todo {
+        Todo(name: name, difficulty: difficulty, size: size, due: due.map { at($0, 17) }, done: done)
+    }
+
+    private let window = Insights.Window(dayStartHour: 8, dayEndHour: 22)
+    private var now: Date { at(0, 7) }
+
+    private func week(_ items: [CalendarItem], todos: [Todo] = []) -> Insights.Week {
+        Insights.week(upcoming: items, past: [], now: now, window: window, todos: todos, calendar: calendar)
+    }
+
+    private func draft(_ items: [CalendarItem], _ todos: [Todo], planned: Set<String> = [],
+                       stillOpen: [String: Date] = [:]) -> Runway.Draft {
+        Runway.draft(week: week(items, todos: todos), todos: todos, planned: planned,
+                     stillOpen: stillOpen, now: now, calendar: calendar)
+    }
+
+    private func day(of leg: Runway.Leg?) -> Int? {
+        guard let leg else { return nil }
+        return calendar.dateComponents([.day], from: at(0, 0), to: calendar.startOfDay(for: leg.slot.start)).day
+    }
+
+    /// Monday and Tuesday are heavy (9 to 6 booked, plus a deadline); the rest are open.
+    private var busyStart: [CalendarItem] {
+        [event("Shift", day: 0, 9, 18), event("Shift", day: 1, 9, 18),
+         event("Lab report due", day: 0, 17, 18), event("Lab report due", day: 1, 17, 18)]
+    }
+
+    // MARK: Where things go
+
+    func testHardWorkGoesOnALighterDayNotAHeavyOne() {
+        let essay = todo("Essay", .hard, due: 5)
+        let result = draft(busyStart, [essay])
+        XCTAssertEqual(result.legs.count, 1)
+        XCTAssertEqual(day(of: result.legs.first), 2, "Wednesday is the first open day")
+    }
+
+    func testTwoHardThingsGoOnDifferentDaysWhenThereIsRoom() {
+        let result = draft([], [todo("Essay", .hard, due: 6), todo("Problem set", .hard, due: 6)])
+        XCTAssertEqual(result.legs.count, 2)
+        XCTAssertNotEqual(day(of: result.legs[0]), day(of: result.legs[1]))
+    }
+
+    func testNothingGoesOnOrAfterItsDueDay() {
+        // Due Thursday, with Monday and Tuesday full: Wednesday, never Thursday.
+        let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
+        let result = draft(full, [todo("Slides", .medium, due: 3)])
+        XCTAssertEqual(day(of: result.legs.first), 2)
+        XCTAssertTrue(result.legs.allSatisfy { $0.slot.start < at(3, 0) })
+    }
+
+    func testNoRoomBeforeTheDueDateIsSaid() {
+        // Due Wednesday; Monday and Tuesday are full.
+        let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
+        let slides = todo("Slides", .medium, due: 2)
+        let result = draft(full, [slides])
+        XCTAssertTrue(result.legs.isEmpty)
+        XCTAssertEqual(result.noRoom.map(\.name), ["Slides"])
+    }
+
+    func testAnUndatedToDoThatDoesNotFitJustWaits() {
+        let full = (0..<7).map { event("Retreat", day: $0, 8, 22) }
+        let result = draft(full, [todo("Clean desk", .easy, due: nil)])
+        XCTAssertTrue(result.isEmpty, "no due date, so nothing to warn about")
+    }
+
+    func testFinishedAndAlreadyPlannedToDosAreLeftAlone() {
+        let todos = [todo("Essay", .hard, due: 4), todo("Read ch. 3", .easy, due: 4, done: true),
+                     todo("Lab", .medium, due: 4)]
+        let result = draft([], todos, planned: ["Lab"])
+        XCTAssertEqual(result.legs.map(\.todo.name), ["Essay"])
+    }
+
+    func testSoonestDueGoesFirstAndGetsTheEarlierTime() {
+        let result = draft([], [todo("Later", .easy, due: 6), todo("Sooner", .easy, due: 1)])
+        XCTAssertEqual(result.legs.first?.todo.name, "Sooner")
+        XCTAssertEqual(day(of: result.legs.first), 0)
+    }
+
+    func testLegsNeverOverlapEventsOrEachOther() {
+        let items = [event("Class", day: 0, 9, 11), event("Class", day: 0, 13, 15), event("Gym", day: 1, 8, 10)]
+        let todos = (1...6).map { todo("Task \($0)", [.easy, .medium, .hard][$0 % 3], due: 2) }
+        let legs = draft(items, todos).legs
+        XCTAssertEqual(legs.count, 6, "a due date fills a day past three rather than miss it")
+        for (index, leg) in legs.enumerated() {
+            for other in legs[(index + 1)...] {
+                XCTAssertFalse(leg.slot.intersects(other.slot) && leg.slot.end != other.slot.start && leg.slot.start != other.slot.end,
+                               "\(leg.todo.name) and \(other.todo.name) overlap")
+            }
+            for item in items {
+                XCTAssertFalse(leg.slot.start < item.end && leg.slot.end > item.start, "\(leg.todo.name) is on top of \(item.title)")
+            }
+        }
+    }
+
+    func testUndatedToDosFillADayOnlyHalfway() {
+        let todos = (1...9).map { todo("Someday \($0)", .easy, .small, due: nil) }
+        let legs = draft([], todos).legs
+        let perDay = Dictionary(grouping: legs) { calendar.startOfDay(for: $0.slot.start) }
+        XCTAssertTrue(perDay.values.allSatisfy { $0.count <= Runway.undatedPerDay })
+        XCTAssertEqual(legs.count, 9)
+    }
+
+    func testLegsAreInTimeOrder() {
+        let legs = draft([], [todo("C", .easy, due: nil), todo("A", .hard, due: 6), todo("B", .medium, due: 1)]).legs
+        XCTAssertEqual(legs.map(\.slot.start), legs.map(\.slot.start).sorted())
+    }
+
+    func testRemovingOneLeavesTheRestWhereTheyWere() {
+        let result = draft([], [todo("Essay", .hard, due: 6), todo("Groceries", .easy, due: 2)])
+        let essay = result.legs.first { $0.todo.name == "Essay" }!
+        let without = result.removing(essay.id)
+        XCTAssertEqual(without.legs.map(\.todo.name), ["Groceries"])
+        XCTAssertEqual(without.legs.first?.slot, result.legs.first { $0.todo.name == "Groceries" }?.slot)
+    }
+
+    // MARK: Still open after a block
+
+    func testStillOpenAfterABlockThatPassed() {
+        let earlier = [
+            CalendarItem(title: Todo.blockTitle(for: "Essay"), start: at(-1, 14), end: at(-1, 16)),
+            CalendarItem(title: Todo.blockTitle(for: "Lab"), start: at(-1, 10), end: at(-1, 11)),
+            CalendarItem(title: Todo.blockTitle(for: "Read"), start: at(-2, 10), end: at(-2, 11)),
+            CalendarItem(title: Todo.blockTitle(for: "Old"), start: at(-9, 10), end: at(-9, 11)),
+            CalendarItem(title: Todo.blockTitle(for: "Later today"), start: at(0, 6), end: at(0, 8)),
+        ]
+        let todos = [todo("Essay", .hard, due: 4), todo("Lab", .medium, due: 4, done: true),
+                     todo("Read", .easy, due: 4), todo("Old", .easy, due: 4), todo("Later today", .easy, due: 4)]
+        let open = Runway.stillOpen(todos: todos, earlier: earlier, planned: ["Read"], now: now, calendar: calendar)
+        XCTAssertEqual(open, ["Essay": at(-1, 14)],
+                       "not the finished one, the one planned again, a block over a week old, or one still running")
+    }
+
+    func testStillOpenToDosAreMarkedInTheDraft() {
+        let result = draft([], [todo("Essay", .hard, due: 4)], stillOpen: ["Essay": at(-1, 14)])
+        XCTAssertEqual(result.legs.first?.stillOpenSince, at(-1, 14))
+    }
+
+    // MARK: The sentence
+
+    private func sentence(_ items: [CalendarItem], _ todos: [Todo]) -> String {
+        let week = week(items, todos: todos)
+        let result = Runway.draft(week: week, todos: todos, planned: [], now: now, calendar: calendar)
+        return Runway.sentence(result, week: week, now: now, calendar: calendar)
+    }
+
+    func testSentenceForOne() {
+        XCTAssertEqual(sentence([], [todo("Groceries", .easy, due: 1)]), "1 to-do, today.")
+    }
+
+    func testSentenceNamesTheLighterDayForHardWork() {
+        XCTAssertEqual(sentence(busyStart, [todo("Essay", .hard, due: 5), todo("Groceries", .easy, due: 5)]),
+                       "2 to-dos over 2 days. The hard one is on Wed, a lighter day.")
+    }
+
+    func testSentenceSaysWhenThereIsNoRoom() {
+        let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
+        XCTAssertEqual(sentence(full, [todo("Slides", .medium, due: 2)]), "No room for “Slides” before it's due Wed.")
+        XCTAssertEqual(sentence([event("Conference", day: 0, 8, 22)], [todo("Slides", .medium, due: 0)]),
+                       "No time left today for “Slides”.")
+    }
+
+    func testSentenceForSeveralOnOneDay() {
+        XCTAssertEqual(sentence([], [todo("A", .easy, .small, due: 1), todo("B", .easy, .small, due: 1)]),
+                       "2 to-dos, all today.")
+    }
+}

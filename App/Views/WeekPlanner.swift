@@ -18,6 +18,8 @@ struct WeekPlanner: View {
     let todo: Todo?
     let open: (Date) -> Void
     let commit: (Todo, DateInterval) -> Void
+    /// A Runway draft being looked at: drawn dashed on the grid, marked on the strip.
+    var draft: [Runway.Leg] = []
 
     enum Mode: String, CaseIterable, Identifiable {
         case time = "By time", task = "By task"
@@ -58,7 +60,7 @@ struct WeekPlanner: View {
                 }
             }
             if mode == .time {
-                DayGrid(model: model, week: week, todo: todo, open: open, commit: commit)
+                DayGrid(model: model, week: week, todo: todo, open: open, commit: commit, draft: draft)
             } else {
                 TaskGroups(model: model, week: week, open: open, commit: commit)
             }
@@ -77,6 +79,7 @@ private struct DayGrid: View {
     let todo: Todo?
     let open: (Date) -> Void
     let commit: (Todo, DateInterval) -> Void
+    var draft: [Runway.Leg] = []
 
     @State private var selected = 0
     private let hourHeight: CGFloat = 52
@@ -95,14 +98,16 @@ private struct DayGrid: View {
                                   dayEndHour: model.settings.dayEndHour, calendar: calendar)
         let height = CGFloat(range.end - range.start) * hourHeight
         VStack(alignment: .leading, spacing: Space.m) {
-            DayStrip(week: week, selected: $selected)
+            DayStrip(week: week, selected: $selected,
+                     drafted: week.days.map { day in draft.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) }.count })
             HStack(alignment: .top, spacing: Space.s) {
                 HourAxis(start: range.start, end: range.end, hourHeight: hourHeight)
                     .frame(width: axisWidth)
                 DayColumn(model: model, day: day.day, items: items,
                           startHour: range.start, endHour: range.end, hourHeight: hourHeight,
                           isToday: selected == 0, todo: todo,
-                          open: { open(day.day) }, commit: commit)
+                          open: { open(day.day) }, commit: commit,
+                          draft: draft.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) })
                     .frame(maxWidth: .infinity)
                     .frame(height: height)
             }
@@ -131,12 +136,15 @@ private struct DayGrid: View {
 private struct DayStrip: View {
     let week: Insights.Week
     @Binding var selected: Int
+    /// How many Runway draft blocks each day has.
+    var drafted: [Int] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.xs) {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
-                    DayStripCell(day: day, isToday: index == 0, isSelected: index == selected) {
+                    DayStripCell(day: day, isToday: index == 0, isSelected: index == selected,
+                                 drafted: drafted.indices.contains(index) ? drafted[index] : 0) {
                         withAnimation(.snappy(duration: 0.2)) { selected = index }
                     }
                 }
@@ -208,6 +216,7 @@ private struct DayStripCell: View {
     let day: DayForecast
     let isToday: Bool
     let isSelected: Bool
+    var drafted = 0
     let pick: () -> Void
 
     var body: some View {
@@ -229,10 +238,20 @@ private struct DayStripCell: View {
                 .fill(isSelected ? (Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(0.08)) : Color.clear))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous)
                 .strokeBorder(isSelected ? Theme.text.opacity(0.14) : Color.clear, lineWidth: 1))
+            // A Runway draft has something on this day: a small dashed accent mark.
+            .overlay(alignment: .top) {
+                if drafted > 0 {
+                    Capsule()
+                        .strokeBorder(Theme.accentFill, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                        .background(Capsule().fill(Theme.accentFill.opacity(0.25)))
+                        .frame(width: 16, height: 6)
+                        .offset(y: -3)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(day.todoMinutes >= 15 ? ", about \(Insights.hours(Double(day.todoMinutes) / 60)) of to-dos" : "")\(isToday ? ", today" : "")")
+        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(day.todoMinutes >= 15 ? ", about \(Insights.hours(Double(day.todoMinutes) / 60)) of to-dos" : "")\(drafted > 0 ? ", \(drafted) in the runway draft" : "")\(isToday ? ", today" : "")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -280,6 +299,7 @@ private struct DayColumn: View {
     let todo: Todo?
     let open: () -> Void
     let commit: (Todo, DateInterval) -> Void
+    var draft: [Runway.Leg] = []
 
     /// The block under the finger: its id, title, original interval, and how far it's moved.
     @State private var dragging: (id: String, title: String, interval: DateInterval, dy: CGFloat)?
@@ -313,6 +333,15 @@ private struct DayColumn: View {
                         .zIndex(active ? 1 : 0)
                         .onTapGesture { Haptic.choice.play(); open() }
                         .gesture(dragGesture(for: block, from: from, to: to))
+                }
+                // The Runway draft, dashed: where each to-do would go, not on the calendar yet.
+                ForEach(draft.filter { $0.slot.end > from && $0.slot.start < to }) { leg in
+                    DraftBlock(leg: leg, calendar: calendar)
+                        .frame(width: max(6, width - 2),
+                               height: max(16, CGFloat(leg.slot.duration / 3600) * hourHeight - 1))
+                        .offset(x: 1, y: CGFloat(leg.slot.start.timeIntervalSince(from) / 3600) * hourHeight)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                 }
                 if isToday, model.now >= from, model.now <= to {
                     Rectangle().fill(Theme.accent)
@@ -402,6 +431,41 @@ private struct DragNote: View {
         .overlay(Capsule().strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
         .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
         .padding(.top, Space.s)
+    }
+}
+
+/// A Runway draft block: a dashed accent outline on a light accent wash, so it reads as
+/// "would go here", not as something already on the calendar (solid accent).
+private struct DraftBlock: View {
+    let leg: Runway.Leg
+    let calendar: Calendar
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(8), style: .continuous)
+        shape
+            .fill(Theme.accentFill.opacity(0.14))
+            .overlay(shape.strokeBorder(Theme.accentFill, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
+            .overlay {
+                if leg.slot.duration >= 25 * 60 {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(leg.todo.name)
+                            .font(Theme.sans(.caption, .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        if leg.slot.duration >= 45 * 60 {
+                            Text("Runway · " + Formats.range(leg.slot.start, leg.slot.end, calendar: calendar))
+                                .font(Theme.mono(.caption2))
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, Space.s)
+                    .padding(.vertical, Space.xs)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
+            .accessibilityLabel("Runway draft: \(leg.todo.name), \(Formats.range(leg.slot.start, leg.slot.end, calendar: calendar))")
     }
 }
 

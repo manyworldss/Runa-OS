@@ -544,6 +544,14 @@ extension RunaModel {
             if planned[name] == nil, !finishedNames.contains(name) { planned[name] = item.start }
         }
         if planned != plannedTodos { plannedTodos = planned }
+        // Blocks from the last week that have ended, today's included, so Runway can say
+        // which to-dos are still open after their time came and went.
+        let weekAgo = calendar.date(byAdding: .day, value: -7, to: today) ?? today
+        let earlier = past.filter { $0.start >= weekAgo && $0.title.hasPrefix("Focus · ") }
+            + calendarService.items(from: today, to: weekEnd, excluding: excluded)
+                .filter { $0.end <= now && $0.title.hasPrefix("Focus · ") }
+        let stillOpen = Runway.stillOpen(todos: todos, earlier: earlier, planned: Set(planned.keys), now: now, calendar: calendar)
+        if stillOpen != stillOpenTodos { stillOpenTodos = stillOpen }
         var fits: [String: Date] = [:]
         for insight in Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 30)
         where insight.kind == .todoBestTime {

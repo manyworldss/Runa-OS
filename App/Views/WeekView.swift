@@ -26,6 +26,9 @@ struct WeekView: View {
     @State private var picked: UUID?
     @State private var placed: (todo: String, eventID: String, start: Date)?
     @State private var lookingBack = false
+    /// The Runway draft being looked at, and what was just added from one.
+    @State private var runway: Runway.Draft?
+    @State private var runwayTaken: RunwayTaken?
     #if os(iOS)
     @State private var plannerMode: WeekPlanner.Mode = .time
     #endif
@@ -58,16 +61,22 @@ struct WeekView: View {
                 if let week = model.week {
                     WeekPill(week: week, profile: model.profile, moreDetail: model.settings.moreDetail)
                     BlockedNote(model: model)
+                    RunwayCard(model: model, draft: $runway, taken: $runwayTaken)
+                    // One way to place things at a time: while a runway draft is open, the
+                    // one-at-a-time picker waits.
                     #if os(iOS)
-                    if plannerMode == .time {
+                    if plannerMode == .time && runway == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)
                     }
                     #else
-                    ToPlace(model: model, picked: $picked, plan: commit)
+                    if runway == nil {
+                        ToPlace(model: model, picked: $picked, plan: commit)
+                    }
                     #endif
                     if let placed { placedNote(placed, calendar: calendar) }
                     #if os(iOS)
-                    WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit)
+                    WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit,
+                                draft: runway?.legs ?? [])
                     #else
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place)
                     #endif
@@ -110,6 +119,10 @@ struct WeekView: View {
             }
             if let name = DebugTour.argument("pick") { picked = model.todos.first { $0.name == name }?.id }
             if UserDefaults.standard.string(forKey: "RunaPlanner") == "task" { plannerMode = .task }
+            if DebugTour.open == "runway" {
+                try? await Task.sleep(for: .seconds(1))
+                runway = model.runwayDraft()
+            }
         }
         #endif
         .onChange(of: model.todos) { _, _ in lookAround() }

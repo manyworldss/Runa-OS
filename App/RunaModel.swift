@@ -51,6 +51,9 @@ final class RunaModel {
     /// Names of to-dos you finished in the last two weeks: their focus blocks aren't
     /// plans any more, so the day line and Week draw them as ordinary events.
     var finishedNames: Set<String> = []
+    /// Open to-dos whose last block has passed with nothing ahead (name → when that block
+    /// started), for Runway (`Runway.stillOpen`).
+    var stillOpenTodos: [String: Date] = [:]
     @ObservationIgnored var finishedTodos: [Todo] = []
     /// The insight you just answered, while it can still be undone.
     var recentInsight: RecentInsight?

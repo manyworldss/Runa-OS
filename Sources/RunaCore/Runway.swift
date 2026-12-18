@@ -1,0 +1,223 @@
+import Foundation
+
+/// Runway: Runa lays out your open to-dos across the next 7 days, as a draft you look
+/// over before anything goes on your calendar (owner, Dec 18: "something like plans but
+/// with a different name… our own spin… as a premium tier").
+///
+/// The spin, against planners that turn what you type into blocks (Structured AI) or
+/// move what you missed (Replan): Runway starts from the calendar you already have and
+/// from how hard you said each to-do is. Hard work goes on the lighter days, before it's
+/// due, not two hard things on one day when there's another choice.
+///
+/// Why it's rules and not the language model: placing several things under several
+/// constraints at once is where language models are weakest. In TravelPlanner (Xie et
+/// al., 2024) GPT-4 met every constraint in 0.6% of its plans. These rules are plain,
+/// tested and the same on every iPhone; the model has no part in where things go.
+///
+/// Why a draft: Runa suggests and you decide, the level of automation it keeps
+/// everywhere (Parasuraman, Sheridan & Wickens, 2000). A plan that moves your calendar
+/// on its own takes you out of the loop, and you stop knowing why your week looks the
+/// way it does (Endsley & Kiris, 1995).
+///
+/// The weights below are our choices, not findings from a paper.
+public enum Runway {
+    /// One to-do in the draft: where it would go.
+    public struct Leg: Equatable, Sendable, Identifiable {
+        public let todo: Todo
+        public let slot: DateInterval
+        /// When an earlier block for it started, if that block has ended and the to-do
+        /// still isn't ticked off. Runa can't tell whether you did the work, only that
+        /// it's still open, so that's all it says.
+        public let stillOpenSince: Date?
+        public var id: UUID { todo.id }
+
+        public init(todo: Todo, slot: DateInterval, stillOpenSince: Date? = nil) {
+            self.todo = todo
+            self.slot = slot
+            self.stillOpenSince = stillOpenSince
+        }
+    }
+
+    public struct Draft: Equatable, Sendable {
+        /// In time order.
+        public var legs: [Leg]
+        /// To-dos due this week with no free time left before they're due.
+        public var noRoom: [Todo]
+
+        public init(legs: [Leg] = [], noRoom: [Todo] = []) {
+            self.legs = legs
+            self.noRoom = noRoom
+        }
+
+        public var isEmpty: Bool { legs.isEmpty && noRoom.isEmpty }
+
+        /// The draft without one to-do, the others where they were.
+        public func removing(_ id: UUID) -> Draft {
+            Draft(legs: legs.filter { $0.id != id }, noRoom: noRoom.filter { $0.id != id })
+        }
+    }
+
+    /// More to-dos than this on one day only when nothing else fits before they're due:
+    /// a full day beats a missed due date.
+    public static let perDay = 3
+    /// To-dos with no due date fill a day only up to this many, never past it, so they
+    /// never crowd out one that's due. One that doesn't fit waits for another week.
+    public static let undatedPerDay = 2
+    /// Added for each to-do a day already has past `perDay`.
+    static let crowdedDayCost = 300.0
+    /// Added to a heavy day's cost, in weighted minutes: it takes a to-do only when
+    /// every other day is about as full.
+    static let heavyDayCost = 240.0
+    /// Added for a second hard to-do on the same day.
+    static let secondHardCost = 180.0
+    /// Added per day from today: sooner wins a tie, which leaves slack before the due
+    /// date (the planning fallacy; Buehler, Griffin & Ross, 1994).
+    static let laterDayCost = 30.0
+
+    /// The draft for these to-dos over `week`.
+    /// - Parameters:
+    ///   - planned: names of to-dos that already have a block ahead; they're left alone.
+    ///   - stillOpen: names of open to-dos whose last block has passed, and when it started
+    ///     (`stillOpen(todos:earlier:planned:now:calendar:)`).
+    public static func draft(
+        week: Insights.Week,
+        todos: [Todo],
+        planned: Set<String>,
+        stillOpen: [String: Date] = [:],
+        now: Date,
+        calendar: Calendar
+    ) -> Draft {
+        guard let lastDay = week.days.last?.day else { return Draft() }
+        let afterWeek = calendar.date(byAdding: .day, value: 1, to: lastDay) ?? lastDay
+        // Due soonest first (no date last); then the ones still open from an earlier
+        // block, then hard before easy, big before small, so the hardest pick first.
+        let open = todos.filter { !$0.done && !planned.contains($0.name) }
+            .sorted { a, b in
+                let aDue = a.due.map { calendar.startOfDay(for: $0) } ?? .distantFuture
+                let bDue = b.due.map { calendar.startOfDay(for: $0) } ?? .distantFuture
+                if aDue != bDue { return aDue < bDue }
+                let aOpen = stillOpen[a.name] != nil, bOpen = stillOpen[b.name] != nil
+                if aOpen != bOpen { return aOpen }
+                if a.difficulty != b.difficulty { return a.difficulty.rawValue > b.difficulty.rawValue }
+                if a.size != b.size { return a.size.rawValue > b.size.rawValue }
+                return a.name < b.name
+            }
+
+        // Each day's calendar load (weighted by how hard its events are), without the
+        // to-dos' even spread: Runway is what replaces that guess.
+        var load = week.days.map { Double(max(0, $0.requiredMinutes - $0.todoMinutes)) }
+        var count = Array(repeating: 0, count: week.days.count)
+        var hasHard = Array(repeating: false, count: week.days.count)
+        var taken: [DateInterval] = []
+        var legs: [Leg] = []
+        var noRoom: [Todo] = []
+
+        for todo in open {
+            let options = Insights.slots(for: todo, in: week, now: now, calendar: calendar,
+                                         avoiding: taken, limit: 21)
+            var best: (slot: DateInterval, index: Int, cost: Double)?
+            // Options come day by day, and within a day in the order `slots` prefers for
+            // the difficulty (roomiest stretch for hard work), so the first of equal cost wins.
+            for slot in options {
+                guard let index = week.days.firstIndex(where: { calendar.isDate($0.day, inSameDayAs: slot.start) }) else { continue }
+                if todo.due == nil && count[index] >= undatedPerDay { continue }
+                var cost = load[index] + Double(index) * laterDayCost
+                cost += Double(max(0, count[index] - perDay + 1)) * crowdedDayCost
+                if week.days[index].level == .heavy { cost += heavyDayCost }
+                if todo.difficulty == .hard && hasHard[index] { cost += secondHardCost }
+                if best == nil || cost < best!.cost { best = (slot, index, cost) }
+            }
+            guard let best else {
+                // Only worth saying for something due this week; an undated or later
+                // to-do simply waits.
+                if let due = todo.due, due < afterWeek { noRoom.append(todo) }
+                continue
+            }
+            legs.append(Leg(todo: todo, slot: best.slot, stillOpenSince: stillOpen[todo.name]))
+            taken.append(best.slot)
+            load[best.index] += best.slot.duration / 60 * todo.difficulty.weight
+            count[best.index] += 1
+            if todo.difficulty == .hard { hasHard[best.index] = true }
+        }
+        return Draft(legs: legs.sorted { $0.slot.start < $1.slot.start }, noRoom: noRoom)
+    }
+
+    /// Open to-dos whose latest block has already ended (in the last 7 days) and that have
+    /// nothing ahead, by name, with when that block started.
+    public static func stillOpen(todos: [Todo], earlier: [CalendarItem], planned: Set<String>,
+                                 now: Date, calendar: Calendar) -> [String: Date] {
+        let since = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: now)) ?? now
+        var result: [String: Date] = [:]
+        for todo in todos where !todo.done && !planned.contains(todo.name) {
+            let title = Todo.blockTitle(for: todo.name)
+            let last = earlier
+                .filter { $0.title == title && $0.end <= now && $0.start >= since }
+                .map(\.start)
+                .max()
+            if let last { result[todo.name] = last }
+        }
+        return result
+    }
+
+    /// The draft in one line, for the top of the card: "5 to-dos over 4 days. The hard
+    /// ones are on Thu and Sat, lighter days." It only says "lighter" when it's true:
+    /// each of those days carries no more than the middle day of the week.
+    public static func sentence(_ draft: Draft, week: Insights.Week, now: Date, calendar: Calendar) -> String {
+        func day(_ date: Date) -> String { TodoLoad.dayText(date, now: now, calendar: calendar) }
+        func days(_ dates: [Date]) -> String {
+            let names = dates.map(day)
+            guard names.count > 1 else { return names.first ?? "" }
+            return names.dropLast().joined(separator: ", ") + " and " + names.last!
+        }
+        var parts: [String] = []
+        let legDays = unique(draft.legs.map { calendar.startOfDay(for: $0.slot.start) })
+        switch (draft.legs.count, legDays.count) {
+        case (0, _): break
+        case (1, _): parts.append("1 to-do, \(day(legDays[0])).")
+        case (let n, 1): parts.append("\(n) to-dos, all \(day(legDays[0])).")
+        case (let n, let d): parts.append("\(n) to-dos over \(d) days.")
+        }
+
+        let hardDays = unique(draft.legs.filter { $0.todo.difficulty == .hard }.map { calendar.startOfDay(for: $0.slot.start) })
+        if !hardDays.isEmpty, draft.legs.count > 1 {
+            let loads = week.days.map { Double(max(0, $0.requiredMinutes - $0.todoMinutes)) }.sorted()
+            let middle = loads.isEmpty ? 0 : loads[loads.count / 2]
+            let lighter = hardDays.allSatisfy { hardDay in
+                guard let forecast = week.days.first(where: { calendar.isDate($0.day, inSameDayAs: hardDay) }) else { return false }
+                return Double(max(0, forecast.requiredMinutes - forecast.todoMinutes)) <= middle
+            }
+            if lighter {
+                let hardCount = draft.legs.filter { $0.todo.difficulty == .hard }.count
+                parts.append(hardCount == 1
+                    ? "The hard one is \(onDay(hardDays[0], day(hardDays[0]))), a lighter day."
+                    : "The hard ones are \(hardDays.count == 1 ? onDay(hardDays[0], day(hardDays[0])) : "on " + days(hardDays)), \(hardDays.count == 1 ? "a lighter day" : "lighter days").")
+            }
+        }
+
+        if !draft.noRoom.isEmpty {
+            let names = draft.noRoom.prefix(2).map { "“\($0.name)”" }
+            let more = draft.noRoom.count > 2 ? " and \(draft.noRoom.count - 2) more" : ""
+            let list = names.joined(separator: " and ") + more
+            if draft.noRoom.count == 1, let due = draft.noRoom[0].due {
+                let dueDay = day(due)
+                parts.append(dueDay == "today" || dueDay == "overdue"
+                    ? "No time left today for \(list)."
+                    : "No room for \(list) before it's due \(dueDay).")
+            } else {
+                parts.append("No room for \(list) before \(draft.noRoom.count == 1 ? "it's" : "they're") due.")
+            }
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// "today" and "tomorrow" read on their own; weekdays take "on".
+    private static func onDay(_ date: Date, _ text: String) -> String {
+        text == "today" || text == "tomorrow" ? text : "on " + text
+    }
+
+    private static func unique(_ dates: [Date]) -> [Date] {
+        var seen: [Date] = []
+        for date in dates where !seen.contains(date) { seen.append(date) }
+        return seen
+    }
+}

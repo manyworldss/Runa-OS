@@ -47,7 +47,7 @@ extension RunaModel {
 /// every screen from the terminal without tapping (Testing/SpacingCheck.md):
 ///
 ///     bottom (Home scrolled to the end) · week · settings · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
-///     editor:<to-do name> · compose:<text> (the add bar, typed) · voice (listening,
+///     runway (Week with a Runway draft open) · editor:<to-do name> · compose:<text> (the add bar, typed) · voice (listening,
 ///     with a fake voice). For setup, launch with `-onboarded NO`, plus `-RunaOpen setup:<step>` (0–5) or `setup:<look>` (the look step with that look picked).
 ///
 /// Debug builds in the simulator only, like the seed.
@@ -59,7 +59,7 @@ enum DebugTour {
         open.hasPrefix(key + ":") ? String(open.dropFirst(key.count + 1)) : nil
     }
 
-    static var opensWeek: Bool { open == "week" || open == "peek" || argument("pick") != nil }
+    static var opensWeek: Bool { open == "week" || open == "peek" || open == "runway" || argument("pick") != nil }
 }
 
 #endif
