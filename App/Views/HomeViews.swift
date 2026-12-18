@@ -436,8 +436,16 @@ private struct TodoGroups {
     }
 }
 
-/// A to-do as a row in the To-dos card: a check, the name, how heavy and how long, its time if it
-/// has one (or where it would fit), and when it's due.
+/// A to-do as a row in the To-dos card, read left to right like a line in a timetable:
+/// when it's due, the name (with how heavy it is and its time, if it has one), a hairline
+/// leader, and the circle to tick it off.
+///
+/// Identity pass, Dec 18: the circle moved from the left to the end of the line. A
+/// checkbox column down the left edge is the look of every to-do app, and it put the
+/// date, the thing Runa plans around, last. The date column comes first now, and the
+/// tick sits at the right edge, where a right thumb reaches it (Hoober, 2013), with a
+/// 44pt target instead of the old 22pt one. Rows are split by space, not rules, so the
+/// leaders are the only lines.
 private struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
@@ -447,26 +455,17 @@ private struct TodoCard: View {
     @State private var editing = false
     /// Opened with Rename: the editor starts in the name field, keyboard up.
     @State private var renaming = false
+    /// The date column: wide enough for "Tomorrow", growing with the text size.
+    @ScaledMetric(relativeTo: .caption) private var dateColumn: CGFloat = 74
 
     var body: some View {
         let calendar = Calendar.current
-        HStack(alignment: .center, spacing: Space.m) {
-            Button {
-                Haptic.success.play()
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
-            } label: {
-                // A circle, in every look.
-                ZStack {
-                    ControlShape.tick.strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
-                    if todo.done {
-                        ControlShape.tick.fill(Theme.accent).padding(4)
-                    }
-                }
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(todo.done ? "Mark \(todo.name) not done" : "Mark \(todo.name) done")
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            // The date's text lines up with the card's edge; the one outline hangs
+            // into the card's margin.
+            dateCell(calendar)
+                .padding(.leading, -Space.s)
+                .frame(width: dateColumn, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(todo.name)
@@ -479,9 +478,8 @@ private struct TodoCard: View {
                 // the list busy, Dec 15). VoiceOver always hears them.
                 HStack(spacing: Space.s) {
                     WeightMark(difficulty: todo.difficulty)
-                    // A date that went by is said here, under the name, so "New date" on
-                    // the right stays short and the name keeps its width (a three-line
-                    // "Read chapter 4" in the Dec 18 simulator check).
+                    // A date that went by is said here, under the name, so "New date" in
+                    // the date column stays short.
                     if let dueDate = todo.due, !todo.done, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
                         Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
                             .font(Theme.sans(.caption))
@@ -496,46 +494,39 @@ private struct TodoCard: View {
                     if !todo.done { PlanStatus(model: model, todo: todo) }
                 }
             }
-            Spacer(minLength: Space.s)
-            if let dueDate = todo.due, !todo.done {
-                // The date, said plainly: no "Tight", no "Overdue" (owner's call, Dec 18).
-                // The list is already ordered tightest first, and only the most pressing
-                // one is outlined.
-                let label = TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar)
-                if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
-                    // The date that went by, and the next step: tap for a new one.
-                    Menu {
-                        Section("New date") {
-                            Button("Today") { redate(model.now) }
-                            if let tomorrow = calendar.date(byAdding: .day, value: 1, to: model.now) {
-                                Button("Tomorrow") { redate(tomorrow) }
-                            }
-                            if let week = calendar.date(byAdding: .day, value: 7, to: model.now) {
-                                Button("In a week") { redate(week) }
-                            }
-                            #if os(iOS)
-                            Button("Pick a day…") { renaming = false; editing = true }
-                            #endif
-                            Button("No date") { redate(nil) }
-                        }
-                    } label: {
-                        DueBadge(text: "New date", highlighted: highlighted, actionColour: true)
+            .layoutPriority(1)
+
+            // The leader: a hairline from the name to the circle, on the name's line.
+            Rectangle()
+                .fill(Theme.muted.opacity(0.3))
+                .frame(minWidth: Space.m, maxWidth: .infinity)
+                .frame(height: 1)
+                .alignmentGuide(.firstTextBaseline) { d in d.height + 5 }
+                .accessibilityHidden(true)
+
+            Button {
+                Haptic.success.play()
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
+            } label: {
+                // A circle, in every look.
+                ZStack {
+                    ControlShape.tick.strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
+                    if todo.done {
+                        ControlShape.tick.fill(Theme.accent).padding(4)
                     }
-                    .menuIndicator(.hidden)
-                    #if os(macOS)
-                    .menuStyle(.borderlessButton)
-                    #endif
-                    .fixedSize()
-                    .accessibilityLabel("\(label). Pick a new date")
-                } else {
-                    DueBadge(text: label, highlighted: highlighted)
-                        .accessibilityLabel("Due \(label)")
                 }
+                .frame(width: 22, height: 22)
+                .frame(width: Metrics.target, height: Metrics.target)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .padding(.vertical, -(Metrics.target - 22) / 2)
+            .padding(.trailing, -(Metrics.target - 22) / 2)
+            .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 6 }
+            .accessibilityLabel(todo.done ? "Mark \(todo.name) not done" : "Mark \(todo.name) done")
         }
-        .padding(.vertical, Space.m)
+        .padding(.vertical, Space.s + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .hairlineAbove()
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
         #if os(iOS)
@@ -582,6 +573,49 @@ private struct TodoCard: View {
 }
 
 extension TodoCard {
+    /// When it's due, plainly ("Today", "Fri"); for one that went by, "New date", which
+    /// opens the choices. No date: a dash, so the column holds its line.
+    @ViewBuilder
+    fileprivate func dateCell(_ calendar: Calendar) -> some View {
+        if let dueDate = todo.due, !todo.done {
+            // The date, said plainly: no "Tight", no "Overdue" (owner's call, Dec 18).
+            // The list is already ordered tightest first, and only the most pressing
+            // one is outlined.
+            let label = TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar)
+            if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                Menu {
+                    Section("New date") {
+                        Button("Today") { redate(model.now) }
+                        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: model.now) {
+                            Button("Tomorrow") { redate(tomorrow) }
+                        }
+                        if let week = calendar.date(byAdding: .day, value: 7, to: model.now) {
+                            Button("In a week") { redate(week) }
+                        }
+                        #if os(iOS)
+                        Button("Pick a day…") { renaming = false; editing = true }
+                        #endif
+                        Button("No date") { redate(nil) }
+                    }
+                } label: {
+                    DueBadge(text: "New date", highlighted: highlighted, actionColour: true)
+                }
+                .menuIndicator(.hidden)
+                #if os(macOS)
+                .menuStyle(.borderlessButton)
+                #endif
+                .fixedSize()
+                .accessibilityLabel("\(label). Pick a new date")
+            } else {
+                DueBadge(text: label, highlighted: highlighted)
+                    .accessibilityLabel("Due \(label)")
+            }
+        } else {
+            DueBadge(text: todo.done ? "Done" : "–", highlighted: false)
+                .accessibilityHidden(true)
+        }
+    }
+
     fileprivate func redate(_ day: Date?) {
         Haptic.success.play()
         model.redate(todo, to: day)

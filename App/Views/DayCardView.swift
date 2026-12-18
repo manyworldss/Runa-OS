@@ -6,11 +6,14 @@ import SwiftUI
 /// `Breakdown ↗` and specific lenses (`Open`, `To-dos`, `Week`).
 struct DayCardView: View {
     let model: RunaModel
+    /// The day's sentence and level are already the title of the screen (`TodayHeader`,
+    /// iPhone), so the Day lens doesn't say them again.
+    var sentenceAbove = false
     var onJumpToTodos: (() -> Void)? = nil
 
     var body: some View {
         if let card = model.currentCard {
-            CardBody(model: model, card: card, onJumpToTodos: onJumpToTodos)
+            CardBody(model: model, card: card, sentenceAbove: sentenceAbove, onJumpToTodos: onJumpToTodos)
         }
     }
 }
@@ -18,6 +21,7 @@ struct DayCardView: View {
 private struct CardBody: View {
     let model: RunaModel
     let card: DayCard
+    let sentenceAbove: Bool
     let onJumpToTodos: (() -> Void)?
 
     @AppStorage("heroCardLens") private var preferredLens = HeroCardData.LensKind.day.rawValue
@@ -44,13 +48,15 @@ private struct CardBody: View {
                 }
             }
 
-            HeroDeck(
-                model: model,
-                card: card,
-                brief: brief,
-                lens: activeLens,
-                isToday: isToday
-            )
+            if !(sentenceAbove && activeLens.kind == .day) {
+                HeroDeck(
+                    model: model,
+                    card: card,
+                    brief: brief,
+                    lens: activeLens,
+                    isToday: isToday
+                )
+            }
 
             HeroMetricStrip(metrics: hero.metrics) { target in
                 Haptic.choice.play()

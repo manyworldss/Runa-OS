@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Debrief, in the evening, and Briefing, on the day your week starts (`Wrap`), as one
-/// card on Home. Debrief closes loops: what's still open from today, with one tap to
-/// move it. Briefing looks at the week ahead first, then back in one line. Nothing to
+/// Tonight, from your evening hour, and Your week, on the day your week starts (`Wrap`), as
+/// one card on Home. Tonight closes loops: what's still open from today, with one tap to
+/// move it. Your week looks at the week ahead first, then back in one line. Nothing to
 /// write and nothing scored; Runa drafts both from your calendar and to-dos.
 struct WrapCard: View {
     let model: RunaModel
     var openWeek: (() -> Void)? = nil
 
     var body: some View {
-        let day = model.debrief
-        let week = model.briefing
+        let day = model.tonight
+        let week = model.weekAhead
         if day != nil || week != nil {
             VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(title: day != nil ? "Debrief" : "Briefing", trailing: day != nil ? "Tonight" : "The week ahead")
+                SectionHeader(title: day != nil ? "Tonight" : "Your week", trailing: day != nil ? nil : "Next 7 days")
                 if let day {
                     // From the evening the day card already describes tomorrow, so the
                     // line here only when that card is switched off.
@@ -32,7 +32,7 @@ struct WrapCard: View {
 
 private struct WrapDayPart: View {
     let model: RunaModel
-    let wrap: Wrap.Debrief
+    let wrap: Wrap.Tonight
     var showsTomorrow = true
     var openWeek: (() -> Void)?
 
@@ -107,14 +107,14 @@ private struct WrapDayPart: View {
 }
 
 private struct WrapWeekPart: View {
-    let wrap: Wrap.Briefing
+    let wrap: Wrap.WeekAhead
     /// Under the day's part it needs its own small label; alone, the card's header says it.
     let labelled: Bool
     var openWeek: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            if labelled { Theme.label("Briefing · the week ahead") }
+            if labelled { Theme.label("Your week · next 7 days") }
             // Ahead first and stronger: Runa's job is the week to come. The look back is
             // one quiet line.
             Text(wrap.ahead)

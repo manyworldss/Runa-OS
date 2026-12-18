@@ -35,10 +35,10 @@ final class RunaModel {
     var insights: [Insight] = []
     /// Cached 4-week follow-through summary for the hero card's Week lens.
     var followThroughSummary = FollowThrough()
-    /// Debrief, from your evening hour, and Briefing, on the day your week starts
+    /// Tonight, from your evening hour, and Your week, on the day your week starts
     /// (`Wrap`). Nil the rest of the time or with nothing to say.
-    var debrief: Wrap.Debrief?
-    var briefing: Wrap.Briefing?
+    var tonight: Wrap.Tonight?
+    var weekAhead: Wrap.WeekAhead?
     /// Open to-dos, plus any finished today.
     var todos: [Todo] = []
     /// How hard you've said each kind of event is (by `CalendarItem.kindKey`).

@@ -71,6 +71,16 @@ extension Theme {
         #endif
     }
 
+    /// The day's sentence at the top of Today (`TodayHeader`): the title of the screen,
+    /// so a step under `screenTitle` because it runs to two lines.
+    static var daySentence: Font {
+        #if os(iOS)
+        return .custom(Theme.look.emphasisFont, size: 27, relativeTo: .title)
+        #else
+        return .custom(Theme.look.emphasisFont, size: 21, relativeTo: .title)
+        #endif
+    }
+
     /// Martian Mono, for readings. It runs wide, so it's set a little smaller than
     /// the sans at the same text style to sit evenly beside it.
     static func mono(_ style: Font.TextStyle = .body, _ weight: Font.Weight = .regular) -> Font {

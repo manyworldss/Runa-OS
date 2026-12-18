@@ -77,7 +77,7 @@ extension RunaModel {
         updateTodo(changed)
     }
 
-    /// Debrief's Move to tomorrow: each to-do keeps its time of day on tomorrow's
+    /// Tonight's Move to tomorrow: each to-do keeps its time of day on tomorrow's
     /// date, all at once, undoable as one.
     func moveToTomorrow(_ moving: [Todo]) {
         let calendar = Calendar.current
@@ -380,7 +380,7 @@ struct RecentTodo: Equatable {
         case done(UUID)
         /// A finished to-do's block, taken off the calendar.
         case freed(title: String, interval: DateInterval)
-        /// To-dos given a new date at once (Debrief's Move to tomorrow), with the
+        /// To-dos given a new date at once (Tonight's Move to tomorrow), with the
         /// dates they had.
         case redated([UUID: Date?])
     }

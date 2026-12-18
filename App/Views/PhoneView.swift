@@ -200,12 +200,9 @@ private struct TodayScrollView: View {
         ScrollViewReader { proxy in
             VerticalPage {
                 VStack(alignment: .leading, spacing: Space.m) {
-                    ScreenHeader(
-                        eyebrow: model.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
-                        title: "Today",
-                        openSettings: openSettings
-                    )
-                    .padding(.bottom, Space.xs)
+                    // The day as a sentence is the title (identity pass, Dec 18).
+                    TodayHeader(model: model, openSettings: openSettings)
+                        .padding(.bottom, Space.xs)
 
                     CalendarAccessNote(model: model)
 
@@ -216,9 +213,9 @@ private struct TodayScrollView: View {
 
                     // What Home shows is yours to choose (`HomeStyle`, Settings → Home).
                     let settings = model.settings
-                    // Debrief in the evening, Briefing on the day your week starts (`Wrap`).
+                    // Tonight in the evening, Your week on the day your week starts (`Wrap`).
                     // Hidden the rest of the time.
-                    if settings.shows(.debrief) {
+                    if settings.shows(.wrap) {
                         WrapCard(model: model, openWeek: openWeek)
                     }
                     // The day instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
@@ -226,9 +223,10 @@ private struct TodayScrollView: View {
                         LoopFieldView(model: model)
                     }
 
-                    // The day card: level, one sentence, events and to-dos
+                    // The day card: the sentence is already the title, so on the Day lens it
+                    // holds the counts and the other lenses (Open, To-dos, Week).
                     if settings.shows(.card) {
-                        DayCardView(model: model) {
+                        DayCardView(model: model, sentenceAbove: true) {
                             withAnimation(.snappy) {
                                 proxy.scrollTo("todos-section", anchor: .top)
                             }
@@ -267,6 +265,9 @@ private struct TodayScrollView: View {
             .refreshable {
                 model.refreshNow()
             }
+            // Light behind the sentence, as full as the day (`ForecastGlow`). Stays put
+            // while the page scrolls, like the sky behind a view.
+            .background { ForecastGlow(level: model.currentCard?.forecast.level) }
             #if DEBUG && targetEnvironment(simulator)
             .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
             #endif
@@ -316,20 +317,7 @@ struct ScreenHeader: View {
     }
 
     private var settingsButton: some View {
-        Button {
-            Haptic.choice.play()
-            openSettings()
-        } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Theme.text)
-                .frame(width: 42, height: 42)
-                .navigationSurface(Circle())
-                .frame(width: Metrics.target, height: Metrics.target)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Settings")
+        SettingsButton(action: openSettings)
     }
 }
 

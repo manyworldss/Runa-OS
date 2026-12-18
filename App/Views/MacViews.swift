@@ -53,7 +53,7 @@ struct PanelView: View {
                         NextStepCard(model: model)
                         // What shows is yours to choose (`HomeStyle`), as on the phone.
                         let settings = model.settings
-                        if settings.shows(.debrief) {
+                        if settings.shows(.wrap) {
                             WrapCard(model: model, openWeek: { withAnimation(.snappy(duration: 0.2)) { tab = .week } })
                         }
                         if settings.shows(.graphic) { LoopFieldView(model: model) }
