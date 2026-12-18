@@ -89,9 +89,22 @@ Seven looks, picked in setup by seeing them (the screen changes as you tap) and 
 - **Volt:** white or black, acid green (a deep olive by day, where acid green is too light to read).
 - **Carbon:** aluminium or gunmetal, red. Red here only marks now and what you picked, never a warning.
 - **Clay:** sand or dark clay, moss. Depth comes from lightness, not shadows.
-- **Slate:** light grey or near-black, cobalt. The one look with Liquid Glass on its floating controls (the dock, switchers and round buttons), with solid ones under Reduce Transparency or Increase Contrast.
+- **Slate:** light grey or near-black, iris (violet). Runa starts in Slate with Iris, by day and at night. The one look with Liquid Glass on its floating controls (the dock, switchers and round buttons), with solid ones under Reduce Transparency or Increase Contrast.
 
 In every look, one accent colour on a neutral screen marks only what's happening now and what you've picked, which is what lets it stand out at a glance (Treisman & Gelade, 1980). A look changes colour and weight, never the shape of your day: position is time in every look. Every look is tested against every accent, by day and by night, for readable contrast.
+
+### Setup
+
+About a minute, in six steps. Everything in it can be changed later in Settings.
+
+- **Welcome.** It starts as the launch screen; the mark moves up into its tile, the one line of what Runa does comes into focus word by word, and under the button it says: "No account. Your calendar stays on your iPhone."
+- **How it works.** A short example plays by itself: a sample day draws in, Runa says it in one sentence, and a to-do gets a time in the gap the sentence named. The three lines underneath light up as each part happens. People learn an app faster from a worked example than from a description of it (Carroll, 1990). The same example is in Settings → How Runa works.
+- **Your look,** picked by seeing it.
+- **Privacy.** Four promises arrive one at a time: your calendar is read on the device and sent nowhere; your to-dos and answers sync only through your own iCloud; the only AI is Apple's on-device model; and Runa never looks at email, your screen or other apps, with no account, ads or tracking. This step comes right before the calendar permission, so the reason comes before the system asks (Apple's Human Interface Guidelines on privacy). Each promise is true of the code.
+- **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it.
+- **Your waking hours** and **notifications.**
+
+Every animation in setup has a Reduce Motion version that simply fades.
 
 ### The icon and the opening
 
@@ -264,6 +277,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Amershi, S., et al. (2019). Guidelines for human-AI interaction. *CHI 2019*.
 - Ancker, J. S., et al. (2017). Effects of workload, work complexity, and repeated alerts on alert fatigue in a clinical decision support system. *BMC Medical Informatics and Decision Making, 17*, 36.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
+- Apple. (n.d.). *Human Interface Guidelines: Privacy*. https://developer.apple.com/design/human-interface-guidelines/privacy
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668.
