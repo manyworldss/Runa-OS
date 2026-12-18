@@ -44,6 +44,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 
 **Week** (reachable in the floating bottom dock alongside **Today**) is your next seven days, two ways in. **By time** is one day on an hour grid, with a 7-day strip above to move between days; each day in the strip shows how booked it is, so a packed Thursday and an open Saturday still read at a glance. The day draws at full width, events named and side by side where they overlap, and you tap the time you want. Drag your own focus blocks to a new time and Runa says what the time runs into as you drag; your real meetings open the day rather than move. **By task** groups your to-dos by when they're due (Today, This week, Later), each with its time to take or pick. The Mac keeps the seven lines. **Looking back** (how planned to-dos went, what makes your days heavy) opens from a button on weekdays and shows by itself on Sundays.
 
+- **Runway.** With two or more open to-dos, a card at the top offers **Build my runway**: Runa lays them across the next 7 days as a draft. One sentence sums it up ("5 to-dos over 4 days. The hard ones are on Thu and Sat, lighter days."), each to-do sits under its day with its time, and the same blocks show dashed on the grid. Take any off with ×, then **Add all** puts the rest on your calendar as focus blocks, with Undo. The rules (`Runway`): due soonest first, never on or after the due day, hard work on the lighter days, not two hard things on one day when there's another choice, heavy days last, more than 3 on a day only to make a due date, and to-dos with no date fill a day at most halfway. A to-do whose block passed without being ticked off is marked "still open after yesterday's block". The rules place things, not the language model: placing several things under several constraints is where language models do worst (Xie et al., 2024).
 - **Give a to-do a time.** Pick an open to-do (tightest first), then tap a free time on the grid to fit it there, or take Runa's suggestion with one tap. By task lists each to-do's suggested time with **Plan it**, or **Pick…** for a time you pick, down to the minute. Undo for a few seconds after.
 - **Tap an event** (or a day with nothing picked) to open the day and its free time in detail.
 - **Coming up:** a heavy week one or two weeks out, while there's still time to start early, with one tap to plan each thing that's due.
@@ -253,6 +254,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668.
 - Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126.
 - Endsley, M. R. (1995). Toward a theory of situation awareness in dynamic systems. *Human Factors, 37*(1), 32–64.
+- Endsley, M. R., & Kiris, E. O. (1995). The out-of-the-loop performance problem and level of control in automation. *Human Factors, 37*(2), 381–394.
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
@@ -271,6 +273,7 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Tractinsky, N., Katz, A. S., & Ikar, D. (2000). What is beautiful is usable. *Interacting with Computers, 13*(2), 127–145.
 - Treisman, A. M., & Gelade, G. (1980). A feature-integration theory of attention. *Cognitive Psychology, 12*(1), 97–136.
 - Weiser, M., & Brown, J. S. (1996). Designing calm technology. *PowerGrid Journal, 1*(1).
+- Xie, J., Zhang, K., Chen, J., Zhu, T., Lou, R., Tian, Y., Xiao, Y., & Su, Y. (2024). TravelPlanner: A benchmark for real-world planning with language agents. *ICML 2024*.
 
 ### Type
 

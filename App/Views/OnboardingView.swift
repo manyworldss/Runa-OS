@@ -1,7 +1,7 @@
 import EventKit
 import SwiftUI
 
-/// First launch, about a minute: what Runa is, how you want it to look, what it reads,
+/// First launch, about a minute: what Runa is (including Runway), how you want it to look, what it reads,
 /// your calendars, your day, and whether you want an evening nudge. Everything here
 /// can be changed later in Settings.
 struct OnboardingView: View {
@@ -218,10 +218,15 @@ struct IntroStep: View {
                 SampleLine()
             }
             HowStep(number: 2, title: "You tell it what needs doing",
-                    text: "Type or say it, with how hard it is. Runa shows free times before it's due; tap one and it's on your calendar.") {
+                    text: "Type it, or tap the mic and say a whole list, with how hard each is. Runa shows free times before it's due; tap one and it's on your calendar.") {
                 Example(lines: ["“essay due friday, it's hard”", "→ Wed 2 PM · Thu 9:30 AM · Fri 11 AM"])
             }
-            HowStep(number: 3, title: "Each evening, tomorrow at a glance",
+            // Runway (Dec 18): the one-tap week, shown before anyone looks for it.
+            HowStep(number: 3, title: "Runway lays out your week",
+                    text: "Got several? One tap on Week and Runa spreads them over the next 7 days: hard ones on lighter days, each before it's due. You see the draft first; nothing goes on your calendar until you add it.") {
+                Example(lines: ["RUNWAY · 3 TO-DOS OVER 2 DAYS", "Wed 2–4 PM · essay · hard", "Thu 9–9:45 AM · groceries · easy", "Thu 11 AM–12:30 PM · lab prep · medium"])
+            }
+            HowStep(number: 4, title: "Each evening, tomorrow at a glance",
                     text: "Its shape, what's due, where the free time is, and one plan you can accept with a tap. One quiet notification, if you want it.") {
                 Example(lines: ["TOMORROW · PACKED MORNING, FIRST BREAK 12:30 PM", "Put “essay” at 2 PM?   Plan it"])
             }
@@ -229,7 +234,7 @@ struct IntroStep: View {
             VStack(alignment: .leading, spacing: 6) {
                 Theme.label("What it touches")
                 Fact(label: "Reads", text: "your calendar, on this device")
-                Fact(label: "Writes", text: "a focus block, only when you tap a time")
+                Fact(label: "Writes", text: "focus blocks, only when you tap a time or add a runway")
                 Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about. Medicine reminders: kept private, and they take no time")
                 Fact(label: "Thinks", text: "on this device, with Apple's on-device model where available (marked ✦)")
                 Fact(label: "Never", text: "email, your screen, other apps")
