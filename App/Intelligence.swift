@@ -240,19 +240,28 @@ final class Intelligence {
 
     /// A sentence about the day, if one has been written and passed the check. Asks for
     /// one in the background if not; the card updates when it arrives.
+    ///
+    /// One sentence is written at a time: the on-device model is heavy work for the
+    /// phone, and asking for several at once only queues them up while the app stutters.
+    /// Another day asked for meanwhile is asked again when this one lands (the card
+    /// redraws then). Only the most recent sentences are kept.
     func sentence(for brief: DayBrief) -> String? {
         let key = brief.modelFacts.joined(separator: "|")
         if let written = sentences[key] { return written.isEmpty ? nil : written }
-        guard isAvailable, !inFlight.contains(key) else { return nil }
+        guard isAvailable, inFlight.isEmpty else { return nil }
         inFlight.insert(key)
         Task { @MainActor in
             let text = await write(brief.modelFacts)
+            if sentences.count >= Self.keep { sentences.removeAll(keepingCapacity: true) }
             // An empty entry means "tried, didn't pass": don't ask again for these facts.
             sentences[key] = text.flatMap { BriefCheck.isGrounded($0, facts: brief.modelFacts) ? $0 : nil } ?? ""
             inFlight.remove(key)
         }
         return nil
     }
+
+    /// Plenty for today, tomorrow and a few changes to each in a day.
+    private static let keep = 24
 
     private func write(_ facts: [String]) async -> String? {
         #if canImport(FoundationModels)

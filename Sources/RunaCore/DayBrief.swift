@@ -149,14 +149,23 @@ public struct DayBrief: Equatable, Sendable {
            !saidInHeadline(stretch.end) {
             let length = Insights.hours(stretch.duration / 3600)
             facts.append(Fact(label: "NO BREAK", text: "\(Formats.range(stretch.start, stretch.end, calendar: calendar)) · \(length)"))
-            modelFacts.append("\(length) with no break, \(time(stretch.start)) to \(time(stretch.end)).")
+            // Already under way: "from now", with no length. The model's facts are also
+            // the key its sentence is saved under, so a start of "now" and a length that
+            // shrinks every minute asked the on-device model for a new sentence every
+            // minute (build 30 felt laggy on the owner's iPhone, Dec 18).
+            modelFacts.append(isToday && stretch.start <= now
+                ? "No break from now until \(time(stretch.end))."
+                : "\(length) with no break, \(time(stretch.start)) to \(time(stretch.end)).")
         }
         if let longest = free.max(by: { $0.duration < $1.duration }) {
             let start = max(longest.start, from)
             let length = DayForecast.duration(Int(longest.end.timeIntervalSince(start) / 60))
             facts.append(Fact(label: "FREE", text: "\(Formats.range(start, longest.end, calendar: calendar)) · \(length)"))
             freeStart = start
-            modelFacts.append("Longest free stretch: \(time(start)) to \(time(longest.end)), \(length).")
+            // Already free: "from now", with no length, for the same reason as above.
+            modelFacts.append(isToday && longest.start <= now
+                ? "Free from now until \(time(longest.end)), the longest free stretch left."
+                : "Longest free stretch: \(time(start)) to \(time(longest.end)), \(length).")
         } else if !ahead.isEmpty, bookedUntil == nil {
             // "Nothing longer than 45 minutes" read as if there were a 45-minute gap.
             facts.append(Fact(label: "FREE", text: isToday ? "No stretch of 45 min or more left" : "No stretch of 45 min or more"))
@@ -231,7 +240,13 @@ public struct DayBrief: Equatable, Sendable {
                 } ?? ""
                 plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")
-                modelFacts.append("Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end)).")
+                // Already in the stretch, the block starts now and its times move every
+                // minute, so say "now" and a fixed length (the model's cache key, above).
+                modelFacts.append(!(isToday && slot.start <= now)
+                    ? "Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end))."
+                    : block.end >= slot.end
+                        ? "Suggested: work on “\(todo.name)” from now until \(time(block.end))."
+                        : "Suggested: work on “\(todo.name)” now, for \(DayForecast.duration(Int(length / 60))).")
             } else if forecast.level != .light {
                 let block = DateInterval(start: start, duration: min(slot.end.timeIntervalSince(start), DayForecast.maximumBlock))
                 plan = Plan(slot: block, todo: nil, alternatives: [],
