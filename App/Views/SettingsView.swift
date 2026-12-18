@@ -20,7 +20,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
+        VerticalPage {
             VStack(alignment: .leading, spacing: Space.xl) {
                 #if os(iOS)
                 HStack(alignment: .center, spacing: Space.m) {
@@ -197,7 +197,7 @@ struct SettingsView: View {
         .toolbar(.hidden, for: .navigationBar)
         #endif
         .sheet(isPresented: $showingHow) {
-            ScrollView {
+            VerticalPage {
                 VStack(alignment: .leading, spacing: Space.l) {
                     HStack {
                         Spacer()

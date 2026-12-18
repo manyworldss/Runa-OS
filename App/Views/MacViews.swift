@@ -19,7 +19,7 @@ struct PanelView: View {
                 }
                 .font(Theme.mono(.caption2))
             } else if model.settings.onboarded {
-                ScrollView {
+                VerticalPage {
                     VStack(alignment: .leading, spacing: Space.l) {
                         CalendarAccessNote(model: model)
                         // The one thing to decide first, as on the phone (Dec 17).

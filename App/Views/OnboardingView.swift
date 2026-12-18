@@ -53,7 +53,7 @@ struct OnboardingView: View {
             .padding(.top, Space.m)
             .padding(.bottom, Space.s)
 
-            ScrollView {
+            VerticalPage {
                 Group {
                     switch step {
                     case 1: IntroStep()

@@ -152,7 +152,7 @@ struct DayPeek: View {
             .sorted { $0.start < $1.start }
         let blocks = items.filter { $0.title.hasPrefix("Focus · ") }
         let events = items.filter { !$0.title.hasPrefix("Focus · ") }
-        ScrollView {
+        VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {

@@ -33,7 +33,7 @@ struct WeekView: View {
     var body: some View {
         let calendar = Calendar.current
         let sunday = calendar.component(.weekday, from: model.now) == 1
-        ScrollView {
+        VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 #if os(iOS)
                 if embedded {

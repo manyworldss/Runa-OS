@@ -814,7 +814,7 @@ private struct TodoEditor: View {
     @State private var choosing = false
 
     var body: some View {
-        ScrollView {
+        VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 ConfirmTodo(draft: QuickAdd(name: todo.name, difficulty: todo.difficulty, size: todo.size, due: todo.due),
                             actionTitle: "Save", framed: false, focusName: focusName, trailing: {

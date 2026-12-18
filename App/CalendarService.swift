@@ -26,6 +26,12 @@ final class CalendarService {
     @ObservationIgnored private(set) var unreadTitles: Set<String> = []
 
     @ObservationIgnored private let store = EKEventStore()
+    /// The last answers to `items(from:to:)`, kept until the calendar changes (`version`)
+    /// or Runa writes to it. Every card on Today asks for today's events each time it
+    /// draws, and each ask was an EventKit query on the main thread; on a phone with a
+    /// few busy calendars that made Today slow to scroll and to answer a tap (Dec 18).
+    @ObservationIgnored private var cache: [String: [CalendarItem]] = [:]
+    @ObservationIgnored private var cacheVersion = -1
     @ObservationIgnored private var observer: NSObjectProtocol?
     /// Called after the calendar changes, so the week is worked out again right away.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
@@ -81,14 +87,23 @@ final class CalendarService {
     /// two calendars at once is listed once (`CalendarItem.unique`).
     func items(from start: Date, to end: Date, excluding excluded: Set<String>, includingMedicine: Bool = false) -> [CalendarItem] {
         guard hasAccess, end > start else { return [] }
+        // Reading `version` here also makes whoever asked redraw when the calendar changes.
+        if cacheVersion != version || cache.count > 64 {
+            cache.removeAll()
+            cacheVersion = version
+        }
+        let key = "\(start.timeIntervalSinceReferenceDate)|\(end.timeIntervalSinceReferenceDate)|\(includingMedicine)|\(excluded.sorted().joined(separator: ","))"
+        if let known = cache[key] { return known }
         var chosen: [EKCalendar]?  // nil: every calendar
         if !excluded.isEmpty {
             chosen = calendars.filter { !excluded.contains($0.calendarIdentifier) }
             if chosen?.isEmpty == true { return [] }
         }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        return CalendarItem.unique(store.events(matching: predicate).map(item(from:))
+        let found = CalendarItem.unique(store.events(matching: predicate).map(item(from:))
             .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) })
+        cache[key] = found
+        return found
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
@@ -102,6 +117,7 @@ final class CalendarService {
         event.endDate = interval.end
         event.calendar = target
         try store.save(event, span: .thisEvent)
+        cache.removeAll()
         return event.eventIdentifier
     }
 

@@ -482,3 +482,26 @@ struct CardFrameModifier: ViewModifier {
                     radius: lifted ? 16 : 0, y: lifted ? 5 : 0)
     }
 }
+
+/// A page that scrolls up and down, and never sideways (Dec 18).
+///
+/// If anything in a vertical ScrollView comes out even a fraction of a point wider than
+/// the screen, the whole page also slides left and right and rubber-bands at the sides,
+/// like a web page on a phone (the owner's screen recording of Today: "feels like I'm
+/// on a website"). Here the content is held to exactly the page's width, and the page
+/// never bounces sideways, whatever is inside it. Something too wide is cut at the
+/// edge instead, where it can be seen and fixed.
+struct VerticalPage<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView(.vertical) {
+            content.containerRelativeFrame(.horizontal, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+}

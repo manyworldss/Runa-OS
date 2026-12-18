@@ -192,7 +192,7 @@ private struct TodayScrollView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
+            VerticalPage {
                 VStack(alignment: .leading, spacing: Space.m) {
                     ScreenHeader(
                         eyebrow: model.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),

@@ -53,7 +53,7 @@ struct PickTimeSheet: View {
         let items = model.calendarService.items(on: start, excluding: model.settings.excludedCalendarIDs,
                                                 dayEndHour: model.settings.dayEndHour)
         let clash = OwnTime.clashNote(interval, with: items, ignoring: moving, calendar: calendar)
-        ScrollView {
+        VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
                     Theme.label("Plan it yourself")
