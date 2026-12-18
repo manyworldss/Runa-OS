@@ -106,16 +106,7 @@ struct PhoneView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
-                    FloatingDock(
-                        selection: $tab,
-                        openQuickAdd: {
-                            Haptic.firm.play()
-                            quickAddSeed = ""
-                            quickAddVoice = false
-                            withAnimation(.snappy(duration: 0.28)) { showingQuickAdd = true }
-                        },
-                        openVoice: openListening
-                    )
+                    FloatingDock(selection: $tab, openVoice: openListening)
                 }
                 .padding(.bottom, Space.s)
                 .animation(.snappy(duration: 0.25), value: model.recentTodo)
@@ -339,8 +330,10 @@ struct ScreenHeader: View {
 /// automatically via `navigationSurface`.
 private struct FloatingDock: View {
     @Binding var selection: AppTab
-    let openQuickAdd: () -> Void
     /// Straight to listening (Dec 17: "why does the user need the keyboard to start?").
+    /// The one way to add from the dock: the + beside it opened the same panel to type,
+    /// and the listening panel has its own Type button (owner, Dec 18: "the plus button
+    /// is now redundant"). Without the microphone, the panel opens with the text line.
     let openVoice: () -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -349,7 +342,6 @@ private struct FloatingDock: View {
     var body: some View {
         let dark = scheme == .dark
         let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
-        // Tabs, mic, +: 10 pt apart so all three fit a 375 pt iPhone at large text sizes.
         HStack(spacing: Space.s + 2) {
             HStack(spacing: Space.xs) {
                 ForEach(AppTab.allCases) { item in
@@ -381,24 +373,12 @@ private struct FloatingDock: View {
             .navigationSurface(Capsule())
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 
-            // The mic: as easy to reach as +, so talking is never a step behind typing.
+            // The mic is the main action now, so it takes the accent the + had.
             Button {
                 Haptic.firm.play()
                 openVoice()
             } label: {
-                Image(systemName: "mic")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .frame(width: 52, height: 52)
-                    .navigationSurface(Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Talk to Runa")
-            .accessibilityHint("Opens quick add listening. Say a to-do, a list or an appointment.")
-
-            Button(action: openQuickAdd) {
-                Image(systemName: "plus")
+                Image(systemName: "mic.fill")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.onAccent)
                     .frame(width: 52, height: 52)
@@ -408,8 +388,8 @@ private struct FloatingDock: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Quick add to-do or event")
-            .accessibilityHint("Opens quick add without losing your place")
+            .accessibilityLabel("Add")
+            .accessibilityHint("Opens quick add, listening. Say a to-do, a list or an appointment, or choose Type.")
         }
         .padding(.horizontal, Space.l)
     }

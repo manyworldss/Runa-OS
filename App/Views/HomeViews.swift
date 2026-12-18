@@ -337,7 +337,7 @@ struct TodoListView: View {
                 TodoReceipt(model: model)
                 #else
                 if open.isEmpty && done.isEmpty {
-                    Text("Nothing yet. Tap + below to type a to-do or say a list.")
+                    Text("Nothing yet. Tap the mic below to say a to-do or a list. You can type there too.")
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)

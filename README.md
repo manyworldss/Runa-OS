@@ -32,6 +32,7 @@ An iPhone and Mac app. It reads your calendar, shows you how full each day reall
 
 The calendar only shows half your load. To-dos are the other half: the essay, the taxes, the call you keep putting off.
 
+- **One button to add.** The mic in the dock opens quick add, already listening. **Type** there switches to the keyboard. There used to be a + beside it that opened the same panel to type; two buttons for one panel was one too many. If Runa can't use the microphone, the panel opens with the text line.
 - **To-do or event.** Something to do (Runa finds the time) isn't the same as somewhere to be (at a set time). As you type, Runa shows which it read, **To-do** or **Event**, and one tap switches it.
 - **Type a to-do:** "essay due fri". Runa reads the name, the day and the size as you type, then you tap **easy**, **medium** or **hard**.
 - **Or say a list.** Tap the mic and say several at once: "essay due friday, it's hard. groceries tomorrow. then call the bank." An orb in your accent colour moves with your voice, and each to-do Runa hears appears around it, so you can see what it caught while you talk (visibility of system status; Nielsen, 1994). When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the device, and Runa learns your own words (to-do names and event titles).
