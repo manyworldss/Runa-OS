@@ -244,17 +244,25 @@ private struct HeroDeck: View {
                     if lens.kind == .day {
                         LoadDots(level: card.forecast.level)
                     }
-                    if let unit = lens.unit {
-                        // Two lines allowed: on the Day lens it says what the level
-                        // counts ("1h 49m booked + 4h to-dos"), too long for one line
-                        // on a small phone.
+                    if let unit = lens.unit, lens.kind != .day {
                         Text(unit)
                             .font(Theme.mono(.caption))
                             .foregroundStyle(Theme.muted)
-                            .lineLimit(2)
+                            .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
                     Spacer(minLength: 0)
+                }
+                // On the Day lens the unit says what the level counts ("8h 15m booked +
+                // 10h to-dos"): its own line under the word, not wrapped beside it,
+                // where it broke in two next to "Heavy" (Dec 18 spacing pass).
+                if lens.kind == .day, let unit = lens.unit {
+                    Text(unit)
+                        .font(Theme.mono(.caption))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.top, -Space.xs)
                 }
             }
 

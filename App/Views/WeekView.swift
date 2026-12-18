@@ -861,61 +861,54 @@ struct InsightList: View {
                     .transition(.opacity)
             }
             ForEach(insights) { insight in
+                // Title at full width, then the numbers, then what you can do, in one row
+                // starting at the left edge as on the Next step card. "Got it" used to sit
+                // beside the title and wrapped it onto two lines (Dec 18 spacing pass).
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                        Text(insight.title).font(Theme.sans(.body, .medium))
-                        Spacer(minLength: 0)
+                    Text(insight.title)
+                        .font(Theme.sans(.body, .medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(insight.detail)
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let onBlock, insight.options.count > 1 {
+                        SlotChoices(options: insight.options) { slot in
+                            Haptic.success.play()
+                            onBlock(insight, slot)
+                        }
+                        .padding(.top, Space.xs)
+                    }
+                    HStack(alignment: .center, spacing: Space.l) {
+                        if let onBlock, let only = insight.options.first, insight.options.count == 1 {
+                            PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight, only) }
+                        } else if insight.options.isEmpty, let day = insight.day, let onSeeDay {
+                            QuietPillButton(title: "See \(Self.dayWord(day, now: now))") { onSeeDay(day) }
+                                .accessibilityHint("Opens that day, where you can plan a to-do or free up time.")
+                        } else if insight.options.isEmpty, insight.day == nil, let onOpenWeek {
+                            QuietPillButton(title: "Open Week") { onOpenWeek() }
+                                .accessibilityHint("Shows the week, where Runway can lay out your to-dos.")
+                        }
                         if let onDismiss {
                             Button {
                                 Haptic.soft.play()
                                 withAnimation(.snappy) { onDismiss(insight) }
                             } label: {
-                                // A 44 pt target without pushing the row's text around.
                                 Text(insight.kind.isDeadline ? "Done" : "Got it")
-                                    .padding(Space.m)
+                                    .frame(minHeight: Metrics.target)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .font(Theme.sans(.subheadline, .medium))
                             .foregroundStyle(.secondary)
                             .fixedSize()
-                            .padding(-Space.m)
                             .accessibilityHint(insight.kind.isDeadline
                                 ? "Says it's handled. Runa stops showing it."
                                 : "Hides this one. Runa remembers you've seen it.")
                         }
+                        Spacer(minLength: 0)
                     }
-                    Text(insight.detail)
-                        .font(Theme.sans(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let onBlock, let only = insight.options.first, insight.options.count == 1 {
-                        HStack {
-                            Spacer()
-                            PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight, only) }
-                        }
-                        .padding(.top, Space.xs)
-                    } else if let onBlock, insight.options.count > 1 {
-                        SlotChoices(options: insight.options) { slot in
-                            Haptic.success.play()
-                            onBlock(insight, slot)
-                        }
-                        .padding(.top, Space.xs)
-                    } else if insight.options.isEmpty, let day = insight.day, let onSeeDay {
-                        HStack {
-                            Spacer()
-                            QuietPillButton(title: "See \(Self.dayWord(day, now: now))") { onSeeDay(day) }
-                                .accessibilityHint("Opens that day, where you can plan a to-do or free up time.")
-                        }
-                        .padding(.top, Space.xs)
-                    } else if insight.options.isEmpty, insight.day == nil, let onOpenWeek {
-                        HStack {
-                            Spacer()
-                            QuietPillButton(title: "Open Week") { onOpenWeek() }
-                                .accessibilityHint("Shows the week, where Runway can lay out your to-dos.")
-                        }
-                        .padding(.top, Space.xs)
-                    }
+                    .padding(.top, Space.xs)
                 }
                 .padding(.vertical, Space.m + 2)
                 .frame(maxWidth: .infinity, alignment: .leading)

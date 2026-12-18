@@ -44,6 +44,14 @@ struct SectionHeader: View {
     }
 }
 
+extension View {
+    /// The hairline that separates rows inside a card (Worth knowing, To-dos, Still to
+    /// come): one weight everywhere, so every list in the app reads as the same kind.
+    func hairlineAbove() -> some View {
+        overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+    }
+}
+
 /// A row with a hairline above it, the same as the Week screen's lists.
 private struct Row<Content: View>: View {
     @ViewBuilder let content: Content
@@ -314,71 +322,82 @@ struct TodoListView: View {
         let groups = TodoGroups(open, now: model.now, slack: model.todoSlack)
         // One to-do drawn to the eye, not one per row (`TodoLoad.mostPressing`).
         let pressing = TodoLoad.mostPressing(open, slack: model.todoSlack, now: model.now, calendar: .current)
-        VStack(alignment: .leading, spacing: Space.s + 2) {
-            SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))",
-                          send: SharedList.text(open, calendar: .current))
-            #if os(macOS)
-            QuickAddField(model: model)
-            TodoReceipt(model: model)
-            #else
-            if open.isEmpty && done.isEmpty {
-                Text("Nothing yet. Tap + below to type a to-do or say a list.")
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .cardFrame()
-            }
-            #endif
+        // One card with hairline rows, not a card per to-do (Dec 18 spacing pass): a
+        // stack of separate tiles read as many things competing, and as Structured's
+        // look rather than Runa's. The rows still answer to a tap, a hold and the circle.
+        VStack(alignment: .leading, spacing: Space.s) {
             if !open.isEmpty {
                 TipView(HoldTodoTip()).runaTip()
             }
-            if let homeLimit {
-                ForEach(sortedOpen.prefix(homeLimit)) { todo in
-                    TodoCard(model: model, todo: todo, highlighted: todo.id == pressing)
-                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))",
+                              send: SharedList.text(open, calendar: .current))
+                #if os(macOS)
+                QuickAddField(model: model)
+                TodoReceipt(model: model)
+                #else
+                if open.isEmpty && done.isEmpty {
+                    Text("Nothing yet. Tap + below to type a to-do or say a list.")
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, Space.m)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .hairlineAbove()
                 }
-                if sortedOpen.count > homeLimit, let onSeeAll {
-                    Button(action: onSeeAll) {
-                        HStack {
-                            Text("See all \(sortedOpen.count) to-dos in Week")
-                                .font(Theme.sans(.subheadline, .medium))
-                            Spacer()
-                            Image(systemName: "arrow.right")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .foregroundStyle(Theme.accentText)
-                        .padding(.horizontal, Space.m)
-                        .frame(minHeight: Metrics.target)
-                        .contentShape(Rectangle())
+                #endif
+                if let homeLimit {
+                    ForEach(sortedOpen.prefix(homeLimit)) { todo in
+                        TodoCard(model: model, todo: todo, highlighted: todo.id == pressing)
+                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                     }
-                    .buttonStyle(.plain)
-                }
-            } else {
-                ForEach(groups.sections) { section in
-                    // Within a group, least slack first: what's tightest comes first.
-                    VStack(alignment: .leading, spacing: Space.s) {
+                    if sortedOpen.count > homeLimit, let onSeeAll {
+                        Button(action: onSeeAll) {
+                            HStack {
+                                Text("See all \(sortedOpen.count) to-dos in Week")
+                                    .font(Theme.sans(.subheadline, .medium))
+                                Spacer()
+                                Image(systemName: "arrow.right")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(Theme.accentText)
+                            .frame(minHeight: Metrics.target)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, Space.xs)
+                        .hairlineAbove()
+                    }
+                } else {
+                    ForEach(groups.sections) { section in
+                        // Within a group, least slack first: what's tightest comes first.
                         Theme.label(section.title)
-                            .padding(.top, Space.xs)
+                            .padding(.top, Space.m)
+                            .padding(.bottom, Space.xs)
                         ForEach(section.todos) { todo in
                             TodoCard(model: model, todo: todo, highlighted: todo.id == pressing)
                                 .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                         }
                     }
                 }
-            }
-            if !done.isEmpty {
-                Button {
-                    withAnimation(.easeOut(duration: 0.2)) { showDone.toggle() }
-                } label: {
-                    Text("\(done.count) done today \(showDone ? "▾" : "▸")")
-                        .font(Theme.mono(.caption))
-                        .foregroundStyle(.secondary)
+                if !done.isEmpty {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { showDone.toggle() }
+                    } label: {
+                        Text("\(done.count) done today \(showDone ? "▾" : "▸")")
+                            .font(Theme.mono(.caption))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .hairlineAbove()
+                    if showDone {
+                        ForEach(done) { todo in TodoCard(model: model, todo: todo) }
+                    }
                 }
-                .buttonStyle(.plain)
-                if showDone {
-                    ForEach(done) { todo in TodoCard(model: model, todo: todo) }
-                }
             }
+            .cardFrame()
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: model.todos)
     }
@@ -417,7 +436,7 @@ private struct TodoGroups {
     }
 }
 
-/// A to-do as a quiet card: a check, the name, how heavy and how long, its time if it
+/// A to-do as a row in the To-dos card: a check, the name, how heavy and how long, its time if it
 /// has one (or where it would fit), and when it's due.
 private struct TodoCard: View {
     let model: RunaModel
@@ -515,12 +534,8 @@ private struct TodoCard: View {
             }
         }
         .padding(.vertical, Space.m)
-        .padding(.horizontal, Space.l)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
-            .fill(Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(todo.done ? 0.02 : 0.04)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
-            .strokeBorder(Theme.text.opacity(Theme.look.usesGlass ? 0.07 : 0.09), lineWidth: 1))
-        .shadow(color: Color.black.opacity(Theme.look.usesGlass && !todo.done ? 0.04 : 0), radius: 10, y: 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hairlineAbove()
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
         #if os(iOS)
