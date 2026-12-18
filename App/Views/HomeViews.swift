@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// The pieces of the home screen, shared by the iPhone and the Mac panel. Every section
 /// has the same shape: a small label, then hairline rows. One rhythm down the screen is

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import TipKit
 
 /// The Week planner: two ways into the same week. **By time** is one day on an hour grid
 /// with a 7-day strip to move between days, events in lanes where they overlap, so you
