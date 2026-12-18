@@ -21,6 +21,8 @@ struct WeekPlanner: View {
     let commit: (Todo, DateInterval) -> Void
     /// A Runway draft being looked at: drawn dashed on the grid, marked on the strip.
     var draft: [Runway.Leg] = []
+    /// Week draws the switch itself, above the to-do chips (`PlannerModePicker`).
+    var showsPicker = true
 
     enum Mode: String, CaseIterable, Identifiable {
         case time = "By time", task = "By task"
@@ -29,36 +31,8 @@ struct WeekPlanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.s) {
-                HStack(spacing: Space.xs) {
-                    ForEach(Mode.allCases) { option in
-                        let selected = mode == option
-                        Button {
-                            guard mode != option else { return }
-                            Haptic.choice.play()
-                            withAnimation(.snappy(duration: 0.22)) { mode = option }
-                        } label: {
-                            Text(option.rawValue)
-                                .font(Theme.sans(.subheadline, selected ? .medium : .regular))
-                                .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
-                                .padding(.horizontal, Space.m)
-                                .padding(.vertical, 8)
-                                .background(Capsule().fill(selected ? Theme.accentFill : Color.clear))
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                    }
-                }
-                .padding(3)
-                .navigationSurface(Capsule(), elevated: false)
-
-                Spacer(minLength: Space.s)
-                if mode == .time, todo != nil {
-                    Text("Tap a time")
-                        .font(Theme.sans(.footnote, .medium))
-                        .foregroundStyle(Theme.accentText)
-                }
+            if showsPicker {
+                PlannerModePicker(mode: $mode, hint: mode == .time && todo != nil ? "Tap a time" : nil)
             }
             if mode == .time {
                 if !model.plannedTodos.isEmpty {
@@ -67,6 +41,46 @@ struct WeekPlanner: View {
                 DayGrid(model: model, week: week, todo: todo, open: open, commit: commit, draft: draft)
             } else {
                 TaskGroups(model: model, week: week, open: open, commit: commit)
+            }
+        }
+    }
+}
+
+/// By time / By task, and a short hint beside it.
+struct PlannerModePicker: View {
+    @Binding var mode: WeekPlanner.Mode
+    var hint: String? = nil
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            HStack(spacing: Space.xs) {
+                ForEach(WeekPlanner.Mode.allCases) { option in
+                    let selected = mode == option
+                    Button {
+                        guard mode != option else { return }
+                        Haptic.choice.play()
+                        withAnimation(.snappy(duration: 0.22)) { mode = option }
+                    } label: {
+                        Text(option.rawValue)
+                            .font(Theme.sans(.subheadline, selected ? .medium : .regular))
+                            .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
+                            .padding(.horizontal, Space.m)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(selected ? Theme.accentFill : Color.clear))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(3)
+            .navigationSurface(Capsule(), elevated: false)
+
+            Spacer(minLength: Space.s)
+            if let hint {
+                Text(hint)
+                    .font(Theme.sans(.footnote, .medium))
+                    .foregroundStyle(Theme.accentText)
             }
         }
     }

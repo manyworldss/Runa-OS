@@ -8,16 +8,36 @@ import UserNotifications
 import WidgetKit
 #endif
 
-/// Your choices from onboarding, kept on this device.
+/// Your choices from onboarding. Most are kept on this device; the ones about you rather
+/// than the device (`syncedKeys`) also go to your iCloud, so hiding an event or answering
+/// a Worth knowing row on the iPhone holds on the Mac too.
 @MainActor
 @Observable
 final class RunaSettings {
     @ObservationIgnored private let defaults = UserDefaults.standard
+    /// iCloud key-value storage: small, synced between your devices on your own account.
+    @ObservationIgnored private let cloud = NSUbiquitousKeyValueStore.default
+    @ObservationIgnored private var cloudObserver: NSObjectProtocol?
+
+    /// Synced: your usual hours, events you hid, what Runa watches for, and the rows and
+    /// questions you've answered. Not synced: calendars (their identifiers differ from
+    /// device to device), notifications (on one device only, by design), and looks.
+    static let syncedKeys: Set<String> = [
+        "dayStartHour", "dayEndHour", "hiddenInsights", "hiddenEvents",
+        "dismissedInsights", "dismissals", "questionSkips", "lastQuestion",
+    ]
+
+    /// Saves on this device and, for a synced key, to iCloud.
+    private func store(_ value: Any?, _ key: String) {
+        defaults.set(value, forKey: key)
+        guard Self.syncedKeys.contains(key) else { return }
+        if let value { cloud.set(value, forKey: key) } else { cloud.removeObject(forKey: key) }
+    }
 
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
     /// Your usual waking hours: the "time available" in the load calculation.
-    var dayStartHour: Int { didSet { defaults.set(dayStartHour, forKey: "dayStartHour") } }
-    var dayEndHour: Int { didSet { defaults.set(dayEndHour, forKey: "dayEndHour") } }
+    var dayStartHour: Int { didSet { store(dayStartHour, "dayStartHour") } }
+    var dayEndHour: Int { didSet { store(dayEndHour, "dayEndHour") } }
     /// From this hour the card looks at tomorrow instead of the rest of today.
     var eveningHour: Int { didSet { defaults.set(eveningHour, forKey: "eveningHour") } }
     /// Calendars you've turned off: everything else counts toward your load, including
@@ -34,24 +54,24 @@ final class RunaSettings {
     /// Any notification is on.
     var anyNotifications: Bool { eveningNudge || morningNote || blockReminder > 0 }
     /// Insight groups switched off in Setup (see `Insight.groups`).
-    var hiddenInsights: Set<String> { didSet { defaults.set(Array(hiddenInsights), forKey: "hiddenInsights") } }
+    var hiddenInsights: Set<String> { didSet { store(Array(hiddenInsights), "hiddenInsights") } }
     /// Use Apple's on-device model where available (see `Intelligence`). On by default:
     /// it runs on the device and falls back to the rules without it.
     var useIntelligence: Bool { didSet { defaults.set(useIntelligence, forKey: "useIntelligence") } }
     /// Event names you've hidden from Runa (`CalendarItem.kindKey`), with the title as
     /// you saw it, for the list in Settings.
-    var hiddenEvents: [String: String] { didSet { defaults.set(hiddenEvents, forKey: "hiddenEvents") } }
+    var hiddenEvents: [String: String] { didSet { store(hiddenEvents, "hiddenEvents") } }
     /// Insights you answered with "Got it" or "Done" (by `Insight.id`), and until when.
     /// The same insight doesn't come back before then; a new fact is a new insight.
-    var dismissedInsights: [String: Date] { didSet { defaults.set(dismissedInsights, forKey: "dismissedInsights") } }
+    var dismissedInsights: [String: Date] { didSet { store(dismissedInsights, "dismissedInsights") } }
     /// When you said "Got it", by insight group, for the last two weeks: the third
     /// time, Runa asks whether to stop showing that kind.
-    var dismissals: [String: [Date]] { didSet { defaults.set(dismissals, forKey: "dismissals") } }
+    var dismissals: [String: [Date]] { didSet { store(dismissals, "dismissals") } }
     /// Kinds of event you said "Not now" to when Runa asked how hard they are
     /// (`WorthAsking`), and until when it won't ask about them again.
-    var questionSkips: [String: Date] { didSet { defaults.set(questionSkips, forKey: "questionSkips") } }
+    var questionSkips: [String: Date] { didSet { store(questionSkips, "questionSkips") } }
     /// When you last answered Runa's question, or put it off: it asks once a day at most.
-    var lastQuestion: Date? { didSet { defaults.set(lastQuestion, forKey: "lastQuestion") } }
+    var lastQuestion: Date? { didSet { store(lastQuestion, "lastQuestion") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
     /// The fuller home screen: each to-do's difficulty and size in words, how hard each
@@ -126,6 +146,44 @@ final class RunaSettings {
         look = Look.current
         accent = Accent.current
         dayGraphic = DayGraphic.current
+        startCloud()
+    }
+
+    /// Takes what's in iCloud now, then follows changes made on your other devices.
+    private func startCloud() {
+        cloud.synchronize()
+        applyCloud(Array(Self.syncedKeys))
+        cloudObserver = NotificationCenter.default.addObserver(
+            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main
+        ) { [weak self] note in
+            let keys = note.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String]
+            MainActor.assumeIsolated { self?.applyCloud(keys ?? Array(Self.syncedKeys)) }
+        }
+    }
+
+    /// Copies iCloud's values in. A key iCloud doesn't have yet (first run with sync)
+    /// is sent up from this device instead, so the first device's choices carry over.
+    private func applyCloud(_ keys: [String]) {
+        let now = Date()
+        for key in keys where Self.syncedKeys.contains(key) {
+            guard let value = cloud.object(forKey: key) else {
+                if let local = defaults.object(forKey: key) { cloud.set(local, forKey: key) }
+                continue
+            }
+            switch key {
+            case "dayStartHour": if let v = value as? Int, v != dayStartHour { dayStartHour = v }
+            case "dayEndHour": if let v = value as? Int, v != dayEndHour { dayEndHour = v }
+            case "hiddenInsights": if let v = value as? [String], Set(v) != hiddenInsights { hiddenInsights = Set(v) }
+            case "hiddenEvents": if let v = value as? [String: String], v != hiddenEvents { hiddenEvents = v }
+            case "dismissedInsights":
+                if let v = (value as? [String: Date])?.filter({ $0.value > now }), v != dismissedInsights { dismissedInsights = v }
+            case "dismissals": if let v = value as? [String: [Date]], v != dismissals { dismissals = v }
+            case "questionSkips":
+                if let v = (value as? [String: Date])?.filter({ $0.value > now }), v != questionSkips { questionSkips = v }
+            case "lastQuestion": if let v = value as? Date, v != lastQuestion { lastQuestion = v }
+            default: break
+            }
+        }
     }
 
     /// Picking a look brings its accent with it (Volt in salmon would look like a

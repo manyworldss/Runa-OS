@@ -182,7 +182,7 @@ These are our starting values, not figures from the research. They're what testi
 
 - **Your calendar is read on each device** through Apple's EventKit and never uploaded. Any account the Calendar app has works: iCloud, Google, Outlook.
 - **Runa writes to your calendar only when you tap:** a "Focus · …" block when you plan a to-do (undoable), an event you save yourself in Apple's event sheet, or an event from a list you add (its time is shown in the row before you add, and Undo takes it off).
-- **What Runa stores** (to-dos, ratings, your answers) lives in **your own iCloud** and syncs between your devices. Nobody else can read it, including the developer.
+- **What Runa stores** (to-dos, ratings, your answers) lives in **your own iCloud** and syncs between your devices. Nobody else can read it, including the developer. So do a few settings that are about you rather than the device: your usual hours, events you've hidden, what Runa watches for, and the Worth knowing rows and questions you've answered (iCloud key-value storage). Calendars you've turned off, notifications and looks stay on each device: calendar identifiers differ between devices, and notifications are meant for one device only.
 - **The Mac** can also export old timed tasks to a folder you choose, as `tasks.csv` and one Markdown file per day.
 
 **Adding a school Outlook calendar:** iPhone Settings → Apps → Calendar → Calendar Accounts → Add Account → Microsoft Exchange (on the Mac: System Settings → Internet Accounts). If your school blocks that, publish the calendar from Outlook on the web as an ICS link and add it as a subscribed calendar. Subscribed calendars refresh every few hours.
@@ -210,7 +210,7 @@ The Xcode project compiles `App/`, `Sources/RunaCore/` and `Shared/` directly. `
 
 Open `Runa/Runa.xcodeproj`. Everything is configured except what needs your Apple account:
 
-1. **Signing & Capabilities → iCloud:** tick **CloudKit** and the container `iCloud.com.runaOS.Runa`.
+1. **Signing & Capabilities → iCloud:** tick **CloudKit** and the container `iCloud.com.runaOS.Runa`, and **Key-value storage** (the entitlements already ask for it; tick it if Xcode shows a signing error).
 2. **Push Notifications** (and on the Mac, **Background Modes → Remote notifications**), so each device hears about changes from the other.
 3. Check **Background Modes → Background fetch** is ticked on iPhone. That's what keeps notifications current while Runa is closed.
 4. Run on the Mac (**My Mac**, ⌘R) or on an iPhone (turn on Developer Mode first). Both devices need the same iCloud account.

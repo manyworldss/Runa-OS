@@ -22,8 +22,12 @@ struct RunwayCard: View {
     let model: RunaModel
     @Binding var draft: Runway.Draft?
     @Binding var taken: RunwayTaken?
-    /// How many the draft had when it was built, for the scorecard.
-    @State private var suggested = 0
+    /// How many the draft had when it was built, for the scorecard. Kept by Week, since
+    /// the offer (inside the week card) and the draft (its own card) are separate views.
+    @Binding var suggested: Int
+    /// The offer as one row inside Week's summary card, not a card of its own (owner,
+    /// Dec 18: not a fan of the top of Week).
+    var inline = false
 
     var body: some View {
         if let taken {
@@ -31,8 +35,35 @@ struct RunwayCard: View {
         } else if let draft {
             drafting(draft)
         } else if offers {
-            offer
+            if inline { inlineOffer } else { offer }
         }
+    }
+
+    /// One line and the button, under the week's hours.
+    private var inlineOffer: some View {
+        let open = model.runwayOpen
+        return VStack(alignment: .leading, spacing: Space.m) {
+            Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
+            HStack(alignment: .center, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Runway").font(Theme.sans(.subheadline, .semibold))
+                    Text(stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week. You see it first.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Space.s)
+                PillButton(title: "Build") { build() }
+                    .accessibilityLabel("Build my runway")
+            }
+        }
+    }
+
+    private func build() {
+        Haptic.firm.play()
+        let built = model.runwayDraft()
+        suggested = built?.legs.count ?? 0
+        withAnimation(.snappy) { draft = built }
     }
 
     /// Worth offering with two or more open to-dos, or one still open after its block.
@@ -55,12 +86,7 @@ struct RunwayCard: View {
                     .font(Theme.sans(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            PillButton(title: "Build my runway") {
-                Haptic.firm.play()
-                let built = model.runwayDraft()
-                suggested = built?.legs.count ?? 0
-                withAnimation(.snappy) { draft = built }
-            }
+            PillButton(title: "Build my runway") { build() }
         }
         .cardFrame()
     }
