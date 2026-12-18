@@ -1,7 +1,7 @@
 // Runa's icon: the moon rising behind two ribbons that follow the day's arc, on a dusk
-// that runs from indigo into crimson. The outer ribbon is your waking day and the horizon
+// in Runa's own colours: an Iris dusk by default, Slate's night for the dark icon. The outer ribbon is your waking day and the horizon
 // the moon rises from; the inner one is what's booked. Owner's pick (Dec 18), drawn in
-// the style of the original icon: soft depth, glassy ribbons, a pearl moon.
+// the style of the original icon (soft depth, glassy ribbons, a pearl moon) but not its colours.
 //
 // Writes every picture the app uses from one drawing, so they can't drift apart:
 //   - the iOS icon: default, dark and tinted, 1024 px, square and opaque (iOS rounds it);
@@ -52,24 +52,31 @@ const INNER = ribbon(ARC.cx, ARC.cy, ARC.r - 138, 147, 33, 82, 0.5);
 const MOON = { cx: 512, cy: 448, r: 212 };
 const HORIZON = ARC.r + ARC.max / 2 + ARC.gap;
 
+// Only Runa's own colours (Shared/Palette.swift): Slate's page, card and text shades,
+// Iris (the default accent: #6A55A8 by day, #B7A6EC at night) and Plum (#8A4A8C) for
+// the warm end of the dusk. In-between stops are mixes of those, nothing new.
 const VARIANTS = {
-  // Dusk: indigo into crimson, with crimson glass ribbons.
+  // Default: an Iris dusk (Slate night into Iris, warming toward Plum at the foot), lilac
+  // ribbons, a white moon.
   light: {
-    sky: [['0', '#2E2D63'], ['0.38', '#46356F'], ['0.7', '#7A3A5C'], ['1', '#A13E47']],
-    sheen: 0.16,
-    moon: [['0', '#FFFFFF'], ['0.45', '#F6EEF7'], ['0.8', '#DCC8E2'], ['1', '#BFA5CB']],
-    glow: '#F3DDF0', glowOpacity: 0.35,
-    ribbon: [['0', '#C2505E'], ['0.5', '#A3404F'], ['1', '#8A3443']],
-    rim: '#FFD9E0', rimOpacity: 0.75, shade: '#1A0E24', shadeOpacity: 0.5, moonShade: '#6E4A86',
-  },
-  // Night: the same scene after dark, the ribbons a little brighter so they hold.
-  dark: {
-    sky: [['0', '#141327'], ['0.55', '#1E1832'], ['1', '#36182A']],
+    sky: [['0', '#241E3D'], ['0.5', '#4A3C82'], ['0.82', '#6A55A8'], ['1', '#7D4E97']],
     sheen: 0.08,
-    moon: [['0', '#FFFFFF'], ['0.45', '#F4ECF6'], ['0.8', '#D8C3DF'], ['1', '#B79DC4']],
-    glow: '#E9D2F0', glowOpacity: 0.3,
-    ribbon: [['0', '#D05A69'], ['0.5', '#B04656'], ['1', '#923747']],
-    rim: '#FFD9E0', rimOpacity: 0.7, shade: '#000000', shadeOpacity: 0.6, moonShade: '#5E3F78',
+    moon: [['0', '#FFFFFF'], ['0.5', '#F5F6F8'], ['0.85', '#DCD4F4'], ['1', '#B7A6EC']],
+    glow: '#F5F6F8', glowOpacity: 0.32,
+    ribbon: [['0', '#C9BCF2'], ['0.5', '#B7A6EC'], ['1', '#8571C4']],
+    rim: '#FFFFFF', rimOpacity: 0.8, shade: '#0A0B0D', shadeOpacity: 0.45, moonShade: '#6A55A8',
+  },
+  // Dark: Slate at night (#0A0B0D into its card grey #16181C), the moon and the Iris
+  // ribbons lit against it, as the app looks after dark. No purple sky, so it reads as
+  // its own icon rather than the default dimmed.
+  dark: {
+    sky: [['0', '#16181C'], ['1', '#0A0B0D']],
+    sheen: 0.05,
+    moon: [['0', '#FFFFFF'], ['0.55', '#F5F6F8'], ['0.9', '#D6CCF4'], ['1', '#B7A6EC']],
+    glow: '#B7A6EC', glowOpacity: 0.55,
+    ribbon: [['0', '#C9BCF2'], ['0.5', '#B7A6EC'], ['1', '#8F7CCB']],
+    rim: '#FFFFFF', rimOpacity: 0.7, shade: '#000000', shadeOpacity: 0.7, moonShade: '#6A55A8',
+    ribbonGlow: '#6A55A8',
   },
   // Tinted: greys on black. iOS reads brightness as how strongly to tint, so the moon
   // tints fully and the ribbons softer.
@@ -116,6 +123,7 @@ function art(v, id) {
     <circle cx="${MOON.cx}" cy="${MOON.cy}" r="${MOON.r}" fill="${V.glow}" opacity="${V.glowOpacity}" filter="url(#glow-${id})"/>
     <circle cx="${MOON.cx}" cy="${MOON.cy}" r="${MOON.r}" fill="url(#moon-${id})" filter="url(#inner-${id})"/>
   </g>
+  ${V.ribbonGlow ? `<path d="${OUTER}" fill="${V.ribbonGlow}" opacity="0.35" filter="url(#glow-${id})"/><path d="${INNER}" fill="${V.ribbonGlow}" opacity="0.3" filter="url(#glow-${id})"/>` : ''}
   ${[['o', OUTER], ['i', INNER]].map(([k, d]) => `
   <g filter="url(#drop-${id})"><path d="${d}" fill="url(#rib-${id})"/></g>
   <path d="${d}" fill="none" stroke="url(#rim-${id})" stroke-width="10" clip-path="url(#c${k}-${id})" filter="url(#soft-${id})" transform="translate(0 4)"/>`).join('')}`;
@@ -136,7 +144,7 @@ const mac = (px, id = uid('m')) => `<svg xmlns="http://www.w3.org/2000/svg" widt
     <clipPath id="body-${id}"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
     <filter id="shadow-${id}" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.3"/></filter>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="#2E2D63" filter="url(#shadow-${id})"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#241E3D" filter="url(#shadow-${id})"/>
   <g clip-path="url(#body-${id})"><g transform="translate(100 100) scale(${824 / 1024})">${art('light', id)}</g></g>
   <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2"/>
 </svg>`;
@@ -154,8 +162,8 @@ function layerFiles() {
   const L = VARIANTS.light;
   return {
     'background.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">${stops(L.sky)}</linearGradient></defs><rect width="1024" height="1024" fill="url(#s)"/></svg>`,
-    'moon.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><mask id="h" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="white"/><circle cx="${ARC.cx}" cy="${ARC.cy}" r="${HORIZON}" fill="black"/></mask></defs><circle cx="${MOON.cx}" cy="${MOON.cy}" r="${MOON.r}" fill="#F6EEF7" mask="url(#h)"/></svg>`,
-    'ribbons.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path d="${OUTER}" fill="#B2475A"/><path d="${INNER}" fill="#B2475A"/></svg>`,
+    'moon.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><mask id="h" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="white"/><circle cx="${ARC.cx}" cy="${ARC.cy}" r="${HORIZON}" fill="black"/></mask></defs><circle cx="${MOON.cx}" cy="${MOON.cy}" r="${MOON.r}" fill="#F5F6F8" mask="url(#h)"/></svg>`,
+    'ribbons.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path d="${OUTER}" fill="#B7A6EC"/><path d="${INNER}" fill="#B7A6EC"/></svg>`,
   };
 }
 

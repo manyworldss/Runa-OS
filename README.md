@@ -108,7 +108,7 @@ Every animation in setup has a Reduce Motion version that simply fades.
 
 ### The icon and the opening
 
-The icon is the moon rising over your day: two ribbons follow the arc Runa draws your day on, the outer one your waking day and the inner one what's booked, and the moon rises from behind the outer one, on a dusk that runs from indigo into crimson. It shows what Runa does rather than spelling its name. It has default, dark and tinted versions, and the Mac gets its own rounded square.
+The icon is the moon rising over your day: two ribbons follow the arc Runa draws your day on, the outer one your waking day and the inner one what's booked, and the moon rises from behind the outer one. It uses only Runa's own colours: an Iris dusk by default, and Slate's near-black at night with the moon and Iris ribbons lit against it, so the dark icon looks like the app after dark rather than the default dimmed. It shows what Runa does rather than spelling its name. It has default, dark and tinted versions, and the Mac gets its own rounded square.
 
 The first time you open Runa, and when you come back after three hours or more, the icon shows for about a second and fades into Today; on the first open it then glides up into setup's welcome screen. Otherwise you go straight in: Runa is an app you glance at several times a day, and a pause every time would be a wait. With Reduce Motion on it only fades. The Mac has no opening.
 
