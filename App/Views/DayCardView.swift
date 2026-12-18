@@ -572,8 +572,7 @@ struct PillButton: View {
                 .frame(minHeight: Metrics.target - Metrics.chipPadding * 1.3)
                 .padding(.horizontal, Metrics.chipPadding * 1.5)
                 .padding(.vertical, Metrics.chipPadding * 0.65)
-                .background(ControlShape().fill(Theme.accentFill))
-                .contentShape(ControlShape())
+                .accentGlass(ControlShape())
         }
         .buttonStyle(.plain)
     }

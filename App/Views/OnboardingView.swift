@@ -169,8 +169,7 @@ private struct WelcomeStep: View {
                     .font(Theme.sans(.body, .semibold))
                     .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Theme.accentFill))
-                    .contentShape(Capsule())
+                    .accentGlass(Capsule())
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Space.l + Space.xs)

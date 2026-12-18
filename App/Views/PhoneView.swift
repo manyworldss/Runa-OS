@@ -396,7 +396,7 @@ private struct FloatingDock: View {
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.onAccent)
                     .frame(width: 52, height: 52)
-                    .background(Circle().fill(Theme.accentFill))
+                    .accentGlass(Circle())
                     .shadow(color: Color.black.opacity(lifted ? (dark ? 0.42 : 0.16) : 0.08),
                             radius: lifted ? 14 : 6, y: lifted ? 5 : 2)
                     .contentShape(Circle())

@@ -645,7 +645,7 @@ private struct TaskRow: View {
                             .foregroundStyle(Theme.onAccent)
                             .padding(.horizontal, Space.l)
                             .frame(minHeight: 36)
-                            .background(Capsule().fill(Theme.accentFill))
+                            .accentGlass(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Plan \(todo.name)")

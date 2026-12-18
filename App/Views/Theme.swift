@@ -249,8 +249,7 @@ struct Chip: View {
             if selected {
                 label
                     .foregroundStyle(Theme.onAccent)
-                    .background(ControlShape().fill(Theme.accentFill))
-                    .contentShape(ControlShape())
+                    .accentGlass(ControlShape())
             } else {
                 label
                     .foregroundStyle(Theme.text)
@@ -571,5 +570,36 @@ struct WrapRow: Layout {
         }
         if !row.indices.isEmpty { rows.append(row) }
         return rows
+    }
+}
+
+/// The "jello" (owner, Dec 18: "some of the buttons sort of looked like jello… colour but
+/// almost transparent… let's bring it back"): the main actions in the accent as tinted
+/// Liquid Glass that gives under the finger. It was dropped on Dec 8 for flat fills; Runa's
+/// competitors use flat fills, so it's also part of what makes Runa look like itself.
+/// Flat accent where glass can't be read as well: Reduce Transparency, Increase
+/// Contrast, or before iOS 26 and macOS 26.
+private struct AccentGlass<S: InsettableShape>: ViewModifier {
+    let shape: S
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macOS 26, *), !reduceTransparency, contrast != .increased {
+            content
+                .glassEffect(.regular.tint(Theme.accentFill).interactive(), in: shape)
+                .contentShape(shape)
+        } else {
+            content
+                .background(shape.fill(Theme.accentFill))
+                .contentShape(shape)
+        }
+    }
+}
+
+extension View {
+    /// A main action's surface: tinted, pressable glass (see `AccentGlass`).
+    func accentGlass<S: InsettableShape>(_ shape: S) -> some View {
+        modifier(AccentGlass(shape: shape))
     }
 }
