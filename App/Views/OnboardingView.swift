@@ -664,8 +664,8 @@ private struct DayStep: View {
 
 /// Make it yours. Runa asks for a look instead of picking one: the screen changes as
 /// you tap, so you choose by seeing it, and the colour and Day or Night follow once
-/// you've picked (one choice at a time). Before you tap, setup shows Soft, how Runa
-/// first looked, but nothing is selected.
+/// you've picked (one choice at a time). Before you tap, setup shows the default,
+/// Slate in iris, but nothing is selected.
 private struct LookStep: View {
     @Bindable var settings: RunaSettings
     @Binding var picked: Look?

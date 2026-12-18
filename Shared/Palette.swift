@@ -77,7 +77,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
         case .clay: "Earthy brown and cream, moss"
-        case .slate: "Studio grey, glass chrome, cobalt"
+        case .slate: "Studio grey, glass chrome, iris"
         }
     }
 
@@ -137,7 +137,9 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: .volt
         case .carbon: .red
         case .clay: .moss
-        case .slate: .cobalt
+        // Iris since Dec 18, when Slate with Iris became the default look: picking
+        // Slate in setup gives you what you saw before you picked.
+        case .slate: .iris
         }
     }
 
@@ -269,7 +271,7 @@ enum Accent: String, CaseIterable, Identifiable {
 
     /// Swatches surfaced first in Settings; all 16 remain available. Gold joined on
     /// Dec 17 because the owner asked for it.
-    static let featured: [Accent] = [.cobalt, .gold, .slate, .iris, .tide, .salmon, .signal]
+    static let featured: [Accent] = [.iris, .cobalt, .gold, .slate, .tide, .salmon, .signal]
 
     var id: String { rawValue }
 

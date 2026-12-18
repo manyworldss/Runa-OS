@@ -143,6 +143,11 @@ final class RunaSettings {
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
         questionSkips = (defaults.dictionary(forKey: "questionSkips") as? [String: Date] ?? [:]).filter { $0.value > now }
         lastQuestion = defaults.object(forKey: "lastQuestion") as? Date
+        // The default look changed on Dec 18, from Soft in terracotta to Slate in iris.
+        // Someone who set Runa up before looks were saved never picked one, so they'd
+        // be switched without asking: keep what they've been seeing.
+        if onboarded && !Look.isSaved { Look.current = .soft }
+        if onboarded && !Accent.isSaved { Accent.current = .salmon }
         look = Look.current
         accent = Accent.current
         dayGraphic = DayGraphic.current
