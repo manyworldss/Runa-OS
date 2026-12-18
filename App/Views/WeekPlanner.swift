@@ -727,7 +727,11 @@ private struct TaskRow: View {
                 }
             } else {
                 HStack {
-                    Text("No free stretch before it's due.").font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                    // A to-do that was due Wed is looked for today, so "before it's due"
+                    // made no sense on it; and with 1h 45m free tonight, "no free
+                    // stretch" read as false when the stretch was only too short (owner's
+                    // recording, Dec 18).
+                    Text(noRoomText(calendar: calendar)).font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     Spacer(minLength: Space.s)
                     Button("Pick…") { picking = true }
                         .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.accentText)
@@ -751,6 +755,15 @@ private struct TaskRow: View {
                 if planned == nil { commit(todo, interval) } else { model.push(todo, to: interval) }
             }
         }
+    }
+
+    /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
+    /// date), today (due today or past due), or the days before it's due.
+    private func noRoomText(calendar: Calendar) -> String {
+        guard let due = todo.due else { return "Not enough free time this week." }
+        return calendar.startOfDay(for: due) > calendar.startOfDay(for: model.now)
+            ? "Not enough free time before it's due."
+            : "Not enough free time left today."
     }
 
     /// The same actions in the ••• menu and on a hold.
