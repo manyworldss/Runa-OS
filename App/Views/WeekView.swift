@@ -44,7 +44,10 @@ struct WeekView: View {
         VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 #if os(iOS)
-                if embedded {
+                if embedded, let week = model.week {
+                    // The week as a sentence is the title, as on Today (Dec 18 pass).
+                    WeekHeader(model: model, week: week, openSettings: openSettings ?? {})
+                } else if embedded {
                     ScreenHeader(
                         eyebrow: "Next 7 days",
                         title: "Week",
@@ -64,13 +67,27 @@ struct WeekView: View {
                     // Runa is moved to Looking back; the to-do chips sit under the mode
                     // switch in one scrolling row instead of a wall above it.
                     let runwayBusy = runway != nil || runwayTaken != nil
-                    VStack(alignment: .leading, spacing: Space.m) {
-                        WeekPill(week: week, moreDetail: model.settings.moreDetail)
+                    #if os(iOS)
+                    let sentenceAbove = embedded
+                    #else
+                    let sentenceAbove = false
+                    #endif
+                    if sentenceAbove {
+                        // The hours are in the title's figures; the Runway offer is its
+                        // own one-line card.
                         if !runwayBusy {
-                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested, inline: true)
+                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested,
+                                       inline: true, framed: true)
                         }
+                    } else {
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            WeekPill(week: week, moreDetail: model.settings.moreDetail)
+                            if !runwayBusy {
+                                RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested, inline: true)
+                            }
+                        }
+                        .cardFrame()
                     }
-                    .cardFrame()
                     BlockedNote(model: model)
                     if runwayBusy {
                         RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested)

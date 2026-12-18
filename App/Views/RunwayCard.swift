@@ -28,6 +28,9 @@ struct RunwayCard: View {
     /// The offer as one row inside Week's summary card, not a card of its own (owner,
     /// Dec 18: not a fan of the top of Week).
     var inline = false
+    /// The one-line offer in a card of its own (iPhone Week, where the week's hours are
+    /// in the title), with no rule above it.
+    var framed = false
 
     var body: some View {
         if let taken {
@@ -35,7 +38,7 @@ struct RunwayCard: View {
         } else if let draft {
             drafting(draft)
         } else if offers {
-            if inline { inlineOffer } else { offer }
+            if inline && framed { inlineOffer.cardFrame() } else if inline { inlineOffer } else { offer }
         }
     }
 
@@ -43,7 +46,7 @@ struct RunwayCard: View {
     private var inlineOffer: some View {
         let open = model.runwayOpen
         return VStack(alignment: .leading, spacing: Space.m) {
-            Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
+            if !framed { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Runway").font(Theme.sans(.subheadline, .semibold))

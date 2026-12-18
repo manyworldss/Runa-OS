@@ -457,6 +457,9 @@ private struct TodoCard: View {
     @State private var renaming = false
     /// The date column: wide enough for "Tomorrow", growing with the text size.
     @ScaledMetric(relativeTo: .caption) private var dateColumn: CGFloat = 74
+    /// The tick in motion: the line runs from the name into the circle before it fills.
+    @State private var closing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let calendar = Calendar.current
@@ -497,20 +500,26 @@ private struct TodoCard: View {
             .layoutPriority(1)
 
             // The leader: a hairline from the name to the circle, on the name's line.
+            // Ticking off runs it in the accent from the name into the circle, and the
+            // circle fills as the line arrives: the loop closes (`close()`).
             Rectangle()
                 .fill(Theme.muted.opacity(0.3))
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(Theme.accent.opacity(todo.done && !closing ? 0.45 : 1))
+                        .scaleEffect(x: closing || todo.done ? 1 : 0, anchor: .leading)
+                }
                 .frame(minWidth: Space.m, maxWidth: .infinity)
-                .frame(height: 1)
+                .frame(height: closing ? 1.5 : 1)
                 .alignmentGuide(.firstTextBaseline) { d in d.height + 5 }
                 .accessibilityHidden(true)
 
             Button {
-                Haptic.success.play()
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
+                close()
             } label: {
                 // A circle, in every look.
                 ZStack {
-                    ControlShape.tick.strokeBorder(todo.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
+                    ControlShape.tick.strokeBorder(todo.done || closing ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
                     if todo.done {
                         ControlShape.tick.fill(Theme.accent).padding(4)
                     }
@@ -536,6 +545,13 @@ private struct TodoCard: View {
         .accessibilityAction(named: "Edit") { renaming = false; editing = true }
         #if DEBUG && targetEnvironment(simulator)
         .task { if DebugTour.argument("editor") == todo.name { editing = true } }
+        // `-RunaOpen close:<name>`: ticks this one off after 3 s, to record the motion.
+        .task {
+            if DebugTour.argument("close") == todo.name {
+                try? await Task.sleep(for: .seconds(3))
+                close()
+            }
+        }
         #endif
         #endif
         .contextMenu {
@@ -573,6 +589,26 @@ private struct TodoCard: View {
 }
 
 extension TodoCard {
+    /// Ticking off, Runa's way: the leader runs from the name into the circle (a quarter
+    /// of a second), then the circle fills with the haptic, as the line arrives. It acts
+    /// out what finishing does in Runa, closing a loop (Masicampo & Baumeister, 2011),
+    /// instead of a checkbox pop, and the motion leads the eye to where the row's state
+    /// changed. Reopening a done to-do, and Reduce Motion, skip the run.
+    fileprivate func close() {
+        if todo.done || reduceMotion {
+            Haptic.success.play()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
+            return
+        }
+        withAnimation(.easeIn(duration: 0.24)) { closing = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(240))
+            Haptic.success.play()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
+            closing = false
+        }
+    }
+
     /// When it's due, plainly ("Today", "Fri"); for one that went by, "New date", which
     /// opens the choices. No date: a dash, so the column holds its line.
     @ViewBuilder

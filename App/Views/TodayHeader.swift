@@ -67,11 +67,18 @@ private struct Sentence: View {
                 Text(level.rawValue.capitalized)
                     .font(Theme.sans(.subheadline, .semibold))
                     .foregroundStyle(level == .heavy ? Theme.accentText : Theme.text)
+                    .contentTransition(.interpolate)
                 Text("·")
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
+                // The figures roll to their new values when the day changes (a to-do
+                // ticked off, an event added), like a reading updating, not a page
+                // reloading.
                 FigureLine(text: figures)
+                    .contentTransition(.numericText())
             }
+            .animation(.snappy(duration: 0.45), value: figures)
+            .animation(.snappy(duration: 0.45), value: level)
             .accessibilityElement(children: .combine)
 
             if let relief = brief.relief {
@@ -206,3 +213,45 @@ struct ForecastGlow: View {
         .animation(.easeInOut(duration: 1.2), value: x)
     }
 }
+
+#if os(iOS)
+/// The top of Week on iPhone: the week said as a sentence, the same pattern as Today
+/// (`WeekSentence`). "Heavy days: today and Friday." with the hours, the busiest day and,
+/// once there's history, the comparison with your usual week under it.
+struct WeekHeader: View {
+    let model: RunaModel
+    let week: Insights.Week
+    let openSettings: () -> Void
+
+    var body: some View {
+        let line = WeekSentence.make(week, now: model.now, calendar: .current)
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .center, spacing: Space.m) {
+                Text("Next 7 days")
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.muted)
+                Spacer(minLength: Space.s)
+                SettingsButton(action: openSettings)
+            }
+            .padding(.bottom, -Space.s)
+            Text(line.gist)
+                .font(Theme.daySentence)
+                .tracking(-0.6)
+                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .contentTransition(.opacity)
+            FigureLine(text: line.figures)
+                .contentTransition(.numericText())
+            if model.settings.moreDetail && week.change == nil {
+                Text("Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar.")
+                    .font(Theme.sans(.caption))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.bottom, Space.xs)
+        .animation(.snappy(duration: 0.45), value: line)
+    }
+}
+#endif

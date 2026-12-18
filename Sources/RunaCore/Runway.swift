@@ -237,6 +237,11 @@ public enum Runway {
             }
         }
 
+        // Nothing placed and nothing pressing: say so, rather than a card with no words
+        // (seen in the Dec 18 UX pass).
+        if draft.legs.isEmpty && draft.noRoom.isEmpty {
+            return "Nothing to lay out: none of your open to-dos fits the free time this week."
+        }
         if !draft.noRoom.isEmpty {
             let names = draft.noRoom.prefix(2).map { "“\($0.name)”" }
             let more = draft.noRoom.count > 2 ? " and \(draft.noRoom.count - 2) more" : ""

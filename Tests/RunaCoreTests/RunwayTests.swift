@@ -184,6 +184,12 @@ final class RunwayTests: XCTestCase {
                        "No time left today for “Slides”.")
     }
 
+    func testAnEmptyDraftSaysWhy() {
+        let full = (0..<7).map { event("Conference", day: $0, 8, 22) }
+        XCTAssertEqual(sentence(full, [todo("Reading", .easy, due: nil)]),
+                       "Nothing to lay out: none of your open to-dos fits the free time this week.")
+    }
+
     func testSentenceForSeveralOnOneDay() {
         XCTAssertEqual(sentence([], [todo("A", .easy, .small, due: 1), todo("B", .easy, .small, due: 1)]),
                        "2 to-dos, all today.")
