@@ -145,35 +145,52 @@ struct SettingsButton: View {
 
 #endif
 
-/// Light behind the top of Today, as strong and as wide as the day is full: faint on a
-/// light day, fuller on a heavy one. An ambient display (Pousman & Stasko, 2006): you
-/// get the gist from the corner of your eye before reading a word, and it asks for
-/// nothing. It only ever repeats what the sentence says, so it's off, not replaced, with
-/// Increase Contrast or Reduce Transparency, and it is never the only cue.
+/// Light behind the top of Today that answers to the day, not a backdrop. Owner, Dec 18:
+/// "If the light is static I don't want it." It does two things:
+///
+/// - **It follows what you do.** Its size and strength come from the day's load, the
+///   same number the level comes from, so when you tick a to-do off, move one to
+///   tomorrow or add one, it eases smaller or larger, along with the sentence. Seeing
+///   at once that an action changed something is feedback in Norman's (2013) sense: the
+///   day getting lighter is shown, not just stated.
+/// - **It sits where now is.** Across the screen from morning (left) to evening (right),
+///   because position is time everywhere in Runa. From the evening it covers tomorrow,
+///   so it starts again at the left.
+///
+/// It moves only when one of those changes: nothing pulses or loops, so it stays an
+/// ambient display that asks for nothing (Pousman & Stasko, 2006). Its strength never
+/// contradicts the level word, and it's off with Increase Contrast or Reduce
+/// Transparency, since it is never the only cue.
 struct ForecastGlow: View {
+    /// The day's load (`DayForecast.score`), nil without a forecast.
+    let score: Double?
     let level: LoadLevel?
+    /// Where now sits in the waking day, 0…1; nil for tomorrow.
+    let now: Double?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let strength: Double = switch level {
-        case .light?: 0.09
-        case .steady?: 0.16
-        case .heavy?: 0.26
-        case nil: 0
+        let load = min(max(score ?? 0, 0), 2)
+        // Strength follows the load inside the level's own band, so a "steady" day never
+        // glows like a heavy one.
+        let band: ClosedRange<Double> = switch level {
+        case .light?: 0.05...0.10
+        case .steady?: 0.12...0.18
+        case .heavy?: 0.20...0.30
+        case nil: 0...0
         }
-        let reach: CGFloat = switch level {
-        case .light?: 280
-        case .steady?: 380
-        case .heavy?, nil: 500
-        }
+        let strength = band.lowerBound + (band.upperBound - band.lowerBound) * min(load / 1.2, 1)
+        // Size keeps following past a full day, so an overfull day still shrinks as you
+        // clear it.
+        let reach = 240 + 160 * load
         let off = contrast == .increased || reduceTransparency
-        // Brightest behind the sentence, and faded to nothing at the top, where the
-        // status bar's strip is solid: no seam where the two meet.
+        let x = 0.12 + 0.76 * min(max(now ?? 0, 0), 1)
+        // Faded to nothing at the top, where the status bar's strip is solid: no seam.
         EllipticalGradient(
-            colors: [Theme.accent.opacity(off ? 0 : strength * (scheme == .dark ? 0.85 : 1)), Theme.accent.opacity(0)],
-            center: UnitPoint(x: 0.25, y: 0.28),
+            colors: [Theme.accent.opacity(off ? 0 : strength * (scheme == .dark ? 1.15 : 1)), Theme.accent.opacity(0)],
+            center: UnitPoint(x: x, y: 0.28),
             startRadiusFraction: 0,
             endRadiusFraction: 0.8
         )
@@ -185,6 +202,7 @@ struct ForecastGlow: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .animation(.easeInOut(duration: 0.8), value: level)
+        .animation(.spring(response: 1.1, dampingFraction: 0.9), value: load)
+        .animation(.easeInOut(duration: 1.2), value: x)
     }
 }

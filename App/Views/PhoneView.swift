@@ -163,6 +163,14 @@ struct PhoneView: View {
                     quickAddSeed = ""
                     quickAddVoice = true
                     showingQuickAdd = true
+                } else if let name = DebugTour.argument("tick") {
+                    // `-RunaOpen tick:all` (or tick:<name>): ticks open to-dos off one by
+                    // one, to record Today's light following the day.
+                    try? await Task.sleep(for: .seconds(3))
+                    for todo in model.todos where !todo.done && (name == "all" || todo.name == name) {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
+                        try? await Task.sleep(for: .seconds(2.5))
+                    }
                 }
             }
             #endif
@@ -265,9 +273,14 @@ private struct TodayScrollView: View {
             .refreshable {
                 model.refreshNow()
             }
-            // Light behind the sentence, as full as the day (`ForecastGlow`). Stays put
-            // while the page scrolls, like the sky behind a view.
-            .background { ForecastGlow(level: model.currentCard?.forecast.level) }
+            // Light behind the sentence that follows the day's load and where now is
+            // (`ForecastGlow`). Stays put while the page scrolls.
+            .background {
+                if let card = model.currentCard {
+                    ForecastGlow(score: card.forecast.score, level: card.forecast.level,
+                                 now: card.kind == .today ? model.brief(for: card).nowFraction : nil)
+                }
+            }
             #if DEBUG && targetEnvironment(simulator)
             .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
             #endif
