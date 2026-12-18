@@ -101,7 +101,7 @@ final class WrapTests: XCTestCase {
         let wrap = Wrap.briefing(finished: [], outcomes: [], days: [], upcomingHours: 6,
                              usualHours: nil, change: nil, todos: [], now: at(0, 9), calendar: calendar)
         XCTAssertEqual(wrap.ahead, "Next 7 days: 6h booked.")
-        XCTAssertEqual(wrap.lookingBack, "This week: 0 to-dos done.", "no blocks judged, so no block sentence")
+        XCTAssertNil(wrap.lookingBack, "nothing done and no blocks judged: no line, not \"0 to-dos done\"")
     }
 
     func testWhatsDueNamesTheFirstAndCountsTheRest() {

@@ -102,7 +102,8 @@ public enum Wrap {
         public let blocksKept: Int
         public let blocksJudged: Int
         /// "This week: 9 to-dos done, 4 of 6 planned blocks ended with the to-do done."
-        public let lookingBack: String
+        /// Nil when there's nothing to report.
+        public let lookingBack: String?
         /// "Next 7 days: 14.5h booked, most on Thursday (8.5h)." with the comparison with
         /// your usual week only when there's history behind it.
         public let ahead: String
@@ -127,11 +128,13 @@ public enum Wrap {
         let recent = outcomes.filter { $0.end >= weekAgo && $0.end <= now }
         let kept = recent.filter(\.kept).count
 
-        var back = "This week: \(count(doneCount)) done"
+        // Only what there is to say: "0 to-dos done" is a verdict, not news.
+        var parts: [String] = []
+        if doneCount > 0 { parts.append("\(count(doneCount)) done") }
         if !recent.isEmpty {
-            back += ", \(kept) of \(recent.count) planned block\(recent.count == 1 ? "" : "s") ended with the to-do done"
+            parts.append("\(kept) of \(recent.count) planned block\(recent.count == 1 ? "" : "s") ended with the to-do done")
         }
-        back += "."
+        let back = parts.isEmpty ? nil : "This week: " + parts.joined(separator: ", ") + "."
 
         var ahead = "Next 7 days: " + Insights.hours(upcomingHours) + " booked"
         if let busiest = days.max(by: { $0.bookedMinutes < $1.bookedMinutes }), busiest.bookedMinutes >= 60,

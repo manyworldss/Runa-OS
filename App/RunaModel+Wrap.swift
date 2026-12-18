@@ -11,7 +11,13 @@ extension RunaModel {
             .map { Scorecard.Finished(name: $0.name, doneAt: $0.done ? $0.doneAt : nil) }
 
         var day: Wrap.Debrief?
-        if Wrap.isEvening(now, eveningHour: settings.eveningHour, calendar: calendar) {
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaDebrief YES`: show Debrief at any hour, for screenshots.
+        let evening = Wrap.isEvening(now, eveningHour: settings.eveningHour, calendar: calendar) || UserDefaults.standard.bool(forKey: "RunaDebrief")
+        #else
+        let evening = Wrap.isEvening(now, eveningHour: settings.eveningHour, calendar: calendar)
+        #endif
+        if evening {
             let today = calendar.startOfDay(for: now)
             let blocks = calendar.date(byAdding: .day, value: 1, to: today).map {
                 calendarService.items(from: today, to: $0, excluding: []).filter { $0.title.hasPrefix("Focus · ") }

@@ -126,10 +126,12 @@ private struct WrapWeekPart: View {
                     .foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(wrap.lookingBack)
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            if let back = wrap.lookingBack {
+                Text(back)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let openWeek {
                 HStack {
                     QuietPillButton(title: wrap.openTodos >= 2 ? "Plan the week" : "Open Week") { openWeek() }
