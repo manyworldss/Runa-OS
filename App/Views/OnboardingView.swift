@@ -165,7 +165,7 @@ private struct WelcomeStep: View {
 
     var body: some View {
         ZStack {
-            SetupLight(on: shown, strength: 0.26, center: UnitPoint(x: 0.5, y: 0.36))
+            SetupLight(on: shown, strength: 0.26, center: UnitPoint(x: 0.5, y: 0.36), reach: 0.65)
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -296,13 +296,7 @@ struct IntroStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                StepTitle(text: "Runa reads your day and finds time for the rest.")
-                Text("It doesn't chat or write anything for you. It reads, suggests, and only changes your calendar when you tap.")
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            StepTitle(text: "Runa reads your day and finds time for the rest.")
 
             ExampleCard(beat: beat, replay: reduceMotion ? nil : {
                 beat = 0
@@ -314,12 +308,17 @@ struct IntroStep: View {
                         text: "Each event at its time. The gaps are your free time.",
                         reached: beat >= 1, active: beat == 1)
                 BeatRow(number: 2, title: "It says what's coming",
-                        text: "One sentence for the day, with the hours behind it. Tomorrow's comes each evening.",
+                        text: "One sentence, with the hours behind it.",
                         reached: beat >= 2, active: beat == 2)
                 BeatRow(number: 3, title: "It finds time for the rest",
-                        text: "Type or say a to-do and Runa shows free times before it's due. Got several? Runway spreads them over your week. Nothing goes on your calendar until you tap.",
+                        text: "Say a to-do and tap a time, or let Runway lay out your week.",
                         reached: beat >= 3, active: beat >= 3)
             }
+
+            Text("It doesn't chat or write anything for you, and nothing goes on your calendar until you tap.")
+                .font(Theme.sans(.footnote))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
 
             if withPromises {
                 VStack(alignment: .leading, spacing: Space.m) {
@@ -382,29 +381,18 @@ private struct ExampleCard: View {
             .animation(.easeInOut(duration: 0.6), value: beat >= 4)
 
             ZStack(alignment: .topLeading) {
-                // Holds the space.
+                // Holds the space for the longest version, so nothing below moves.
                 VStack(alignment: .leading, spacing: Space.xs + 2) {
-                    Text(sentence).font(Theme.sans(.title3, .semibold))
-                    FigureLine(text: "4h 30m booked + 1h 30m to-dos")
+                    Text(sentence).font(Theme.sans(.title3, .semibold)).tracking(-0.3)
+                    figures(planned: true)
                 }
                 .hidden()
 
                 if beat >= 2 {
                     VStack(alignment: .leading, spacing: Space.xs + 2) {
                         WordReveal(text: sentence, font: Theme.sans(.title3, .semibold), tracking: -0.3, spacing: 5)
-                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                            LoadDots(level: .steady)
-                                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
-                            Text("Steady")
-                                .font(Theme.sans(.subheadline, .semibold))
-                            Text("·")
-                                .font(Theme.sans(.subheadline))
-                                .foregroundStyle(Theme.muted)
-                            // The figures roll when the to-do joins the day.
-                            FigureLine(text: beat >= 4 ? "4h 30m booked + 1h 30m to-dos" : "4h 30m booked")
-                                .contentTransition(.numericText())
-                        }
-                        .animation(.snappy(duration: 0.45), value: beat >= 4)
+                        figures(planned: beat >= 4)
+                            .animation(.snappy(duration: 0.45), value: beat >= 4)
                     }
                     .transition(.opacity)
                 }
@@ -457,6 +445,24 @@ private struct ExampleCard: View {
         .background {
             SetupLight(on: beat >= 1, strength: 0.06 + 0.035 * Double(beat), center: .center)
                 .padding(-48)
+        }
+    }
+}
+
+private extension ExampleCard {
+    /// "●●○ Steady · 4h 30m booked", and the to-do's time added once it's planned. The
+    /// figures roll to the new value, as on Today.
+    func figures(planned: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            LoadDots(level: .steady)
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
+            Text("Steady")
+                .font(Theme.sans(.subheadline, .semibold))
+            Text("·")
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(Theme.muted)
+            FigureLine(text: planned ? "4h 30m booked + 1h 30m to-dos" : "4h 30m booked")
+                .contentTransition(.numericText())
         }
     }
 }

@@ -141,6 +141,9 @@ struct SetupLight: View {
     var on: Bool
     var strength: Double = 0.22
     var center = UnitPoint(x: 0.5, y: 0.35)
+    /// Where the light reaches nothing, as a fraction of the frame. 0.5 fades out inside
+    /// the frame's edges, so no edge shows; a full-screen light can reach further.
+    var reach: CGFloat = 0.5
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -150,7 +153,7 @@ struct SetupLight: View {
             colors: [Theme.accent.opacity(on && !off ? strength : 0), Theme.accent.opacity(0)],
             center: center,
             startRadiusFraction: 0,
-            endRadiusFraction: 0.65
+            endRadiusFraction: reach
         )
         .allowsHitTesting(false)
         .accessibilityHidden(true)
