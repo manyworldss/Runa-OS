@@ -259,6 +259,7 @@ private struct DaySummary: View {
                     .foregroundStyle(day.level == "heavy" ? WidgetPalette.accentText : WidgetPalette.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .widgetAccentable(day.level == "heavy")
                 Spacer(minLength: 0)
                 Reading(label: "Booked", value: duration(day.bookedMinutes))
                 if day.todoMinutes >= 15 {
@@ -368,15 +369,30 @@ private struct CircularView: View {
 /// same time "Free left" counts), the part of the day behind you a shade darker, and a
 /// thumb at now. The numbers match `DayDrawing.Weight` in the app.
 private enum Mark {
-    static let track = 0.05
-    static let trackPast = 0.075
-    static let night = 0.09
+    static let trackAhead = 0.05
+    static let trackBehind = 0.075
+    static let nightLine = 0.09
 
-    static func ink(_ block: RunaSnapshot.Block, past: Bool) -> Color {
-        if block.plan { return WidgetPalette.accent.opacity(past ? 0.5 : 1) }
+    /// Tinted and clear Home Screens keep only how opaque each mark is, then paint it in
+    /// one colour, so a 5% track disappears. These are the stronger opacities used there;
+    /// planned to-dos, the thumb and now carry `widgetAccentable` and take the tint.
+    static func track(past: Bool, tinted: Bool) -> Double {
+        tinted ? (past ? 0.3 : 0.2) : (past ? trackBehind : trackAhead)
+    }
+
+    static func night(tinted: Bool) -> Double { tinted ? 0.3 : nightLine }
+
+    static func ink(_ block: RunaSnapshot.Block, past: Bool, tinted: Bool = false) -> Color {
+        if block.plan { return WidgetPalette.accent.opacity(past ? (tinted ? 0.6 : 0.5) : 1) }
+        if tinted {
+            return WidgetPalette.text.opacity(block.hard ? (past ? 0.55 : 1) : (past ? 0.45 : 0.75))
+        }
         if block.hard { return WidgetPalette.text.opacity(past ? 0.32 : 0.9) }
         return WidgetPalette.text.opacity(past ? 0.26 : 0.55)
     }
+
+    /// Open time ahead: the accent's wash, or in a tinted widget a clear accent mark.
+    static func openWash(tinted: Bool) -> Color { tinted ? WidgetPalette.accent.opacity(0.4) : WidgetPalette.openWash }
 
     /// Hard events and planned to-dos drawn last, on top.
     static func ordered(_ blocks: [RunaSnapshot.Block]) -> [RunaSnapshot.Block] {
@@ -396,7 +412,7 @@ private struct Thumb: View {
         let ring = radius * 0.35
         Circle()
             .fill(Color.white)
-            .overlay(Circle().inset(by: radius * 0.08 + ring / 2).stroke(WidgetPalette.accent, lineWidth: ring))
+            .overlay(Circle().inset(by: radius * 0.08 + ring / 2).stroke(WidgetPalette.accent, lineWidth: ring).widgetAccentable())
             .frame(width: 2 * radius, height: 2 * radius)
             .shadow(color: .black.opacity(0.24), radius: radius * 0.3, y: radius * 0.15)
     }
@@ -405,12 +421,16 @@ private struct Thumb: View {
 /// Now on a week row: an accent dot with a gap of background around it.
 private struct NowDot: View {
     let radius: CGFloat
+    @Environment(\.widgetRenderingMode) private var mode
 
     var body: some View {
         Circle()
             .fill(WidgetPalette.accent)
             .frame(width: 2 * radius, height: 2 * radius)
-            .background(Circle().fill(WidgetPalette.background).frame(width: 2 * radius + 3, height: 2 * radius + 3))
+            .widgetAccentable()
+            // The gap of background around the dot would be painted solid when tinted.
+            .background(Circle().fill(mode == .fullColor ? WidgetPalette.background : Color.clear)
+                .frame(width: 2 * radius + 3, height: 2 * radius + 3))
     }
 }
 
@@ -421,6 +441,8 @@ private struct DayBar: View {
     let day: RunaSnapshot.Day
     let now: Date?
     var compact = false
+    @Environment(\.widgetRenderingMode) private var mode
+    private var tinted: Bool { mode != .fullColor }
 
     var body: some View {
         GeometryReader { geometry in
@@ -437,8 +459,9 @@ private struct DayBar: View {
                         // Centred in its gap, so a short stretch stays between its neighbours.
                         let size = max(end - start - 4, trackHeight)
                         Capsule()
-                            .fill(WidgetPalette.openWash)
+                            .fill(Mark.openWash(tinted: tinted))
                             .frame(width: size, height: trackHeight)
+                            .widgetAccentable()
                             .position(x: (start + end) / 2, y: midY)
                     }
                 }
@@ -467,9 +490,9 @@ private struct DayBar: View {
     private func track(width: CGFloat, midY: CGFloat, behind: CGFloat?) -> some View {
         let gone = max(behind ?? 0, 0)
         return ZStack(alignment: .leading) {
-            Capsule().fill(WidgetPalette.text.opacity(Mark.track))
+            Capsule().fill(WidgetPalette.text.opacity(Mark.track(past: false, tinted: tinted)))
                 .mask(alignment: .trailing) { Rectangle().frame(width: max(width - gone, 0)) }
-            Capsule().fill(WidgetPalette.text.opacity(Mark.trackPast))
+            Capsule().fill(WidgetPalette.text.opacity(Mark.track(past: true, tinted: tinted)))
                 .mask(alignment: .leading) { Rectangle().frame(width: gone) }
         }
         .frame(width: width, height: trackHeight)
@@ -483,7 +506,7 @@ private struct DayBar: View {
         let grow: CGFloat = block.hard ? (compact ? 1.5 : 2.5) : 0
         let blockLeft = (left + right) / 2 - blockWidth / 2
         return BarBlock(block: block, width: blockWidth, height: trackHeight + 2 * grow,
-                        behind: nowX.map { $0 - blockLeft } ?? 0)
+                        behind: nowX.map { $0 - blockLeft } ?? 0, tinted: tinted)
             .position(x: (left + right) / 2, y: midY)
     }
 }
@@ -496,16 +519,18 @@ private struct BarBlock: View {
     let height: CGFloat
     /// How far into the block now is, in points from its left edge.
     let behind: CGFloat
+    var tinted = false
 
     var body: some View {
         let gone = min(max(behind, 0), width)
         ZStack(alignment: .leading) {
-            Capsule().fill(Mark.ink(block, past: false))
+            Capsule().fill(Mark.ink(block, past: false, tinted: tinted))
                 .mask(alignment: .trailing) { Rectangle().frame(width: width - gone) }
-            Capsule().fill(Mark.ink(block, past: true))
+            Capsule().fill(Mark.ink(block, past: true, tinted: tinted))
                 .mask(alignment: .leading) { Rectangle().frame(width: gone) }
         }
         .frame(width: width, height: height)
+        .widgetAccentable(block.plan)
     }
 }
 
@@ -548,6 +573,8 @@ private struct HourLabels: View {
 private struct DayRing: View {
     let day: RunaSnapshot.Day
     let now: Date?
+    @Environment(\.widgetRenderingMode) private var mode
+    private var tinted: Bool { mode != .fullColor }
 
     var body: some View {
         GeometryReader { geometry in
@@ -563,28 +590,30 @@ private struct DayRing: View {
                 // The night: from the end of your day round to its start.
                 if RunaSnapshot.dial(window.end, day: day.date) < 0.999 {
                     arc(window.end, nil, diameter: diameter)
-                        .stroke(WidgetPalette.text.opacity(Mark.night), lineWidth: 1.5)
+                        .stroke(WidgetPalette.text.opacity(Mark.night(tinted: tinted)), lineWidth: 1.5)
                 }
                 if RunaSnapshot.dial(window.start, day: day.date) > 0.001 {
                     arc(nil, window.start, diameter: diameter)
-                        .stroke(WidgetPalette.text.opacity(Mark.night), lineWidth: 1.5)
+                        .stroke(WidgetPalette.text.opacity(Mark.night(tinted: tinted)), lineWidth: 1.5)
                 }
                 // Your day, the part behind you a shade darker.
                 let round = StrokeStyle(lineWidth: stroke, lineCap: .round)
                 arc(split ?? window.start, window.end, diameter: diameter)
-                    .stroke(WidgetPalette.text.opacity(Mark.track), style: round)
+                    .stroke(WidgetPalette.text.opacity(Mark.track(past: false, tinted: tinted)), style: round)
                 if let split, split > window.start {
                     arc(window.start, split, diameter: diameter)
-                        .stroke(WidgetPalette.text.opacity(Mark.trackPast), style: round)
+                        .stroke(WidgetPalette.text.opacity(Mark.track(past: true, tinted: tinted)), style: round)
                 }
                 // Open time still ahead.
                 ForEach(Array(day.openAhead(after: now ?? day.date).enumerated()), id: \.offset) { _, stretch in
                     arc(stretch.start, stretch.end, inset: stroke / 2 + 1.5, diameter: diameter)
-                        .stroke(WidgetPalette.openWash, style: round)
+                        .stroke(Mark.openWash(tinted: tinted), style: round)
+                        .widgetAccentable()
                 }
                 // Each event at its real length, split at now.
                 ForEach(Array(Mark.ordered(day.blocks ?? []).enumerated()), id: \.offset) { _, block in
                     blockArc(block, stroke: stroke, diameter: diameter, split: split)
+                        .widgetAccentable(block.plan)
                 }
                 if let now, !finished {
                     let angle = RunaSnapshot.dial(now, day: day.date) * 2 * .pi + .pi / 2
@@ -606,16 +635,16 @@ private struct DayRing: View {
         if let split, split > block.start {
             if split < block.end {
                 arc(block.start, split, inset: inset, insetEnd: false, diameter: diameter)
-                    .stroke(Mark.ink(block, past: true), style: style)
+                    .stroke(Mark.ink(block, past: true, tinted: tinted), style: style)
                 arc(split, block.end, inset: inset, insetStart: false, diameter: diameter)
-                    .stroke(Mark.ink(block, past: false), style: style)
+                    .stroke(Mark.ink(block, past: false, tinted: tinted), style: style)
             } else {
                 arc(block.start, block.end, inset: inset, diameter: diameter)
-                    .stroke(Mark.ink(block, past: true), style: style)
+                    .stroke(Mark.ink(block, past: true, tinted: tinted), style: style)
             }
         } else {
             arc(block.start, block.end, inset: inset, diameter: diameter)
-                .stroke(Mark.ink(block, past: false), style: style)
+                .stroke(Mark.ink(block, past: false, tinted: tinted), style: style)
         }
     }
 
@@ -672,6 +701,7 @@ private struct LevelWord: View {
             .font(WidgetType.mono(9, medium: level == "heavy"))
             .foregroundStyle(level == "heavy" ? WidgetPalette.accentText : WidgetPalette.muted)
             .lineLimit(1)
+            .widgetAccentable(level == "heavy")
     }
 }
 
@@ -753,14 +783,17 @@ private struct SectionLabel: View {
 /// Three dots, filled to the level, as in the app.
 private struct Dots: View {
     let level: String
+    @Environment(\.widgetRenderingMode) private var mode
+    private var tinted: Bool { mode != .fullColor }
 
     var body: some View {
         let filled = ["light": 1, "steady": 2, "heavy": 3][level] ?? 0
         HStack(spacing: 4) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
-                    .fill(index < filled ? WidgetPalette.accent : WidgetPalette.muted.opacity(0.25))
+                    .fill(index < filled ? WidgetPalette.accent : WidgetPalette.muted.opacity(tinted ? 0.4 : 0.25))
                     .frame(width: 6, height: 6)
+                    .widgetAccentable(index < filled)
             }
         }
         .accessibilityLabel("Load: \(level)")
