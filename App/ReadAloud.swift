@@ -31,7 +31,11 @@ final class ReadAloud {
         let name: String
         /// "Premium", "Enhanced" or "" for the basic voice.
         let quality: String
-        var label: String { quality.isEmpty ? name : "\(name) · \(quality)" }
+        let british: Bool
+        var label: String {
+            let accent = british ? " (UK)" : ""
+            return quality.isEmpty ? name + accent : "\(name)\(accent) · \(quality)"
+        }
     }
 
     static let shared = ReadAloud()
@@ -92,12 +96,18 @@ final class ReadAloud {
         return ranked().first ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
     }
 
+    /// Runa speaks British English when it has a British voice as good as any other
+    /// (owner, Dec 18: "preferably a British one"). Apple's best are Jamie and Serena
+    /// (Premium), downloaded once in the Settings app.
+    static let preferredEnglish = "en-GB"
+
     /// Voices for the phone's language, best first: Premium, then Enhanced, then basic;
-    /// within each, the phone's own region first (American English before British on an
-    /// American phone). Novelty voices (Bells, Bubbles…) and Personal Voice are left out.
+    /// within each, British first for English, then the phone's own region. Novelty
+    /// voices (Bells, Bubbles…) and Personal Voice are left out.
     private static func ranked() -> [AVSpeechSynthesisVoice] {
         let code = AVSpeechSynthesisVoice.currentLanguageCode()
         let language = code.split(separator: "-").first.map(String.init) ?? code
+        let favourite = language == "en" ? preferredEnglish : code
         return AVSpeechSynthesisVoice.speechVoices()
             .filter { voice in
                 voice.language.split(separator: "-").first.map(String.init) == language
@@ -106,6 +116,7 @@ final class ReadAloud {
             }
             .sorted { a, b in
                 if a.quality != b.quality { return a.quality.rawValue > b.quality.rawValue }
+                if (a.language == favourite) != (b.language == favourite) { return a.language == favourite }
                 if (a.language == code) != (b.language == code) { return a.language == code }
                 return a.name < b.name
             }
@@ -120,7 +131,8 @@ final class ReadAloud {
             case .enhanced: quality = "Enhanced"
             default: quality = ""
             }
-            return Voice(id: voice.identifier, name: voice.name, quality: quality)
+            return Voice(id: voice.identifier, name: voice.name, quality: quality,
+                         british: voice.language == preferredEnglish)
         }
     }
 

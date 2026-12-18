@@ -656,17 +656,18 @@ private struct ReadBackVoicePicker: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Play a sample")
             }
-            Text(onlyBasic
-                 ? "Sounds robotic? Download an Enhanced or Premium voice in the Settings app: Accessibility → Spoken Content → Voices. Runa uses the best one you have, and it stays on this iPhone."
+            Text(missingBest
+                 ? "For Runa's best voice, download Jamie or Serena (English, UK, Premium) in the Settings app: Accessibility → Spoken Content → Voices → English. Runa uses it from then on, and it stays on this iPhone."
                  : "More voices: Settings app → Accessibility → Spoken Content → Voices.")
                 .font(Theme.sans(.caption))
-                .foregroundStyle(onlyBasic ? Theme.accentText : Theme.muted)
+                .foregroundStyle(missingBest ? Theme.accentText : Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { voices = ReadAloud.voices() }
     }
 
     private var best: ReadAloud.Voice? { voices.first }
-    private var onlyBasic: Bool { !voices.isEmpty && voices.allSatisfy { $0.quality.isEmpty } }
+    /// No British Premium voice yet: say which to get.
+    private var missingBest: Bool { !voices.contains { $0.british && $0.quality == "Premium" } }
 }
 #endif
