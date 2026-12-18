@@ -136,7 +136,8 @@ struct SetupLine: View {
     }
 }
 
-/// The accent light, as on Today: here it rises behind something as it appears.
+/// The accent light in setup: it rises once behind something as it appears, on a page
+/// that doesn't scroll. (Today's light, which sat behind a scrolling page, is gone.)
 struct SetupLight: View {
     var on: Bool
     var strength: Double = 0.22

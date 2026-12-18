@@ -266,14 +266,11 @@ private struct TodayScrollView: View {
             .refreshable {
                 model.refreshNow()
             }
-            // Light behind the sentence that follows the day's load and where now is
-            // (`ForecastGlow`). Stays put while the page scrolls.
-            .background {
-                if let card = model.currentCard {
-                    ForecastGlow(score: card.forecast.score, level: card.forecast.level,
-                                 now: card.kind == .today ? model.brief(for: card).nowFraction : nil)
-                }
-            }
+            // No light behind the page. The accent glow that sat here held still while
+            // the page scrolled over it, so it read as a smudge behind the cards, not
+            // as light (owner, Dec 18: "you can literally see the background light as
+            // an object"). What it showed, the day's load and where now is, is in the
+            // sentence, the level and the day's arc.
             #if DEBUG && targetEnvironment(simulator)
             .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
             #endif
