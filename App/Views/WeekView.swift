@@ -179,8 +179,7 @@ private struct ToPlace: View {
         if !open.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
                 SectionHeader(title: "Give a to-do a time", trailing: picked == nil ? "pick one" : "now pick a time below")
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
+                WrapRow {
                         ForEach(open) { todo in
                             let tight = model.todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
                             Chip(title: tight ? "\(todo.name) · tight" : todo.name, selected: picked == todo.id) {
@@ -189,11 +188,8 @@ private struct ToPlace: View {
                             .accessibilityLabel(todo.name + (tight ? ", tight for time" : ""))
                             .accessibilityHint(picked == todo.id ? "Picked. Choose a time below, or tap again to let go." : "Pick it, then choose a time below.")
                         }
-                    }
-                    .padding(.vertical, 2)
                 }
-                // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-                .scrollClipDisabled()
+                .padding(.vertical, 2)
                 if let todo = open.first(where: { $0.id == picked }), let slot = model.slots(for: todo, avoiding: []).first {
                     Suggestion(todo: todo, slot: slot, model: model) { plan(todo, slot) }
                 }
@@ -350,17 +346,13 @@ private struct DayRow: View {
                         .foregroundStyle(.secondary)
                         .padding(.leading, 36 + Space.m)
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Space.s) {
+                    WrapRow {
                             ForEach(fitting.prefix(4), id: \.start) { stretch in
                                 Chip(title: Formats.time(stretch.start, calendar: calendar) + " · " + Insights.hours(stretch.duration / 3600),
                                      selected: false) { place(stretch) }
                                     .accessibilityLabel("Put it at \(Formats.time(stretch.start, calendar: calendar)), \(Insights.hours(stretch.duration / 3600)) free")
                             }
-                        }
                     }
-                    // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-                    .scrollClipDisabled()
                     .padding(.leading, 36 + Space.m)
                 }
             }
@@ -852,16 +844,12 @@ private struct SlotChoices: View {
 
     var body: some View {
         let calendar = Calendar.current
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                ForEach(options, id: \.start) { slot in
-                    Chip(title: label(slot, calendar: calendar), selected: false) { pick(slot) }
-                        .accessibilityLabel("Block \(label(slot, calendar: calendar)) to \(Formats.time(slot.end, calendar: calendar))")
-                }
+        WrapRow {
+            ForEach(options, id: \.start) { slot in
+                Chip(title: label(slot, calendar: calendar), selected: false) { pick(slot) }
+                    .accessibilityLabel("Block \(label(slot, calendar: calendar)) to \(Formats.time(slot.end, calendar: calendar))")
             }
         }
-        // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-        .scrollClipDisabled()
     }
 
     private func label(_ slot: DateInterval, calendar: Calendar) -> String {

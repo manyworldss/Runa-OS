@@ -915,11 +915,7 @@ private struct ChoiceRow<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs + 2) {
             Theme.label(label)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.s) { content }
-            }
-            // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-            .scrollClipDisabled()
+            WrapRow { content }
         }
     }
 }

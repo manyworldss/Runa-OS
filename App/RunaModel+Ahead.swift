@@ -36,8 +36,10 @@ extension RunaModel {
     /// any calendar, from 4 weeks back to a week ahead.
     func followThrough() -> FollowThrough {
         let calendar = Calendar.current
-        guard let from = calendar.date(byAdding: .day, value: -28, to: now),
-              let to = calendar.date(byAdding: .day, value: 7, to: now) else { return FollowThrough() }
+        // Whole days, so the calendar's answer is reused (see `updateInsights`).
+        let today = calendar.startOfDay(for: now)
+        guard let from = calendar.date(byAdding: .day, value: -28, to: today),
+              let to = calendar.date(byAdding: .day, value: 8, to: today) else { return FollowThrough() }
         let focusTitles = Set(calendarService.items(from: from, to: to, excluding: []).map(\.title))
         let descriptor = FetchDescriptor<TodoEntry>(predicate: #Predicate { $0.createdAt >= from })
         let entries = (try? context.fetch(descriptor)) ?? []

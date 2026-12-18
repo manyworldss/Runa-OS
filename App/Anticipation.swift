@@ -472,6 +472,13 @@ extension RunaModel {
     }
 
     func loadAnsweredCards() {
+        loadSavedAnswers()
+        updateInsights()
+    }
+
+    /// Answers, ratings and to-dos as saved, without working out the week again (the
+    /// tick decides whether that's needed).
+    func loadSavedAnswers() {
         let responses = (try? context.fetch(FetchDescriptor<CardResponse>())) ?? []
         var answers: [String: String] = [:]
         for response in responses.sorted(by: { $0.answeredAt < $1.answeredAt }) {
@@ -482,7 +489,6 @@ extension RunaModel {
         if answers != cardAnswers { cardAnswers = answers }
         loadLearning()
         loadTodos()
-        updateInsights()
     }
 
     private func saveResponses() {
@@ -508,11 +514,14 @@ extension RunaModel {
               let monthAgo = calendar.date(byAdding: .day, value: -28, to: today) else { return }
         settings.adoptOldCalendarChoice(known: calendarService.calendars.map(\.calendarIdentifier))
         let excluded = settings.excludedCalendarIDs
-        let upcoming = calendarService.items(from: now, to: weekEnd, excluding: excluded)
+        // Asked from the start of today, not from now, so the calendar's answer is reused
+        // until the calendar changes (`CalendarService` keeps answers by range); a range
+        // starting at now was a new question every tick.
+        let upcoming = calendarService.items(from: today, to: weekEnd, excluding: excluded).filter { $0.end > now }
         let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
         let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
-        week = newWeek
+        if newWeek != week { week = newWeek }
         // What you've finished and what you've answered: deadlines you've done, blocks
         // for finished to-dos and insights you've said "Got it" to stop being shown.
         let finished = recentlyFinished()

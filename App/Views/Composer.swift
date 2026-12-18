@@ -1351,18 +1351,14 @@ private struct PlaceRow: View {
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
-                        ForEach(slots, id: \.start) { slot in
-                            Chip(title: "\(label(slot.start)) \(Formats.time(slot.start, calendar: calendar))", selected: false) { pick(slot) }
-                                .accessibilityLabel("Put it on \(label(slot.start)), \(Formats.range(slot.start, slot.end, calendar: calendar))")
-                        }
-                        Chip(title: "Pick a time…", selected: false, action: choose)
-                            .accessibilityLabel("Pick your own time for \(todo.name)")
+                WrapRow {
+                    ForEach(slots, id: \.start) { slot in
+                        Chip(title: "\(label(slot.start)) \(Formats.time(slot.start, calendar: calendar))", selected: false) { pick(slot) }
+                            .accessibilityLabel("Put it on \(label(slot.start)), \(Formats.range(slot.start, slot.end, calendar: calendar))")
                     }
+                    Chip(title: "Pick a time…", selected: false, action: choose)
+                        .accessibilityLabel("Pick your own time for \(todo.name)")
                 }
-                // Chips cast a soft shadow; clipping it at the scroll edge drew a grey band.
-                .scrollClipDisabled()
             }
         }
         .padding(Space.m)

@@ -110,14 +110,9 @@ final class RunaModel {
         calendarService.readings = intelligence.savedReadings()
         refresh()
         loadAnsweredCards()
-        // Every 15 seconds: update the minute count and pick up changes synced
-        // from your other device.
+        // Every 15 seconds: pick up changes synced from your other device (`tick`).
         ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.now = Date()
-                self?.refresh()
-                self?.loadAnsweredCards()
-            }
+            Task { @MainActor [weak self] in self?.tick() }
         }
     }
 
@@ -209,6 +204,39 @@ final class RunaModel {
         calendarService.refreshAccess()
         refresh()
         loadAnsweredCards()
+    }
+
+    /// What the week was last worked out from on the tick.
+    @ObservationIgnored private var tickInputs: TickInputs?
+
+    private struct TickInputs: Equatable {
+        let now: Date
+        let calendarVersion: Int
+        let records: [TaskRecord]
+        let todos: [Todo]
+        let answers: [String: String]
+        let profile: LoadProfile
+    }
+
+    /// The 15-second tick. Re-reading the database is cheap, and it's how changes synced
+    /// from your other device show up. Measured Dec 18 in the simulator: each tick asked
+    /// the calendar again and redrew every card, and scrolling through one froze for a
+    /// third of a second. Now:
+    /// - The clock moves a minute at a time. Nothing shows seconds, and every view that
+    ///   reads `now` redraws when it moves.
+    /// - The week is worked out again only when the minute, the calendar or what's saved
+    ///   changed. Anything else that changes it (an answer, a setting, a to-do) calls
+    ///   `updateInsights` itself.
+    func tick() {
+        let fresh = Date()
+        if !Calendar.current.isDate(fresh, equalTo: now, toGranularity: .minute) { now = fresh }
+        refresh()
+        loadSavedAnswers()
+        let inputs = TickInputs(now: now, calendarVersion: calendarService.version, records: records,
+                                todos: todos, answers: cardAnswers, profile: profile)
+        guard inputs != tickInputs else { return }
+        tickInputs = inputs
+        updateInsights()
     }
 
     func refresh() {

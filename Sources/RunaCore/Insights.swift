@@ -93,7 +93,7 @@ public enum Insights {
     }
 
     /// The next 7 days at a glance, and how they compare with the person's usual week.
-    public struct Week: Sendable {
+    public struct Week: Equatable, Sendable {
         public let days: [DayForecast]
         public let itemsByDay: [[CalendarItem]]
         /// Booked hours over the next 7 days (from now).
