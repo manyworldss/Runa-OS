@@ -151,6 +151,10 @@ struct WeekView: View {
             if DebugTour.open == "peek", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {
                 peek = PeekDay(day: tomorrow)
             }
+            if DebugTour.open == "day", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {
+                try? await Task.sleep(for: .seconds(1))
+                hours = PeekDay(day: tomorrow)
+            }
             if let name = DebugTour.argument("pick") { picked = model.todos.first { $0.name == name }?.id }
             if UserDefaults.standard.string(forKey: "RunaPlanner") == "task" { plannerMode = .task }
             if DebugTour.open == "runway" {
@@ -227,7 +231,7 @@ private struct ToPlace: View {
             .sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         if !open.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text(picked == nil ? "Give a to-do a time: pick one, then a free time below." : "Now pick a free time below.")
+                Text(picked == nil ? "Give a to-do a time: pick one, then a day below." : "Now tap a day, then a free time in it.")
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(picked == nil ? Theme.muted : Theme.accentText)
                 ScrollView(.horizontal, showsIndicators: false) {
