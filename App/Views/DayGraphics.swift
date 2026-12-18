@@ -601,21 +601,25 @@ struct SampleDay: View {
     var ink: DayInk = .current
     /// Hour labels and center readouts: on in setup examples, off in compact tiles.
     var detailed = false
+    /// Whether the planned to-do (Focus · Essay, 4 PM) is on the day. Setup's example
+    /// starts without it and adds it, to show a to-do getting a time.
+    var planned = true
 
-    static var day: (line: DayWindow, now: Date) {
+    static func day(planned: Bool = true) -> (line: DayWindow, now: Date) {
         let start = Calendar.current.startOfDay(for: Date())
         let at = { (hour: Double) in start.addingTimeInterval(hour * 3600) }
-        let events = DayLine.arrange([
+        var items: [DayLine.Event] = [
             .init(start: at(9), end: at(10.5), difficulty: 3, title: "Lecture"),
             .init(start: at(13), end: at(15), difficulty: 5, title: "Lab"),
-            .init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"),
             .init(start: at(19), end: at(20), difficulty: 2, title: "Call"),
-        ], from: at(8), to: at(23))
+        ]
+        if planned { items.insert(.init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"), at: 2) }
+        let events = DayLine.arrange(items, from: at(8), to: at(23))
         return (line: (events: events, start: at(8), end: at(23)), now: at(14))
     }
 
     var body: some View {
-        let (line, now) = Self.day
+        let (line, now) = Self.day(planned: planned)
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end, now: now, calendar: .current)
         Canvas { canvas, size in
             switch graphic {

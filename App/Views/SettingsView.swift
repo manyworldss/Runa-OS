@@ -208,7 +208,7 @@ struct SettingsView: View {
                             .font(Theme.sans(.body, .semibold))
                             .foregroundStyle(Theme.accentText)
                     }
-                    IntroStep()
+                    IntroStep(withPromises: true)
                 }
                 .padding(Space.l + Space.xs)
             }

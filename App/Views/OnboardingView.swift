@@ -1,20 +1,46 @@
 import EventKit
 import SwiftUI
 
-/// First launch, about a minute: what Runa is (including Runway), how you want it to look (and how much
-/// Home shows), what it reads,
-/// your calendars, your day, and whether you want an evening nudge. Everything here
-/// can be changed later in Settings.
+/// First launch, about a minute. Rebuilt Dec 18 (owner, after going through a competitor's
+/// setup: it should have "unique motion design and beautiful things that make them want to
+/// go through" it, tell people straight away that their data is protected, and guide them
+/// into the app).
+///
+/// What changed, and why:
+/// - It shows instead of tells. "How it works" is a short example that plays itself: a day
+///   draws in, Runa says it in a sentence, and a to-do gets a time. People learn software
+///   from real tasks, not from reading about it (Carroll, 1990), and the old wall of text
+///   asked them to imagine the app before they'd seen it.
+/// - Privacy comes first and twice: one line on the welcome screen, then a step of its own
+///   right before the calendar is asked for, so the system prompt arrives after the reason
+///   for it (Apple's guidance on asking for permission: in context, and say why).
+/// - The first thing after connecting is your own day, said the way Today will say it.
+///   Value before effort: show what Runa does with the access straight away.
+/// - Fewer switches. The list of what Runa watches for left setup (it's in Settings);
+///   six steps, and the progress is drawn like a day, with a dot for now.
+///
+/// Everything here can be changed later in Settings.
 struct OnboardingView: View {
     let model: RunaModel
     @State private var step = 0
-    /// Which way the last move went, so Back slides the other way.
+    /// Which way the last move went, so Back moves the other way.
     @State private var forward = true
     /// The look you picked. None until you tap one: setup asks rather than defaulting.
     @State private var pickedLook: Look?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let lastStep = 6
     private let lookStep = 2
+
+    private var stepName: String {
+        switch step {
+        case 1: "How it works"
+        case 2: "Your look"
+        case 3: "Privacy"
+        case 4: "Calendar"
+        case 5: "Your day"
+        default: "Notifications"
+        }
+    }
 
     var body: some View {
         Group {
@@ -44,11 +70,12 @@ struct OnboardingView: View {
 
     private var setupFlow: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Theme.label("Setup · \(step) of \(lastStep)")
-                    .contentTransition(.numericText(countsDown: !forward))
+            HStack(alignment: .center) {
+                Theme.label(stepName)
+                    .contentTransition(.interpolate)
+                    .animation(.easeInOut(duration: 0.3), value: step)
                 Spacer()
-                StepDots(step: step - 1, count: lastStep)
+                SetupLine(step: step, count: lastStep)
             }
             .padding(.horizontal, Space.l + Space.xs)
             .padding(.top, Space.m)
@@ -59,23 +86,25 @@ struct OnboardingView: View {
                     switch step {
                     case 1: IntroStep()
                     case 2: LookStep(settings: model.settings, picked: $pickedLook)
-                    case 3: CalendarStep(model: model)
-                    case 4: DayStep(settings: model.settings)
-                    case 5: WatchStep(model: model, settings: model.settings)
+                    case 3: PrivacyStep(model: model, settings: model.settings)
+                    case 4: CalendarStep(model: model)
+                    case 5: DayStep(settings: model.settings)
                     default: NudgeStep(settings: model.settings)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(step)
+                // Each step rises into place, the way the day's sentence settles, rather
+                // than sliding sideways like pages of a form.
                 .transition(reduceMotion ? .opacity : .asymmetric(
-                    insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                    insertion: .offset(y: forward ? 18 : -18).combined(with: .opacity),
+                    removal: .opacity))
                 .padding(.horizontal, Space.l + Space.xs)
                 .padding(.top, Space.s)
                 .padding(.bottom, Space.xl)
             }
 
-            // Pinned action bar so Continue is always reachable without scrolling past a wall of text.
+            // Pinned action bar so Continue is always reachable without scrolling.
             HStack {
                 Button("Back") { go(-1) }
                     .buttonStyle(.plain)
@@ -100,7 +129,7 @@ struct OnboardingView: View {
     private func go(_ delta: Int) {
         forward = delta > 0
         Haptic.soft.play()
-        withAnimation(.snappy(duration: 0.35)) { step += delta }
+        withAnimation(.snappy(duration: 0.4)) { step += delta }
     }
 
     private func next() {
@@ -118,201 +147,353 @@ struct OnboardingView: View {
     }
 }
 
-/// Serene opening screen: Runa's sculpted ribbon mark centered with generous negative
-/// space, one plain sentence of value, and a single primary capsule CTA.
+/// The opening screen. Light rises behind the mark, the one sentence of what Runa does
+/// comes into focus word by word, and the privacy promise sits right under the button,
+/// so it's said before anything is asked.
 private struct WelcomeStep: View {
     let start: () -> Void
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: Space.xxl)
+        ZStack {
+            SetupLight(on: shown, strength: 0.26, center: UnitPoint(x: 0.5, y: 0.36))
+                .ignoresSafeArea()
 
-            VStack(spacing: Space.xl) {
-                #if os(iOS)
-                ZStack {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(Color(.launchBackground))
-                    Image(.launchMark)
-                        .resizable()
-                        .scaledToFit()
-                        .padding(14)
-                }
-                .frame(width: 108, height: 108)
-                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1)
-                )
-                .shadow(color: Color.black.opacity(0.10), radius: 20, y: 8)
-                .accessibilityHidden(true)
-                #else
-                Image(systemName: "r.circle")
-                    .font(.system(size: 56, weight: .light))
-                    .foregroundStyle(Theme.accentText)
-                    .accessibilityHidden(true)
-                #endif
+            VStack(spacing: 0) {
+                Spacer(minLength: Space.xxl)
 
-                Text("Find time for what you need to do, around what's already on your calendar.")
-                    .font(Theme.sans(.title2, .semibold))
-                    .tracking(-0.5)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Theme.text)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: Space.xl) {
+                    mark
+                        .scaleEffect(shown || reduceMotion ? 1 : 0.86)
+                        .opacity(shown ? 1 : 0)
+                        .animation(reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.9, dampingFraction: 0.72).delay(0.1), value: shown)
+
+                    WordReveal(
+                        text: "Find time for what you need to do, around what's already on your calendar.",
+                        font: Theme.sans(.title2, .semibold),
+                        tracking: -0.5,
+                        spacing: 6,
+                        centered: true,
+                        delay: 0.55
+                    )
                     .padding(.horizontal, Space.m)
-            }
-            .frame(maxWidth: 340)
+                }
+                .frame(maxWidth: 340)
 
-            Spacer(minLength: Space.xxl)
+                Spacer(minLength: Space.xxl)
 
-            Button(action: start) {
-                Text("Get started")
-                    .font(Theme.sans(.body, .semibold))
-                    .foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .accentGlass(Capsule())
+                VStack(spacing: Space.m) {
+                    Button(action: start) {
+                        Text("Get started")
+                            .font(Theme.sans(.body, .semibold))
+                            .foregroundStyle(Theme.onAccent)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .accentGlass(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    HStack(spacing: Space.xs + 2) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.accentText)
+                        Text("No account. Your calendar stays on your \(PrivacyPromises.device).")
+                            .font(Theme.sans(.footnote))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                .opacity(shown ? 1 : 0)
+                .offset(y: shown || reduceMotion ? 0 : 14)
+                .animation(.easeOut(duration: 0.6).delay(reduceMotion ? 0 : 1.5), value: shown)
+                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.bottom, Space.xl)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, Space.l + Space.xs)
-            .padding(.bottom, Space.xl)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { shown = true }
+    }
+
+    @ViewBuilder private var mark: some View {
+        #if os(iOS)
+        ZStack {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(Color(.launchBackground))
+            Image(.launchMark)
+                .resizable()
+                .scaledToFit()
+                .padding(14)
+        }
+        .frame(width: 108, height: 108)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1)
+        )
+        .shadow(color: Theme.accent.opacity(0.22), radius: 28, y: 10)
+        .accessibilityHidden(true)
+        #else
+        Image(systemName: "r.circle")
+            .font(.system(size: 56, weight: .light))
+            .foregroundStyle(Theme.accentText)
+            .accessibilityHidden(true)
+        #endif
     }
 }
 
-/// Where you are in setup: one dot per step, the current one a short accent bar.
-private struct StepDots: View {
-    let step: Int
-    let count: Int
+/// A step's title, coming into focus like Runa's sentences do.
+private struct StepTitle: View {
+    let text: String
 
     var body: some View {
-        HStack(spacing: 5) {
-            ForEach(0..<count, id: \.self) { index in
-                Capsule()
-                    .fill(index == step ? Theme.accent : Theme.muted.opacity(index < step ? 0.6 : 0.25))
-                    .frame(width: index == step ? 14 : 5, height: 5)
-            }
-        }
-        .animation(.snappy(duration: 0.35), value: step)
-        .accessibilityHidden(true)
+        WordReveal(text: text, font: Theme.sans(.title2, .semibold), tracking: -0.5, spacing: 6)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// What Runa does, said concretely: three things, each with an example of what you'll
-/// see, then exactly what it touches. A vague promise ("plans your day") makes people
-/// guess what the app is for; a worked example shows them (Carroll, 1990: people learn
-/// software by doing real tasks, not by reading about it).
+/// What Runa does, shown working. A short example plays by itself: a day draws in (it
+/// reads your calendar), Runa says it in one sentence (it says what's coming), and a typed
+/// to-do gets a time in the gap the sentence named (it finds time for the rest). The three
+/// lines under it light up as each happens. People learn software by doing real tasks,
+/// not by reading about it (Carroll, 1990); a worked example is the next best thing
+/// before there's any data of their own.
+///
+/// Also shown in Settings → How Runa works, with the privacy promises under it.
 struct IntroStep: View {
+    var withPromises = false
+    /// 0 nothing yet; 1 the day draws in; 2 the sentence; 3 a to-do is typed; 4 it gets a time.
+    @State private var beat = 0
+    @State private var run = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text("Runa finds time for what you need to do, around what's already on your calendar.")
-                    .font(Theme.sans(.title2))
-                    .fixedSize(horizontal: false, vertical: true)
+                StepTitle(text: "Runa reads your day and finds time for the rest.")
                 Text("It doesn't chat or write anything for you. It reads, suggests, and only changes your calendar when you tap.")
-                    .foregroundStyle(.secondary)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            HowStep(number: 1, title: "It reads your calendar",
-                    text: "Your day is drawn as it falls: each event at its time, the gaps are your free time, and the ones you say are hard stand out. You pick how it's drawn in a moment.") {
-                SampleLine()
-            }
-            HowStep(number: 2, title: "You tell it what needs doing",
-                    text: "Type it, or tap the mic and say a whole list, with how hard each is. Runa shows free times before it's due; tap one and it's on your calendar.") {
-                Example(lines: ["“essay due friday, it's hard”", "→ Wed 2 PM · Thu 9:30 AM · Fri 11 AM"])
-            }
-            // Runway (Dec 18): the one-tap week, shown before anyone looks for it.
-            HowStep(number: 3, title: "Runway lays out your week",
-                    text: "Got several? One tap on Week and Runa spreads them over the next 7 days: hard ones on lighter days, each before it's due. You see the draft first; nothing goes on your calendar until you add it.") {
-                Example(lines: ["RUNWAY · 3 TO-DOS OVER 2 DAYS", "Wed 2–4 PM · essay · hard", "Thu 9–9:45 AM · groceries · easy", "Thu 11 AM–12:30 PM · lab prep · medium"])
-            }
-            HowStep(number: 4, title: "Each evening, tomorrow at a glance",
-                    text: "Its shape, what's due, where the free time is, and one plan you can accept with a tap. One quiet notification, if you want it.") {
-                Example(lines: ["TOMORROW · PACKED MORNING, FIRST BREAK 12:30 PM", "Put “essay” at 2 PM?   Plan it"])
+            ExampleCard(beat: beat, replay: reduceMotion ? nil : {
+                beat = 0
+                run += 1
+            })
+
+            VStack(alignment: .leading, spacing: Space.m) {
+                BeatRow(number: 1, title: "It reads your calendar",
+                        text: "Each event at its time. The gaps are your free time.",
+                        reached: beat >= 1, active: beat == 1)
+                BeatRow(number: 2, title: "It says what's coming",
+                        text: "One sentence for the day, with the hours behind it. Tomorrow's comes each evening.",
+                        reached: beat >= 2, active: beat == 2)
+                BeatRow(number: 3, title: "It finds time for the rest",
+                        text: "Type or say a to-do and Runa shows free times before it's due. Got several? Runway spreads them over your week. Nothing goes on your calendar until you tap.",
+                        reached: beat >= 3, active: beat >= 3)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Theme.label("What it touches")
-                Fact(label: "Reads", text: "your calendar, on this device")
-                Fact(label: "Writes", text: "focus blocks, only when you tap a time or add a runway")
-                Fact(label: "Skips", text: "health and therapy appointments: counted as busy, never named or asked about. Medicine reminders: kept private, and they take no time")
-                Fact(label: "Thinks", text: "on this device, with Apple's on-device model where available (marked ✦)")
-                Fact(label: "Never", text: "email, your screen, other apps")
-                Fact(label: "Leaves", text: "nothing, except iCloud sync to your own account")
+            if withPromises {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    Theme.label("What stays private")
+                    PrivacyPromises(staged: false)
+                    Text(CalendarStep.privateAppointments)
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, Space.s)
             }
+        }
+        .task(id: run) { await play() }
+    }
+
+    private func play() async {
+        if reduceMotion {
+            beat = 4
+            return
+        }
+        let pauses = [600, 1500, 1700, 900, 0]
+        try? await Task.sleep(for: .milliseconds(pauses[0]))
+        for next in 1...4 {
+            if Task.isCancelled { return }
+            withAnimation(.easeInOut(duration: 0.5)) { beat = next }
+            if next == 4 { Haptic.soft.play() }
+            try? await Task.sleep(for: .milliseconds(pauses[next]))
         }
     }
 }
 
-/// One numbered step: what happens, in a sentence, over an example of it.
-private struct HowStep<Content: View>: View {
+/// The example: a sample day in the form you picked, its sentence, and a to-do finding
+/// its time. Space for each part is held from the start, so the card doesn't jump as
+/// things arrive.
+private struct ExampleCard: View {
+    let beat: Int
+    var replay: (() -> Void)?
+
+    private let sentence = "Hard lab after lunch, open late afternoon."
+
+    var body: some View {
+        let graphic = Theme.graphic
+        VStack(alignment: .leading, spacing: Space.m) {
+            Theme.label("Example · today")
+
+            // The day draws in from the left. When the to-do gets its time, its block
+            // fades onto the day.
+            ZStack {
+                SampleDay(graphic: graphic, detailed: true, planned: false)
+                    .opacity(beat >= 4 ? 0 : 1)
+                SampleDay(graphic: graphic, detailed: true, planned: true)
+                    .opacity(beat >= 4 ? 1 : 0)
+            }
+            .frame(height: SampleLine.height(graphic))
+            .mask {
+                Rectangle().scaleEffect(x: beat >= 1 ? 1 : 0.001, anchor: .leading)
+            }
+            .animation(.easeInOut(duration: 1.1), value: beat >= 1)
+            .animation(.easeInOut(duration: 0.6), value: beat >= 4)
+
+            ZStack(alignment: .topLeading) {
+                // Holds the space.
+                VStack(alignment: .leading, spacing: Space.xs + 2) {
+                    Text(sentence).font(Theme.sans(.title3, .semibold))
+                    FigureLine(text: "4h 30m booked + 1h 30m to-dos")
+                }
+                .hidden()
+
+                if beat >= 2 {
+                    VStack(alignment: .leading, spacing: Space.xs + 2) {
+                        WordReveal(text: sentence, font: Theme.sans(.title3, .semibold), tracking: -0.3, spacing: 5)
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            LoadDots(level: .steady)
+                                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
+                            Text("Steady")
+                                .font(Theme.sans(.subheadline, .semibold))
+                            Text("·")
+                                .font(Theme.sans(.subheadline))
+                                .foregroundStyle(Theme.muted)
+                            // The figures roll when the to-do joins the day.
+                            FigureLine(text: beat >= 4 ? "4h 30m booked + 1h 30m to-dos" : "4h 30m booked")
+                                .contentTransition(.numericText())
+                        }
+                        .animation(.snappy(duration: 0.45), value: beat >= 4)
+                    }
+                    .transition(.opacity)
+                }
+            }
+
+            Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
+
+            HStack(spacing: Space.s) {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.muted)
+                Text("“essay due friday”")
+                    .font(Theme.sans(.subheadline, .medium))
+                    .lineLimit(1)
+                Spacer(minLength: Space.s)
+                Text("Today 4 PM")
+                    .font(Theme.mono(.footnote, .medium))
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, Space.s + 2)
+                    .padding(.vertical, Space.xs + 1)
+                    .background(Capsule().fill(Theme.accentFill))
+                    .opacity(beat >= 4 ? 1 : 0)
+                    .offset(x: beat >= 4 ? 0 : 24)
+                    .animation(.spring(response: 0.5, dampingFraction: 0.78), value: beat >= 4)
+            }
+            .opacity(beat >= 3 ? 1 : 0)
+            .offset(y: beat >= 3 ? 0 : 6)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Example: a day with a lecture, a hard lab after lunch and a call at 7 PM. Runa says: \(sentence) Steady, 4 hours 30 minutes booked. You say “essay due friday”, and Runa finds 4 PM today.")
+        .cardFrame()
+        .overlay(alignment: .topTrailing) {
+            if let replay, beat >= 4 {
+                Button {
+                    Haptic.choice.play()
+                    replay()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: Metrics.target, height: Metrics.target)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play the example again")
+                .transition(.opacity)
+            }
+        }
+        // The light behind the card grows as the example goes on.
+        .background {
+            SetupLight(on: beat >= 1, strength: 0.06 + 0.035 * Double(beat), center: .center)
+                .padding(-48)
+        }
+    }
+}
+
+/// One of the three things Runa does, lit up when the example shows it.
+private struct BeatRow: View {
     let number: Int
     let title: String
     let text: String
-    @ViewBuilder let example: Content
+    let reached: Bool
+    let active: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text("\(number)")
                 .font(Theme.mono(.callout, .medium))
-                .foregroundStyle(Theme.accentText)
+                .foregroundStyle(active ? Theme.accentText : Theme.muted)
                 .frame(width: 18, alignment: .leading)
-            VStack(alignment: .leading, spacing: Space.xs + 2) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Theme.sans(.headline))
                 Text(text)
                     .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                example
-                    .padding(.top, Space.xs)
             }
         }
+        .opacity(reached ? 1 : 0.38)
+        .animation(.easeInOut(duration: 0.45), value: reached)
+        .animation(.easeInOut(duration: 0.3), value: active)
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct Example: View {
-    let lines: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(lines, id: \.self) { line in
-                Text(line)
-                    .font(Theme.mono(.caption))
-                    .foregroundStyle(line == lines.first ? Theme.text : Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s + 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).fill(Theme.wash(0.05)))
-    }
-}
-
 /// A sample day (a lecture, a hard lab, a planned to-do, an evening call, with now
-/// early in the afternoon) in the form currently picked: Bar until you choose.
-private struct SampleLine: View {
-    var body: some View {
-        let graphic = Theme.graphic
-        SampleDay(graphic: graphic, detailed: true)
-            .frame(height: graphic == .ring ? 168 : graphic == .arc ? 148 : graphic == .bar ? 52 : 64)
-            .accessibilityElement()
-            .accessibilityLabel("Example: a day with a lecture, a hard lab, a planned to-do and an evening call.")
+/// early in the afternoon) in the form currently picked.
+struct SampleLine {
+    static func height(_ graphic: DayGraphic) -> CGFloat {
+        graphic == .ring ? 168 : graphic == .arc ? 148 : graphic == .bar ? 52 : 64
     }
 }
 
-private struct Fact: View {
-    let label: String
-    let text: String
+/// Privacy, before the calendar is asked for. A few events drift into the device and a
+/// lock settles on it, then the four promises arrive one at a time: what's read, where
+/// it syncs, where it thinks, and what it never touches. The switch for Apple's
+/// on-device model lives here because it's a privacy choice too.
+private struct PrivacyStep: View {
+    let model: RunaModel
+    @Bindable var settings: RunaSettings
+    @State private var locked = false
+    @State private var allShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(label)
-                .font(Theme.sans(.footnote, .medium))
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 64, alignment: .leading)
-            Text(text).font(Theme.sans(.callout))
+        VStack(alignment: .leading, spacing: Space.l) {
+            PrivacyMark(locked: locked)
+            StepTitle(text: "Your calendar stays on your \(PrivacyPromises.device).")
+            PrivacyPromises(staged: true) { allShown = true }
+            IntelligenceToggle(model: model, settings: settings)
+                .opacity(allShown ? 1 : 0)
+                .animation(.easeOut(duration: 0.4), value: allShown)
+        }
+        .task {
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(1000)) }
+            locked = true
+            if !reduceMotion { Haptic.soft.play() }
         }
     }
 }
@@ -320,14 +501,18 @@ private struct Fact: View {
 private struct CalendarStep: View {
     let model: RunaModel
 
+    static let privateAppointments = "Doctor's visits, therapy and similar count as busy, but Runa never names them, asks about them or learns from them. Reminders to take medicine stay private too, and take none of your free time."
+
     var body: some View {
         let service = model.calendarService
         VStack(alignment: .leading, spacing: 12) {
-            Text("Connect your calendar").font(Theme.sans(.title2))
             if service.hasAccess {
+                StepTitle(text: "Here's your day.")
+                YourDayPreview(model: model)
                 Text("Which calendars count toward your load? Leave off ones that aren't really yours, like holidays or a shared family calendar.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Space.s)
                 ScrollView { CalendarToggles(model: model) }
                     .frame(maxHeight: 220)
                 Text(CalendarToggles.addAccountHint)
@@ -336,10 +521,13 @@ private struct CalendarStep: View {
                     .fixedSize(horizontal: false, vertical: true)
                 FirstLook(model: model)
             } else if service.wasDenied {
+                StepTitle(text: "Connect your calendar")
                 CalendarDeniedNote()
             } else {
-                SampleCardView()
-                Text("Runa reads your events on this device to see how full each day is. Your calendar never leaves your phone or Mac. Doctor's visits, therapy and similar count as busy time, but Runa never names them, asks about them, or learns from them. Reminders to take medicine are kept private too, and take none of your free time.")
+                StepTitle(text: "Connect your calendar")
+                Text("Runa reads your events on this \(PrivacyPromises.device) to see how full each day is.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(Self.privateAppointments)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 PillButton(title: "Connect calendar") {
@@ -348,6 +536,42 @@ private struct CalendarStep: View {
                         model.loadAnsweredCards()  // work out the week now, for the first look
                     }
                 }
+                .padding(.top, Space.xs)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: service.hasAccess)
+    }
+}
+
+/// The payoff for connecting: your own day, said the way Today will open with it.
+private struct YourDayPreview: View {
+    let model: RunaModel
+
+    var body: some View {
+        if let card = model.currentCard {
+            let brief = model.brief(for: card)
+            let level = card.forecast.level
+            VStack(alignment: .leading, spacing: Space.s) {
+                Theme.label(card.kind == .tomorrow ? "Your tomorrow" : "Your day")
+                WordReveal(text: brief.gist, font: Theme.sans(.title3, .semibold), tracking: -0.3, spacing: 5, delay: 0.3)
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    LoadDots(level: level)
+                        .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
+                    Text(level.rawValue.capitalized)
+                        .font(Theme.sans(.subheadline, .semibold))
+                    Text("·")
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
+                    FigureLine(text: HeroCardData.dayBasis(card.forecast, todosInHeadline: brief.namesTodos))
+                }
+                .accessibilityElement(children: .combine)
+                Text("Today opens with this.")
+                    .font(Theme.sans(.caption))
+                    .foregroundStyle(Theme.muted)
+            }
+            .cardFrame()
+            .background {
+                SetupLight(on: true, strength: 0.14, center: .center).padding(-40)
             }
         }
     }
@@ -387,34 +611,18 @@ private struct DayStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your day").font(Theme.sans(.title2))
+            StepTitle(text: "Your waking hours")
             Text("Runa compares what's booked with the hours you're awake. That's how it tells a light day from a heavy one.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             DayHours(settings: settings)
-        }
-        .font(Theme.sans(.body))
-    }
-}
-
-/// What Runa looks for in the calendar. All on by default; switching one off hides it
-/// on the Week screen and in the evening summary. Changeable later in Settings.
-private struct WatchStep: View {
-    let model: RunaModel
-    @Bindable var settings: RunaSettings
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("What Runa watches for").font(Theme.sans(.title2))
-            Text("Runa compares the week ahead with your last four weeks of calendar. Turn off anything you don't want to hear about.")
+            Text("It also points out heavy stretches, deadlines and days with no break. Choose which in Settings → What Runa watches for.")
+                .font(Theme.sans(.caption))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            InsightToggles(settings: settings)
-            Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1).padding(.vertical, Space.xs)
-            IntelligenceToggle(model: model, settings: settings)
-            Text("You can change all of this later in Settings.")
-                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                .padding(.top, Space.xs)
         }
+        .font(Theme.sans(.body))
     }
 }
 
@@ -428,7 +636,7 @@ private struct LookStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Make it yours").font(Theme.sans(.title2))
+            StepTitle(text: "Make it yours")
             Text("Pick a look, then how your day is drawn. Runa changes as you tap, so you can see it before you go on.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -464,7 +672,7 @@ private struct NudgeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Notifications, as many as you want").font(Theme.sans(.title2))
+            StepTitle(text: "Notifications, as many as you want")
             Text("Each is optional, and old ones clear themselves. None names an event from your calendar, since others can see your lock screen. If you use Runa on a Mac too, turn these on for one device only.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
