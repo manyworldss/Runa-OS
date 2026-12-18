@@ -68,10 +68,15 @@ struct DayDetail: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Theme.label("Hour by hour")
-                        Text(todo.map { "Tap a time for “\(Todo.shownName($0.name))”" } ?? "Your days, hour by hour")
-                            .font(Theme.sans(.title3, .semibold))
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let todo {
+                            Theme.label("Hour by hour")
+                            Text("Tap a time for “\(Todo.shownName(todo.name))”")
+                                .font(Theme.sans(.title3, .semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text("Hour by hour")
+                                .font(Theme.sans(.title3, .semibold))
+                        }
                     }
                     Spacer(minLength: Space.s)
                     Button("Done") { dismiss() }

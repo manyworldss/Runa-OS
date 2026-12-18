@@ -78,7 +78,7 @@ struct WeekView: View {
                     // One way to place things at a time: while a runway draft is open, the
                     // one-at-a-time picker waits.
                     #if os(iOS)
-                    PlannerModePicker(mode: $plannerMode, hint: plannerMode == .time && pickedTodo != nil ? "Pick a time below" : nil)
+                    PlannerModePicker(mode: $plannerMode, hint: nil)
                     if plannerMode == .time && runway == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)
                     }
@@ -231,7 +231,7 @@ private struct ToPlace: View {
             .sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         if !open.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text(picked == nil ? "Give a to-do a time: pick one, then a day below." : "Now tap a day, then a free time in it.")
+                Text(picked == nil ? "Give a to-do a time: pick one, then a free time below." : "Now pick a free time below, or tap a day for every hour.")
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(picked == nil ? Theme.muted : Theme.accentText)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -346,11 +346,13 @@ private struct DayRow: View {
 
     var body: some View {
         let calendar = Calendar.current
-        // Stretches a picked to-do fits in: at least 30 minutes, before it's due.
+        // Stretches a picked to-do fits in: at least 30 minutes, before it's due. A to-do
+        // whose date has passed fits anywhere: every day is after it, and saying so on
+        // each row is a verdict, not help.
         let stretches = model.freeStretches(on: day.day)
         let fitting = todo.map { todo in
             stretches.filter { stretch in
-                guard let due = todo.due else { return true }
+                guard let due = todo.due, due >= calendar.startOfDay(for: model.now) else { return true }
                 return stretch.start < calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: due)) ?? due
             }
         } ?? []
@@ -410,7 +412,7 @@ private struct DayRow: View {
             }
             if todo != nil {
                 if fitting.isEmpty {
-                    Text(stretches.isEmpty ? "No free half hour." : "Too late: it's due before this.")
+                    Text(stretches.isEmpty ? "No free half hour." : "It's due before this day.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
                         .padding(.leading, 36 + Space.m)
