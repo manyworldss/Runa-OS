@@ -96,13 +96,10 @@ public struct Todo: Equatable, Sendable, Identifiable {
     /// What it adds to the days before it's due: planned time, weighted by difficulty.
     public var effortMinutes: Double { plannedMinutes * difficulty.weight }
 
-    /// "hard · 1–2h · due Fri"
+    /// "hard · 1–2h · due Fri", or "… · was due Tue"
     public func summary(now: Date, calendar: Calendar) -> String {
         var parts = [difficulty.label, size.label]
-        if let due {
-            let day = TodoLoad.dayText(due, now: now, calendar: calendar)
-            parts.append(day == "overdue" ? day : "due " + day)  // not "due overdue"
-        }
+        if let due { parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar)) }
         return parts.joined(separator: " · ")
     }
 }
@@ -134,6 +131,60 @@ public enum TodoLoad {
             guard spread.contains(where: { calendar.isDate($0, inSameDayAs: day) }) else { return sum }
             return sum + todo.effortMinutes / Double(spread.count)
         }
+    }
+
+    /// The words beside a to-do (owner's call, Dec 18): "Today", "Tomorrow", "Fri",
+    /// "12 Dec", and for a date that's gone by, the fact rather than a verdict: "Was due
+    /// yesterday", "Was due Tue", "Was due 3 Dec". "Overdue" judged without saying when,
+    /// and a list of verdicts is a reason not to open the app: putting a task off is
+    /// partly repairing a bad mood now (Sirois & Pychyl, 2013).
+    public static func dueLabel(_ due: Date, now: Date, calendar: Calendar) -> String {
+        let gap = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: due)).day ?? 0
+        switch gap {
+        case 0...: return dayText(due, now: now, calendar: calendar).capitalizedFirst
+        case -1: return "Was due yesterday"
+        case -6 ... -2:
+            return "Was due " + calendar.shortWeekdaySymbols[calendar.component(.weekday, from: due) - 1]
+        default:
+            let parts = calendar.dateComponents([.day, .month], from: due)
+            return "Was due \(parts.day ?? 0) \(calendar.shortMonthSymbols[(parts.month ?? 1) - 1])"
+        }
+    }
+
+    /// For inside a sentence: "due Fri", "due today", "was due Tue".
+    public static func duePhrase(_ due: Date, now: Date, calendar: Calendar) -> String {
+        guard isPastDue(due, now: now, calendar: calendar) else { return "due " + dayText(due, now: now, calendar: calendar) }
+        let label = dueLabel(due, now: now, calendar: calendar)
+        return label.prefix(1).lowercased() + label.dropFirst()
+    }
+
+    /// Due on a day that's already gone.
+    public static func isPastDue(_ due: Date, now: Date, calendar: Calendar) -> Bool {
+        calendar.startOfDay(for: due) < calendar.startOfDay(for: now)
+    }
+
+    /// The same time of day, moved to `day`: for giving a to-do a new date.
+    public static func moved(_ due: Date, to day: Date, calendar: Calendar) -> Date {
+        let shift = calendar.dateComponents([.day], from: calendar.startOfDay(for: due), to: calendar.startOfDay(for: day)).day ?? 0
+        return calendar.date(byAdding: .day, value: shift, to: due) ?? day
+    }
+
+    /// The one to-do worth drawing the eye to (owner's call, Dec 18): due today, tomorrow
+    /// or already, or tight, and of those the one with the least spare time before it's
+    /// due. One flag, not one per row: when every row is marked, none of them says
+    /// anything (alert fatigue; Ancker et al., 2017), and urgency labels pull people to
+    /// whatever is marked over what matters (Zhu, Yang & Hsee, 2018). Slack already
+    /// weighs how long each takes, so a long essay due today outranks overdue groceries.
+    public static func mostPressing(_ todos: [Todo], slack: [UUID: Double], now: Date, calendar: Calendar) -> UUID? {
+        let soon = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 2, to: now) ?? now)
+        return todos
+            .filter { todo in
+                guard !todo.done, let due = todo.due else { return false }
+                let tight = slack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
+                return calendar.startOfDay(for: due) < soon || tight
+            }
+            .min { (slack[$0.id] ?? .infinity) < (slack[$1.id] ?? .infinity) }?
+            .id
     }
 
     /// "today", "tomorrow", "Fri", or "12 Dec" beyond a week.

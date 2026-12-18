@@ -525,7 +525,7 @@ public enum Insights {
             let left = free < 15 ? "There's no free time" : "You have \(hours(free / 60)) free"
             found.append(Insight(
                 kind: .todoCrunch, day: dueDay,
-                title: overdue ? "Not enough free time today for what's overdue" : "Not enough free time for what's due \(name(dueDay))",
+                title: overdue ? "Not enough free time today for what was due already" : "Not enough free time for what's due \(name(dueDay))",
                 detail: "\(what) about \(hours(need / 60)) of work. \(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "before then"). "
                     + (overdue ? "Worth moving something, or giving it a new date." : "Worth starting early or moving something."),
                 priority: 0.85
@@ -541,8 +541,8 @@ public enum Insights {
         func fits(_ dueDay: Date, choices: Int) -> String {
             let day = TodoLoad.dayText(dueDay, now: now, calendar: calendar)
             switch (day == "overdue", choices > 1) {
-            case (true, false): return "It's overdue."
-            case (true, true): return "It's overdue. Pick a time today and Runa adds it to your calendar."
+            case (true, false): return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + "."
+            case (true, true): return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + ". Pick a time today and Runa adds it to your calendar."
             case (false, false): return "It fits before it's due \(day)."
             case (false, true): return "Free times before it's due \(day). Pick one and Runa adds it to your calendar."
             }

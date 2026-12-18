@@ -36,7 +36,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 - **A time makes it an event.** "dentist thu 3pm" or "call mom at 10:30" reads as an **Event**: **Add to calendar** opens Apple's own new-event sheet filled in, to check and save there. Switch it to **To-do** if it isn't. A time on a deadline ("essay due fri 5pm") stays a to-do. (iPhone only for now.)
 - **A list in one line.** Said into the keyboard's mic (on phones where Runa's own mic can't listen on-device) or pasted: "Laundry tonight. Call the bank tomorrow. Dentist Thursday at 3 PM." Runa offers to **Split** it, and Return splits it, so each is its own to-do or event. In a list, an event goes straight onto your calendar at the time shown in its row, and Undo takes it off.
 - **Then decide where it fits.** Right after you add a to-do, Runa offers up to three free times before it's due, and **Pick a time…** for your own, to the minute. A hard to-do gets the roomiest free stretch that day; an easy one the shortest gap it fits in, saving long stretches for harder work. Tap one and it goes on your calendar as "Focus · Essay", or type the next to-do and decide later. Planned it and the day changed? Tap it → **Move it to a time I pick…**, or long-press → **Push to…** a later free time. Every list of to-dos can delete, send or take a to-do's block off your calendar: hold a to-do on Home, or use **•••** on Week's task list; hold one of Runa's blocks on the grid or in Coming up to mark it done or take it off. A one-time hint points each of these out the first time it's useful, and goes once you've used it.
-- **TIGHT.** A to-do whose free time before it's due is less than twice what it needs is tagged **TIGHT**, and to-dos are listed tightest first. Runa works this out from your calendar instead of asking how urgent things are.
+- **Tightest first, one marked.** To-dos are listed by how little free time is left before each is due (worked out from your calendar, not asked). Only the most pressing one has its date outlined; every other date is plain text. Dates say what happened, not a verdict: **Was due Tue · New date**, and tapping it gives Today, Tomorrow, In a week, Pick a day or No date. Runa no longer writes "Tight" or "Overdue": when every row is flagged none of them stands out (Ancker et al., 2017), urgency labels pull people to whatever is marked over what matters (Zhu, Yang & Hsee, 2018), and a list of verdicts is a reason not to open the app (Sirois & Pychyl, 2013).
 - **Everything can be undone** for a few seconds: adding, deleting, ticking off, and placing on the calendar.
 - **Finishing one closes what was about it.** Tick off "econ essay" and a calendar deadline like "Econ essay due" stops being flagged, its focus block stops counting as a plan (on the day line, on Week, and in the morning note), and "what's next" stops counting down to it. If that block is still ahead, the receipt offers **Free up Thu 14:00** to take it off your calendar, with Undo.
 
@@ -253,12 +253,12 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Ancker, J. S., et al. (2017). Effects of workload, work complexity, and repeated alerts on alert fatigue in a clinical decision support system. *BMC Medical Informatics and Decision Making, 17*, 36.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
-- Findlater, L., & McGrenere, J. (2004). A comparison of static, adaptive, and adaptable menus. *CHI 2004*, 89–96.
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668.
 - Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126.
 - Endsley, M. R. (1995). Toward a theory of situation awareness in dynamic systems. *Human Factors, 37*(1), 32–64.
 - Endsley, M. R., & Kiris, E. O. (1995). The out-of-the-loop performance problem and level of control in automation. *Human Factors, 37*(2), 381–394.
+- Findlater, L., & McGrenere, J. (2004). A comparison of static, adaptive, and adaptable menus. *CHI 2004*, 89–96.
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
@@ -275,10 +275,12 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
 - Reeves, B., & Nass, C. (1996). *The Media Equation*. Cambridge University Press.
+- Sirois, F., & Pychyl, T. (2013). Procrastination and the priority of short-term mood regulation: Consequences for future self. *Social and Personality Psychology Compass, 7*(2), 115–127.
 - Tractinsky, N., Katz, A. S., & Ikar, D. (2000). What is beautiful is usable. *Interacting with Computers, 13*(2), 127–145.
 - Treisman, A. M., & Gelade, G. (1980). A feature-integration theory of attention. *Cognitive Psychology, 12*(1), 97–136.
 - Weiser, M., & Brown, J. S. (1996). Designing calm technology. *PowerGrid Journal, 1*(1).
 - Xie, J., Zhang, K., Chen, J., Zhu, T., Lou, R., Tian, Y., Xiao, Y., & Su, Y. (2024). TravelPlanner: A benchmark for real-world planning with language agents. *ICML 2024*.
+- Zhu, M., Yang, Y., & Hsee, C. K. (2018). The mere urgency effect. *Journal of Consumer Research, 45*(3), 673–690.
 
 ### Type
 

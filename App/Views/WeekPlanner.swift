@@ -603,8 +603,9 @@ private struct TaskRow: View {
                 Text(todo.name).font(Theme.sans(.body, .medium))
                 Spacer(minLength: Space.s)
                 if let due = todo.due {
-                    let day = TodoLoad.dayText(due, now: model.now, calendar: calendar)
-                    Text(day == "overdue" ? "Overdue" : "Due " + day)
+                    Text(TodoLoad.isPastDue(due, now: model.now, calendar: calendar)
+                         ? TodoLoad.dueLabel(due, now: model.now, calendar: calendar)
+                         : "Due " + TodoLoad.dayText(due, now: model.now, calendar: calendar))
                         .font(Theme.sans(.caption, .medium)).foregroundStyle(.secondary)
                 }
                 // In sight, not only behind a hold (owner, Dec 18: delete in all areas).

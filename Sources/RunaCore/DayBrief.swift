@@ -173,10 +173,14 @@ public struct DayBrief: Equatable, Sendable {
             let more = dueSoon.count + deadlines.count > 1 ? " · \(dueSoon.count + deadlines.count - 1) more due" : ""
             // Said from where you are, not from the card's day: on tomorrow's card a to-do
             // due the day after reads "Sun", not "tomorrow", and today's reads "today".
-            let when = TodoLoad.dayText(todo.due ?? midnight, now: now, calendar: calendar)
+            let dueDate = todo.due ?? midnight
+            let when = TodoLoad.isPastDue(dueDate, now: now, calendar: calendar)
+                ? TodoLoad.duePhrase(dueDate, now: now, calendar: calendar)
+                : TodoLoad.dayText(dueDate, now: now, calendar: calendar)
             facts.append(Fact(label: "DUE", text: "\(todo.name) · \(when)\(more)"))
             let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: todo.due ?? midnight)).day ?? 0
-            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) is \(gap < 0 ? "overdue" : gap == 0 ? "due that day" : "due the day after").")
+            let status = gap < 0 ? TodoLoad.duePhrase(dueDate, now: now, calendar: calendar) : gap == 0 ? "is due that day" : "is due the day after"
+            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) \(status).")
         } else if let deadline = deadlines.first {
             // "Problem set 4 · 5 PM" beside DUE, not "Problem set 4 due · 5 PM".
             facts.append(Fact(label: "DUE", text: "\(Insights.deadlineName(deadline.title)) · \(time(deadline.start))"))
@@ -219,9 +223,11 @@ public struct DayBrief: Equatable, Sendable {
                 let block = DateInterval(start: start, duration: length)
                 // Said from where you are, like the DUE row: on tomorrow's card a to-do due
                 // tomorrow is "due tomorrow" (it said "due today" beside DUE "tomorrow").
+                // "It was due Tue.", not "It's overdue." (owner's call, Dec 18).
                 let due = todo.due.map { due -> String in
-                    let day = TodoLoad.dayText(due, now: now, calendar: calendar)
-                    return day == "overdue" ? " It's overdue." : " It's due \(day)."
+                    TodoLoad.isPastDue(due, now: now, calendar: calendar)
+                        ? " It \(TodoLoad.duePhrase(due, now: now, calendar: calendar))."
+                        : " It's due \(TodoLoad.dayText(due, now: now, calendar: calendar))."
                 } ?? ""
                 plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")

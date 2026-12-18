@@ -160,8 +160,7 @@ public struct HeroCardData: Equatable, Sendable {
 
             let todoHeadline: String
             if let tightest = tightOnes.first {
-                let dueText = tightest.due.map { TodoLoad.dayText($0, now: now, calendar: calendar) } ?? "soon"
-                let duePhrase = dueText == "overdue" ? "overdue" : "due \(dueText)"
+                let duePhrase = tightest.due.map { TodoLoad.duePhrase($0, now: now, calendar: calendar) } ?? "due soon"
                 todoHeadline = tightOnes.count == 1
                     ? "Tightest: “\(tightest.name)” (\(duePhrase)). Needs about \(DayForecast.duration(Int(tightest.plannedMinutes.rounded())))."
                     : "\(tightOnes.count) to-dos are tight for time, starting with “\(tightest.name)” (\(duePhrase))."

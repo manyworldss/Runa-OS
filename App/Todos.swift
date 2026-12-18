@@ -70,6 +70,13 @@ extension RunaModel {
         return todo
     }
 
+    /// A new date for a to-do whose date went by, at the same time of day, or none.
+    func redate(_ todo: Todo, to day: Date?) {
+        var changed = todo
+        changed.due = day.map { day in todo.due.map { TodoLoad.moved($0, to: day, calendar: .current) } ?? day }
+        updateTodo(changed)
+    }
+
     /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
     /// the composer can offer times for each.
     @discardableResult

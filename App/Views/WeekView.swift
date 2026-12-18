@@ -214,12 +214,12 @@ private struct ToPlace: View {
                     .foregroundStyle(picked == nil ? Theme.muted : Theme.accentText)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Space.s) {
+                        // Tightest first, without saying "tight" (owner's call, Dec 18).
                         ForEach(open) { todo in
-                            let tight = model.todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
-                            Chip(title: tight ? "\(todo.name) · tight" : todo.name, selected: picked == todo.id) {
+                            Chip(title: todo.name, selected: picked == todo.id) {
                                 withAnimation(.snappy) { picked = picked == todo.id ? nil : todo.id }
                             }
-                            .accessibilityLabel(todo.name + (tight ? ", tight for time" : ""))
+                            .accessibilityLabel(todo.name)
                             .accessibilityHint(picked == todo.id ? "Picked. Choose a time below, or tap again to let go." : "Pick it, then choose a time below.")
                         }
                     }

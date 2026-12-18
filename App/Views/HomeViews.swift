@@ -312,6 +312,8 @@ struct TodoListView: View {
             }
         }.map(\.element)
         let groups = TodoGroups(open, now: model.now, slack: model.todoSlack)
+        // One to-do drawn to the eye, not one per row (`TodoLoad.mostPressing`).
+        let pressing = TodoLoad.mostPressing(open, slack: model.todoSlack, now: model.now, calendar: .current)
         VStack(alignment: .leading, spacing: Space.s + 2) {
             SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))",
                           send: SharedList.text(open, calendar: .current))
@@ -332,7 +334,7 @@ struct TodoListView: View {
             }
             if let homeLimit {
                 ForEach(sortedOpen.prefix(homeLimit)) { todo in
-                    TodoCard(model: model, todo: todo)
+                    TodoCard(model: model, todo: todo, highlighted: todo.id == pressing)
                         .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                 }
                 if sortedOpen.count > homeLimit, let onSeeAll {
@@ -358,7 +360,7 @@ struct TodoListView: View {
                         Theme.label(section.title)
                             .padding(.top, Space.xs)
                         ForEach(section.todos) { todo in
-                            TodoCard(model: model, todo: todo)
+                            TodoCard(model: model, todo: todo, highlighted: todo.id == pressing)
                                 .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
                         }
                     }
@@ -420,14 +422,15 @@ private struct TodoGroups {
 private struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
+    /// The one most pressing to-do: its date outlined in the accent. Every other date is
+    /// plain text (owner's call, Dec 18).
+    var highlighted = false
     @State private var editing = false
     /// Opened with Rename: the editor starts in the name field, keyboard up.
     @State private var renaming = false
 
     var body: some View {
         let calendar = Calendar.current
-        let due = todo.due.map { TodoLoad.dayText($0, now: model.now, calendar: calendar) }
-        let urgent = due == "today" || due == "tomorrow" || due == "overdue"
         HStack(alignment: .center, spacing: Space.m) {
             Button {
                 Haptic.success.play()
@@ -466,22 +469,40 @@ private struct TodoCard: View {
                 }
             }
             Spacer(minLength: Space.s)
-            if let due, !todo.done {
-                // TIGHT: less than twice the time it needs is free before it's due.
-                // Worked out from the calendar, never asked.
-                let tight = model.todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
-                // Outlined only when it needs you soon; a date further off is plain text,
-                // so a long list isn't a column of boxes.
-                // Sentence case in the sans (Dec 17); "TMRW" was spelled out at the same time.
-                let day = due.prefix(1).uppercased() + due.dropFirst()
-                Text(tight ? "Tight · " + day : day)
-                    .font(Theme.sans(.caption, .medium))
-                    .foregroundStyle(urgent || tight ? Theme.accentText : Theme.muted)
-                    .padding(.horizontal, Space.s)
-                    .padding(.vertical, 3)
-                    .overlay(ControlShape().strokeBorder(urgent || tight ? Theme.accent : .clear, lineWidth: 1))
+            if let dueDate = todo.due, !todo.done {
+                // The date, said plainly: no "Tight", no "Overdue" (owner's call, Dec 18).
+                // The list is already ordered tightest first, and only the most pressing
+                // one is outlined.
+                let label = TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar)
+                if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                    // The date that went by, and the next step: tap for a new one.
+                    Menu {
+                        Section("New date") {
+                            Button("Today") { redate(model.now) }
+                            if let tomorrow = calendar.date(byAdding: .day, value: 1, to: model.now) {
+                                Button("Tomorrow") { redate(tomorrow) }
+                            }
+                            if let week = calendar.date(byAdding: .day, value: 7, to: model.now) {
+                                Button("In a week") { redate(week) }
+                            }
+                            #if os(iOS)
+                            Button("Pick a day…") { renaming = false; editing = true }
+                            #endif
+                            Button("No date") { redate(nil) }
+                        }
+                    } label: {
+                        DueBadge(text: label, action: "New date", highlighted: highlighted)
+                    }
+                    .menuIndicator(.hidden)
+                    #if os(macOS)
+                    .menuStyle(.borderlessButton)
+                    #endif
                     .fixedSize()
-                    .accessibilityLabel(tight ? "Tight: due \(due), and little free time before then" : "Due \(due)")
+                    .accessibilityLabel("\(label). New date")
+                } else {
+                    DueBadge(text: label, highlighted: highlighted)
+                        .accessibilityLabel("Due \(label)")
+                }
             }
         }
         .padding(.vertical, Space.m)
@@ -533,6 +554,37 @@ private struct TodoCard: View {
             Button("Delete", systemImage: "trash", role: .destructive) { HoldTodoTip().invalidate(reason: .actionPerformed); model.deleteTodo(todo) }
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+extension TodoCard {
+    fileprivate func redate(_ day: Date?) {
+        Haptic.success.play()
+        model.redate(todo, to: day)
+    }
+}
+
+/// A to-do's date: "Today", "Fri", "Was due Tue · New date". Outlined in the accent only
+/// on the most pressing to-do; plain text everywhere else, so a list isn't a column of
+/// alarms.
+private struct DueBadge: View {
+    let text: String
+    var action: String? = nil
+    let highlighted: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(text).foregroundStyle(highlighted ? Theme.accentText : Theme.muted)
+            if let action {
+                Text("· " + action).foregroundStyle(Theme.accentText)
+            }
+        }
+        .font(Theme.sans(.caption, .medium))
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, 3)
+        .overlay(ControlShape().strokeBorder(highlighted ? Theme.accent : .clear, lineWidth: 1))
+        .contentShape(Rectangle())
+        .fixedSize()
     }
 }
 

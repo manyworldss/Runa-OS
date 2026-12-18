@@ -838,10 +838,10 @@ final class InsightTests: XCTestCase {
         let late = todo("Taxes", .hard, .medium, dueDay: -1)
         let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: [late], calendar: calendar, limit: 10)
         let crunch = found.first { $0.kind == .todoCrunch }
-        XCTAssertEqual(crunch?.title, "Not enough free time today for what's overdue")
+        XCTAssertEqual(crunch?.title, "Not enough free time today for what was due already")
         XCTAssertTrue(crunch?.detail.hasPrefix("“Taxes” needs about") ?? false)
         XCTAssertTrue(crunch?.detail.contains("There's no free time today") ?? false)
-        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "hard · 1–2h · overdue")
+        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "hard · 1–2h · was due yesterday")
     }
 
     func testOneLongFreeStretchIsntCalledYourOnlyOne() {
@@ -904,12 +904,13 @@ final class InsightTests: XCTestCase {
         let items = [event("Exam", day: 1, 9, 11), event("Shift", day: 1, 11, 19)]
         let card = brief(day: 1, now: at(0, 20), items: items, todos: [examPrep])
         XCTAssertNotEqual(card.plan?.todo?.name, "Study for exam")
-        // An overdue to-do is the one offered today, said as overdue.
+        // An overdue to-do is the one offered today, said with the day it was due.
         let taxes = todo("Taxes", .hard, .medium, dueDay: -2)
         let chore = todo("Clean room", .easy, .small, dueDay: nil)
         let today = brief(day: 0, now: at(0, 10), items: [event("Class", day: 0, 13, 14)], todos: [chore, taxes])
         XCTAssertEqual(today.plan?.todo?.name, "Taxes")
-        XCTAssertTrue(today.plan?.question.hasSuffix("It's overdue.") ?? false)
+        XCTAssertTrue(today.plan?.question.contains("It was due ") ?? false, today.plan?.question ?? "")
+        XCTAssertFalse(today.plan?.question.contains("overdue") ?? true)
         // Said from where you are: due tomorrow on tomorrow's card is "due tomorrow".
         let essay = todo("Essay", .medium, .small, dueDay: 2)
         let next = brief(day: 1, now: at(0, 20), items: [event("Lecture", day: 1, 9, 10)], todos: [essay])

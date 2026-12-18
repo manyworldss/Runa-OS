@@ -265,8 +265,9 @@ private struct LegRow: View {
     private func detail(calendar: Calendar) -> String {
         var parts = [Formats.range(leg.slot.start, leg.slot.end, calendar: calendar), leg.todo.difficulty.label]
         if let due = leg.todo.due {
-            let day = TodoLoad.dayText(due, now: now, calendar: calendar)
-            parts.append(day == "overdue" ? day : "due " + day)
+            parts.append(TodoLoad.isPastDue(due, now: now, calendar: calendar)
+                         ? TodoLoad.dueLabel(due, now: now, calendar: calendar).lowercased()
+                         : "due " + TodoLoad.dayText(due, now: now, calendar: calendar))
         }
         if let since = leg.stillOpenSince {
             parts.append("still open after \(RunwayCard.pastDay(since))'s block")
