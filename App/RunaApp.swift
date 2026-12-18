@@ -86,6 +86,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
     }
+
+    /// Closing Runa's window quits Runa, as a one-window Mac app does (Calculator,
+    /// System Settings). Before, the window closed but Runa stayed in the Dock and the
+    /// menu bar, which read as an app that wouldn't close (owner, Dec 18).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
 }
 #endif
 
