@@ -134,7 +134,7 @@ struct WeekView: View {
         #if os(iOS)
         .sheet(item: $hours) { open in
             if let week = model.week {
-                DayHours(model: model, week: week, day: open.day, todo: pickedTodo, commit: commit, draft: runway?.legs ?? [])
+                DayDetail(model: model, week: week, day: open.day, todo: pickedTodo, commit: commit, draft: runway?.legs ?? [])
             }
         }
         #endif

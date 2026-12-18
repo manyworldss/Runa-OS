@@ -3,7 +3,7 @@ import SwiftUI
 import TipKit
 
 /// The Week planner. Week opens on **Days**: the seven days as lines on one clock (in
-/// WeekView), so the shape of the week reads first. Tapping a day opens `DayHours`: that
+/// WeekView), so the shape of the week reads first. Tapping a day opens `DayDetail`: that
 /// day on an hour grid with a 7-day strip to move between days, events in lanes where they
 /// overlap, so you can tap the time you want for a picked to-do. **To-dos** groups the
 /// to-dos by when they're due, each with its time to take or pick.
@@ -51,7 +51,7 @@ struct WeekPlanner: View {
 /// A day's hours, opened from its line on Week: the hour grid with the 7-day strip to
 /// move between days. Drag your own blocks, tap a time to place a picked to-do, see a
 /// Runway draft dashed. Tap an event or empty time for the day's details.
-struct DayHours: View {
+struct DayDetail: View {
     let model: RunaModel
     let week: Insights.Week
     let day: Date
