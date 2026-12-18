@@ -142,6 +142,9 @@ struct SettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    if settings.readBack {
+                        ReadBackVoicePicker(settings: settings)
+                    }
                 }
 
                 #endif
@@ -618,3 +621,52 @@ struct CalendarAccessNote: View {
         }
     }
 }
+
+#if os(iOS)
+/// Which voice reads back what Runa heard: the best installed by default, or one you
+/// pick, with a sample to hear first. If the phone only has the basic voice, it says
+/// where to get a better one (they download in the Settings app and stay on the phone).
+private struct ReadBackVoicePicker: View {
+    @Bindable var settings: RunaSettings
+    @State private var voices: [ReadAloud.Voice] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.s) {
+                Text("Voice")
+                Spacer()
+                Picker("Voice", selection: $settings.readBackVoice) {
+                    Text(best.map { "Best installed (\($0.label))" } ?? "Best installed").tag("")
+                    ForEach(voices) { voice in
+                        Text(voice.label).tag(voice.id)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .tint(Theme.accentText)
+                Button {
+                    ReadAloud.shared.preview(voice: settings.readBackVoice)
+                } label: {
+                    Image(systemName: "play.circle")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Theme.accentText)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play a sample")
+            }
+            Text(onlyBasic
+                 ? "Sounds robotic? Download an Enhanced or Premium voice in the Settings app: Accessibility → Spoken Content → Voices. Runa uses the best one you have, and it stays on this iPhone."
+                 : "More voices: Settings app → Accessibility → Spoken Content → Voices.")
+                .font(Theme.sans(.caption))
+                .foregroundStyle(onlyBasic ? Theme.accentText : Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear { voices = ReadAloud.voices() }
+    }
+
+    private var best: ReadAloud.Voice? { voices.first }
+    private var onlyBasic: Bool { !voices.isEmpty && voices.allSatisfy { $0.quality.isEmpty } }
+}
+#endif

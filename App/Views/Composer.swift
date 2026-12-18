@@ -428,7 +428,7 @@ struct Composer: View {
             ReadAloud.shared.expect(list)
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(1200))
-                ReadAloud.shared.say(readback, for: list)
+                ReadAloud.shared.say(readback, for: list, voice: model.settings.readBackVoice)
             }
         }
         Task { @MainActor in
@@ -446,7 +446,7 @@ struct Composer: View {
                     if heard[index].add.difficulty == nil { heard[index].add.difficulty = picked }
                 }
             }
-            ReadAloud.shared.say(readback, for: list)
+            ReadAloud.shared.say(readback, for: list, voice: model.settings.readBackVoice)
         }
     }
 
@@ -933,6 +933,7 @@ private struct Listening: View {
 /// A round control on the voice panel, its name underneath: the reference's big round
 /// buttons, with words, because an unlabelled keyboard or × leaves people guessing.
 private struct VoiceControl: View {
+    static let slot: CGFloat = 72
     let symbol: String
     let label: String
     let size: CGFloat
@@ -947,6 +948,9 @@ private struct VoiceControl: View {
                     .foregroundStyle(filled ? Theme.onAccent : Theme.text)
                     .frame(width: size, height: size)
                     .background(Circle().fill(filled ? Theme.accentFill : Theme.wash(0.08)))
+                    // Every circle centred in the same height, so the three sit on one
+                    // line and their names on another.
+                    .frame(height: Self.slot)
                 Text(label)
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(filled ? Theme.text : Theme.muted)
@@ -1038,7 +1042,9 @@ private struct VoiceOrb: View {
         // The orb: a circle whose edge ripples with your voice, still when you're quiet.
         var orb = Path()
         let samples = 96
-        let amplitude = style.wobble * (0.012 + 0.1 * voice)
+        // Gentle: at full voice the edge moves 6% of the radius (it was 10%, and loud
+        // speech turned the orb into a lump).
+        let amplitude = style.wobble * (0.012 + 0.06 * voice)
         for i in 0...samples {
             let a = Double(i) / Double(samples) * 2 * .pi
             let ripple = 0.5 * sin(3 * a + 1.7 * t) + 0.3 * sin(5 * a - 2.3 * t) + 0.2 * sin(2 * a + 0.9 * t)
