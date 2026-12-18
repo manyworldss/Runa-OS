@@ -64,6 +64,11 @@ struct PhoneView: View {
                                 Haptic.choice.play()
                                 weekMode = .task
                                 withAnimation(.snappy(duration: 0.24)) { tab = .week }
+                            },
+                            openWeek: {
+                                Haptic.choice.play()
+                                weekMode = .time
+                                withAnimation(.snappy(duration: 0.24)) { tab = .week }
                             }
                         )
                     case .week:
@@ -189,6 +194,7 @@ private struct TodayScrollView: View {
     let model: RunaModel
     let openSettings: () -> Void
     let openWeekTasks: () -> Void
+    let openWeek: () -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -236,7 +242,7 @@ private struct TodayScrollView: View {
                     let worth = model.homeInsights
                     if settings.shows(.worth),
                        !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
-                        WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.")
+                        WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.", openWeek: openWeek)
                     }
 
                     if settings.shows(.schedule), model.calendarService.hasAccess {

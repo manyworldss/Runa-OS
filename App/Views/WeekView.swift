@@ -655,12 +655,20 @@ struct WorthKnowing: View {
     let model: RunaModel
     let insights: [Insight]
     var empty = "Nothing stands out this week."
+    /// Home passes this so a row about the whole week can open Week (owner, Dec 18:
+    /// "Worth knowing is useless without actions"). On Week itself it's nil.
+    var openWeek: (() -> Void)? = nil
+    /// The day a row is about, opened where you can plan or free up time.
+    @State private var peek: PeekDay?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InsightList(insights: insights, title: "Worth knowing", empty: empty,
                         showsEmpty: model.question == nil && model.recentQuestion == nil,
-                        onBlock: model.block(_:at:), onDismiss: model.dismiss(_:))
+                        onBlock: model.block(_:at:), onDismiss: model.dismiss(_:),
+                        now: model.now,
+                        onSeeDay: { day in Haptic.choice.play(); peek = PeekDay(day: day) },
+                        onOpenWeek: openWeek)
             InsightReceipt(model: model)
             // After what's worth knowing: a question is optional, the facts come first.
             if let question = model.question {
@@ -672,6 +680,7 @@ struct WorthKnowing: View {
         .animation(.snappy, value: model.question?.id)
         .animation(.snappy, value: model.recentQuestion)
         .cardFrame()
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
     }
 }
 
@@ -768,6 +777,12 @@ struct InsightList: View {
     /// "Got it" (or "Done", for a deadline): this one goes, and Runa remembers you
     /// answered it rather than showing it again on the next refresh.
     var onDismiss: (@MainActor (Insight) -> Void)?
+    /// For a row with no time to pick: open the day it's about (heavy days, no break,
+    /// a short night, a crunch) or, for the whole week, Week. Every row ends in
+    /// something you can do, not only a fact.
+    var now = Date()
+    var onSeeDay: (@MainActor (Date) -> Void)?
+    var onOpenWeek: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -821,6 +836,20 @@ struct InsightList: View {
                             onBlock(insight, slot)
                         }
                         .padding(.top, Space.xs)
+                    } else if insight.options.isEmpty, let day = insight.day, let onSeeDay {
+                        HStack {
+                            Spacer()
+                            QuietPillButton(title: "See \(Self.dayWord(day, now: now))") { onSeeDay(day) }
+                                .accessibilityHint("Opens that day, where you can plan a to-do or free up time.")
+                        }
+                        .padding(.top, Space.xs)
+                    } else if insight.options.isEmpty, insight.day == nil, let onOpenWeek {
+                        HStack {
+                            Spacer()
+                            QuietPillButton(title: "Open Week") { onOpenWeek() }
+                                .accessibilityHint("Shows the week, where Runway can lay out your to-dos.")
+                        }
+                        .padding(.top, Space.xs)
                     }
                 }
                 .padding(.vertical, Space.m + 2)
@@ -833,6 +862,38 @@ struct InsightList: View {
         // Rows come and go as you answer them and as the calendar changes: a short
         // fade, not a slide, so a changed list reads as the same list, updated.
         .animation(.snappy, value: insights.map(\.id))
+    }
+}
+
+extension InsightList {
+    /// "today", "tomorrow", or the weekday.
+    static func dayWord(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return "today" }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(day, inSameDayAs: tomorrow) { return "tomorrow" }
+        return day.formatted(.dateTime.weekday(.wide))
+    }
+}
+
+/// The second-weight action beside a filled `PillButton`: an accent outline, for
+/// "go and look" rather than "do it".
+struct QuietPillButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.sans(.subheadline, .semibold))
+                .foregroundStyle(Theme.accentText)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minHeight: Metrics.target - Metrics.chipPadding * 1.3)
+                .padding(.horizontal, Metrics.chipPadding * 1.5)
+                .padding(.vertical, Metrics.chipPadding * 0.65)
+                .background(ControlShape().strokeBorder(Theme.accentText.opacity(0.45), lineWidth: 1))
+                .contentShape(ControlShape())
+        }
+        .buttonStyle(.plain)
     }
 }
 
