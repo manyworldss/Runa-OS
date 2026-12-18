@@ -496,6 +496,24 @@ struct CardFrameModifier: ViewModifier {
     }
 }
 
+/// Switching what one part of the screen shows: Today / Week, Days / To-dos, one day's
+/// hours for another. The old content goes at once and the new one fades in quickly,
+/// while only the switch's own marker slides (Material's "fade through" for moving
+/// between things that don't map onto each other; iOS's own tab bars swap at once).
+///
+/// Animating the swap itself looked broken on the phone (owner, Dec 18: "switching from
+/// days to to-dos is quite bad"): in a stack, the old content stayed in place while it
+/// faded out, so for a moment both took up room and everything below jumped down and
+/// back; across a day switch, one day's events morphed into the next day's.
+///
+/// Use it with the state change made without `withAnimation`, and animate the switch's
+/// marker with `.animation(_:value:)` on the switch alone.
+extension AnyTransition {
+    static var swap: AnyTransition {
+        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18)), removal: .identity)
+    }
+}
+
 /// A page that scrolls up and down, and never sideways (Dec 18).
 ///
 /// If anything in a vertical ScrollView comes out even a fraction of a point wider than

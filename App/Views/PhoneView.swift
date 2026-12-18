@@ -63,16 +63,18 @@ struct PhoneView: View {
                             openWeekTasks: {
                                 Haptic.choice.play()
                                 weekMode = .task
-                                withAnimation(.snappy(duration: 0.24)) { tab = .week }
+                                tab = .week
                             },
                             openWeek: {
                                 Haptic.choice.play()
                                 weekMode = .time
-                                withAnimation(.snappy(duration: 0.24)) { tab = .week }
+                                tab = .week
                             }
                         )
+                        .transition(.swap)
                     case .week:
                         WeekView(model: model, embedded: true, initialMode: weekMode, openSettings: { showingSettings = true })
+                            .transition(.swap)
                     }
                 }
 
@@ -335,6 +337,7 @@ private struct FloatingDock: View {
     /// and the listening panel has its own Type button (owner, Dec 18: "the plus button
     /// is now redundant"). Without the microphone, the panel opens with the text line.
     let openVoice: () -> Void
+    @Namespace private var pill
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -349,7 +352,10 @@ private struct FloatingDock: View {
                     Button {
                         guard selection != item else { return }
                         Haptic.choice.play()
-                        withAnimation(.snappy(duration: 0.24)) { selection = item }
+                        // No withAnimation: the page swaps (`.swap`, the old page
+                        // fading out under the new one was two full pages of glass at
+                        // once); only the pill slides.
+                        selection = item
                     } label: {
                         HStack(spacing: Space.xs + 2) {
                             Image(systemName: item.symbol)
@@ -362,7 +368,12 @@ private struct FloatingDock: View {
                         .foregroundStyle(active ? Theme.onAccent : Theme.text.opacity(0.78))
                         .padding(.horizontal, Space.l)
                         .frame(minHeight: Metrics.target)
-                        .background(Capsule().fill(active ? Theme.accentFill : Color.clear))
+                        .background {
+                            if active {
+                                Capsule().fill(Theme.accentFill)
+                                    .matchedGeometryEffect(id: "tab", in: pill)
+                            }
+                        }
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -370,6 +381,7 @@ private struct FloatingDock: View {
                 }
             }
             .padding(4)
+            .animation(.snappy(duration: 0.28), value: selection)
             .navigationSurface(Capsule())
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 

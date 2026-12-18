@@ -98,6 +98,7 @@ struct WeekView: View {
                     PlannerModePicker(mode: $plannerMode, hint: nil)
                     if plannerMode == .time && runway == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)
+                            .transition(.swap)
                     }
                     #else
                     if runway == nil {
@@ -111,9 +112,11 @@ struct WeekView: View {
                     if plannerMode == .time {
                         WeekLines(model: model, week: week, todo: pickedTodo, open: { hours = PeekDay(day: $0) }, place: place,
                                   draft: runway?.legs ?? [])
+                            .transition(.swap)
                     } else {
                         WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit,
                                     draft: runway?.legs ?? [], showsPicker: false)
+                            .transition(.swap)
                     }
                     #else
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,

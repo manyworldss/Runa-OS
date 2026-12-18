@@ -42,9 +42,8 @@ private struct CardBody: View {
             if hero.lenses.count >= 2 {
                 LensSwitcher(lenses: hero.lenses, active: activeLens.kind) { chosen in
                     Haptic.choice.play()
-                    withAnimation(.snappy(duration: 0.24)) {
-                        preferredLens = chosen.rawValue
-                    }
+                    // No withAnimation: the lens below swaps (`.swap`); only the pill slides.
+                    preferredLens = chosen.rawValue
                 }
             }
 
@@ -56,6 +55,10 @@ private struct CardBody: View {
                     lens: activeLens,
                     isToday: isToday
                 )
+                // Each lens is its own content: "Heavy" morphing into "3 open" read as
+                // a glitch, so the new lens fades in instead.
+                .id(activeLens.kind)
+                .transition(.swap)
             }
 
             HeroMetricStrip(metrics: hero.metrics) { target in
@@ -67,13 +70,13 @@ private struct CardBody: View {
                     if activeLens.kind == .open || !hero.lenses.contains(where: { $0.kind == .open }) {
                         peek = PeekDay(day: card.forecast.day)
                     } else {
-                        withAnimation(.snappy(duration: 0.24)) { preferredLens = HeroCardData.LensKind.open.rawValue }
+                        preferredLens = HeroCardData.LensKind.open.rawValue
                     }
                 case .todos:
                     if let onJumpToTodos {
                         onJumpToTodos()
                     } else if hero.lenses.contains(where: { $0.kind == .todos }) {
-                        withAnimation(.snappy(duration: 0.24)) { preferredLens = HeroCardData.LensKind.todos.rawValue }
+                        preferredLens = HeroCardData.LensKind.todos.rawValue
                     }
                 }
             }
@@ -85,7 +88,6 @@ private struct CardBody: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .animation(.snappy(duration: 0.24), value: activeLens.kind)
         .cardFrame()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
@@ -200,6 +202,7 @@ private struct LensSwitcher: View {
     let lenses: [HeroCardData.Lens]
     let active: HeroCardData.LensKind
     let pick: (HeroCardData.LensKind) -> Void
+    @Namespace private var pill
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -212,7 +215,12 @@ private struct LensSwitcher: View {
                             .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
                             .padding(.horizontal, Space.m)
                             .padding(.vertical, 7)
-                            .background(Capsule().fill(selected ? Theme.accentFill : Color.clear))
+                            .background {
+                                if selected {
+                                    Capsule().fill(Theme.accentFill)
+                                        .matchedGeometryEffect(id: "pill", in: pill)
+                                }
+                            }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -220,6 +228,7 @@ private struct LensSwitcher: View {
                 }
             }
             .padding(3)
+            .animation(.snappy(duration: 0.26), value: active)
             .background(Capsule().fill(Theme.text.opacity(0.055)))
         }
     }

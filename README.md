@@ -113,6 +113,8 @@ The icon is the moon rising over your day: two ribbons follow the arc Runa draws
 
 The first time you open Runa, and when you come back after three hours or more, the icon shows for about a second and fades into Today; on the first open it then glides up into setup's welcome screen. Otherwise you go straight in: Runa is an app you glance at several times a day, and a pause every time would be a wait. With Reduce Motion on it only fades. The Mac has no opening.
 
+**Switches.** Today and Week, Days and To-dos, the day card's views, one day's hours for another: the marker slides, the old content goes at once and the new one fades in, in under a fifth of a second. Animating the swap itself made the page jump (both views took up room while one faded out) and made one view's text morph into the other's. A quick fade-in for things that don't map onto each other is the "fade through" pattern in Google's Material motion guidance; iOS's own tab bars swap at once.
+
 ---
 
 ## How it's built, and why
