@@ -460,6 +460,15 @@ private struct TodoCard: View {
                 // the list busy, Dec 15). VoiceOver always hears them.
                 HStack(spacing: Space.s) {
                     WeightMark(difficulty: todo.difficulty)
+                    // A date that went by is said here, under the name, so "New date" on
+                    // the right stays short and the name keeps its width (a three-line
+                    // "Read chapter 4" in the Dec 18 simulator check).
+                    if let dueDate = todo.due, !todo.done, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                        Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
+                            .font(Theme.sans(.caption))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
                     if model.settings.moreDetail {
                         Text("\(todo.difficulty.label) · \(todo.size.label)")
                             .font(Theme.mono(.caption2))
@@ -491,14 +500,14 @@ private struct TodoCard: View {
                             Button("No date") { redate(nil) }
                         }
                     } label: {
-                        DueBadge(text: label, action: "New date", highlighted: highlighted)
+                        DueBadge(text: "New date", highlighted: highlighted, actionColour: true)
                     }
                     .menuIndicator(.hidden)
                     #if os(macOS)
                     .menuStyle(.borderlessButton)
                     #endif
                     .fixedSize()
-                    .accessibilityLabel("\(label). New date")
+                    .accessibilityLabel("\(label). Pick a new date")
                 } else {
                     DueBadge(text: label, highlighted: highlighted)
                         .accessibilityLabel("Due \(label)")
@@ -564,21 +573,18 @@ extension TodoCard {
     }
 }
 
-/// A to-do's date: "Today", "Fri", "Was due Tue · New date". Outlined in the accent only
+/// A to-do's date ("Today", "Fri") or, for one that went by, "New date". Outlined in the accent only
 /// on the most pressing to-do; plain text everywhere else, so a list isn't a column of
 /// alarms.
 private struct DueBadge: View {
     let text: String
-    var action: String? = nil
     let highlighted: Bool
+    /// "New date": something to tap, so always in the accent.
+    var actionColour = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(text).foregroundStyle(highlighted ? Theme.accentText : Theme.muted)
-            if let action {
-                Text("· " + action).foregroundStyle(Theme.accentText)
-            }
-        }
+        Text(text)
+            .foregroundStyle(highlighted || actionColour ? Theme.accentText : Theme.muted)
         .font(Theme.sans(.caption, .medium))
         .padding(.horizontal, Space.s)
         .padding(.vertical, 3)
