@@ -6,11 +6,11 @@ import Foundation
 /// Speech gives no lasting record, so a voice interface has to show (or say) what it
 /// understood before acting on it. Clark & Brennan (1991) call this grounding: both
 /// sides settle what was meant before moving on. Luger & Sellen (2016) found people
-/// give up on voice assistants when they can't tell what was understood. The sentence
-/// is the same on screen and aloud, so the screen works as a caption for it.
+/// give up on voice assistants when they can't tell what was understood. Runa shows
+/// it on screen; it no longer reads it aloud (owner, Dec 18).
 ///
-/// Words for speech, not for a glance: "Friday" and "December 20", never "Fri" or
-/// "12/20", which a synthesiser reads badly.
+/// Whole words ("Friday", "December 20", never "Fri" or "12/20"), so it reads as a
+/// sentence and VoiceOver says it well.
 public enum Readback {
     public struct Item: Equatable, Sendable {
         public var name: String

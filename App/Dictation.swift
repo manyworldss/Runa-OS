@@ -95,8 +95,6 @@ final class Dictation {
 
     func start() async {
         guard !isActive else { return }
-        // Talking again: stop reading back the last list.
-        ReadAloud.shared.stop()
         transcript = ""
         level = 0
         energy = 0

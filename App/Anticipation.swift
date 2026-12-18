@@ -53,12 +53,6 @@ final class RunaSettings {
     /// event is beside it, and how the levels are tuned on the card. Off by default:
     /// testers found the full screen busy (Dec 15), so the detail waits a tap away.
     var moreDetail: Bool { didSet { defaults.set(moreDetail, forKey: "moreDetail") } }
-    /// Say aloud what Runa heard after you speak a list (`ReadAloud`). On by default;
-    /// the phone's silent switch still silences it.
-    var readBack: Bool { didSet { defaults.set(readBack, forKey: "readBack") } }
-    /// The voice that reads it, by identifier; empty means the best one installed
-    /// (`ReadAloud.voice(chosen:)`).
-    var readBackVoice: String { didSet { defaults.set(readBackVoice, forKey: "readBackVoice") } }
     /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
     /// widget matches.
     var look: Look {
@@ -93,8 +87,9 @@ final class RunaSettings {
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
         moreDetail = defaults.bool(forKey: "moreDetail")
-        readBack = defaults.object(forKey: "readBack") as? Bool ?? true
-        readBackVoice = defaults.string(forKey: "readBackVoice") ?? ""
+        // Read-back was removed on Dec 18; forget its settings.
+        defaults.removeObject(forKey: "readBack")
+        defaults.removeObject(forKey: "readBackVoice")
         hiddenEvents = defaults.dictionary(forKey: "hiddenEvents") as? [String: String] ?? [:]
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
