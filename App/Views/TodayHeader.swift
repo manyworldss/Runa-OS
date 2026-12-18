@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if os(iOS)
 /// The top of Today on iPhone: the day said as a sentence, and the sentence is the title.
 ///
 /// Identity pass, Dec 18 (owner: "We must have our own identity", after "starting to look
@@ -97,6 +98,8 @@ private struct Sentence: View {
     }
 }
 
+#endif
+
 /// A line of words and figures where the figures are set in the mono and the words in the
 /// sans: "4h 30m booked + 2h to-dos". Built from plain Text pieces, like `TightFigure`.
 struct FigureLine: View {
@@ -117,6 +120,7 @@ struct FigureLine: View {
     }
 }
 
+#if os(iOS)
 /// The gear at the top right of Today and Week.
 struct SettingsButton: View {
     let action: () -> Void
@@ -138,6 +142,8 @@ struct SettingsButton: View {
         .accessibilityLabel("Settings")
     }
 }
+
+#endif
 
 /// Light behind the top of Today, as strong and as wide as the day is full: faint on a
 /// light day, fuller on a heavy one. An ambient display (Pousman & Stasko, 2006): you
