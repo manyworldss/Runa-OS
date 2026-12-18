@@ -219,7 +219,7 @@ public struct QuickAdd: Equatable, Sendable {
             }),
         ]
         for (pattern, read) in patterns {
-            guard let regex = try? NSRegularExpression(pattern: "(?i)" + pattern),
+            guard let regex = Patterns.regex("(?i)" + pattern),
                   let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
                   let whole = Range(match.range, in: line) else { continue }
             func group(_ i: Int) -> String? {
@@ -247,7 +247,7 @@ public struct QuickAdd: Equatable, Sendable {
             return (Self.tidy(rest), deadline ? nil : time)
         }
         // "at 7": only with "at", only 1 to 12, and not "at 7 hours" or "at 7%".
-        if let regex = try? NSRegularExpression(pattern: #"(?i)\b(due\s+|by\s+|before\s+)?at\s+(\d{1,2})\b(?![:%\d]|\.\d|\s*(?:h|hr|hrs|hours?|min|mins|minutes?|percent|pages?)\b)"#),
+        if let regex = Patterns.regex(#"(?i)\b(due\s+|by\s+|before\s+)?at\s+(\d{1,2})\b(?![:%\d]|\.\d|\s*(?:h|hr|hrs|hours?|min|mins|minutes?|percent|pages?)\b)"#),
            let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
            let whole = Range(match.range, in: line),
            let hourRange = Range(match.range(at: 2), in: line),
@@ -289,7 +289,7 @@ public struct QuickAdd: Equatable, Sendable {
         let weekday = #"(sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)"#
 
         func take(_ pattern: String, _ apply: ([String]) -> Void) {
-            guard let regex = try? NSRegularExpression(pattern: #"(?i)\b(?:"# + pattern + #")\b"#),
+            guard let regex = Patterns.regex(#"(?i)\b(?:"# + pattern + #")\b"#),
                   let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                   let whole = Range(match.range, in: text) else { return }
             let groups = (0..<match.numberOfRanges).map { i -> String in
@@ -372,7 +372,7 @@ public struct QuickAdd: Equatable, Sendable {
     static func detectedDate(in text: String, calendar: Calendar) -> (Date, String)? {
         #if canImport(Darwin)
         guard !text.isEmpty,
-              let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+              let detector = Patterns.dates else { return nil }
         for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
             guard let date = match.date, let range = Range(match.range, in: text) else { continue }
             let found = text[range]

@@ -42,8 +42,25 @@ final class Dictation {
     private(set) var state: State = .idle
     /// The words so far, live while listening.
     private(set) var transcript = ""
-    /// How loud you are, 0 to 1, for the listening ring.
-    private(set) var level: Double = 0
+    /// How loud you are, 0 to 1, a new reading with each slice of audio (up to about 50
+    /// a second). Not observed: the orb reads `energy` each time it draws a frame, so a
+    /// reading doesn't make SwiftUI rebuild the listening panel and re-read what was
+    /// said, which it did 50 times a second until Dec 18 (the owner: the voice box
+    /// "feels weird" and slow).
+    @ObservationIgnored private(set) var level: Double = 0 {
+        didSet { energy = Self.smoothed(energy, toward: level) }
+    }
+    /// Loudness, smoothed: rises fast when you speak, falls slowly when you stop, so the
+    /// orb moves like breath rather than flickering with every syllable.
+    @ObservationIgnored private(set) var energy: Double = 0
+
+    /// `level` is on a decibel scale: room noise sits near 0.15 and speech near the phone
+    /// reaches about 0.7. That span maps onto 0...1, eased at both ends.
+    nonisolated static func smoothed(_ energy: Double, toward level: Double) -> Double {
+        let x = min(1, max(0, (level - 0.15) / 0.5))
+        let target = x * x * (3 - 2 * x)
+        return target > energy ? energy * 0.35 + target * 0.65 : energy * 0.88 + target * 0.12
+    }
     private(set) var heard: Heard?
 
     /// How long a pause ends the list. Long enough to think of the next item: 2.2
@@ -82,6 +99,7 @@ final class Dictation {
         ReadAloud.shared.stop()
         transcript = ""
         level = 0
+        energy = 0
         state = .starting
         guard await Self.permitted() else {
             state = .unavailable("To hear a list, Runa needs the microphone and speech recognition. Turn them on in Settings → Runa.")

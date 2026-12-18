@@ -409,7 +409,7 @@ public enum BriefCheck {
         }
         let normalSource = normal(source)
         let pattern = #"\d{1,2}(:\d{2})?\s?[aApP]\.?[mM]\.?|\d{1,2}:\d{2}|\d+(\.\d+)?h|\d+m"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        guard let regex = Patterns.regex(pattern) else { return false }
         let range = NSRange(trimmed.startIndex..., in: trimmed)
         for match in regex.matches(in: trimmed, range: range) {
             guard let r = Range(match.range, in: trimmed), appears(normal(trimmed[r]), in: normalSource) else { return false }
