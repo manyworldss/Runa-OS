@@ -36,18 +36,21 @@ struct WeekPlanner: View {
             if showsPicker {
                 PlannerModePicker(mode: $mode, hint: mode == .time && todo != nil ? "Tap a time" : nil)
             }
-            if mode == .time {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    if !model.plannedTodos.isEmpty {
-                        TipView(DragBlockTip()).runaTip()
+            Group {
+                if mode == .time {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        if !model.plannedTodos.isEmpty {
+                            TipView(DragBlockTip()).runaTip()
+                        }
+                        DayGrid(model: model, week: week, todo: todo, open: open, commit: commit, draft: draft)
                     }
-                    DayGrid(model: model, week: week, todo: todo, open: open, commit: commit, draft: draft)
+                    .id(Mode.time)
+                } else {
+                    TaskGroups(model: model, week: week, open: open, commit: commit)
+                        .id(Mode.task)
                 }
-                .transition(.swap)
-            } else {
-                TaskGroups(model: model, week: week, open: open, commit: commit)
-                    .transition(.swap)
             }
+            .transaction { $0.animation = nil }
         }
     }
 }
@@ -119,7 +122,7 @@ struct PlannerModePicker: View {
                     Button {
                         guard mode != option else { return }
                         Haptic.choice.play()
-                        // No withAnimation: what's below swaps (`.swap`); only the pill slides.
+                        // No withAnimation: what's below swaps atomically; only the pill slides.
                         mode = option
                     } label: {
                         Text(option.rawValue)
@@ -207,7 +210,7 @@ private struct DayGrid: View {
                 .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
             // A new day is a new grid, not the last day's events sliding into this one's.
             .id(selected)
-            .transition(.swap)
+            .transaction { $0.animation = nil }
         }
         .onAppear { selected = initialDay }
         #if DEBUG && targetEnvironment(simulator)
@@ -237,7 +240,7 @@ private struct DayStrip: View {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                     DayStripCell(day: day, isToday: index == 0, isSelected: index == selected,
                                  drafted: drafted.indices.contains(index) ? drafted[index] : 0) {
-                        // The grid below swaps to the new day (`.swap`); only the strip animates.
+                        // The grid below swaps atomically to the new day; only the strip animates.
                         selected = index
                     }
                 }
@@ -691,7 +694,7 @@ private struct TaskGroups: View {
         ].filter { !$0.todos.isEmpty }
         VStack(alignment: .leading, spacing: Space.l) {
             if groups.isEmpty {
-                Text("Nothing to plan. Add a to-do below.")
+                Text("Nothing to plan. Tap the mic to add a to-do.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(.secondary)
             }
             ForEach(groups, id: \.title) { group in

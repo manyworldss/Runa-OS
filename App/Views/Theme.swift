@@ -165,16 +165,23 @@ extension View {
         modifier(RunaSurfaceModifier())
     }
 
-    /// For a screen without a navigation bar: the background fills in behind the clock
-    /// and battery and fades out just below them, so scrolled content doesn't run
-    /// underneath them. Adds `Space.m` at the top; trim the screen's own top padding.
+    /// For a screen without a navigation bar: softly feathers scrolled content behind the
+    /// status bar without adding dead vertical space or a solid flat seam above the page.
     func statusBarFade() -> some View {
-        safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                Color.clear.frame(height: 0)
-                    .background(Theme.background, ignoresSafeAreaEdges: .top)
-                LinearGradient(colors: [Theme.background, Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Space.m)
+        overlay(alignment: .top) {
+            GeometryReader { geo in
+                let top = geo.safeAreaInsets.top
+                LinearGradient(
+                    stops: [
+                        .init(color: Theme.background.opacity(0.96), location: 0),
+                        .init(color: Theme.background.opacity(0.88), location: top > 0 ? top / (top + 20) : 0.45),
+                        .init(color: Theme.background.opacity(0), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: top + 20)
+                .ignoresSafeArea(edges: .top)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -200,37 +207,6 @@ enum Metrics {
     #endif
 }
 
-/// Five dots, 1 (easy) to 5 (hard). Starts unselected on purpose: a default
-/// value would nudge every rating toward it.
-struct DifficultyPicker: View {
-    @Binding var value: Int?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("easy").font(Theme.mono(.caption)).foregroundStyle(.secondary)
-            ForEach(1...5, id: \.self) { level in
-                Button {
-                    Haptic.choice.play()
-                    value = level
-                } label: {
-                    ZStack {
-                        Circle().fill(value == level ? Theme.accentFill : Color.clear)
-                        Circle().strokeBorder(Theme.accent, lineWidth: 1)
-                        Text("\(level)")
-                            .font(.custom("MartianMono-Regular", fixedSize: Metrics.dot * 0.4))
-                            .foregroundStyle(value == level ? Theme.onAccent : Theme.muted)
-                    }
-                    .frame(width: Metrics.dot, height: Metrics.dot)
-                    .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Difficulty \(level) of 5")
-            }
-            Text("hard").font(Theme.mono(.caption)).foregroundStyle(.secondary)
-        }
-    }
-}
-
 struct Chip: View {
     let title: String
     let selected: Bool
@@ -241,6 +217,8 @@ struct Chip: View {
             // The sans, like every control (Dec 17); the mono is for readings.
             let label = Text(title)
                 .font(Theme.sans(.subheadline, selected ? .medium : .regular))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .padding(.horizontal, Metrics.chipPadding)
                 .padding(.vertical, Metrics.chipPadding * 0.55)
             // Picked: solid accent with the background colour for the words, the same
@@ -292,25 +270,6 @@ extension Color {
     }
 }
 
-/// Progress toward the estimate. Going over doesn't change colour: a red-family
-/// warning would add pressure, so the line simply stays full and the text says so.
-struct ProgressLine: View {
-    let fraction: Double
-    let over: Bool
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Theme.muted.opacity(0.25)).frame(height: 1)
-                Rectangle()
-                    .fill(Theme.accent)
-                    .frame(width: geometry.size.width * max(0, min(fraction, 1)), height: 2)
-            }
-        }
-        .frame(height: 2)
-    }
-}
-
 extension View {
     /// Purposeful neutral Liquid Glass for floating navigation chrome (bottom dock,
     /// segmented switchers, compact pill actions, circular Settings/Back buttons).
@@ -324,45 +283,17 @@ extension View {
     func navigationSurface<S: InsettableShape>(_ shape: S, elevated: Bool = true) -> some View {
         modifier(NavigationSurface(shape: shape, elevated: elevated))
     }
-
-    /// Neutral Liquid Glass for plain controls (unpicked chips, secondary buttons) on
-    /// glass-capable looks; content stays matte. Matte looks, older systems, Reduce
-    /// Transparency, and Increase Contrast always get a crisp solid capsule with a hairline.
-    ///
-    /// Never tinted with the accent: tinted glass shows the accent through the
-    /// backdrop, a different, lighter shade of it on every screen, and the words on it
-    /// lose contrast. Accent controls are solid (`PillButton`, a picked `Chip`).
-    func chromeGlass(fallback: Color, outline: Color? = nil) -> some View {
-        modifier(ChromeGlass(fallback: fallback, outline: outline))
-    }
 }
 
 private struct RunaSurfaceModifier: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
     func body(content: Content) -> some View {
-        let look = Theme.look
-        let dark = scheme == .dark
         content
             .font(Theme.sans())
             .foregroundStyle(Theme.text)
             .tint(Theme.accentText)
             .background {
-                ZStack(alignment: .top) {
-                    Theme.background
-                    if look.usesGlass, !reduceTransparency, contrast != .increased {
-                        RadialGradient(
-                            colors: [Theme.text.opacity(dark ? 0.045 : 0.025), Color.clear],
-                            center: .top,
-                            startRadius: 12,
-                            endRadius: 340
-                        )
-                        .allowsHitTesting(false)
-                    }
-                }
-                .ignoresSafeArea()
+                Theme.background
+                    .ignoresSafeArea()
             }
     }
 }
@@ -413,40 +344,6 @@ private struct NavigationSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
-private struct ChromeGlass: ViewModifier {
-    let fallback: Color
-    let outline: Color?
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    func body(content: Content) -> some View {
-        let dark = scheme == .dark
-        let glass = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
-        if #available(iOS 26, macOS 26, *), glass {
-            let rim = LinearGradient(
-                colors: [
-                    Color.white.opacity(dark ? 0.20 : 0.85),
-                    Theme.text.opacity(dark ? 0.06 : 0.08)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            content
-                .glassEffect(.regular.interactive(), in: ControlShape())
-                .overlay(ControlShape().strokeBorder(rim, lineWidth: 0.5))
-                .contentShape(ControlShape())
-        } else {
-            let fill = fallback == .clear && Theme.look.usesGlass ? Theme.cardBackground : fallback
-            let stroke = contrast == .increased ? Theme.text.opacity(0.35) : (outline ?? Theme.text.opacity(0.12))
-            content
-                .background(ControlShape().fill(fill))
-                .overlay(ControlShape().strokeBorder(stroke, lineWidth: 1))
-                .contentShape(ControlShape())
-        }
-    }
-}
-
 /// Framed card elevation: on Slate (`usesGlass`), solid opaque white (#FFFFFF day) or
 /// elevated graphite (#16181C night) with a whisper-subtle top-left specular rim and soft
 /// elevation shadow; under Reduce Transparency or Increase Contrast (and on matte looks),
@@ -493,24 +390,6 @@ struct CardFrameModifier: ViewModifier {
     }
 }
 
-/// Switching what one part of the screen shows: Today / Week, Days / To-dos, one day's
-/// hours for another. The old content goes at once and the new one fades in quickly,
-/// while only the switch's own marker slides (Material's "fade through" for moving
-/// between things that don't map onto each other; iOS's own tab bars swap at once).
-///
-/// Animating the swap itself looked broken on the phone (owner, Dec 18: "switching from
-/// days to to-dos is quite bad"): in a stack, the old content stayed in place while it
-/// faded out, so for a moment both took up room and everything below jumped down and
-/// back; across a day switch, one day's events morphed into the next day's.
-///
-/// Use it with the state change made without `withAnimation`, and animate the switch's
-/// marker with `.animation(_:value:)` on the switch alone.
-extension AnyTransition {
-    static var swap: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18)), removal: .identity)
-    }
-}
-
 /// A page that scrolls up and down, and never sideways (Dec 18).
 ///
 /// If anything in a vertical ScrollView comes out even a fraction of a point wider than
@@ -530,6 +409,7 @@ struct VerticalPage<Content: View>: View {
         ScrollView(.vertical) {
             content.containerRelativeFrame(.horizontal, alignment: .leading)
         }
+        .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 }
@@ -550,14 +430,16 @@ struct WrapRow: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let maxWidth = max(0, bounds.width)
         var y = bounds.minY
-        for row in arrange(subviews, width: bounds.width) {
+        for row in arrange(subviews, width: maxWidth) {
             var x = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
-                                      proposal: ProposedViewSize(size))
-                x += size.width + spacing
+                let raw = subviews[index].sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+                let clamped = CGSize(width: min(raw.width, maxWidth), height: raw.height)
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - clamped.height) / 2),
+                                      proposal: ProposedViewSize(clamped))
+                x += clamped.width + spacing
             }
             y += row.height + lineSpacing
         }
@@ -570,12 +452,15 @@ struct WrapRow: Layout {
     }
 
     /// Left to right, starting a new line when the next chip wouldn't fit.
+    /// Clamps every subview to `width` so long names never shoot past the screen edge.
     private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        let maxWidth = width.isFinite ? max(0, width) : .infinity
         var rows: [Row] = []
         var row = Row()
         for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
-            if !row.indices.isEmpty, row.width + spacing + size.width > width {
+            let raw = subview.sizeThatFits(ProposedViewSize(width: maxWidth.isFinite ? maxWidth : nil, height: nil))
+            let size = CGSize(width: min(raw.width, maxWidth), height: raw.height)
+            if !row.indices.isEmpty, row.width + spacing + size.width > maxWidth {
                 rows.append(row)
                 row = Row()
             }

@@ -25,7 +25,7 @@ struct LoopFieldView: View {
     /// goes, and the thumb alone says it can move.
     @AppStorage("dayScrubLearned") private var scrubLearned = false
     /// When the graphic first appeared since Runa opened, for the one-time draw-in.
-    private static let firstShown = Opening.drawInStart
+    private static let firstShown = Date()
 
     /// How long the initial draw-in takes.
     private static let drawIn: TimeInterval = 0.85

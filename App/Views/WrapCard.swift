@@ -35,21 +35,43 @@ private struct WrapDayPart: View {
     let wrap: Wrap.Tonight
     var showsTomorrow = true
     var openWeek: (() -> Void)?
+    @State private var expanded = false
+    private static let limit = 3
 
     var body: some View {
         let calendar = Calendar.current
         let stillOpen = !wrap.leftOver.isEmpty || !wrap.missedBlocks.isEmpty
+        let rows: [(id: String, name: String, note: String?)] =
+            wrap.leftOver.map { todo in
+                (id: "todo-\(todo.id.uuidString)", name: todo.name,
+                 note: todo.due.map { TodoLoad.dueLabel($0, now: model.now, calendar: calendar) })
+            } + wrap.missedBlocks.map { name in
+                (id: "missed-\(name)", name: name, note: "Time ended")
+            }
+        let visible = expanded ? rows : Array(rows.prefix(Self.limit))
+        let hidden = max(0, rows.count - visible.count)
+
         VStack(alignment: .leading, spacing: Space.s) {
             Text(wrap.title)
                 .font(Theme.sans(.body, .medium))
                 .fixedSize(horizontal: false, vertical: true)
             if stillOpen {
-                VStack(alignment: .leading, spacing: Space.xs + 2) {
-                    ForEach(wrap.leftOver) { todo in
-                        line(todo.name, note: todo.due.map { TodoLoad.dueLabel($0, now: model.now, calendar: calendar) })
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ForEach(visible, id: \.id) { row in
+                        line(row.name, note: row.note)
                     }
-                    ForEach(wrap.missedBlocks, id: \.self) { name in
-                        line(name, note: "Its time today ended")
+                    if hidden > 0 || expanded && rows.count > Self.limit {
+                        Button {
+                            Haptic.choice.play()
+                            withAnimation(.snappy(duration: 0.25)) { expanded.toggle() }
+                        } label: {
+                            Text(expanded ? "Show fewer" : "Show all \(rows.count)")
+                                .font(Theme.sans(.caption, .medium))
+                                .foregroundStyle(Theme.accentText)
+                                .padding(.vertical, 2)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -66,7 +88,7 @@ private struct WrapDayPart: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if stillOpen {
-                HStack(spacing: Space.l) {
+                HStack(spacing: Space.s + 2) {
                     if !wrap.leftOver.isEmpty {
                         PillButton(title: wrap.leftOver.count == 1 ? "Move to tomorrow" : "Move \(wrap.leftOver.count) to tomorrow") {
                             Haptic.success.play()
@@ -89,17 +111,20 @@ private struct WrapDayPart: View {
     }
 
     private func line(_ name: String, note: String?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text(name)
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.text)
-                .lineLimit(2)
-            Spacer(minLength: Space.s)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let note {
                 Text(note)
                     .font(Theme.mono(.caption2))
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
             }
         }
         .accessibilityElement(children: .combine)

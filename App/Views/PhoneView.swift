@@ -46,11 +46,9 @@ struct PhoneView: View {
                 model.intelligence.refreshAvailability(enabled: model.settings.useIntelligence)
                 model.refreshNow()
             }
-            // Ask iOS to wake Runa later, to keep tonight's summary current. And note
-            // when you left, so the opening plays only after a few hours away.
+            // Ask iOS to wake Runa later, to keep tonight's summary current.
             if phase == .background {
                 BackgroundRefresh.schedule()
-                Opening.left()
             }
         }
     }
@@ -75,12 +73,11 @@ struct PhoneView: View {
                                 tab = .week
                             }
                         )
-                        .transition(.swap)
                     case .week:
                         WeekView(model: model, embedded: true, initialMode: weekMode, openSettings: { showingSettings = true })
-                            .transition(.swap)
                     }
                 }
+                .transaction { $0.animation = nil }
                 .statusBarFade()
 
                 // Solid opaque dock backing strictly covers the dock and bottom home-indicator
@@ -206,7 +203,6 @@ private struct TodayScrollView: View {
                 VStack(alignment: .leading, spacing: Space.m) {
                     // The day as a sentence is the title (identity pass, Dec 18).
                     TodayHeader(model: model, openSettings: openSettings)
-                        .padding(.bottom, Space.xs)
 
                     CalendarAccessNote(model: model)
 
@@ -262,7 +258,7 @@ private struct TodayScrollView: View {
                 }
                 .animation(.snappy, value: model.recentInsight == nil)
                 .padding(.horizontal, Space.l + Space.xs)
-                .padding(.top, Space.xs)
+                .padding(.top, Space.s)
                 .padding(.bottom, 118)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -352,9 +348,7 @@ private struct FloatingDock: View {
                     Button {
                         guard selection != item else { return }
                         Haptic.choice.play()
-                        // No withAnimation: the page swaps (`.swap`, the old page
-                        // fading out under the new one was two full pages of glass at
-                        // once); only the pill slides.
+                        // No withAnimation: the page swaps atomically; only the pill slides.
                         selection = item
                     } label: {
                         HStack(spacing: Space.xs + 2) {
