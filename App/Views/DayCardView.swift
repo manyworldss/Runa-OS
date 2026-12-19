@@ -43,7 +43,7 @@ private struct CardBody: View {
             if hero.lenses.count >= 2 {
                 LensSwitcher(lenses: hero.lenses, active: activeLens.kind) { chosen in
                     Haptic.choice.play()
-                    // No withAnimation: the lens below swaps (`.swap`); only the pill slides.
+                    // No withAnimation: the lens below swaps atomically; only the pill slides.
                     preferredLens = chosen.rawValue
                 }
             }
@@ -56,10 +56,8 @@ private struct CardBody: View {
                     lens: activeLens,
                     isToday: isToday
                 )
-                // Each lens is its own content: "Heavy" morphing into "3 open" read as
-                // a glitch, so the new lens fades in instead.
                 .id(activeLens.kind)
-                .transition(.swap)
+                .transaction { $0.animation = nil }
             }
 
             HeroMetricStrip(metrics: hero.metrics) { target in
@@ -608,45 +606,5 @@ struct PillButton: View {
 extension View {
     func cardFrame() -> some View {
         modifier(CardFrameModifier())
-    }
-}
-
-struct SampleCardView: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack {
-                Theme.label("Example · Tomorrow")
-                Spacer()
-                LoadDots(level: .steady)
-            }
-            Text("Packed morning, light afternoon. First break 12:30 PM, 30 min.")
-                .font(Theme.sans(.headline, .medium)).tracking(-0.2)
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: Space.xs + 2) {
-                SampleFact(label: "STARTS", text: "9 AM Stats lecture")
-                SampleFact(label: "FREE", text: "2–4 PM · 2h")
-                SampleFact(label: "DUE", text: "Essay · Fri")
-            }
-            Rectangle().fill(Theme.muted.opacity(0.22)).frame(height: 1)
-            Text("Put “Essay” in 2–3:50 PM?")
-                .font(Theme.sans(.subheadline, .medium))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .cardFrame()
-        .opacity(0.9)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example card: tomorrow has a packed morning, with a first break at 12:30, and a light afternoon. Starts at 9 with Stats lecture, free 2 to 4, essay due Friday. Runa offers to put the essay in that free time.")
-    }
-}
-
-private struct SampleFact: View {
-    let label: String
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Text(label.sentenceCased).font(Theme.sans(.footnote, .medium)).foregroundStyle(Theme.muted).frame(minWidth: 68, alignment: .leading)
-            Text(text).font(Theme.sans(.subheadline))
-        }
     }
 }
