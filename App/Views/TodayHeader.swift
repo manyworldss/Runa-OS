@@ -41,7 +41,7 @@ private struct Sentence: View {
         let figures = HeroCardData.dayBasis(card.forecast, todosInHeadline: brief.namesTodos)
         let modelSentence = model.intelligence.sentence(for: brief)
 
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.xs + 2) {
             HStack(alignment: .center, spacing: Space.m) {
                 Text(eyebrow)
                     .font(Theme.sans(.subheadline, .medium))
@@ -51,7 +51,6 @@ private struct Sentence: View {
                 Spacer(minLength: Space.s)
                 SettingsButton(action: openSettings)
             }
-            .padding(.bottom, -Space.s)
 
             Text(brief.gist)
                 .font(Theme.daySentence)
@@ -100,7 +99,7 @@ private struct Sentence: View {
                 .transition(.opacity)
             }
         }
-        .padding(.bottom, Space.s)
+        .padding(.bottom, Space.xs)
         .animation(.easeOut(duration: 0.35), value: modelSentence)
         .animation(.easeInOut(duration: 0.3), value: brief.gist)
     }
@@ -164,7 +163,7 @@ struct WeekHeader: View {
 
     var body: some View {
         let line = WeekSentence.make(week, now: model.now, calendar: .current)
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.xs + 2) {
             HStack(alignment: .center, spacing: Space.m) {
                 Text("Next 7 days")
                     .font(Theme.sans(.subheadline, .medium))
@@ -172,7 +171,6 @@ struct WeekHeader: View {
                 Spacer(minLength: Space.s)
                 SettingsButton(action: openSettings)
             }
-            .padding(.bottom, -Space.s)
             Text(line.gist)
                 .font(Theme.daySentence)
                 .tracking(-0.6)

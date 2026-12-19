@@ -1218,6 +1218,7 @@ private struct HeardList: View {
                     }
                 }
             }
+            .scrollIndicators(.hidden)
             .frame(maxHeight: 300)
             .scrollBounceBehavior(.basedOnSize)
             HStack {
@@ -1343,6 +1344,7 @@ private struct PlacePanel: View {
                     }
                 }
             }
+            .scrollIndicators(.hidden)
             .frame(maxHeight: 320)
             .scrollBounceBehavior(.basedOnSize)
             HStack {

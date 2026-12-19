@@ -53,7 +53,9 @@ private struct Prompt: View {
                         Text("\(value)")
                             .font(Theme.mono(.subheadline))
                             .frame(maxWidth: .infinity, minHeight: Metrics.target)
-                            .chromeGlass(fallback: .clear, outline: Theme.muted.opacity(0.4))
+                            .background(ControlShape().fill(Theme.look.usesGlass ? Theme.text.opacity(0.045) : Theme.wash(0.05)))
+                            .overlay(ControlShape().strokeBorder(Theme.text.opacity(0.14), lineWidth: 1))
+                            .contentShape(ControlShape())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(value) of 5")
