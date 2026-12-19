@@ -48,4 +48,25 @@ final class QuickAddNameTests: XCTestCase {
         XCTAssertEqual(parse("groceries for the week").name, "groceries for the week")
         XCTAssertEqual(parse("buy a gift for sam").name, "buy a gift for sam")
     }
+
+    func testSingularMinAndWeekdayPartsLeaveCleanNames() {
+        let minRead = parse("call bank 15 min")
+        XCTAssertEqual(minRead.name, "call bank")
+        XCTAssertEqual(minRead.size, .small)
+
+        let weekdayPart = parse("essay due Friday afternoon")
+        XCTAssertEqual(weekdayPart.name, "essay")
+        XCTAssertEqual(weekdayPart.due, day(18))
+
+        let thisWeekday = parse("essay this Friday")
+        XCTAssertEqual(thisWeekday.name, "essay")
+        XCTAssertEqual(thisWeekday.due, day(18))
+    }
+
+    func testSplitKeepsAbbreviationsIntact() {
+        XCTAssertEqual(
+            QuickAdd.split("Meet Dr. Smith at 3pm. Call Mr. Lee tomorrow.", now: now, calendar: calendar),
+            ["Meet Dr. Smith at 3pm", "Call Mr. Lee tomorrow"]
+        )
+    }
 }

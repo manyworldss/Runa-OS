@@ -81,6 +81,9 @@ final class Dictation {
     /// The iOS 26 engine while it's in use (typed `Any` so this class still builds for
     /// iOS 17; it's always a `ModernListener`).
     @ObservationIgnored private var modern: Any?
+    @ObservationIgnored private var audioActive = false
+    @ObservationIgnored private var interruptionObserver: NSObjectProtocol?
+    @ObservationIgnored private var routeObserver: NSObjectProtocol?
 
     var isActive: Bool {
         switch state {
@@ -116,6 +119,8 @@ final class Dictation {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            audioActive = true
+            observeAudioInterruptions()
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
@@ -149,7 +154,7 @@ final class Dictation {
     @available(iOS 26, *)
     private func startModern(locale: Locale) async {
         do {
-            let listener = try await ModernListener.make(locale: locale) { [weak self] fraction in
+            let listener = try await ModernListener.make(locale: locale, vocabulary: vocabulary) { [weak self] fraction in
                 guard let self, self.isActive else { return }
                 self.state = .preparing(fraction)
             }
@@ -164,6 +169,8 @@ final class Dictation {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            audioActive = true
+            observeAudioInterruptions()
 
             try await listener.begin { [weak self] text, final in
                 Task { @MainActor in self?.received(text, final: final) }
@@ -263,12 +270,49 @@ final class Dictation {
         if !text.isEmpty { heard = Heard(text: text) }
     }
 
+    private func observeAudioInterruptions() {
+        removeAudioObservers()
+        let center = NotificationCenter.default
+        interruptionObserver = center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let typeValue = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard typeValue == AVAudioSession.InterruptionType.began.rawValue else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.state == .listening else { return }
+                if self.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    self.cancel()
+                } else {
+                    self.stop()
+                }
+            }
+        }
+        routeObserver = center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.state == .listening else { return }
+                if self.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    self.cancel()
+                } else {
+                    self.stop()
+                }
+            }
+        }
+    }
+
+    private func removeAudioObservers() {
+        let center = NotificationCenter.default
+        if let interruptionObserver { center.removeObserver(interruptionObserver); self.interruptionObserver = nil }
+        if let routeObserver { center.removeObserver(routeObserver); self.routeObserver = nil }
+    }
+
     private func stopAudio() {
+        removeAudioObservers()
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
         request?.endAudio()
         request = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if audioActive {
+            audioActive = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     // MARK: Off the main thread
@@ -377,7 +421,8 @@ final class ModernListener {
 
     /// Nil if the system has no audio format for it (shouldn't happen once the model is
     /// installed). `progress` hears how far a first-time download has got.
-    static func make(locale: Locale, progress: @escaping @MainActor (Double) -> Void) async throws -> ModernListener? {
+    static func make(locale: Locale, vocabulary: [String] = [],
+                     progress: @escaping @MainActor (Double) -> Void) async throws -> ModernListener? {
         let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [],
                                             reportingOptions: [.volatileResults], attributeOptions: [])
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
@@ -391,7 +436,13 @@ final class ModernListener {
             try await request.downloadAndInstall()
         }
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return nil }
-        return ModernListener(format: format, analyzer: SpeechAnalyzer(modules: [transcriber]), transcriber: transcriber)
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        if !vocabulary.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = Array(vocabulary.prefix(100))
+            try? await analyzer.setContext(context)
+        }
+        return ModernListener(format: format, analyzer: analyzer, transcriber: transcriber)
     }
 
     /// Starts analysing, and reads results until the analyzer finishes: each final
@@ -403,6 +454,7 @@ final class ModernListener {
             var settled = ""
             do {
                 for try await result in results {
+                    guard !Task.isCancelled else { return }
                     let text = String(result.text.characters)
                     if result.isFinal {
                         settled += text
@@ -411,7 +463,10 @@ final class ModernListener {
                         update(settled + text, false)
                     }
                 }
-            } catch {}
+            } catch {
+                guard !Task.isCancelled else { return }
+            }
+            guard !Task.isCancelled else { return }
             update(settled, true)
         }
         try await analyzer.start(inputSequence: stream)

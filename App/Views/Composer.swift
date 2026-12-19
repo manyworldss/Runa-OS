@@ -115,6 +115,8 @@ struct Composer: View {
     @State private var kind: EntryKind?
     /// Places to be from a spoken list, already on your calendar (for Undo all).
     @State private var addedEvents: [AddedEvent] = []
+    /// Background model pass over a reviewed list; cancelled on close/add/cancel.
+    @State private var reviewTask: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -125,7 +127,11 @@ struct Composer: View {
             } else if !heard.isEmpty {
                 HeardList(items: $heard, readback: spokenList ? readback : nil,
                           start: { eventTime(for: $0) }, add: addHeard,
-                          cancel: { withAnimation(.snappy) { heard = [] } })
+                          cancel: {
+                              reviewTask?.cancel()
+                              reviewTask = nil
+                              withAnimation(.snappy) { heard = [] }
+                          })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
                 Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, kind: entryKind,
@@ -198,6 +204,8 @@ struct Composer: View {
             }
         }
         .onDisappear {
+            reviewTask?.cancel()
+            reviewTask = nil
             if dictation.isActive { dictation.cancel() }
         }
         .sheet(item: $eventDraft) { draft in
@@ -260,7 +268,7 @@ struct Composer: View {
         guard !text.isEmpty, model.intelligence.isAvailable else { return }
         try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
-        let read = await model.intelligence.parse(text, now: Date())
+        let read = await model.intelligence.parse(text, now: model.now)
         guard trimmed == text, !read.name.isEmpty else { return }
         refined = (text, read)
         if read != QuickAdd.parse(text, now: model.now, calendar: .current) { modelRead = text }
@@ -425,10 +433,13 @@ struct Composer: View {
             return HeardItem(add: parsed, source: piece, kind: parsed.time != nil ? .event : .todo)
         }
         spokenList = spoken
-        Task { @MainActor in
+        reviewTask?.cancel()
+        reviewTask = Task { @MainActor in
             // Let the model tidy names and fill days it can read, item by item.
             for item in heard {
-                var read = await model.intelligence.parse(item.source, now: Date())
+                guard !Task.isCancelled else { return }
+                var read = await model.intelligence.parse(item.source, now: model.now)
+                guard !Task.isCancelled else { return }
                 if let index = heard.firstIndex(where: { $0.id == item.id }), !read.name.isEmpty {
                     // A name you fixed while the model was reading stays yours.
                     if heard[index].renamed { read.name = heard[index].add.name }
@@ -446,6 +457,8 @@ struct Composer: View {
     /// To-dos go in your list; events go straight onto your calendar at the time shown
     /// in their row (Undo all takes them back off).
     private func addHeard() {
+        reviewTask?.cancel()
+        reviewTask = nil
         Haptic.success.play()
         let todos = heard.filter { $0.kind == .todo }.map(\.add)
         let events = heard.filter { $0.kind == .event }
