@@ -401,11 +401,28 @@ struct DayHours: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Stepper("Day usually starts  \(hour(settings.dayStartHour))", value: $settings.dayStartHour, in: 4...12)
-            Stepper("Day usually ends  \(hour(settings.dayEndHour))", value: $settings.dayEndHour, in: 18...26)
-            Stepper("Show tomorrow from  \(hour(settings.eveningHour))", value: $settings.eveningHour, in: 14...23)
+        VStack(alignment: .leading, spacing: 0) {
+            hourRow("Day usually starts", value: $settings.dayStartHour, range: 4...12)
+            Rectangle().fill(Theme.muted.opacity(0.18)).frame(height: 1)
+            hourRow("Day usually ends", value: $settings.dayEndHour, range: 18...26)
+            Rectangle().fill(Theme.muted.opacity(0.18)).frame(height: 1)
+            hourRow("Show tomorrow from", value: $settings.eveningHour, range: 14...23)
         }
+    }
+
+    private func hourRow(_ title: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        Stepper(value: value, in: range) {
+            HStack {
+                Text(title)
+                    .font(Theme.sans(.body))
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: Space.s)
+                Text(hour(value.wrappedValue))
+                    .font(Theme.mono(.subheadline, .medium))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(.vertical, Space.s)
     }
 
     private func hour(_ value: Int) -> String {

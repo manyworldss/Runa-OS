@@ -288,7 +288,7 @@ struct IntroStep: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Runa reads your day and finds time for the rest.")
 
             ExampleCard(beat: beat, replay: reduceMotion ? nil : {
@@ -296,7 +296,7 @@ struct IntroStep: View {
                 run += 1
             })
 
-            VStack(alignment: .leading, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.s + 2) {
                 BeatRow(number: 1, title: "It reads your calendar",
                         text: "Each event at its time. The gaps are your free time.",
                         reached: beat >= 1, active: beat == 1)

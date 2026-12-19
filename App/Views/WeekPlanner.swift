@@ -174,13 +174,14 @@ private struct DayGrid: View {
 
     var body: some View {
         let calendar = Calendar.current
-        let day = week.days[selected]
+        let safeIndex = week.days.indices.contains(selected) ? selected : 0
+        let day = week.days[safeIndex]
         // For today, include earlier events from the day (dimmed in the column) so evening
         // views still show the real shape of the day instead of a blank grid.
-        let items: [CalendarItem] = selected == 0
+        let items: [CalendarItem] = safeIndex == 0
             ? model.calendarService.items(on: day.day, excluding: model.settings.excludedCalendarIDs, dayEndHour: model.settings.dayEndHour)
                 .filter { !$0.isAllDay && !$0.isMedicine }
-            : week.itemsByDay[selected]
+            : week.itemsByDay[safeIndex]
         let range = Planner.hours(items, day: day.day, dayStartHour: model.settings.dayStartHour,
                                   dayEndHour: model.settings.dayEndHour, calendar: calendar)
         let height = CGFloat(range.end - range.start) * hourHeight
@@ -192,7 +193,7 @@ private struct DayGrid: View {
                     .frame(width: axisWidth)
                 DayColumn(model: model, day: day.day, items: items,
                           startHour: range.start, endHour: range.end, hourHeight: hourHeight,
-                          isToday: selected == 0, todo: todo,
+                          isToday: safeIndex == 0, todo: todo,
                           open: { open(day.day) }, commit: commit,
                           draft: draft.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) })
                     .frame(maxWidth: .infinity)
@@ -290,11 +291,14 @@ private struct LoadColumn: View {
     }
 
     /// Each part at least 4 points (a sliver still shows), together never over the top.
+    /// Uses at least an 8-hour floor for the to-do denominator so late-evening views of
+    /// today don't blow up to a 100% solid accent bar.
     private var heights: (CGFloat, CGFloat) {
         guard day.availableMinutes > 0 else { return (0, 0) }
         let available = Double(day.availableMinutes)
         let booked = min(1, Double(day.bookedMinutes) / available)
-        let todos = min(1 - booked, Double(day.todoMinutes) / available)
+        let todoBase = day.bookedMinutes == 0 ? max(available, 8 * 60) : available
+        let todos = min(1 - booked, Double(day.todoMinutes) / todoBase)
         var bookedHeight = day.bookedMinutes > 0 ? max(4, Self.height * booked) : 0
         var todoHeight = day.todoMinutes >= 15 ? max(4, Self.height * todos) : 0
         if bookedHeight + todoHeight + 1.5 > Self.height, todoHeight > 0 {
@@ -416,16 +420,17 @@ private struct DayColumn: View {
                 ForEach(blocks) { block in
                     let active = dragging?.id == block.id
                     let past = isToday && block.interval.end <= model.now
+                    let movable = todo(for: block) != nil
                     EventBlock(block: block, calendar: calendar, past: past)
-                        .frame(width: max(6, width / CGFloat(block.lanes) - 2),
-                               height: max(16, CGFloat(block.interval.duration / 3600) * hourHeight - 1))
-                        .offset(x: CGFloat(block.lane) * width / CGFloat(block.lanes) + 1,
-                                y: CGFloat(block.interval.start.timeIntervalSince(from) / 3600) * hourHeight + (active ? (dragging?.dy ?? 0) : 0))
+                        .frame(width: max(6, width / CGFloat(block.lanes) - 3),
+                               height: max(16, CGFloat(block.interval.duration / 3600) * hourHeight - 3))
+                        .offset(x: CGFloat(block.lane) * width / CGFloat(block.lanes) + 1.5,
+                                y: CGFloat(block.interval.start.timeIntervalSince(from) / 3600) * hourHeight + 1 + (active ? (dragging?.dy ?? 0) : 0))
                         .scaleEffect(active ? 1.03 : 1)
                         .shadow(color: .black.opacity(active ? 0.18 : 0), radius: 6, y: 2)
                         .zIndex(active ? 1 : 0)
                         .onTapGesture { Haptic.choice.play(); open() }
-                        .gesture(dragGesture(for: block, from: from, to: to))
+                        .gesture(dragGesture(for: block, from: from, to: to), including: movable ? .all : .none)
                         .contextMenu {
                             // Runa's own blocks only: your real meetings aren't Runa's to change.
                             if block.item.title.hasPrefix("Focus · ") {
@@ -492,17 +497,28 @@ private struct DayColumn: View {
         }
     }
 
-    /// Drag a focus block to a new time. The view follows the finger; `Planner.moved`
-    /// decides the snapped, clamped landing, and `model.push` makes it real on release.
+    /// Drag a focus block to a new time after a brief hold so vertical scrolling inside
+    /// the day sheet is never stolen. `Planner.moved` decides the snapped, clamped landing.
     private func dragGesture(for block: Planner.Block, from: Date, to: Date) -> some Gesture {
-        DragGesture(minimumDistance: 6)
+        LongPressGesture(minimumDuration: 0.16)
+            .sequenced(before: DragGesture(minimumDistance: 4))
             .onChanged { value in
                 guard todo(for: block) != nil else { return }
-                dragging = (block.id, block.item.title, block.interval, value.translation.height)
+                if case .second(true, let drag) = value {
+                    let dy = drag?.translation.height ?? 0
+                    if dragging == nil { Haptic.choice.play() }
+                    dragging = (block.id, block.item.title, block.interval, dy)
+                }
             }
             .onEnded { value in
                 guard let todo = todo(for: block) else { dragging = nil; return }
-                let target = Planner.moved(block.interval, by: Double(value.translation.height / hourHeight) * 3600, from: from, to: to)
+                let dy: CGFloat
+                if case .second(true, let drag) = value {
+                    dy = drag?.translation.height ?? 0
+                } else {
+                    dy = 0
+                }
+                let target = Planner.moved(block.interval, by: Double(dy / hourHeight) * 3600, from: from, to: to)
                 dragging = nil
                 if target.start != block.interval.start {
                     Haptic.success.play()
@@ -591,33 +607,47 @@ private struct EventBlock: View {
 
     var body: some View {
         let focus = block.item.title.hasPrefix("Focus · ")
+        let deadline = block.item.looksLikeDeadline
         let name = block.isPrivate ? "Private" : (focus ? Todo.shownName(String(block.item.title.dropFirst("Focus · ".count))) : block.item.title)
         let tall = block.interval.duration >= 25 * 60
-        let shape = RoundedRectangle(cornerRadius: Theme.corner(8), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(9), style: .continuous)
+        let barColor: Color = focus ? Theme.onAccent.opacity(0.6) : (deadline ? Theme.accent : Theme.text.opacity(past ? 0.25 : 0.45))
         shape
-            .fill(focus ? AnyShapeStyle(Theme.accentFill) : AnyShapeStyle(Theme.text.opacity(block.isPrivate ? 0.05 : (past ? 0.06 : 0.11))))
+            .fill(focus ? AnyShapeStyle(Theme.accentFill)
+                        : AnyShapeStyle(Theme.text.opacity(block.isPrivate ? 0.04 : (past ? 0.045 : 0.085))))
+            .overlay(alignment: .leading) {
+                if !block.isPrivate {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(barColor)
+                        .frame(width: 3)
+                        .padding(.vertical, 5)
+                        .padding(.leading, 4)
+                }
+            }
             .overlay {
                 if tall {
-                    VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(name)
-                            .font(Theme.sans(.caption, .medium))
+                            .font(Theme.sans(.caption, .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                             .truncationMode(.tail)
                         if block.interval.duration >= 45 * 60 {
                             Text(Formats.range(block.interval.start, block.interval.end, calendar: calendar))
                                 .font(Theme.mono(.caption2))
+                                .foregroundStyle(focus ? Theme.onAccent.opacity(0.85) : Theme.muted)
                                 .lineLimit(1)
                         }
                     }
                     .foregroundStyle(focus ? Theme.onAccent : (past ? Theme.muted : Theme.text))
-                    .padding(.horizontal, Space.s)
-                    .padding(.vertical, Space.xs)
+                    .padding(.leading, block.isPrivate ? Space.s : Space.m - 1)
+                    .padding(.trailing, Space.s)
+                    .padding(.vertical, Space.xs + 1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .overlay(shape.strokeBorder(Theme.text.opacity(block.isPrivate ? 0.10 : 0.12),
-                                        style: StrokeStyle(lineWidth: 0.5, dash: block.isPrivate ? [2, 2] : [])))
+            .overlay(shape.strokeBorder(Theme.text.opacity(block.isPrivate ? 0.14 : (past ? 0.06 : 0.10)),
+                                        style: StrokeStyle(lineWidth: 0.75, dash: block.isPrivate ? [3, 2] : [])))
             .accessibilityLabel("\(name), \(Formats.range(block.interval.start, block.interval.end, calendar: calendar))")
     }
 }
@@ -640,10 +670,24 @@ private struct TaskGroups: View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: model.now)
         let open = model.todos.filter { !$0.done }
+        let sortedOpen = open.sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
+        // Assign distinct preview slots across open to-dos so consecutive rows don't all
+        // claim the exact same opening ("fits Today 7:45 PM").
+        let suggestedByID: [UUID: DateInterval] = {
+            var map: [UUID: DateInterval] = [:]
+            var used: [DateInterval] = []
+            for todo in sortedOpen where model.plannedTodos[todo.name] == nil {
+                if let slot = model.slots(for: todo, avoiding: used).first {
+                    map[todo.id] = slot
+                    used.append(model.block(for: todo, in: slot))
+                }
+            }
+            return map
+        }()
         let groups: [(title: String, todos: [Todo])] = [
-            ("Today", open.filter { gap($0, today: today, calendar: calendar) <= 0 }),
-            ("This week", open.filter { (1...6).contains(gap($0, today: today, calendar: calendar)) }),
-            ("Later", open.filter { gap($0, today: today, calendar: calendar) >= 7 }),
+            ("Today", sortedOpen.filter { gap($0, today: today, calendar: calendar) <= 0 }),
+            ("This week", sortedOpen.filter { (1...6).contains(gap($0, today: today, calendar: calendar)) }),
+            ("Later", sortedOpen.filter { gap($0, today: today, calendar: calendar) >= 7 }),
         ].filter { !$0.todos.isEmpty }
         VStack(alignment: .leading, spacing: Space.l) {
             if groups.isEmpty {
@@ -653,8 +697,8 @@ private struct TaskGroups: View {
             ForEach(groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: Space.s) {
                     SectionHeader(title: group.title, send: SharedList.text(group.todos, calendar: calendar))
-                    ForEach(group.todos.sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }) { todo in
-                        TaskRow(model: model, todo: todo, commit: commit)
+                    ForEach(group.todos) { todo in
+                        TaskRow(model: model, todo: todo, suggestedSlot: suggestedByID[todo.id], commit: commit)
                     }
                 }
             }
@@ -666,6 +710,7 @@ private struct TaskGroups: View {
 private struct TaskRow: View {
     let model: RunaModel
     let todo: Todo
+    var suggestedSlot: DateInterval? = nil
     let commit: (Todo, DateInterval) -> Void
     @State private var picking = false
     @State private var editing = false
@@ -704,7 +749,7 @@ private struct TaskRow: View {
                     Button("Move…") { picking = true }
                         .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(.secondary)
                 }
-            } else if let slot = model.slots(for: todo, avoiding: []).first {
+            } else if let slot = suggestedSlot ?? model.slots(for: todo, avoiding: []).first {
                 HStack(spacing: Space.s) {
                     Text("fits \(TodoLoad.dayText(slot.start, now: model.now, calendar: calendar).capitalizedFirst) \(Formats.time(slot.start, calendar: calendar))")
                         .font(Theme.mono(.caption)).foregroundStyle(.secondary)
