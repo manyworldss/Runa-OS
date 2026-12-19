@@ -50,7 +50,7 @@ struct QuickAddOverlay: View {
                 } else {
                     Rectangle()
                         .fill(.ultraThinMaterial)
-                        .overlay(Color.black.opacity(dark ? 0.35 : 0.14))
+                        .overlay(Theme.background.opacity(dark ? 0.52 : 0.44))
                 }
             }
             .ignoresSafeArea()
@@ -60,14 +60,13 @@ struct QuickAddOverlay: View {
 
             VStack(spacing: Space.s) {
                 HStack {
-                    Theme.label("Quick add")
                     Spacer()
                     Button(action: dismiss) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Theme.text)
-                            .frame(width: 34, height: 34)
-                            .navigationSurface(Circle(), elevated: false)
+                            .frame(width: 38, height: 38)
+                            .navigationSurface(Circle())
                             .frame(width: 44, height: 44)
                             .contentShape(Circle())
                     }
@@ -197,6 +196,9 @@ struct Composer: View {
                     focused = true
                 }
             }
+        }
+        .onDisappear {
+            if dictation.isActive { dictation.cancel() }
         }
         .sheet(item: $eventDraft) { draft in
             EventEditor(make: {

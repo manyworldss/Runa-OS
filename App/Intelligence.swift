@@ -49,6 +49,7 @@ final class Intelligence {
     private(set) var sentences: [String: String] = [:]
 
     @ObservationIgnored private var inFlight: Set<String> = []
+    @ObservationIgnored private var sentenceOrder: [String] = []
     @ObservationIgnored private var readingTitles = false
     @ObservationIgnored private let defaults = UserDefaults.standard
     private static let readingsKey = "titleReadings"
@@ -252,7 +253,14 @@ final class Intelligence {
         inFlight.insert(key)
         Task { @MainActor in
             let text = await write(brief.modelFacts)
-            if sentences.count >= Self.keep { sentences.removeAll(keepingCapacity: true) }
+            // Evict only the oldest entry so the active day's sentence isn't wiped and regenerated.
+            if sentences[key] == nil {
+                sentenceOrder.append(key)
+                while sentenceOrder.count > Self.keep {
+                    let oldest = sentenceOrder.removeFirst()
+                    sentences.removeValue(forKey: oldest)
+                }
+            }
             // An empty entry means "tried, didn't pass": don't ask again for these facts.
             sentences[key] = text.flatMap { BriefCheck.isGrounded($0, facts: brief.modelFacts) ? $0 : nil } ?? ""
             inFlight.remove(key)

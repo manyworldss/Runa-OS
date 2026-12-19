@@ -464,11 +464,9 @@ private struct TodoCard: View {
     var body: some View {
         let calendar = Calendar.current
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            // The date's text lines up with the card's edge; the one outline hangs
-            // into the card's margin.
+            // The date's text lines up with the card's edge; the one outline sits cleanly inside.
             dateCell(calendar)
-                .padding(.leading, -Space.s)
-                .frame(width: dateColumn, alignment: .leading)
+                .frame(minWidth: dateColumn, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(todo.name)
@@ -595,6 +593,7 @@ extension TodoCard {
     /// instead of a checkbox pop, and the motion leads the eye to where the row's state
     /// changed. Reopening a done to-do, and Reduce Motion, skip the run.
     fileprivate func close() {
+        guard !closing else { return }
         if todo.done || reduceMotion {
             Haptic.success.play()
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
