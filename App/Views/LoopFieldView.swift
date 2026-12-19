@@ -11,6 +11,9 @@ import SwiftUI
 /// finger.
 struct LoopFieldView: View {
     let model: RunaModel
+    /// False on iPhone Today where `TodayHeader` already names the day (avoids repeating
+    /// "Tomorrow" three times above the fold). True on Mac where there is no header above.
+    var showsDayLabel = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrub: Date?
     @State private var lastStretch: DayLine.Stretch?
@@ -47,17 +50,19 @@ struct LoopFieldView: View {
     }
 
     var body: some View {
-        let line = model.todayLine()
-        let currentNow = displayNow
-        let finished = currentNow >= line.end
+        let tomorrowCard = model.currentCard?.kind == .tomorrow ? model.currentCard : nil
+        let isTomorrow = tomorrowCard != nil
+        let line = tomorrowCard.map { model.line(for: $0.forecast.day) } ?? model.todayLine()
+        let currentNow: Date? = isTomorrow ? nil : displayNow
+        let finished = !isTomorrow && (currentNow ?? model.now) >= line.end
         // Read here, not in a Canvas, so picking another form or look redraws immediately.
         let graphic = Theme.graphic
         Group {
             switch graphic {
-            case .arc: horizonArc(line, finished: finished)
-            case .bar: bar(line, finished: finished)
-            case .ring: ring(line, finished: finished)
-            case .line: loops(line, finished: finished)
+            case .arc: horizonArc(line, now: currentNow, finished: finished, isTomorrow: isTomorrow)
+            case .bar: bar(line, now: currentNow, finished: finished, isTomorrow: isTomorrow)
+            case .ring: ring(line, now: currentNow, finished: finished, isTomorrow: isTomorrow)
+            case .line: loops(line, now: currentNow, finished: finished, isTomorrow: isTomorrow)
             }
         }
         .background {
@@ -68,7 +73,7 @@ struct LoopFieldView: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(scrubbing(line, graphic: graphic), including: finished ? .none : .all)
+        .gesture(scrubbing(line, graphic: graphic, fallbackNow: currentNow ?? line.start), including: finished ? .none : .all)
         .cardFrame()
         .animation(.easeInOut(duration: 0.4), value: finished)
         .animation(.easeInOut(duration: 0.28), value: graphic)
@@ -78,7 +83,9 @@ struct LoopFieldView: View {
             settled = true
         }
         .accessibilityElement()
-        .accessibilityLabel(finished ? "Today is done." : DayLine.summary(line.events, now: model.now, from: line.start, to: line.end, calendar: .current))
+        .accessibilityLabel(isTomorrow
+                            ? DayLine.summary(line.events, now: line.start, from: line.start, to: line.end, calendar: .current)
+                            : (finished ? "Today is done." : DayLine.summary(line.events, now: model.now, from: line.start, to: line.end, calendar: .current)))
     }
 
     /// How much of the day is drawn yet: 0 to 1 over the draw-in, eased out.
@@ -92,17 +99,23 @@ struct LoopFieldView: View {
 
     /// The Arc, the open time left and what's next inside it, and the day's ends under it.
     @ViewBuilder
-    private func horizonArc(_ line: DayWindow, finished: Bool) -> some View {
+    private func horizonArc(_ line: DayWindow, now: Date?, finished: Bool, isTomorrow: Bool) -> some View {
         let ink = DayInk.current
         let done = model.finishedNames
-        let now = displayNow
+        let arcNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: finished ? line.end : now, finishedNames: done, calendar: .current)
+                                  now: arcNow, finishedNames: done, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
 
         VStack(spacing: Space.xs) {
+            if isTomorrow && showsDayLabel {
+                HStack {
+                    Theme.label("Tomorrow")
+                    Spacer()
+                }
+            }
             TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
                 let shown = settled ? 1 : reveal(at: context.date)
                 Canvas { canvas, size in
@@ -114,8 +127,8 @@ struct LoopFieldView: View {
             .overlay(alignment: .bottom) {
                 ArcCentre(
                     big: arcData.primaryFigure,
-                    small: scrubText == nil ? arcData.primaryLabel : "Inspecting",
-                    note: scrubText ?? arcData.statusLine
+                    small: scrubText == nil ? (isTomorrow ? "Open" : arcData.primaryLabel) : "Inspecting",
+                    note: scrubText ?? (isTomorrow ? nil : arcData.statusLine)
                 )
                 .padding(.bottom, Space.xs)
             }
@@ -156,12 +169,12 @@ struct LoopFieldView: View {
 
     /// The Bar, with what's next above it and the hours under it.
     @ViewBuilder
-    private func bar(_ line: DayWindow, finished: Bool) -> some View {
+    private func bar(_ line: DayWindow, now: Date?, finished: Bool, isTomorrow: Bool) -> some View {
         let ink = DayInk.current
         let done = model.finishedNames
-        let now = displayNow
+        let barNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: finished ? line.end : now, finishedNames: done, calendar: .current)
+                                  now: barNow, finishedNames: done, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
@@ -174,7 +187,7 @@ struct LoopFieldView: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                 } else {
-                    Text(arcData.statusLine)
+                    Text(isTomorrow && showsDayLabel ? "Tomorrow" : (isTomorrow ? "Full day" : arcData.statusLine))
                         .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
@@ -193,7 +206,7 @@ struct LoopFieldView: View {
                     let track = DayDrawing.barTrack(width: size.width, y: 16)
                     DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 16, ink: ink)
                     canvas.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * shown, height: size.height)))
-                    DayDrawing.bar(line, in: &canvas, track: track, now: finished ? line.end : now, marker: !finished,
+                    DayDrawing.bar(line, in: &canvas, track: track, now: barNow, marker: barNow != nil && !finished,
                                    done: done, ink: ink, scrub: scrub, open: true)
                 }
             }
@@ -203,45 +216,54 @@ struct LoopFieldView: View {
 
     /// The Ring, with the open time left in the middle.
     @ViewBuilder
-    private func ring(_ line: DayWindow, finished: Bool) -> some View {
+    private func ring(_ line: DayWindow, now: Date?, finished: Bool, isTomorrow: Bool) -> some View {
         let ink = DayInk.current
         let done = model.finishedNames
-        let now = displayNow
+        let ringNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: finished ? line.end : now, finishedNames: done, calendar: .current)
+                                  now: ringNow, finishedNames: done, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
 
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
-            let shown = settled ? 1 : reveal(at: context.date)
-            Canvas { canvas, size in
-                DayDrawing.ring(line, in: &canvas, rect: CGRect(origin: .zero, size: size), now: finished ? line.end : now,
-                                marker: !finished, done: done, ink: ink, reveal: shown, scrub: scrub)
+        VStack(spacing: Space.xs) {
+            if isTomorrow && showsDayLabel {
+                HStack {
+                    Theme.label("Tomorrow")
+                    Spacer()
+                }
             }
-        }
-        .frame(height: 212)
-        .overlay {
-            RingCentre(big: arcData.primaryFigure, small: scrubText == nil ? arcData.primaryLabel : "Inspect", note: scrubText ?? arcData.statusLine)
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || settled)) { context in
+                let shown = settled ? 1 : reveal(at: context.date)
+                Canvas { canvas, size in
+                    DayDrawing.ring(line, in: &canvas, rect: CGRect(origin: .zero, size: size), now: ringNow,
+                                    marker: ringNow != nil && !finished, done: done, ink: ink, reveal: shown, scrub: scrub)
+                }
+            }
+            .frame(height: 212)
+            .overlay {
+                RingCentre(big: arcData.primaryFigure, small: scrubText == nil ? (isTomorrow ? "Open" : arcData.primaryLabel) : "Inspect", note: scrubText ?? (isTomorrow ? nil : arcData.statusLine))
+            }
         }
     }
 
     /// Runa's signature breathing loops, gathering into the fan once the day ends.
     @ViewBuilder
-    private func loops(_ line: DayWindow, finished: Bool) -> some View {
+    private func loops(_ line: DayWindow, now: Date?, finished: Bool, isTomorrow: Bool) -> some View {
         let accent = Theme.accent
         let done = model.finishedNames
         let scale = Theme.lineScale
         let look = Theme.look
+        let loopNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: finished ? line.end : model.now, finishedNames: done, calendar: .current)
+                                  now: loopNow, finishedNames: done, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
 
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline) {
-                Text(scrubText ?? arcData.statusLine)
+                Text(scrubText ?? (isTomorrow && showsDayLabel ? "Tomorrow" : (isTomorrow ? "Full day" : arcData.statusLine)))
                     .font(Theme.sans(.subheadline, .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -258,7 +280,7 @@ struct LoopFieldView: View {
                     if finished {
                         drawFan(in: &canvas, size: size, phase: phase)
                     } else {
-                        drawLine(line, in: &canvas, size: size, phase: phase, now: context.date, accent: accent, done: done, scale: scale,
+                        drawLine(line, in: &canvas, size: size, phase: phase, now: loopNow ?? line.start, accent: accent, done: done, scale: scale,
                                  mark: look.mark, join: look.lineJoin, reveal: shown)
                     }
                 }
@@ -371,7 +393,7 @@ struct LoopFieldView: View {
 
     // MARK: Reading it with a finger
 
-    private func scrubbing(_ line: DayWindow, graphic: DayGraphic) -> some Gesture {
+    private func scrubbing(_ line: DayWindow, graphic: DayGraphic, fallbackNow: Date) -> some Gesture {
         LongPressGesture(minimumDuration: 0.18)
             .sequenced(before: DragGesture(minimumDistance: 0))
             .onChanged { value in
@@ -383,10 +405,10 @@ struct LoopFieldView: View {
                     // The arc's own drawing, not the whole card: its size sets the arc's radius.
                     let rect = CGRect(x: 0, y: 0, width: size.width, height: Self.arcHeight)
                     let geom = DayDrawing.HorizonArc(in: rect, compact: false)
-                    time = drag == nil ? model.now : geom.time(at: location, from: line.start, to: line.end)
+                    time = drag == nil ? fallbackNow : geom.time(at: location, from: line.start, to: line.end)
                 case .ring:
                     let ring = DayDrawing.Ring(in: CGRect(origin: .zero, size: size), day: line.start)
-                    time = drag == nil ? model.now : ring.time(at: location, from: line.start, to: line.end)
+                    time = drag == nil ? fallbackNow : ring.time(at: location, from: line.start, to: line.end)
                 case .bar:
                     // Inset to match `DayDrawing.barTrack`.
                     time = DayLine.time(atX: location.x, from: line.start, to: line.end, width: size.width, inset: 10)

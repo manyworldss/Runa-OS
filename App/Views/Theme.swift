@@ -388,27 +388,26 @@ private struct NavigationSurface<S: InsettableShape>: ViewModifier {
         if glass {
             if #available(iOS 26, macOS 26, *) {
                 content
-                    .background(shape.fill(.ultraThinMaterial))
                     .glassEffect(.regular.interactive(), in: shape)
-                    .overlay(shape.strokeBorder(rim, lineWidth: 0.75))
-                    .shadow(color: Color.black.opacity(elevated ? (dark ? 0.36 : 0.08) : 0),
-                            radius: elevated ? 14 : 0, y: elevated ? 5 : 0)
+                    .overlay(shape.strokeBorder(rim, lineWidth: 0.5))
+                    .shadow(color: Color.black.opacity(elevated ? (dark ? 0.30 : 0.07) : 0),
+                            radius: elevated ? 10 : 0, y: elevated ? 4 : 0)
                     .contentShape(shape)
             } else {
                 content
                     .background(shape.fill(.ultraThinMaterial))
                     .overlay(shape.strokeBorder(rim, lineWidth: 0.75))
-                    .shadow(color: Color.black.opacity(elevated ? (dark ? 0.36 : 0.08) : 0),
-                            radius: elevated ? 14 : 0, y: elevated ? 5 : 0)
+                    .shadow(color: Color.black.opacity(elevated ? (dark ? 0.30 : 0.07) : 0),
+                            radius: elevated ? 10 : 0, y: elevated ? 4 : 0)
                     .contentShape(shape)
             }
         } else {
-            let stroke = contrast == .increased ? Theme.text.opacity(0.35) : Theme.text.opacity(dark ? 0.14 : 0.12)
+            let stroke = contrast == .increased ? Theme.text.opacity(0.35) : Theme.text.opacity(dark ? 0.14 : 0.10)
             content
                 .background(shape.fill(Theme.cardBackground))
-                .overlay(shape.strokeBorder(stroke, lineWidth: 1))
-                .shadow(color: Color.black.opacity(elevated && contrast != .increased ? (dark ? 0.28 : 0.06) : 0),
-                        radius: elevated ? 10 : 0, y: elevated ? 4 : 0)
+                .overlay(shape.strokeBorder(stroke, lineWidth: contrast == .increased ? 1 : 0.75))
+                .shadow(color: Color.black.opacity(elevated && contrast != .increased ? (dark ? 0.24 : 0.05) : 0),
+                        radius: elevated ? 8 : 0, y: elevated ? 3 : 0)
                 .contentShape(shape)
         }
     }
@@ -479,18 +478,16 @@ struct CardFrameModifier: ViewModifier {
             }
             return Theme.cardEdge
         }()
-        // The look's depth, on the card's shape only: a shadow on the whole card also
-        // shadowed every letter in it, which blurred text and cost time while scrolling.
-        // A close contact shadow under a wide soft one, as light falls on paper.
+        // A single crisp shadow on the card's shape only (much cheaper while scrolling
+        // and avoids the dirty grey double-halo on light matte looks).
         let depth = Theme.look.elevation
-        let strength = contrast == .increased ? 0 : (dark ? depth.night : depth.day)
+        let strength = contrast == .increased ? 0 : (dark ? depth.night * 0.65 : min(depth.day, 0.06))
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 shape.fill(Theme.cardFill)
-                    .shadow(color: Color.black.opacity(strength * 0.5), radius: 1.5, y: 1)
-                    .shadow(color: Color.black.opacity(strength), radius: depth.radius, y: depth.y)
+                    .shadow(color: Color.black.opacity(strength), radius: min(depth.radius, 10), y: min(depth.y, 4))
             )
             .overlay(shape.strokeBorder(border, lineWidth: Theme.look.card.edgeWidth))
     }
@@ -591,27 +588,25 @@ struct WrapRow: Layout {
     }
 }
 
-/// The "jello" (owner, Dec 18: "some of the buttons sort of looked like jello… colour but
-/// almost transparent… let's bring it back"): the main actions in the accent as tinted
-/// Liquid Glass that gives under the finger. It was dropped on Dec 8 for flat fills; Runa's
-/// competitors use flat fills, so it's also part of what makes Runa look like itself.
-/// Flat accent where glass can't be read as well: Reduce Transparency, Increase
-/// Contrast, or before iOS 26 and macOS 26.
+/// Primary accent controls: clean solid accent with a whisper-subtle top inner rim so
+/// buttons and CTAs feel crisp and native beside neutral Liquid Glass floating chrome.
 private struct AccentGlass<S: InsettableShape>: ViewModifier {
     let shape: S
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        if #available(iOS 26, macOS 26, *), !reduceTransparency, contrast != .increased {
-            content
-                .glassEffect(.regular.tint(Theme.accentFill).interactive(), in: shape)
-                .contentShape(shape)
-        } else {
-            content
-                .background(shape.fill(Theme.accentFill))
-                .contentShape(shape)
-        }
+        content
+            .background(shape.fill(Theme.accentFill))
+            .overlay {
+                if contrast != .increased {
+                    shape.strokeBorder(
+                        LinearGradient(colors: [Color.white.opacity(0.24), Color.clear],
+                                       startPoint: .top, endPoint: .bottom),
+                        lineWidth: 0.75
+                    )
+                }
+            }
+            .contentShape(shape)
     }
 }
 

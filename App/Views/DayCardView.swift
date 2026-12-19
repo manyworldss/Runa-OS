@@ -33,8 +33,9 @@ private struct CardBody: View {
         let activeLens = hero.lens(for: preferredLens)
         let isToday = Calendar.current.isDate(card.forecast.day, inSameDayAs: model.now)
 
-        VStack(alignment: .leading, spacing: Space.m) {
-            HeroHeader(card: card, isToday: isToday) {
+        let hidesDeck = sentenceAbove && activeLens.kind == .day
+        VStack(alignment: .leading, spacing: hidesDeck ? Space.s + 2 : Space.m) {
+            HeroHeader(card: card, isToday: isToday, titleOverride: sentenceAbove ? "At a glance" : nil) {
                 Haptic.choice.play()
                 peek = PeekDay(day: card.forecast.day)
             }
@@ -47,7 +48,7 @@ private struct CardBody: View {
                 }
             }
 
-            if !(sentenceAbove && activeLens.kind == .day) {
+            if !hidesDeck {
                 HeroDeck(
                     model: model,
                     card: card,
@@ -151,6 +152,7 @@ private struct NextStepBody: View {
 private struct HeroHeader: View {
     let card: DayCard
     let isToday: Bool
+    var titleOverride: String? = nil
     let openBreakdown: () -> Void
 
     var body: some View {
@@ -168,9 +170,9 @@ private struct HeroHeader: View {
     }
 
     private var titleLabel: some View {
-        let text = isToday
+        let text = titleOverride ?? (isToday
             ? card.title
-            : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"
+            : "\(card.title) · \(card.forecast.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
         return Theme.label(text)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -242,6 +244,7 @@ private struct HeroDeck: View {
     let isToday: Bool
 
     var body: some View {
+        let modelSentence = lens.kind == .day ? model.intelligence.sentence(for: brief) : nil
         VStack(alignment: .leading, spacing: Space.s + 2) {
             if let figure = lens.figure {
                 HStack(alignment: .center, spacing: Space.s) {
@@ -287,10 +290,10 @@ private struct HeroDeck: View {
                     .foregroundStyle(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if lens.kind == .day, let sentence = model.intelligence.sentence(for: brief) {
+                if let modelSentence {
                     HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
                         ModelMark(explanation: ModelMark.daySentence)
-                        Text(sentence)
+                        Text(modelSentence)
                             .font(Theme.sans(.subheadline))
                             .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -298,7 +301,7 @@ private struct HeroDeck: View {
                     .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.35), value: model.intelligence.sentence(for: brief))
+            .animation(.easeOut(duration: 0.35), value: modelSentence)
 
             // On the default Day lens, the 4 detailed fact rows live in Breakdown ↗ so
             // Home stays serene and scannable; focused lenses (Open, To-dos, Week) show
@@ -453,10 +456,11 @@ private struct PlanRow: View {
         #endif
     }
 
-    /// Keeps the question single-sentence when the due pill already shows the due day.
+    /// Keeps the question single-sentence when the due pill already shows the due day,
+    /// without cutting off a to-do name that contains a question mark itself.
     private var cleanPrompt: String {
-        if plan.todo?.due != nil, let q = plan.question.components(separatedBy: "?").first {
-            return q + "?"
+        if plan.todo?.due != nil, let range = plan.question.range(of: "? ", options: .backwards) {
+            return String(plan.question[..<range.upperBound]).trimmingCharacters(in: .whitespaces)
         }
         return plan.question
     }
