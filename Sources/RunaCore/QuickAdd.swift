@@ -57,7 +57,7 @@ public struct QuickAdd: Equatable, Sendable {
     ]
 
     /// Words that only introduce a date: dropped when a date follows.
-    static let dateLeadIns: Set<String> = ["due", "by", "on", "for", "before"]
+    static let dateLeadIns: Set<String> = ["due", "by", "on", "for", "before", "this"]
 
     public static func parse(_ line: String, now: Date, calendar: Calendar) -> QuickAdd {
         let today = calendar.startOfDay(for: now)
@@ -156,6 +156,11 @@ public struct QuickAdd: Equatable, Sendable {
         let rules: [(String, String)] = [
             // "3 p.m." is a time, not the end of a sentence.
             (#"(?i)\b([ap])\.\s?m\."#, "$1m"),
+            // Common abbreviations aren't sentence endings ("Meet Dr. Smith at 3pm").
+            (#"(?i)\b(dr|mr|mrs|ms|prof|st|jr|sr)\."#, "$1\u{0007}"),
+            (#"(?i)\be\.g\."#, "e\u{0007}g\u{0007}"),
+            (#"(?i)\bi\.e\."#, "i\u{0007}e\u{0007}"),
+            (#"(?i)\betc\."#, "etc\u{0007}"),
             (#"(?i)\s+(?:and\s+then|and\s+also|after\s+that|then|also)\s+"#, "\n"),
             (#"(?<!\d)[.!?;]+(?!\d)"#, "\n"),
             (#","#, "\n,"),
@@ -163,6 +168,7 @@ public struct QuickAdd: Equatable, Sendable {
         for (pattern, replacement) in rules {
             normalized = normalized.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
         }
+        normalized = normalized.replacingOccurrences(of: "\u{0007}", with: ".")
         var lines: [String] = []
         for raw in normalized.split(separator: "\n") {
             let piece = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
@@ -308,6 +314,10 @@ public struct QuickAdd: Equatable, Sendable {
         take(lead + #"(?:the\s+)?day\s+after\s+tomorrow"#) { _ in due = days(2) }
         take(lead + #"tomorrow\s+(?:morning|afternoon|evening|night)"#) { _ in due = due ?? days(1) }
         take(lead + #"this\s+(?:morning|afternoon|evening)"#) { _ in due = due ?? today }
+        take(#"(?:(?:due|by|on|for|before|this)\s+)?(?<!next\s)"# + weekday + #"\s+(?:morning|afternoon|evening|night)"#) { groups in
+            guard due == nil, let target = weekdayNumber(groups[1]) else { return }
+            due = coming(target)
+        }
         take(lead + #"(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?week|eow"#) { _ in
             // Friday; at the weekend, the coming Friday.
             due = due ?? coming(6)
@@ -351,7 +361,7 @@ public struct QuickAdd: Equatable, Sendable {
             size = hours < 1 ? .small : hours <= 2 ? .medium : .large
         }
         take(span + #"(?:an|one)\s+hour"#) { _ in size = size ?? .medium }
-        take(span + #"(\d+)\s*(?:minutes|minute|mins)"#) { groups in
+        take(span + #"(\d+)\s*(?:minutes|minute|mins|min)"#) { groups in
             guard size == nil, let minutes = Double(groups[1]) else { return }
             size = minutes < 60 ? .small : minutes <= 120 ? .medium : .large
         }

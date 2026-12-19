@@ -239,8 +239,8 @@ private struct LegRow: View {
         HStack(alignment: .center, spacing: Space.s) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .strokeBorder(Theme.accentFill, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-                .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Theme.accentFill.opacity(0.18)))
-                .frame(width: 6, height: 34)
+                .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Theme.accentFill.opacity(0.16)))
+                .frame(width: 5, height: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(leg.todo.name)
                     .font(Theme.sans(.subheadline, .medium))

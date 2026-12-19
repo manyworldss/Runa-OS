@@ -39,6 +39,7 @@ private struct Sentence: View {
         let date = card.forecast.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
         let eyebrow = card.kind == .tomorrow ? "Tomorrow · \(date)" : date
         let figures = HeroCardData.dayBasis(card.forecast, todosInHeadline: brief.namesTodos)
+        let modelSentence = model.intelligence.sentence(for: brief)
 
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center, spacing: Space.m) {
@@ -88,10 +89,10 @@ private struct Sentence: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if let sentence = model.intelligence.sentence(for: brief) {
+            if let modelSentence {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
                     ModelMark(explanation: ModelMark.daySentence)
-                    Text(sentence)
+                    Text(modelSentence)
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -100,7 +101,7 @@ private struct Sentence: View {
             }
         }
         .padding(.bottom, Space.s)
-        .animation(.easeOut(duration: 0.35), value: model.intelligence.sentence(for: brief))
+        .animation(.easeOut(duration: 0.35), value: modelSentence)
         .animation(.easeInOut(duration: 0.3), value: brief.gist)
     }
 }

@@ -60,4 +60,14 @@ final class ModelFactsTests: XCTestCase {
         let a = facts(at: date(10), items: items).joined(separator: " ")
         XCTAssertTrue(a.contains("12:00 to 22:00, 10h"), a)
     }
+
+    func testBriefCheckCleansAndEnforcesVoiceAndStraightQuotes() {
+        let facts = ["Busy morning, open afternoon.", "First thing: “My review” at 9:00 AM."]
+        XCTAssertEqual(BriefCheck.clean("- \"Busy morning, open afternoon.\""), "Busy morning, open afternoon.")
+        XCTAssertTrue(BriefCheck.isGrounded("First thing is “My review” at 9:00 AM.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("I see a busy morning.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("Busy morning — open afternoon.", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("Busy morning!", facts: facts))
+        XCTAssertFalse(BriefCheck.isGrounded("First thing is \"Invented meeting\" at 9:00 AM.", facts: facts))
+    }
 }

@@ -403,6 +403,26 @@ public enum BriefCheck {
         "doctor", "medical",
     ]
 
+    static let firstPersonWords: Set<String> = [
+        "i", "i'm", "i've", "i'd", "i'll", "me", "my", "mine", "we", "we're", "we've", "our",
+    ]
+
+    /// Strips wrapping quotes, stray bullets, and extra whitespace from a model sentence.
+    public static func clean(_ text: String) -> String {
+        var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while let first = result.first, ["-", "•", "*"].contains(first),
+              result.dropFirst().first == " " {
+            result = result.dropFirst(2).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let quotePairs: [(Character, Character)] = [("\"", "\""), ("\u{201C}", "\u{201D}")]
+        for (open, close) in quotePairs {
+            if result.count >= 2, result.first == open, result.last == close {
+                result = String(result.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
     /// True if `token` is in `source` and not just the tail of a longer number
     /// ("2pm" mustn't match inside "12pm").
     static func appears(_ token: String, in source: String) -> Bool {
@@ -416,13 +436,29 @@ public enum BriefCheck {
         return false
     }
 
+    /// Removes quoted spans (`“...”` and `"..."`) so voice checks don't reject a user's
+    /// own event title like `“My review”` or `“Go team!”`.
+    static func withoutQuotes(_ text: String) -> String {
+        var result = text
+        for pattern in ["\u{201C}[^\u{201D}]*\u{201D}", "\"[^\"]*\""] {
+            result = result.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        return result
+    }
+
     public static func isGrounded(_ text: String, facts: [String]) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = clean(text)
         guard !trimmed.isEmpty, trimmed.count <= maximumLength else { return false }
         let source = facts.joined(separator: " ")
+        let unquoted = withoutQuotes(trimmed)
+        // Runa's voice: no exclamation marks, no em dashes, and no first person outside quotes.
+        guard !unquoted.contains("!"), !unquoted.contains("\u{2014}") else { return false }
         let lower = trimmed.lowercased()
         let words = Set(lower.split(whereSeparator: { !$0.isLetter && $0 != "-" }).map(String.init))
         guard words.isDisjoint(with: bannedWords) else { return false }
+        let voiceWords = Set(unquoted.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+            .split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init))
+        guard voiceWords.isDisjoint(with: firstPersonWords) else { return false }
         // Times (9 AM, 2:30 PM, 14:30) and durations (2h, 45m) must come from the facts.
         // Compared without spaces, dots or case, so "9am" matches "9 AM".
         func normal(_ text: some StringProtocol) -> String {
@@ -435,9 +471,16 @@ public enum BriefCheck {
         for match in regex.matches(in: trimmed, range: range) {
             guard let r = Range(match.range, in: trimmed), appears(normal(trimmed[r]), in: normalSource) else { return false }
         }
-        // Quoted names, too.
-        for quoted in trimmed.components(separatedBy: "“").dropFirst() {
-            guard let name = quoted.components(separatedBy: "”").first, source.contains(name) else { return false }
+        // Quoted names (curly or straight), too.
+        for quoted in trimmed.components(separatedBy: "\u{201C}").dropFirst() {
+            guard let name = quoted.components(separatedBy: "\u{201D}").first, source.contains(name) else { return false }
+        }
+        let straightParts = trimmed.components(separatedBy: "\"")
+        if straightParts.count >= 3 {
+            for index in stride(from: 1, to: straightParts.count - 1, by: 2) {
+                let name = straightParts[index]
+                guard !name.isEmpty, source.contains(name) else { return false }
+            }
         }
         // And the times have to make sense together. Each one above can be real while
         // the sentence still isn't: "Work Out, 5 PM to 5 PM. Then 6 hours, 4:51 PM to

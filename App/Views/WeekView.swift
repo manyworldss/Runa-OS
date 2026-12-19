@@ -254,20 +254,16 @@ private struct ToPlace: View {
                 Text(picked == nil ? "Give a to-do a time: pick one, then a free time below." : "Now pick a free time below, or tap a day for every hour.")
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(picked == nil ? Theme.muted : Theme.accentText)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
-                        // Tightest first, without saying "tight" (owner's call, Dec 18).
-                        ForEach(open) { todo in
-                            Chip(title: todo.name, selected: picked == todo.id) {
-                                withAnimation(.snappy) { picked = picked == todo.id ? nil : todo.id }
-                            }
-                            .accessibilityLabel(todo.name)
-                            .accessibilityHint(picked == todo.id ? "Picked. Choose a time below, or tap again to let go." : "Pick it, then choose a time below.")
+                WrapRow {
+                    // Tightest first, without saying "tight" (owner's call, Dec 18).
+                    ForEach(open) { todo in
+                        Chip(title: todo.name, selected: picked == todo.id) {
+                            withAnimation(.snappy) { picked = picked == todo.id ? nil : todo.id }
                         }
+                        .accessibilityLabel(todo.name)
+                        .accessibilityHint(picked == todo.id ? "Picked. Choose a time below, or tap again to let go." : "Pick it, then choose a time below.")
                     }
-                    .padding(.vertical, 2)
                 }
-                .scrollClipDisabled()
                 if let todo = open.first(where: { $0.id == picked }), let slot = model.slots(for: todo, avoiding: []).first {
                     Suggestion(todo: todo, slot: slot, model: model) { plan(todo, slot) }
                 }
@@ -393,13 +389,14 @@ private struct DayRow: View {
                         .frame(height: 38)
                     // How the day reads, for every day: the forecast is the point of Week.
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(Insights.hours(Double(day.bookedMinutes) / 60))
+                        let eveningDone = isToday && day.bookedMinutes == 0 && !line.events.isEmpty
+                        Text(eveningDone ? "0h left" : Insights.hours(Double(day.bookedMinutes) / 60))
                             .font(Theme.mono(.caption))
-                        Text(day.level.rawValue)
-                            .font(Theme.mono(.caption2, day.level == .heavy ? .medium : .regular))
-                            .foregroundStyle(day.level == .heavy ? Theme.accentText : .secondary)
+                        Text(eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue)
+                            .font(Theme.mono(.caption2, day.level == .heavy && !eveningDone ? .medium : .regular))
+                            .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : .secondary)
                     }
-                    .frame(width: 48, alignment: .trailing)
+                    .frame(width: 54, alignment: .trailing)
                 }
                 .contentShape(Rectangle())
             }
@@ -899,7 +896,7 @@ struct InsightList: View {
                         }
                         .padding(.top, Space.xs)
                     }
-                    HStack(alignment: .center, spacing: Space.l) {
+                    HStack(alignment: .center, spacing: Space.m) {
                         if let onBlock, let only = insight.options.first, insight.options.count == 1 {
                             PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight, only) }
                         } else if insight.options.isEmpty, let day = insight.day, let onSeeDay {
@@ -909,26 +906,27 @@ struct InsightList: View {
                             QuietPillButton(title: "Open Week") { onOpenWeek() }
                                 .accessibilityHint("Shows the week, where Runway can lay out your to-dos.")
                         }
+                        Spacer(minLength: 0)
                         if let onDismiss {
                             Button {
                                 Haptic.soft.play()
                                 withAnimation(.snappy) { onDismiss(insight) }
                             } label: {
                                 Text(insight.kind.isDeadline ? "Done" : "Got it")
-                                    .frame(minHeight: Metrics.target)
+                                    .padding(.horizontal, Space.s)
+                                    .frame(minHeight: 34)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .font(Theme.sans(.subheadline, .medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize()
                             .accessibilityHint(insight.kind.isDeadline
                                 ? "Says it's handled. Runa stops showing it."
                                 : "Hides this one. Runa remembers you've seen it.")
                         }
-                        Spacer(minLength: 0)
                     }
-                    .padding(.top, Space.xs)
+                    .padding(.top, 2)
                 }
                 .padding(.vertical, Space.m + 2)
                 .frame(maxWidth: .infinity, alignment: .leading)

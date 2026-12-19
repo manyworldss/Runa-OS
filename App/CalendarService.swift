@@ -224,6 +224,8 @@ final class CalendarService {
     func removeEvent(withID id: String) throws {
         guard let event = store.event(withIdentifier: id) else { return }
         try store.remove(event, span: .thisEvent)
+        cache.removeAll()
+        version += 1
     }
 
     /// Re-checks permission, e.g. when the app comes forward: access granted in Settings,

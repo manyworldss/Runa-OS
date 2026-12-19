@@ -40,8 +40,12 @@ struct PhoneView: View {
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: scenePhase) { _, phase in
-            // Pick up anything you did on the Mac as soon as you open the phone app.
-            if phase == .active { model.refreshNow() }
+            // Pick up anything you did on the Mac (and Apple Intelligence state changes)
+            // as soon as you open the phone app.
+            if phase == .active {
+                model.intelligence.refreshAvailability(enabled: model.settings.useIntelligence)
+                model.refreshNow()
+            }
             // Ask iOS to wake Runa later, to keep tonight's summary current. And note
             // when you left, so the opening plays only after a few hours away.
             if phase == .background {
@@ -77,19 +81,19 @@ struct PhoneView: View {
                             .transition(.swap)
                     }
                 }
+                .statusBarFade()
 
-                // Crisp bottom fade strictly covers the dock and bottom home-indicator safe area
-                // (mirroring `statusBarFade()`), so content never bleeds below the dock and controls
-                // above the dock stay completely un-washed.
+                // Solid opaque dock backing strictly covers the dock and bottom home-indicator
+                // safe area so cards never ghost behind or bleed through the floating dock.
                 VStack(spacing: 0) {
                     LinearGradient(
-                        colors: [Theme.background.opacity(0), Theme.background.opacity(0.92)],
+                        colors: [Theme.background.opacity(0), Theme.background],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    .frame(height: 24)
-                    Theme.background.opacity(0.96)
-                        .frame(height: 54)
+                    .frame(height: 28)
+                    Theme.background
+                        .frame(height: 66)
                     Color.clear
                         .frame(height: 0)
                         .background(Theme.background, ignoresSafeAreaEdges: .bottom)
@@ -130,7 +134,6 @@ struct PhoneView: View {
                 }
             }
             .runaSurface()
-            .statusBarFade()
             .toolbar(.hidden, for: .navigationBar)
             // From outside the app: open already listening. Checked on appear too, for
             // a cold start, where the request lands before this view exists.
@@ -221,7 +224,7 @@ private struct TodayScrollView: View {
                     }
                     // The day instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
                     if settings.shows(.graphic) {
-                        LoopFieldView(model: model)
+                        LoopFieldView(model: model, showsDayLabel: false)
                     }
 
                     // The day card: the sentence is already the title, so on the Day lens it
@@ -294,11 +297,11 @@ struct ScreenHeader: View {
                 settingsButton
             }
             VStack(alignment: .leading, spacing: Space.s) {
-                HStack(alignment: .center) {
-                    heading
-                    Spacer(minLength: Space.s)
+                HStack {
+                    Spacer()
                     settingsButton
                 }
+                heading
             }
         }
     }
