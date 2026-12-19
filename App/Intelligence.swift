@@ -50,6 +50,9 @@ final class Intelligence {
 
     @ObservationIgnored private var inFlight: Set<String> = []
     @ObservationIgnored private var sentenceOrder: [String] = []
+    @ObservationIgnored private var failedTitles: Set<String> = []
+    @ObservationIgnored private var parseCache: [String: QuickAdd] = [:]
+    @ObservationIgnored private var parseOrder: [String] = []
     @ObservationIgnored private var readingTitles = false
     @ObservationIgnored private let defaults = UserDefaults.standard
     private static let readingsKey = "titleReadings"
@@ -94,13 +97,17 @@ final class Intelligence {
     /// and hands them to the calendar service (which re-reads the calendar).
     func readNewTitles(in service: CalendarService) {
         guard isAvailable, !readingTitles else { return }
-        let titles = Array(service.unreadTitles.prefix(15))
+        let titles = Array(service.unreadTitles.filter { !failedTitles.contains($0) }.prefix(15))
         guard !titles.isEmpty else { return }
         readingTitles = true
         Task { @MainActor in
             defer { readingTitles = false }
+            guard let judged = await judge(titles) else {
+                // Retry after a fresh launch instead of permanently dropping titles on a busy/thermal error.
+                failedTitles.formUnion(titles)
+                return
+            }
             service.markRead(titles)
-            guard let judged = await judge(titles) else { return }
             var readings = service.readings
             for (title, reading) in judged {
                 let key = CalendarItem(title: title, start: .now, end: .now).kindKey
@@ -182,10 +189,12 @@ final class Intelligence {
                 let response = try await session.respond(
                     to: "Titles:\n\(list)",
                     generating: TitleJudgements.self,
-                    options: GenerationOptions(temperature: 0)
+                    options: GenerationOptions(samplingMode: .greedy)
                 )
+                // Require an exact count match so positional misalignment never labels the wrong event.
+                guard response.content.items.count == titles.count else { return nil }
                 var result: [String: TitleReading] = [:]
-                for (index, title) in titles.enumerated() where index < response.content.items.count {
+                for (index, title) in titles.enumerated() {
                     let item = response.content.items[index]
                     result[title] = TitleReading(personal: item.personal || item.medicine, deadline: item.deadline,
                                                  medicine: item.medicine)
@@ -205,8 +214,14 @@ final class Intelligence {
     /// Never fills difficulty: that's yours to say.
     func parse(_ line: String, now: Date) async -> QuickAdd {
         let calendar = Calendar.current
-        var result = QuickAdd.parse(line, now: now, calendar: calendar)
-        guard isAvailable, result.size == nil || result.due == nil || result.name.split(separator: " ").count > 5 else { return result }
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        var result = QuickAdd.parse(trimmed, now: now, calendar: calendar)
+        // Skip the model for tiny 1-2 word lines ("Buy milk", "Call mom") where rules already got the whole thing.
+        let wordCount = trimmed.split(whereSeparator: \.isWhitespace).count
+        guard isAvailable, wordCount >= 3,
+              result.size == nil || result.due == nil || result.name.split(separator: " ").count > 5 else { return result }
+        let cacheKey = "\(calendar.startOfDay(for: now).timeIntervalSince1970)|\(trimmed.lowercased())"
+        if let cached = parseCache[cacheKey] { return cached }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = LanguageModelSession(instructions: """
@@ -216,10 +231,10 @@ final class Intelligence {
                 or none if they didn't say. due: today, tomorrow, a weekday name, or none if they \
                 didn't say a day.
                 """)
-            if let response = try? await session.respond(to: line, generating: ParsedLine.self,
-                                                         options: GenerationOptions(temperature: 0)) {
+            if let response = try? await session.respond(to: trimmed, generating: ParsedLine.self,
+                                                         options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 96)) {
                 let parsed = response.content
-                let lineWords = Set(line.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
+                let lineWords = Set(trimmed.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
                 let nameWords = parsed.name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
                 // Only take the model's name if every word of it was in the line.
                 if !nameWords.isEmpty, nameWords.allSatisfy(lineWords.contains), nameWords.count < result.name.split(separator: " ").count {
@@ -231,6 +246,14 @@ final class Intelligence {
                 if result.due == nil, parsed.due != "none" {
                     result.due = QuickAdd.date(parsed.due, today: calendar.startOfDay(for: now), calendar: calendar)
                 }
+                if parseCache[cacheKey] == nil {
+                    parseOrder.append(cacheKey)
+                    while parseOrder.count > Self.keep {
+                        let oldest = parseOrder.removeFirst()
+                        parseCache.removeValue(forKey: oldest)
+                    }
+                }
+                parseCache[cacheKey] = result
             }
         }
         #endif
@@ -253,6 +276,10 @@ final class Intelligence {
         inFlight.insert(key)
         Task { @MainActor in
             let text = await write(brief.modelFacts)
+            defer { inFlight.remove(key) }
+            // Transient error: leave uncached so a later refresh can try again.
+            guard let text else { return }
+            let cleaned = BriefCheck.clean(text)
             // Evict only the oldest entry so the active day's sentence isn't wiped and regenerated.
             if sentences[key] == nil {
                 sentenceOrder.append(key)
@@ -262,8 +289,7 @@ final class Intelligence {
                 }
             }
             // An empty entry means "tried, didn't pass": don't ask again for these facts.
-            sentences[key] = text.flatMap { BriefCheck.isGrounded($0, facts: brief.modelFacts) ? $0 : nil } ?? ""
-            inFlight.remove(key)
+            sentences[key] = BriefCheck.isGrounded(cleaned, facts: brief.modelFacts) ? cleaned : ""
         }
         return nil
     }
@@ -278,11 +304,12 @@ final class Intelligence {
                 You write one short sentence, at most 22 words, that tells someone what a day on \
                 their calendar looks like. Use only the facts given. Keep times exactly as written. \
                 Be plain, calm and concrete, like a good assistant reading the day out loud. \
+                No first person (I, me, my, we). No greetings. No em dashes. \
                 No advice about health, feelings, rest or stress. No exclamation marks. No emoji.
                 """)
             let prompt = "Facts:\n" + facts.map { "- \($0)" }.joined(separator: "\n")
-            if let response = try? await session.respond(to: prompt, options: GenerationOptions(temperature: 0.3)) {
-                return response.content.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"")))
+            if let response = try? await session.respond(to: prompt, options: GenerationOptions(temperature: 0.3, maximumResponseTokens: 64)) {
+                return BriefCheck.clean(response.content)
             }
         }
         #endif

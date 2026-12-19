@@ -40,8 +40,12 @@ struct PhoneView: View {
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: scenePhase) { _, phase in
-            // Pick up anything you did on the Mac as soon as you open the phone app.
-            if phase == .active { model.refreshNow() }
+            // Pick up anything you did on the Mac (and Apple Intelligence state changes)
+            // as soon as you open the phone app.
+            if phase == .active {
+                model.intelligence.refreshAvailability(enabled: model.settings.useIntelligence)
+                model.refreshNow()
+            }
             // Ask iOS to wake Runa later, to keep tonight's summary current. And note
             // when you left, so the opening plays only after a few hours away.
             if phase == .background {
