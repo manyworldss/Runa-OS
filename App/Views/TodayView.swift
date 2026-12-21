@@ -411,13 +411,13 @@ private struct FocusCard: View {
         switch lead {
         case .during(let row, _):
             if let todo = row.todo {
-                row(of: "Done", { Haptic.success.play(); model.toggleDone(todo) }) {
+                buttons("Done", { Haptic.success.play(); model.toggleDone(todo) }) {
                     quiet("Move") { sheet = .move(todo) }
                 }
             }
         case .suggest:
             if let (card, plan) = model.suggestion {
-                row(of: "Plan it", { Haptic.success.play(); model.acceptPlan(plan.slot, todo: plan.todo, card: card) }) {
+                buttons("Plan it", { Haptic.success.play(); model.acceptPlan(plan.slot, todo: plan.todo, card: card) }) {
                     quiet("Other time") { sheet = .plan(card, plan) }
                         .accessibilityHint("Choose the day, the exact time and how long")
                     quiet("Skip") { model.respond(to: card, with: "notNow") }
@@ -428,15 +428,15 @@ private struct FocusCard: View {
             EmptyView()
         case .clear:
             if model.todos.contains(where: { !$0.done && model.plannedTodos[$0.name] == nil }) {
-                row(of: "Plan the week", openWeek) { EmptyView() }
+                buttons("Plan the week", openWeek) { EmptyView() }
             } else {
-                row(of: "Add a to-do", openVoice) { EmptyView() }
+                buttons("Add a to-do", openVoice) { EmptyView() }
             }
         }
     }
 
     /// One white button, and the quiet ones after it.
-    private func row(of title: String, _ act: @escaping () -> Void, @ViewBuilder others: () -> some View) -> some View {
+    private func buttons(_ title: String, _ act: @escaping () -> Void, @ViewBuilder others: () -> some View) -> some View {
         HStack(spacing: Space.xs) {
             Button(action: act) {
                 Text(title)
