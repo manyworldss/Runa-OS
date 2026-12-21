@@ -43,6 +43,14 @@ final class QuickAddNameTests: XCTestCase {
         XCTAssertEqual(parse("stretch for 20 minutes").size, .small)
     }
 
+    func testSpokenNamesGetACapital() {
+        XCTAssertEqual(Todo.titled("call the bank"), "Call the bank")
+        XCTAssertEqual(Todo.titled("iPhone repair"), "iPhone repair")
+        XCTAssertEqual(Todo.titled("Econ essay"), "Econ essay")
+        XCTAssertEqual(Todo.titled("3 letters"), "3 letters")
+        XCTAssertEqual(Todo.titled(""), "")
+    }
+
     func testForStaysWhenItIsPartOfTheName() {
         XCTAssertEqual(parse("read chapter 4 for class").name, "read chapter 4 for class")
         XCTAssertEqual(parse("groceries for the week").name, "groceries for the week")

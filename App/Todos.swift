@@ -61,7 +61,7 @@ extension RunaModel {
     /// Returns what was added, so the composer can offer times for it.
     @discardableResult
     func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) -> Todo? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = Todo.titled(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return nil }
         let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
         context.insert(TodoEntry(todo))
@@ -101,7 +101,7 @@ extension RunaModel {
     func addTodos(_ drafts: [QuickAdd]) -> [Todo] {
         var added: [Todo] = []
         for draft in drafts {
-            let trimmed = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = Todo.titled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines))
             guard !trimmed.isEmpty, let difficulty = draft.difficulty else { continue }
             let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
             context.insert(TodoEntry(todo))

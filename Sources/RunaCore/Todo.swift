@@ -71,6 +71,15 @@ public struct Todo: Equatable, Sendable, Identifiable {
         self.done = done
     }
 
+    /// "call the bank" as a name in a list: "Call the bank". Speech comes back in lower
+    /// case, so spoken to-dos looked unfinished beside typed ones. A word with its own
+    /// capitals ("iPhone repair", "eBay return") stays as it is.
+    public static func titled(_ name: String) -> String {
+        let word = name.prefix { !$0.isWhitespace }
+        guard let first = name.first, first.isLowercase, !word.contains(where: \.isUppercase) else { return name }
+        return first.uppercased() + name.dropFirst()
+    }
+
     /// The title of the calendar block Runa adds when you protect time for a to-do.
     public static func blockTitle(for name: String) -> String { "Focus · \(name)" }
 

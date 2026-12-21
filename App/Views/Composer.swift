@@ -1311,7 +1311,7 @@ private struct HeardRow: View {
                 .compactMap { $0 }.joined(separator: " · ")
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center, spacing: Space.s) {
-                EditableName(name: item.add.name) { name in
+                EditableName(name: Todo.titled(item.add.name)) { name in
                     item.add.name = name
                     item.renamed = true
                     item.byModel = false
@@ -1619,27 +1619,17 @@ extension View {
 
 private struct PanelSurfaceModifier: ViewModifier {
     let cornerRadius: CGFloat
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.corner(cornerRadius), style: .continuous)
-        let dark = scheme == .dark
-        let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
-        let border: AnyShapeStyle = lifted
-            ? AnyShapeStyle(LinearGradient(
-                colors: [Color.white.opacity(dark ? 0.18 : 0.92), Theme.text.opacity(dark ? 0.06 : 0.09)],
-                startPoint: .topLeading, endPoint: .bottomTrailing))
-            : AnyShapeStyle(Theme.text.opacity(contrast == .increased ? 0.35 : 0.12))
-        // The shadow is drawn under the panel's shape only. On the whole panel it was
-        // worked out again from every letter and from the voice orb on each of its 60
-        // frames a second (Dec 18: the voice box felt slow).
+        // Flat: the page behind is dimmed, which already lifts the panel off it. It had a
+        // shadow and a light rim too, and the shadow pooled at the bottom of the screen
+        // (owner, Dec 21). A line only where the look has no fill to tell it apart.
+        let outlined = contrast == .increased || !Theme.look.usesGlass
         content
-            .background(shape.fill(Theme.cardBackground)
-                .shadow(color: Color.black.opacity(lifted ? (dark ? 0.38 : 0.10) : 0),
-                        radius: lifted ? 18 : 0, y: lifted ? 6 : 0))
-            .overlay(shape.strokeBorder(border, lineWidth: 1))
+            .background(shape.fill(Theme.cardBackground))
+            .overlay(shape.strokeBorder(Theme.text.opacity(outlined ? (contrast == .increased ? 0.35 : 0.12) : 0), lineWidth: 1))
     }
 }
 #endif

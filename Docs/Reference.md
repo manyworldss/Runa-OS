@@ -8,17 +8,22 @@ Everything Runa does, the rules it works by, and every source. The short version
 
 ### Today
 
-- **The day in a sentence.** On iPhone, the title of the screen is the day itself: "Packed afternoon, open evening." Under it are the level (light, steady or heavy) and the hours behind it ("4h 20m booked + 10h to-dos"), then the way through ("First break 3 PM, 15 min."). When the day changes, the figures roll to their new values, like a reading updating. From your evening hour it describes tomorrow. There's no light behind it. An accent glow that followed the day's load used to sit there, but it held still while the page scrolled over it, and something that doesn't move with the page reads as a separate object behind it (the Gestalt law of common fate), so it looked like a smudge, not light. It also only repeated what the sentence, the level and the day's arc already show.
-- **Next step.** One suggestion, when there's something to decide: "Put “Groceries” in 5–5:45 PM?" **Plan it** puts it on your calendar, **Pick time** lets you choose the day, the minute and the length, and **Skip** leaves it. It comes first because deciding when you'll do something is what gets it done (Gollwitzer, 1999).
-- **Your day, drawn.** From your day start to your day end, in the form you pick in setup or Settings:
-  - **Arc** (the default): your waking day as an arch of ticks, with the open time left in the middle.
-  - **Bar:** the day as a straight ruler that fills in as it goes.
-  - **Ring:** all 24 hours as a dial, noon at the top.
-  - **Line:** a loop for each event, wider for longer and taller for harder.
+**iPhone.** One screen that says what to do, then what the day holds (Dec 21).
 
-  In every form the past is darker, to-dos you've given a time are in your accent colour, and a dot marks now. A label says what's next ("Lab in 40 min", "Free until 3 PM"). Slide along the drawing to read any part of it ("Lab · 1–3 PM").
-- **The day card.** The day's counts (events, open time, to-dos) and closer looks: **Open** (the free stretches), **To-dos** (what's open and how long it takes) and **Week**. **Breakdown ↗** opens the whole day. On the Mac the card also carries the day's sentence.
-- **Still to come.** The next three events, each with how hard you've said it is. Tap for the whole day: every event, your focus blocks (mark the to-do **Done** or **Free up** the time) and the free time to plan into.
+- **Seven days across the top.** Each fills up with how much of it is booked. Tap one to see that day below.
+- **One thing first.** The block under it shows the one thing that matters now: what you're in and how long is left, what's next, or a time Runa suggests for a to-do ("Put “Groceries” in 5–5:45 PM?"). A suggestion has **Plan it**, **Other time** and **Skip**. Deciding when you'll do something is what gets it done (Gollwitzer, 1999), and fewer choices take less time to decide between (Hick, 1952).
+- **Then the day, in order.** A sentence for its shape ("Busy morning, light evening."), then events and the to-dos you've given a time in one list. Under them, the to-dos that still **need a time**, and **Free time**. What's over folds away. Hold anything for what you can do with it.
+- **Every change says so once.** A short line above the bar tells you what happened, with **Undo**, and leaves after a few seconds. Flick it down to send it off sooner.
+
+**Mac.** The day card, for now unchanged:
+
+- **The day in a sentence**, with the level (light, steady or heavy) and the hours behind it.
+- **Next step.** The same suggestion, with **Plan it**, **Pick time** and **Skip**.
+- **Your day, drawn.** As an **arc**, a **bar**, a **ring** (all 24 hours) or a **line**. The past is darker, to-dos you've given a time are in your accent colour, and a dot marks now. Slide along it to read any part ("Lab · 1–3 PM").
+- **The day card.** The day's counts and closer looks: **Open**, **To-dos** and **Week**. **Breakdown ↗** opens the whole day.
+
+**Both.**
+
 - **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **Widgets** for the Home Screen and Lock Screen, in your look and accent. Small: the day on a ring with the free time left. Medium: the day as a bar with its hours. Large: adds the week as seven bars. The widget gets no event names, only times, whether an event is hard, and whether it's a to-do you planned. On a tinted or clear Home Screen its marks draw stronger, and your planned to-dos and now take the tint colour. The app icon has a tinted version too.
 
@@ -70,9 +75,11 @@ Each one is optional, none repeats or escalates, and Runa clears its own out-of-
 
 ### Settings
 
-The gear on Today (or **Settings**, ⌘, on the Mac): the look, the accent colour, how the day is drawn, Day or Night, which calendars count, your usual hours, notifications, what Runa watches for, and on-device intelligence.
+The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, your usual hours, notifications, what Runa watches for, on-device intelligence, and how it looks: the look, the accent colour, Day or Night and, on iPhone, the app icon in purple, blue, gold or graphite.
 
-**Home** sets how much Today shows: **Simple** (what to do next, your day drawn, your to-dos, and what's still open tonight), **Standard** (everything, kept light) or **Full** (everything, plus to-do and event difficulty in words, and how the levels are tuned). **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
+**Work hours** (off until you set them) are for a job that isn't on your calendar: the days, and from when to when, with the trip there and back. Runa offers nothing in them. They aren't an event and don't count as load, or every weekday would read heavy; the day's sentence is about the time around them ("Work until 5 PM, then free."). For shifts that change, use a calendar.
+
+**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus your day drawn, difficulty in words, and how the levels are tuned). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
 ### Looks
 
@@ -231,6 +238,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Findlater, L., & McGrenere, J. (2004). A comparison of static, adaptive, and adaptable menus. *CHI 2004*, 89–96.
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
+- Hick, W. E. (1952). On the rate of gain of information. *Quarterly Journal of Experimental Psychology, 4*(1), 11–26.
 - Hoober, S. (2013). How do users really hold mobile devices? *UXmatters*, February 18, 2013.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
 - Howard, R. A. (1966). Information value theory. *IEEE Transactions on Systems Science and Cybernetics, 2*(1), 22–26.

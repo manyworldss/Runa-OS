@@ -383,23 +383,26 @@ public struct DayBrief: Equatable, Sendable {
 
     /// "packed morning, open afternoon and evening": neighbouring parts with the same
     /// word share it.
-    /// "Work until 5 PM, then free." "Open morning, then work from 3 PM." Nil when there's
+    /// "Work 9 AM–5 PM, then free." "Work until 5 PM, then a light evening." "Open morning, then work from 3 PM." Nil when there's
     /// no work left in the day.
     static func aroundWork(_ work: [DateInterval], ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date,
                            calendar: Calendar) -> String? {
         guard let shift = work.first(where: { $0.end > from }) else { return nil }
         func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
-        // Two hours or more before it starts: that's the part of the day to say.
-        if shift.start.timeIntervalSince(from) >= 2 * 3600 {
+        // A late shift, still two hours off or more: the time before it is the part of the
+        // day to say. Before a morning start it's getting ready.
+        if calendar.component(.hour, from: shift.start) >= 12, shift.start.timeIntervalSince(from) >= 2 * 3600 {
             let before = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: shift.start, calendar: calendar)
             let words = before.isEmpty ? "Free" : phrase(before).capitalizedFirst
             return "\(words), then work from \(time(shift.start))."
         }
+        let hours = shift.start > from ? "Work \(Formats.range(shift.start, shift.end, calendar: calendar))" : "Work until \(time(shift.end))"
         let later = ahead.filter { $0.end > shift.end }
         let after = partWords(ahead: later, from: shift.end, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
-        guard !after.isEmpty else { return "Work until \(time(shift.end))." }
-        let rest = after.allSatisfy { $0.word == "open" } ? "free" : phrase(after)
-        return "Work until \(time(shift.end)), then \(rest)."
+        guard !after.isEmpty else { return hours + "." }
+        guard !after.allSatisfy({ $0.word == "open" }) else { return hours + ", then free." }
+        let rest = phrase(after)
+        return hours + ", then \(rest.hasPrefix("open") ? "an" : "a") \(rest)."
     }
 
     static func phrase(_ words: [(part: String, word: String, start: Date)]) -> String {

@@ -45,14 +45,6 @@ extension RunaModel {
         }
     }
 
-    /// "Work, 9 AM–5 PM" on a day you work, for the line above the day's list.
-    func workLine(for day: Date) -> String? {
-        let calendar = Calendar.current
-        guard let shift = settings.workHours?.times(on: day, calendar: calendar).first(where: { calendar.isDate(day, inSameDayAs: now) ? $0.end > now : true })
-        else { return nil }
-        return "Work, " + Formats.range(shift.start, shift.end, calendar: calendar)
-    }
-
     /// The time Runa would put a to-do in, if there's one worth suggesting now. Only for
     /// a to-do, only one at a time: after you've planned one it leaves you alone for an
     /// hour, and after a Skip for the day (Dec 21: "let's not just spam times").

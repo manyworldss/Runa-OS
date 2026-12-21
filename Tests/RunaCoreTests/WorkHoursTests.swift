@@ -82,9 +82,10 @@ final class WorkHoursTests: XCTestCase {
 
     func testTheSentenceIsAboutTheTimeAroundWork() {
         let dinner = [CalendarItem(title: "Dinner", start: at(0, 19), end: at(0, 21))]
-        XCTAssertEqual(gist(office, now: at(0, 8)), "Work until 5 PM, then free.")
+        XCTAssertEqual(gist(office, now: at(0, 8)), "Work 9 AM–5 PM, then free.")
+        XCTAssertEqual(gist(office, now: at(0, 8), day: 1), "Work 9 AM–5 PM, then free.")
         XCTAssertEqual(gist(office, now: at(0, 12)), "Work until 5 PM, then free.")
-        XCTAssertEqual(gist(office, now: at(0, 8), items: dinner), "Work until 5 PM, then light evening.")
+        XCTAssertEqual(gist(office, now: at(0, 8), items: dinner), "Work 9 AM–5 PM, then a light evening.")
         XCTAssertEqual(gist(office, now: at(0, 18)), "Nothing booked today.", "after work it's an ordinary evening")
         XCTAssertEqual(gist(WorkHours(start: 15 * 60, end: 23 * 60), now: at(0, 8)), "Open morning and afternoon, then work from 3 PM.")
         XCTAssertEqual(gist(WorkHours(start: 15 * 60, end: 23 * 60), now: at(0, 16)), "Work until 11 PM.")

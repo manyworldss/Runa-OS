@@ -598,14 +598,14 @@ private struct DayList: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, Space.s)
         }
-        let wholeDay = agenda.allDay.map { $0.isPrivate ? "Private" : $0.title } + [model.workLine(for: day)].compactMap { $0 }
+        let wholeDay = agenda.allDay.map { $0.isPrivate ? "Private" : $0.title }
         if !wholeDay.isEmpty {
             Text(wholeDay.joined(separator: " · "))
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(2)
                 .padding(.bottom, Space.s)
-                .accessibilityLabel(wholeDay.joined(separator: ", "))
+                .accessibilityLabel("All day: " + wholeDay.joined(separator: ", "))
         }
     }
 
