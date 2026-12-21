@@ -6,6 +6,10 @@
 
 An iPhone and Mac app, in testing on TestFlight.
 
+| Say it | See your day | Give it a time |
+|:---:|:---:|:---:|
+| <img src="Docs/screenshots/voice.png" width="240" alt="Runa listening. Three to-dos it heard are listed: an essay due Friday, groceries tomorrow, call the bank."> | <img src="Docs/screenshots/today.png" width="240" alt="Today. The title reads Packed morning, busy afternoon, light evening. Below it, Runa suggests groceries at 7 PM."> | <img src="Docs/screenshots/runway.png" width="240" alt="Week. Five to-dos laid out across four days as a draft, with a button to add them all."> |
+
 ## What it does
 
 - **Say what you need to do.** Type it, or say a whole list out loud.
