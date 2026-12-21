@@ -90,6 +90,28 @@ const VARIANTS = {
   },
 };
 
+/// The same moonrise in other colours, to choose in Settings (Dec 21). Purple is the
+/// default and the one on the App Store. Each has its own dusk and ribbons; the dark one
+/// keeps Slate's night with ribbons in its colour; the tinted one is shared, since iOS
+/// colours it anyway.
+const OTHERS = {
+  Blue: { sky: ['#0F1A36', '#20407E', '#2F62B4', '#4A8CC2'], ribbon: ['#C6DAF8', '#9DBCF2', '#6A93D6'], tail: ['#DCE8FB', '#9DBCF2'], shade: '#2D62A8' },
+  Gold: { sky: ['#2B1736', '#7D3450', '#DC7F33', '#F6C04A'], ribbon: ['#FCE9B8', '#F2C94C', '#CF9420'], tail: ['#FDF1D3', '#F2D37A'], shade: '#A8620F' },
+  Graphite: { sky: ['#17191E', '#31353D', '#565C67', '#7B828E'], ribbon: ['#E8EAEE', '#C6CBD3', '#8F95A1'], tail: ['#E6E8EC', '#B4BAC4'], shade: '#565C67' },
+};
+for (const [name, c] of Object.entries(OTHERS)) {
+  const ribbon = [['0', c.ribbon[0]], ['0.5', c.ribbon[1]], ['1', c.ribbon[2]]];
+  VARIANTS[`${name}-light`] = {
+    ...VARIANTS.light, ribbon, moonShade: c.shade,
+    sky: [['0', c.sky[0]], ['0.5', c.sky[1]], ['0.82', c.sky[2]], ['1', c.sky[3]]],
+    moon: [['0', '#FFFFFF'], ['0.5', '#F5F6F8'], ['0.85', c.tail[0]], ['1', c.tail[1]]],
+  };
+  VARIANTS[`${name}-dark`] = {
+    ...VARIANTS.dark, ribbon, moonShade: c.shade, glow: c.ribbon[1], ribbonGlow: c.shade,
+    moon: [['0', '#FFFFFF'], ['0.55', '#F5F6F8'], ['0.9', c.tail[0]], ['1', c.tail[1]]],
+  };
+}
+
 const stops = list => list.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('');
 
 /// The icon's artwork in a 1024 square, with ids made unique by `id`.
@@ -198,6 +220,29 @@ function flatten(file) {
       await render(page, tile(v, 180 * scale), 180 * scale, path.join(LAUNCH_SET, `launch-${name}@${scale}x.png`), true);
     }
   }
+  // The other colours: an iOS icon set each, and a small picture of every icon for Settings.
+  const ASSETS = path.join(ROOT, 'Runa/Runa/Assets.xcassets');
+  const info = { author: 'xcode', version: 1 };
+  for (const name of Object.keys(OTHERS)) {
+    const dir = path.join(ASSETS, `AppIcon${name}.appiconset`);
+    fs.mkdirSync(dir, { recursive: true });
+    const image = (filename, value) => ({
+      ...(value ? { appearances: [{ appearance: 'luminosity', value }] } : {}), filename, idiom: 'universal', platform: 'ios', size: '1024x1024',
+    });
+    for (const [v, file] of [[`${name}-light`, 'icon-light.png'], [`${name}-dark`, 'icon-dark.png'], ['tinted', 'icon-tinted.png']]) {
+      await render(page, square(v, 1024), 1024, path.join(dir, file), false);
+      flatten(path.join(dir, file));
+    }
+    fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({
+      images: [image('icon-light.png'), image('icon-dark.png', 'dark'), image('icon-tinted.png', 'tinted')], info }, null, 2) + '\n');
+  }
+  for (const [v, name] of [['light', 'Purple'], ...Object.keys(OTHERS).map(n => [`${n}-light`, n])]) {
+    const dir = path.join(ASSETS, `IconPreview${name}.imageset`);
+    fs.mkdirSync(dir, { recursive: true });
+    await render(page, square(v, 192), 192, path.join(dir, 'icon.png'), false);
+    fs.writeFileSync(path.join(dir, 'Contents.json'), JSON.stringify({ images: [{ filename: 'icon.png', idiom: 'universal' }], info }, null, 2) + '\n');
+  }
+
   fs.mkdirSync(LAYERS, { recursive: true });
   for (const [name, svg] of Object.entries(layerFiles())) fs.writeFileSync(path.join(LAYERS, name), svg);
 
@@ -209,6 +254,7 @@ function flatten(file) {
     .row { display: flex; align-items: flex-end; gap: 26px; margin-bottom: 26px; } figure { margin: 0; text-align: center; } figcaption { margin-top: 8px; }
   </style></head><body>
     <div class="row">${show(rounded('light', 300), 'Default')}${show(rounded('dark', 300), 'Dark')}${show(rounded('tinted', 300), 'Tinted (iOS colours it)')}</div>
+    <div class="row">${Object.keys(OTHERS).map(n => show(rounded(`${n}-light`, 180), n)).join('')}${Object.keys(OTHERS).map(n => show(rounded(`${n}-dark`, 120), `${n}, dark`)).join('')}</div>
     <div class="row">${[180, 120, 76, 60, 40, 29].map(px => show(rounded('light', px), px)).join('')}${show(mac(128), 'Mac')}</div>
   </body></html>`;
   await page.setViewportSize({ width: 1176, height: 800 });

@@ -52,7 +52,8 @@ struct TodayView: View {
                             .modifier(LetsListPass())
                             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                         }
-                        DayList(model: model, day: day, isToday: isToday, openTodos: openTodos,
+                        // What the block above already says isn't said again in the list.
+                        DayList(model: model, day: day, isToday: isToday, above: isToday ? model.lead.row?.id : nil, openTodos: openTodos,
                                 openDay: { Haptic.choice.play(); peek = PeekDay(day: day) })
                             .id(day)
                             .transition(.opacity)
@@ -77,6 +78,7 @@ struct TodayView: View {
                 #endif
             }
         }
+        .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
         #if DEBUG && targetEnvironment(simulator)
         // `-RunaStrip 2`: starts on the day after tomorrow.
@@ -176,19 +178,7 @@ private struct TopPanel: View {
                 .minimumScaleFactor(0.75)
                 .contentTransition(.opacity)
                 Spacer(minLength: Space.s)
-                Button {
-                    Haptic.choice.play()
-                    openSettings()
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Theme.text)
-                        .frame(width: Metrics.target, height: Metrics.target)
-                        .background(Circle().fill(Theme.text.opacity(0.055)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.press)
-                .accessibilityLabel("Settings")
+                SettingsButton(action: openSettings)
             }
             .padding(.horizontal, Space.l + Space.xs)
 
@@ -203,7 +193,15 @@ private struct TopPanel: View {
         }
         .padding(.top, Space.xs)
         .padding(.bottom, Space.m)
-        .background {
+        .topPanel()
+    }
+}
+
+extension View {
+    /// The block at the top of Today and Week, up to the edge of the phone. The page
+    /// scrolls under it.
+    func topPanel() -> some View {
+        background {
             UnevenRoundedRectangle(bottomLeadingRadius: Theme.corner(28), bottomTrailingRadius: Theme.corner(28), style: .continuous)
                 .fill(Theme.cardBackground)
                 .ignoresSafeArea(edges: .top)
@@ -352,6 +350,8 @@ private struct FocusCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { Moonrise(up: face.moon) }
         .clipShape(RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous))
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous))
+        .contextMenu { if let row = lead.row { EventActions(model: model, item: row.item) } }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: lead)
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: face.title)
         .accessibilityElement(children: .contain)
@@ -492,7 +492,7 @@ private struct Moonrise: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 34)
                 .offset(y: 16 + 34 * (1 - min(max(up, 0), 1)))
-            Land(rise: 22).fill(horizon).opacity(0.9).padding(.top, 46)
+            Land(rise: 22).fill(horizon).padding(.top, 46)
             Land(rise: 18).fill(top).padding(.top, 56)
         }
         .accessibilityHidden(true)
@@ -523,6 +523,8 @@ private struct DayList: View {
     let model: RunaModel
     let day: Date
     let isToday: Bool
+    /// The row the block above is about.
+    let above: Agenda.Row.ID?
     let openTodos: () -> Void
     let openDay: () -> Void
     @State private var showEarlier = false
@@ -543,7 +545,7 @@ private struct DayList: View {
                     ForEach(agenda.earlier) { row in TimedRow(model: model, row: row).transition(.opacity) }
                 }
             }
-            ForEach(agenda.rows) { row in
+            ForEach(agenda.rows.filter { $0.id != above }) { row in
                 TimedRow(model: model, row: row)
                     .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
             }
@@ -678,7 +680,6 @@ private struct TimedRow: View {
         return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(row.state == .now ? "Now" : Formats.time(row.start, calendar: calendar))
                 .font(Theme.sans(.footnote, .medium))
-                .monospacedDigit()
                 .foregroundStyle(row.state == .now ? Theme.accentText : Theme.muted)
                 .frame(minWidth: column, alignment: .leading)
             Text(row.name)
@@ -690,7 +691,6 @@ private struct TimedRow: View {
             if minutes > 0, !row.item.isMedicine {
                 Text(Agenda.span(minutes))
                     .font(Theme.sans(.footnote))
-                    .monospacedDigit()
                     .foregroundStyle(Theme.muted)
                     .fixedSize()
             }

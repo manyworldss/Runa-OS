@@ -89,7 +89,7 @@ struct PhoneView: View {
                                 .padding(.bottom, Space.s)
                         }
                     }
-                    BottomBar(selection: tab, choose: choose, openVoice: openListening)
+                    BottomBar(selection: tab, choose: choose, openVoice: openListening, hidden: showingQuickAdd)
                 }
                 // The bar stays down when a keyboard comes up; quick add rides on top of it.
                 .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -237,6 +237,8 @@ private struct BottomBar: View {
     /// Straight to listening (Dec 17: "why does the user need the keyboard to start?"). The
     /// panel has its own Type button, and opens to type when there's no microphone.
     let openVoice: () -> Void
+    /// Quick add sits where the buttons are, so they step out of its way.
+    var hidden = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -258,6 +260,7 @@ private struct BottomBar: View {
             .accessibilityHint("Opens quick add, listening. Say a to-do, a list or an appointment, or choose Type.")
             item(.week)
         }
+        .opacity(hidden ? 0 : 1)
         .padding(.top, Space.s)
         .padding(.bottom, Space.xs)
         .padding(.horizontal, Space.l)

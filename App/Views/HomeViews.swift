@@ -523,10 +523,10 @@ struct TodoCard: View {
             // Ticking off runs it in the accent from the name into the circle, and the
             // circle fills as the line arrives: the loop closes (`close()`).
             Rectangle()
-                .fill(Theme.muted.opacity(0.3))
+                .fill(quiet ? .clear : Theme.muted.opacity(0.3))
                 .overlay(alignment: .leading) {
                     Rectangle()
-                        .fill(Theme.accent.opacity(todo.done && !closing ? 0.45 : 1))
+                        .fill(Theme.accent.opacity(todo.done && !closing ? (quiet ? 0 : 0.45) : 1))
                         .scaleEffect(x: closing || todo.done ? 1 : 0, anchor: .leading)
                 }
                 .frame(minWidth: Space.m, maxWidth: .infinity)

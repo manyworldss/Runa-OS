@@ -170,6 +170,10 @@ struct SettingsView: View {
                     DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
                     AppearancePicker(settings: settings)
+                    #if os(iOS)
+                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    AppIconPicker()
+                    #endif
                 }
 
                 SettingsGroup("About") {
@@ -581,6 +585,61 @@ private struct LookSample: View {
         SampleDay(ink: DayInk(look: look))
     }
 }
+
+#if os(iOS)
+/// The icon on the Home Screen, in four colours of the same moonrise (owner, Dec 21).
+/// Free, like the accents. iOS shows its own note when it changes.
+private struct AppIconPicker: View {
+    /// The set's name in the asset catalog; nil is the main icon.
+    private static let icons: [(title: String, set: String?)] = [
+        ("Purple", nil), ("Blue", "AppIconBlue"), ("Gold", "AppIconGold"), ("Graphite", "AppIconGraphite"),
+    ]
+    @State private var current = UIApplication.shared.alternateIconName
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Theme.label("App icon")
+            HStack(spacing: Space.s) {
+                ForEach(Self.icons, id: \.title) { icon in
+                    let selected = current == icon.set
+                    Button { choose(icon.set) } label: {
+                        VStack(spacing: Space.xs + 2) {
+                            Image("IconPreview\(icon.title)")
+                                .resizable()
+                                .aspectRatio(1, contentMode: .fit)
+                                .frame(maxWidth: 60)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .padding(4)
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2))
+                            Text(icon.title)
+                                .font(Theme.sans(.caption, selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? Theme.text : Theme.muted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press)
+                    .accessibilityLabel("\(icon.title) app icon")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private func choose(_ set: String?) {
+        guard set != current else { return }
+        Haptic.choice.play()
+        let before = current
+        withAnimation(.snappy(duration: 0.2)) { current = set }
+        Task { @MainActor in
+            do { try await UIApplication.shared.setAlternateIconName(set) } catch { current = before }
+        }
+    }
+}
+#endif
 
 struct AccentChoice: View {
     @Bindable var settings: RunaSettings

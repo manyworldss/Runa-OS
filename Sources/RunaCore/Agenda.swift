@@ -107,6 +107,14 @@ public enum Agenda {
         case next(Row)
         /// Nothing left today.
         case clear
+
+        /// The row it's about, if it's about one.
+        public var row: Row? {
+            switch self {
+            case .during(let row, _), .next(let row): row
+            case .suggest, .clear: nil
+            }
+        }
     }
 
     /// Something this close needs you more than planning does.

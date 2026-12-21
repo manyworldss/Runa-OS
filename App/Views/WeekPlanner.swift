@@ -138,13 +138,13 @@ struct PlannerModePicker: View {
                             }
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             .padding(3)
             .animation(.snappy(duration: 0.26), value: mode)
-            .navigationSurface(Capsule(), elevated: false)
+            .background(Capsule().fill(Theme.text.opacity(0.055)))
 
             Spacer(minLength: Space.s)
             if let hint {

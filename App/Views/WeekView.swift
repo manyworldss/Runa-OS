@@ -37,26 +37,25 @@ struct WeekView: View {
     var body: some View {
         let calendar = Calendar.current
         let sunday = calendar.component(.weekday, from: model.now) == 1
+        VStack(spacing: 0) {
+        #if os(iOS)
+        // The same frame as Today: what it's about and how to move in it stay put at the
+        // top, and the page scrolls under.
+        VStack(alignment: .leading, spacing: Space.m) {
+            if let week = model.week {
+                WeekHeader(model: model, week: week, openSettings: openSettings ?? {})
+                PlannerModePicker(mode: $plannerMode, hint: nil)
+            } else {
+                ScreenHeader(eyebrow: "Next 7 days", title: "Week", openSettings: openSettings ?? {})
+            }
+        }
+        .padding(.horizontal, Space.l + Space.xs)
+        .padding(.top, Space.xs)
+        .padding(.bottom, Space.l)
+        .topPanel()
+        #endif
         VerticalPage {
-            VStack(alignment: .leading, spacing: Space.l) {
-                #if os(iOS)
-                if embedded, let week = model.week {
-                    // The week as a sentence is the title, as on Today (Dec 18 pass).
-                    WeekHeader(model: model, week: week, openSettings: openSettings ?? {})
-                } else if embedded {
-                    ScreenHeader(
-                        eyebrow: "Next 7 days",
-                        title: "Week",
-                        openSettings: openSettings ?? {}
-                    )
-                } else {
-                    Text("Week")
-                        .font(Theme.screenTitle)
-                        .tracking(-0.7)
-                        .padding(.bottom, Space.xs)
-                }
-                #endif
-
+            VStack(alignment: .leading, spacing: Self.gap) {
                 if let week = model.week {
                     // The top, tightened (owner, Dec 18: "not a fan of the week page… the
                     // top"): the week's hours and the Runway offer share one card; how tuned
@@ -90,19 +89,18 @@ struct WeekView: View {
                     // One way to place things at a time: while a runway draft is open, the
                     // one-at-a-time picker waits.
                     #if os(iOS)
-                    PlannerModePicker(mode: $plannerMode, hint: nil)
                     // Atomic mode swap: keeps ToPlace + WeekLines together and prevents
                     // outgoing views or DayGrid snapshots from overlapping To-dos mid-switch.
                     Group {
                         if plannerMode == .time {
-                            VStack(alignment: .leading, spacing: Space.m) {
-                                if runway == nil {
-                                    ToPlace(model: model, picked: $picked, plan: commit)
-                                }
-                                WeekLines(model: model, week: week, todo: pickedTodo, open: { hours = PeekDay(day: $0) }, place: place,
-                                          draft: runway?.legs ?? [])
-                            }
-                            .id(WeekPlanner.Mode.time)
+                            // The to-do chips that sat above these went on Dec 21: pick one,
+                            // then find a time, was two steps for what To-dos does in one.
+                            WeekLines(model: model, week: week, todo: pickedTodo, open: { hours = PeekDay(day: $0) }, place: place,
+                                      draft: runway?.legs ?? [])
+                                .padding(.horizontal, Space.l + Space.xs)
+                                .padding(.top, Space.l + 2)
+                                .dayBlock()
+                                .id(WeekPlanner.Mode.time)
                         } else {
                             WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit,
                                         draft: runway?.legs ?? [], showsPicker: false)
@@ -139,10 +137,11 @@ struct WeekView: View {
             // Inside the Mac panel, which already has its margins and the Today / Week switch.
             .padding(.vertical, Space.xs)
             #else
-            .padding(.horizontal, Space.l + Space.xs)
-            .padding(.top, embedded ? Space.s : Space.l)
+            .padding(.horizontal, Space.s)
+            .padding(.top, Space.s)
             .padding(.bottom, Space.xl)
             #endif
+        }
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
@@ -179,6 +178,12 @@ struct WeekView: View {
         .onChange(of: model.plannedTodos) { _, _ in lookAround() }
         .onChange(of: runwayTaken) { _, _ in scorecard = model.scorecardLines() }
     }
+
+    #if os(iOS)
+    private static let gap = Space.s
+    #else
+    private static let gap = Space.l
+    #endif
 
     private var pickedTodo: Todo? {
         model.todos.first { $0.id == picked && !$0.done && model.plannedTodos[$0.name] == nil }
@@ -360,11 +365,11 @@ private struct DayRow: View {
             Button(action: { Haptic.choice.play(); open() }) {
                 HStack(alignment: .center, spacing: Space.m) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(day.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                            .font(Theme.mono(.caption2, .medium))
+                        Text(day.day.formatted(.dateTime.weekday(.abbreviated)))
+                            .font(Theme.sans(.caption, .medium))
                             .foregroundStyle(isToday ? Theme.text : .secondary)
                         Text(day.day.formatted(.dateTime.day()))
-                            .font(Theme.mono(.title3, isToday ? .medium : .light))
+                            .font(Theme.sans(.title3, .semibold))
                     }
                     .frame(width: 36, alignment: .leading)
                     WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
@@ -375,16 +380,16 @@ private struct DayRow: View {
                     VStack(alignment: .trailing, spacing: 0) {
                         let eveningDone = isToday && day.bookedMinutes == 0 && !line.events.isEmpty
                         Text(eveningDone ? "0h left" : Insights.hours(Double(day.bookedMinutes) / 60))
-                            .font(Theme.mono(.caption))
+                            .font(Theme.sans(.subheadline, .medium))
                         Text(eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue)
-                            .font(Theme.mono(.caption2, day.level == .heavy && !eveningDone ? .medium : .regular))
+                            .font(Theme.sans(.caption, day.level == .heavy && !eveningDone ? .medium : .regular))
                             .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : .secondary)
                     }
                     .frame(width: 54, alignment: .trailing)
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(label(calendar: calendar))
             .accessibilityHint("Opens the day and its free time")
 
@@ -392,21 +397,21 @@ private struct DayRow: View {
             // own blocks (in the accent) stood out, so the row read as Runa's things only.
             if !line.events.isEmpty {
                 Text(summary(calendar: calendar))
-                    .font(Theme.mono(.caption2))
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .padding(.leading, 36 + Space.m)
             }
             if !legs.isEmpty {
                 Text("Runway: " + legs.map { Formats.time($0.slot.start, calendar: calendar) + " " + Todo.shownName($0.todo.name) }.joined(separator: " · "))
-                    .font(Theme.mono(.caption2))
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(Theme.accentText)
                     .lineLimit(1)
                     .padding(.leading, 36 + Space.m)
             }
             if !due.isEmpty {
                 Text("Due: " + due.map(\.name).joined(separator: ", "))
-                    .font(Theme.mono(.caption2))
+                    .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .padding(.leading, 36 + Space.m)

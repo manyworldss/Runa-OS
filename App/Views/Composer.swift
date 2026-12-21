@@ -107,7 +107,7 @@ struct Composer: View {
                 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard, readback: spokenList ? readback : nil,
+                HeardList(items: $heard,
                           start: { eventTime(for: $0) }, add: addHeard,
                           cancel: {
                               reviewTask?.cancel()
@@ -398,6 +398,8 @@ struct Composer: View {
         typing = false
         focused = false
         review(lines, spoken: true)
+        // On screen the rows say it. VoiceOver hears it in one sentence.
+        AccessibilityNotification.Announcement(readback).post()
     }
 
     /// The line and the keyboard, together.
@@ -445,8 +447,7 @@ struct Composer: View {
         openLine()
     }
 
-    /// What Runa heard, in one sentence for the screen: the names as they stand in the
-    /// list, so it follows the model's tidying, removals and switches.
+    /// What Runa heard, in one sentence, for VoiceOver.
     private var readback: String {
         Readback.sentence(heard.map { (item: HeardItem) -> Readback.Item in
             Readback.Item(name: item.add.name, isEvent: item.kind == .event, due: item.add.due,
@@ -751,7 +752,7 @@ private struct DifficultyButtons: View {
                         .strokeBorder(selected == level ? Theme.accent : Theme.muted.opacity(0.3), lineWidth: 1))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel("Add as \(level.label)")
             }
         }
@@ -1214,73 +1215,85 @@ private struct EditableName: View {
 
 /// A list, spoken or split from one line, one row per thing. A to-do needs how hard it
 /// is; an event shows when it goes on your calendar. Then one tap adds all.
+///
+/// Dec 21: three to-dos fit without scrolling now. The card used to say everything back
+/// in a sentence above the rows that say it, and each row carried a To-do / Event switch
+/// that's rarely needed; that's in the row's menu.
 private struct HeardList: View {
     @Binding var items: [HeardItem]
-    /// What Runa heard, in a sentence (`Readback`), when the list was spoken.
-    var readback: String? = nil
     /// When an event would start (the time said, or the next hour).
     let start: (QuickAdd) -> Date
     let add: () -> Void
     let cancel: () -> Void
 
     var body: some View {
-        let missing = items.filter { $0.kind == .todo && $0.add.difficulty == nil }.count
-        let todos = items.filter { $0.kind == .todo }.count
-        VStack(alignment: .leading, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                if let readback, !readback.isEmpty {
-                    Text(readback)
-                        .font(Theme.sans(.body))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .animation(.snappy(duration: 0.2), value: readback)
-                    // Saying it back is half of grounding; the other half is a way to
-                    // repair what was misheard (Clark & Brennan, 1991).
-                    Text("Misheard? Tap a name to fix it.")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
+        let unanswered = items.filter { $0.kind == .todo && $0.add.difficulty == nil }
+        let missing = unanswered.count
+        let todos = items.contains { $0.kind == .todo }
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(items.count == 1 ? "Got it" : "Got \(items.count) things")
+                        .font(Theme.sans(.title3, .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    // Showing it back is half of understanding each other; the other half
+                    // is a way to fix what was misheard (Clark & Brennan, 1991).
+                    Text((todos ? "How hard is each one? " : "") + "Tap a name to fix it.")
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
                 }
-                Theme.label(todos == 0 ? "\(items.count) to add" : "\(items.count) to add · how hard is each to-do?")
-            }
-            ScrollView {
-                VStack(spacing: Space.s) {
-                    ForEach($items) { $item in
-                        HeardRow(item: $item, start: start(item.add)) {
-                            withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach($items) { $item in
+                            HeardRow(item: $item, start: start(item.add)) {
+                                withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+                            }
+                            .id(item.id)
                         }
                     }
                 }
-            }
-            .scrollIndicators(.hidden)
-            .frame(maxHeight: 300)
-            .scrollBounceBehavior(.basedOnSize)
-            HStack {
-                Button(action: cancel) {
-                    Text("Cancel")
-                        .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.muted)
-                        .frame(minHeight: Metrics.target)
-                        .padding(.trailing, Space.l)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.press)
-                Spacer()
-                // What's left to do, in words, until the button can be pressed. A faded
-                // button couldn't be read and didn't say why (Dec 21).
-                if missing > 0 {
-                    Text(missing == 1 ? "Pick how hard to add it" : "Pick how hard for \(missing) more")
-                        .font(Theme.sans(.subheadline))
-                        .foregroundStyle(Theme.muted)
-                        .contentTransition(.numericText())
-                        .frame(minHeight: Metrics.target)
-                } else {
-                    PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
-                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                .scrollIndicators(.hidden)
+                .frame(maxHeight: 400)
+                .fixedSize(horizontal: false, vertical: true)
+                .scrollBounceBehavior(.basedOnSize)
+                HStack {
+                    Button(action: cancel) {
+                        Text("Cancel")
+                            .font(Theme.sans(.subheadline, .medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(minHeight: Metrics.target)
+                            .padding(.trailing, Space.l)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press)
+                    Spacer()
+                    // What's left to do, in words, until the button can be pressed. A faded
+                    // button couldn't be read and didn't say why (Dec 21). Tap to go to it.
+                    if let next = unanswered.first {
+                        Button {
+                            withAnimation(.snappy) { proxy.scrollTo(next.id, anchor: .center) }
+                        } label: {
+                            Text(missing == 1 ? "1 left to answer" : "\(missing) left to answer")
+                                .font(Theme.sans(.subheadline))
+                                .foregroundStyle(Theme.muted)
+                                .contentTransition(.numericText())
+                                .frame(minHeight: Metrics.target)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.press)
+                    } else {
+                        PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
                 }
             }
         }
-        .padding(Space.l)
-        .panelGlass(cornerRadius: 22)
+        .padding(.horizontal, Space.l + Space.xs)
+        .padding(.top, Space.l + Space.xs)
+        .padding(.bottom, Space.m)
+        .panelGlass(cornerRadius: 28)
         .animation(.snappy(duration: 0.22), value: missing)
+        .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
     }
 }
 
@@ -1293,33 +1306,42 @@ private struct HeardRow: View {
     var body: some View {
         let calendar = Calendar.current
         let details = item.kind == .event
-            ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar))"
-            : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar) }, item.add.size?.label]
+            ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar)) · on your calendar"
+            : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.size?.label]
                 .compactMap { $0 }.joined(separator: " · ")
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 0) {
-                        EditableName(name: item.add.name) { name in
-                            item.add.name = name
-                            item.renamed = true
-                            item.byModel = false
-                        }
-                        if item.byModel { ModelMark(explanation: ModelMark.readLine) }
-                    }
-                    if !details.isEmpty {
-                        Text(details).font(Theme.mono(.caption2)).foregroundStyle(.secondary)
-                    }
+            HStack(alignment: .center, spacing: Space.s) {
+                EditableName(name: item.add.name) { name in
+                    item.add.name = name
+                    item.renamed = true
+                    item.byModel = false
                 }
-                Spacer()
-                Button(action: remove) {
-                    Image(systemName: "xmark").font(.caption).foregroundStyle(Theme.muted)
-                        .frame(width: 32, height: 32).contentShape(Rectangle())
+                .layoutPriority(1)
+                if !details.isEmpty {
+                    Text(details)
+                        .font(Theme.sans(.footnote, .medium))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove \(item.add.name)")
+                if item.byModel { ModelMark(explanation: ModelMark.readLine) }
+                Spacer(minLength: 0)
+                Menu {
+                    if item.kind == .todo {
+                        Button("Make it an event", systemImage: "calendar") { set(.event) }
+                    } else {
+                        Button("Make it a to-do", systemImage: "circle") { set(.todo) }
+                    }
+                    Button("Remove", systemImage: "trash", role: .destructive, action: remove)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .padding(.vertical, -Space.s)
+                .accessibilityLabel("More for \(item.add.name)")
             }
-            KindSwitch(kind: item.kind) { choice in withAnimation(.snappy(duration: 0.2)) { item.kind = choice } }
             if item.kind == .todo {
                 DifficultyButtons(selected: item.add.difficulty) { level in
                     Haptic.choice.play()
@@ -1327,8 +1349,13 @@ private struct HeardRow: View {
                 }
             }
         }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
+        .padding(.vertical, Space.m)
+        .hairlineAbove()
+    }
+
+    private func set(_ kind: EntryKind) {
+        Haptic.choice.play()
+        withAnimation(.snappy(duration: 0.2)) { item.kind = kind }
     }
 }
 

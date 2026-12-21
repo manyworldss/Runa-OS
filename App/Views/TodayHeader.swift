@@ -138,11 +138,10 @@ struct SettingsButton: View {
             action()
         } label: {
             Image(systemName: "gearshape")
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Theme.text)
-                .frame(width: 42, height: 42)
-                .navigationSurface(Circle())
                 .frame(width: Metrics.target, height: Metrics.target)
+                .background(Circle().fill(Theme.text.opacity(0.055)))
                 .contentShape(Circle())
         }
         .buttonStyle(.press)
