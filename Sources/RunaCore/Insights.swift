@@ -83,7 +83,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
 ///   1994); anticipating the crunch is the point of Runa.
 /// The thresholds (25% heavier, 3 hours without a break, …) are our choices.
 public enum Insights {
-    public struct Window: Sendable {
+    public struct Window: Equatable, Sendable {
         public var dayStartHour: Int
         public var dayEndHour: Int
         public init(dayStartHour: Int, dayEndHour: Int) {
@@ -110,6 +110,9 @@ public enum Insights {
         public var coverage: Double = 1
         /// Booked hours on days 4 to 7 (the far end of the week).
         public var laterHours: Double = 0
+        /// The hours of your day it was read with, for which times are worth offering
+        /// (`PlanTime`).
+        public var window: Window? = nil
 
         /// Whether the far end of the week looks planned yet: at least a third of what
         /// those 4 days usually hold. Calendars fill in as days come closer, so an empty
@@ -208,6 +211,7 @@ public enum Insights {
             pastWeeks: usual.weeks,
             coverage: coverage(now: now, window: window, calendar: calendar),
             laterHours: forecasts.dropFirst(3).reduce(0) { $0 + Double($1.bookedMinutes) } / 60,
+            window: window,
             focusDays: forecasts.filter { ($0.longestFree?.duration ?? 0) >= 3600 }.count,
             todos: todos.filter { !$0.done }
         )
@@ -417,9 +421,6 @@ public enum Insights {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
         let wanted = max(30, min(todo.blockMinutes, 120)) * 60
-        // Start on the next quarter hour, so a slot never begins in the past.
-        let quarter = 15.0 * 60
-        let earliest = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
         // Within each day, difficulty decides which stretch comes first: a hard to-do
         // gets the roomiest one (room to run over, and not squeezed between things),
         // an easy one the tightest gap that fits, saving long stretches for harder
@@ -430,12 +431,12 @@ public enum Insights {
                 return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
             }
             .flatMap { day -> [DateInterval] in
-                let fitting = day.freeBlocks.compactMap { block -> (slot: DateInterval, room: Double)? in
+                let fitting = worthOffering(day, for: todo, in: week, now: now, calendar: calendar, minimum: wanted).compactMap { block -> (slot: DateInterval, room: Double)? in
                     // After any time already offered for another to-do, instead of giving
                     // up on the whole stretch: a free day isn't used up by 45 minutes.
-                    var start = max(block.start, earliest)
+                    var start = block.start
                     while let taken = avoiding.first(where: { $0.start < start + wanted && $0.end > start }) {
-                        start = taken.end
+                        start = max(taken.end, PlanTime.roundedUp(taken.end, to: PlanTime.half))
                     }
                     let room = block.end.timeIntervalSince(start) - wanted
                     guard room >= 0 else { return nil }
@@ -482,6 +483,16 @@ public enum Insights {
         return options.enumerated()
             .sorted { dayIndex($0.element) != dayIndex($1.element) ? dayIndex($0.element) < dayIndex($1.element) : $0.offset < $1.offset }
             .map(\.element)
+    }
+
+    /// The free stretches of a day worth offering for a to-do (`PlanTime`).
+    static func worthOffering(_ day: DayForecast, for todo: Todo, in week: Week, now: Date, calendar: Calendar,
+                              minimum: TimeInterval) -> [DateInterval] {
+        let start = calendar.date(byAdding: .hour, value: week.window?.dayStartHour ?? 0, to: day.day) ?? day.day
+        let end = calendar.date(byAdding: .hour, value: week.window?.dayEndHour ?? 24, to: day.day) ?? day.day
+        return PlanTime.stretches(day.freeBlocks, dayStart: start, dayEnd: end, now: now, hard: todo.difficulty == .hard,
+                                  urgent: week.window == nil || PlanTime.isUrgent(todo, now: now, calendar: calendar),
+                                  minimum: minimum)
     }
 
     static func todoInsights(week: Week, now: Date, calendar: Calendar) -> [Insight] {

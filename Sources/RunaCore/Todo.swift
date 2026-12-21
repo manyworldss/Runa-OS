@@ -125,11 +125,17 @@ public enum TodoLoad {
     /// on the calendar, and that block already counts as booked time; counting its
     /// effort here as well made a planned evening read twice as heavy (seen Dec 12).
     public static func minutes(on day: Date, todos: [Todo], planned: Set<String> = [], now: Date, calendar: Calendar) -> Double {
-        todos.reduce(0) { sum, todo in
-            guard !planned.contains(todo.name) else { return sum }
-            let spread = days(for: todo, now: now, calendar: calendar)
-            guard spread.contains(where: { calendar.isDate($0, inSameDayAs: day) }) else { return sum }
-            return sum + todo.effortMinutes / Double(spread.count)
+        // Which day this is, counted from today: a to-do is spread over the days from
+        // today up to the day before it's due, so whether it reaches `day` is a sum, not
+        // a list of dates to search (this runs for every to-do on every day).
+        let today = calendar.startOfDay(for: now)
+        let index = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 0
+        guard index >= 0 else { return 0 }
+        return todos.reduce(0) { sum, todo in
+            guard !todo.done, let due = todo.due, !planned.contains(todo.name) else { return sum }
+            let gap = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: due)).day ?? 0
+            let count = max(1, gap)
+            return index < count ? sum + todo.effortMinutes / Double(count) : sum
         }
     }
 

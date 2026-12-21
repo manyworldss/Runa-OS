@@ -119,6 +119,12 @@ public enum WorthAsking {
             }
         }
 
+        // The to-dos' share of each day is the same whatever you answer, so it's worked
+        // out once. It used to be worked out again for every kind, day and answer: 85 of
+        // the 95 ms each tap cost on a busy calendar (measured Dec 21).
+        let planned = Todo.planned(in: week.itemsByDay.flatMap { $0 })
+        let todoMinutes = week.days.map { TodoLoad.minutes(on: $0.day, todos: week.todos, planned: planned, now: now, calendar: calendar) }
+
         func level(onDay index: Int, weights: [String: Double]) -> LoadLevel {
             let day = week.days[index].day
             let trial = LoadProfile(steadyFrom: profile.steadyFrom, heavyFrom: profile.heavyFrom,
@@ -128,8 +134,7 @@ public enum WorthAsking {
                 dayStartHour: window.dayStartHour, dayEndHour: window.dayEndHour,
                 notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
                 profile: trial,
-                todoMinutes: TodoLoad.minutes(on: day, todos: week.todos, planned: Todo.planned(in: week.itemsByDay.flatMap { $0 }),
-                                              now: now, calendar: calendar),
+                todoMinutes: todoMinutes[index],
                 calendar: calendar
             ).level
         }

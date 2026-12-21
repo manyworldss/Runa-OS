@@ -45,7 +45,7 @@ public struct CalendarItem: Equatable, Sendable {
     /// not a test (it was counted as one more thing due, Dec 12).
     public var looksLikeDeadline: Bool {
         !isPrivate && !notDeadline && !title.hasPrefix("Focus · ")
-            && (flaggedDeadline || words.contains { Self.deadlineWords.contains($0) })
+            && (flaggedDeadline || reading.deadline)
     }
 
     /// Words that mark health and other personal appointments.
@@ -65,15 +65,14 @@ public struct CalendarItem: Equatable, Sendable {
     ]
 
     private var mentionsMedicine: Bool {
-        flaggedMedicine || words.contains { Self.medicineWords.contains($0) }
-            || (words.contains("medicine") && words.contains { ["take", "taking", "time"].contains($0) })
+        flaggedMedicine || reading.medicine
     }
 
     /// Health and other personal appointments, and anything about medicine. Their time
     /// still counts as busy (you can't be elsewhere), but Runa never names them, asks
     /// about them, or learns from them.
     public var isPrivate: Bool {
-        !notPrivate && (flaggedPrivate || mentionsMedicine || words.contains { Self.privateWords.contains($0) })
+        !notPrivate && (flaggedPrivate || mentionsMedicine || reading.personal)
     }
 
     /// Taking medicine ("Meds", "Take pills", "Insulin"): private, and it takes no time.
@@ -92,12 +91,10 @@ public struct CalendarItem: Equatable, Sendable {
     /// The title reduced to a stable key, so "Stats Lecture" each week is the same
     /// kind of event: lowercased letters only, numbers and punctuation dropped.
     public var kindKey: String {
-        words.joined(separator: " ")
+        reading.key
     }
 
-    private var words: [String] {
-        title.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
-    }
+    private var reading: TitleWords { TitleWords.reading(title) }
 
     /// One copy of each event, in the order given. The same meeting often sits on two
     /// calendars (an invitation on a work account and a copy on iCloud, or a shared
@@ -111,6 +108,45 @@ public struct CalendarItem: Equatable, Sendable {
             let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let key = "\(title)|\(item.start.timeIntervalSinceReferenceDate)|\(item.end.timeIntervalSinceReferenceDate)|\(item.isAllDay)"
             return seen.insert(key).inserted
+        }
+    }
+}
+
+/// What the word lists make of a title, worked out once per title and kept. Every card
+/// asks whether every event is private, medicine or a deadline, several times each, and
+/// splitting the same titles into words again was most of the time a week took to read.
+struct TitleWords: Sendable {
+    let key: String
+    let deadline: Bool
+    let medicine: Bool
+    let personal: Bool
+
+    init(_ title: String) {
+        let words = title.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+        key = words.joined(separator: " ")
+        deadline = words.contains { CalendarItem.deadlineWords.contains($0) }
+        medicine = words.contains { CalendarItem.medicineWords.contains($0) }
+            || (words.contains("medicine") && words.contains { ["take", "taking", "time"].contains($0) })
+        personal = words.contains { CalendarItem.privateWords.contains($0) }
+    }
+
+    static func reading(_ title: String) -> TitleWords { kept.reading(title) }
+
+    private static let kept = Kept()
+
+    /// Kept in memory only, and emptied if it ever grows past a few thousand titles.
+    private final class Kept: @unchecked Sendable {
+        private let lock = NSLock()
+        private var known: [String: TitleWords] = [:]
+
+        func reading(_ title: String) -> TitleWords {
+            lock.lock()
+            defer { lock.unlock() }
+            if let words = known[title] { return words }
+            let words = TitleWords(title)
+            if known.count > 4000 { known.removeAll() }
+            known[title] = words
+            return words
         }
     }
 }

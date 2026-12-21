@@ -204,22 +204,16 @@ public struct DayBrief: Equatable, Sendable {
             modelFacts.append("Last thing ends at \(time(lastEnd)).")
         }
 
-        // The plan: the most pressing open to-do in the longest free stretch.
+        // The plan: the most pressing open to-do, at a time worth offering (`PlanTime`).
+        // The first one that has such a time before it's due wins; the others wait in
+        // "Something else".
         var plan: Plan?
-        if let slot = free.max(by: { $0.duration < $1.duration }) {
-            let start = max(slot.start, from)
-            let candidates = todos.filter { todo in
-                guard !todo.done, !planned.contains(todo.name) else { return false }
-                guard let due = todo.due else { return true }
-                // A date with no time is due by the end of that day.
-                let by = due == calendar.startOfDay(for: due) ? (calendar.date(byAdding: .day, value: 1, to: due) ?? due) : due
-                // Overdue: still worth doing today, the most pressing of all (it used to
-                // be left out, so the card offered "Clean room" over overdue taxes).
-                if by <= now { return isToday }
-                // Otherwise only before it's due: tomorrow's card offered "Study for exam"
-                // at 9 PM, after the 9 AM exam.
-                return by >= start.addingTimeInterval(max(minimumPlan, todo.blockMinutes * 60))
-            }.sorted { a, b in
+        func offering(hard: Bool, urgent: Bool) -> [DateInterval] {
+            PlanTime.stretches(free, dayStart: dayStart, dayEnd: dayEnd, now: isToday ? now : dayStart.addingTimeInterval(-3600),
+                               hard: hard, urgent: urgent, minimum: minimumPlan)
+        }
+        if !free.isEmpty {
+            let pressing = todos.filter { !$0.done && !planned.contains($0.name) }.sorted { a, b in
                 switch (a.due, b.due) {
                 case let (x?, y?): return x != y ? x < y : a.difficulty.rawValue > b.difficulty.rawValue
                 case (.some, nil): return true
@@ -227,9 +221,20 @@ public struct DayBrief: Equatable, Sendable {
                 case (nil, nil): return a.difficulty.rawValue > b.difficulty.rawValue
                 }
             }
-            if let todo = candidates.first {
-                let length = min(slot.end.timeIntervalSince(start), max(minimumPlan, min(todo.blockMinutes * 60, 2 * 3600)))
-                let block = DateInterval(start: start, duration: length)
+            let options = pressing.compactMap { todo -> (todo: Todo, block: DateInterval)? in
+                let stretches = offering(hard: todo.difficulty == .hard, urgent: PlanTime.isUrgent(todo, now: now, calendar: calendar))
+                guard let block = PlanTime.block(for: todo, in: stretches, minimum: minimumPlan) else { return nil }
+                guard let due = todo.due else { return (todo, block) }
+                // A date with no time is due by the end of that day.
+                let by = due == calendar.startOfDay(for: due) ? (calendar.date(byAdding: .day, value: 1, to: due) ?? due) : due
+                // Past its date: still worth doing today, the most pressing of all (it used
+                // to be left out, so the card offered "Clean room" over overdue taxes).
+                if by <= now { return isToday ? (todo, block) : nil }
+                // Otherwise only before it's due: tomorrow's card offered "Study for exam"
+                // at 9 PM, after the 9 AM exam.
+                return by >= block.end ? (todo, block) : nil
+            }
+            if let (todo, block) = options.first {
                 // Said from where you are, like the DUE row: on tomorrow's card a to-do due
                 // tomorrow is "due tomorrow" (it said "due today" beside DUE "tomorrow").
                 // "It was due Tue.", not "It's overdue." (owner's call, Dec 18).
@@ -238,17 +243,16 @@ public struct DayBrief: Equatable, Sendable {
                         ? " It \(TodoLoad.duePhrase(due, now: now, calendar: calendar))."
                         : " It's due \(TodoLoad.dayText(due, now: now, calendar: calendar))."
                 } ?? ""
-                plan = Plan(slot: block, todo: todo, alternatives: Array(candidates.dropFirst().prefix(4)),
+                plan = Plan(slot: block, todo: todo, alternatives: Array(options.dropFirst().prefix(4)).map(\.todo),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")
-                // Already in the stretch, the block starts now and its times move every
-                // minute, so say "now" and a fixed length (the model's cache key, above).
-                modelFacts.append(!(isToday && slot.start <= now)
-                    ? "Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end))."
-                    : block.end >= slot.end
-                        ? "Suggested: work on “\(todo.name)” from now until \(time(block.end))."
-                        : "Suggested: work on “\(todo.name)” now, for \(DayForecast.duration(Int(length / 60))).")
-            } else if forecast.level != .light {
-                let block = DateInterval(start: start, duration: min(slot.end.timeIntervalSince(start), DayForecast.maximumBlock))
+                // Already free: the time offered moves on every half hour, so leave it out
+                // here (these facts are also the key the model's sentence is saved under).
+                let already = isToday && free.contains { $0.start <= now && $0.end >= block.end }
+                modelFacts.append(already
+                    ? "Suggested: work on “\(todo.name)” in that time."
+                    : "Suggested: work on “\(todo.name)” from \(time(block.start)) to \(time(block.end)).")
+            } else if forecast.level != .light, let slot = offering(hard: false, urgent: false).max(by: { $0.duration < $1.duration }) {
+                let block = DateInterval(start: slot.start, duration: min(slot.duration, DayForecast.maximumBlock))
                 plan = Plan(slot: block, todo: nil, alternatives: [],
                             question: "Keep \(Formats.range(block.start, block.end, calendar: calendar)) for focused work?")
             }

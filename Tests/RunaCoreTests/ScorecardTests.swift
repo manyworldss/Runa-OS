@@ -81,7 +81,7 @@ final class ScorecardTests: XCTestCase {
         let essay = Todo(name: "Essay", difficulty: .medium, size: .medium, due: at(6, 17))
         let week = Insights.week(upcoming: [], past: [], now: now, window: window, todos: [essay], calendar: calendar)
         let plain = Runway.draft(week: week, todos: [essay], planned: [], now: now, calendar: calendar)
-        XCTAssertEqual(calendar.component(.hour, from: plain.legs[0].slot.start), 8, "no record yet: the first free time")
+        XCTAssertEqual(calendar.component(.hour, from: plain.legs[0].slot.start), 9, "no record yet: the first time worth offering")
 
         let hours = Scorecard.hours(outcomes(9, kept: 0, missed: 4) + outcomes(14, kept: 4, missed: 0), calendar: calendar)
         let learned = Runway.draft(week: week, todos: [essay], planned: [], hours: hours, now: now, calendar: calendar)

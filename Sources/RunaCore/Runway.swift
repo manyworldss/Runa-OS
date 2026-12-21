@@ -173,12 +173,13 @@ public enum Runway {
                 guard let dueDay else { return true }
                 return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
             }
-            .flatMap { day in
-                [12, 17, 21].compactMap { hour -> DateInterval? in
+            .flatMap { day -> [DateInterval] in
+                let open = Insights.worthOffering(day, for: todo, in: week, now: now, calendar: calendar, minimum: wanted)
+                return [12, 17, 21].compactMap { hour -> DateInterval? in
                     guard let start = calendar.date(byAdding: .hour, value: hour, to: calendar.startOfDay(for: day.day)),
                           start >= now else { return nil }
                     let slot = DateInterval(start: start, duration: wanted)
-                    guard day.freeBlocks.contains(where: { $0.start <= slot.start && $0.end >= slot.end }),
+                    guard open.contains(where: { $0.start <= slot.start && $0.end >= slot.end }),
                           !avoiding.contains(where: { $0.start < slot.end && $0.end > slot.start }) else { return nil }
                     return slot
                 }

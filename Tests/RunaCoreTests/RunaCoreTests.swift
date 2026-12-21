@@ -503,7 +503,8 @@ final class InsightTests: XCTestCase {
                                      todos: [essay], calendar: calendar, limit: 10)
         let suggestion = insights.first { $0.kind == .todoBestTime }
         XCTAssertNotNil(suggestion?.block)
-        XCTAssertEqual(suggestion?.block?.start, at(0, 8))
+        // The day starts at 8; the first hour of it is left alone (`PlanTime`).
+        XCTAssertEqual(suggestion?.block?.start, at(0, 9))
         XCTAssertEqual(suggestion?.blockTitle, "Essay")
         // Choices on different days, so the decision stays with you.
         XCTAssertEqual(suggestion?.options.count, 2)
@@ -533,7 +534,7 @@ final class InsightTests: XCTestCase {
         // the same free stretch is still used, after it (a free day isn't used up by it).
         let next = Insights.slots(for: laundry, in: week, now: now, calendar: calendar, avoiding: [slots[0]])
         XCTAssertFalse(next.contains { $0.start < slots[0].end && $0.end > slots[0].start })
-        XCTAssertEqual(next.first?.start, slots[0].end)
+        XCTAssertEqual(next.first?.start, at(0, 12), "11–11:45 is taken: the next half hour")
         // Due tomorrow: only today counts.
         let essay = todo("Essay", .hard, .medium, dueDay: 1)
         XCTAssertTrue(Insights.slots(for: essay, in: week, now: now, calendar: calendar)
@@ -850,9 +851,10 @@ final class InsightTests: XCTestCase {
                                  calendar: calendar)
         let found = Insights.find(in: week, upcoming: [], now: at(0, 9), calendar: calendar, limit: 10)
         XCTAssertFalse(found.contains { $0.detail.contains("only") })
-        // Groceries takes 9–9:45 today; Essay still gets today, after it, not just tomorrow.
+        // Groceries takes 9:30–10:15 today; Essay still gets today, after it, not just
+        // tomorrow, and on the half hour (`PlanTime`).
         let essay = found.first { $0.blockTitle == "Essay" }
-        XCTAssertEqual(essay?.options.first?.start, at(0, 9, 45))
+        XCTAssertEqual(essay?.options.first?.start, at(0, 10, 30))
         // Blocks run to the quarter hour: 45 minutes, not 37.
         XCTAssertEqual(found.first { $0.blockTitle == "Groceries" }?.options.first?.duration, 45 * 60)
     }

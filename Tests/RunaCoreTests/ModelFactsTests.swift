@@ -27,7 +27,8 @@ final class ModelFactsTests: XCTestCase {
         let todos = [Todo(name: "Read chapter", difficulty: .medium, size: .medium, due: nil)]
         let a = facts(at: date(16, 10), items: items, todos: todos)
         XCTAssertEqual(a, facts(at: date(16, 11), items: items, todos: todos))
-        XCTAssertTrue(a.contains { $0.hasPrefix("Suggested: work on “Read chapter” now, for ") }, "\(a)")
+        XCTAssertEqual(a, facts(at: date(16, 40), items: items, todos: todos), "past the half hour too")
+        XCTAssertTrue(a.contains("Suggested: work on “Read chapter” in that time."), "\(a)")
     }
 
     func testFactsHoldStillWhileYouAreInTheFreeStretch() {
