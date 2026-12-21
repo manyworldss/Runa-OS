@@ -1,6 +1,11 @@
 import Foundation
 import RunaCore
 
+if CommandLine.arguments.contains("weeks") {
+    WeekAudit.run()
+    exit(0)
+}
+
 // Prints every sentence Runa's rules would show on a set of realistic days: the day
 // card, Worth knowing, the question, to-do times and Coming up. Read the output the way
 // someone who just opened the app would. Tests check what we thought of; this shows

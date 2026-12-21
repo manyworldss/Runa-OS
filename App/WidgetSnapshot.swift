@@ -24,6 +24,7 @@ extension RunaModel {
                     dayEndHour: settings.dayEndHour,
                     profile: profile,
                     todoMinutes: TodoLoad.minutes(on: forecast.day, todos: todos, planned: Set(plannedTodos.keys), now: now, calendar: calendar),
+                    work: settings.workHours?.times(on: forecast.day, calendar: calendar) ?? [],
                     calendar: calendar)
                 : forecast
             let line = dayInsights.first { $0.day.map { calendar.isDate($0, inSameDayAs: forecast.day) } ?? false }?.title

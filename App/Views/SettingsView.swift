@@ -29,25 +29,20 @@ struct SettingsView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(Theme.text)
-                            .frame(width: 42, height: 42)
-                            .navigationSurface(Circle())
                             .frame(width: Metrics.target, height: Metrics.target)
+                            .background(Circle().fill(Theme.text.opacity(0.055)))
                             .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityLabel("Back")
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Preferences")
-                            .font(Theme.sans(.subheadline, .medium))
-                            .foregroundStyle(Theme.muted)
-                        Text("Settings")
-                            .font(Theme.screenTitle)
-                            .tracking(-0.7)
-                            .foregroundStyle(Theme.text)
-                    }
+                    Text("Settings")
+                        .font(Theme.screenTitle)
+                        .tracking(-0.7)
+                        .foregroundStyle(Theme.text)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer()
                 }
                 #else
@@ -102,6 +97,8 @@ struct SettingsView: View {
 
                 SettingsGroup("Your day") {
                     DayHours(settings: settings)
+                    Rectangle().fill(Theme.muted.opacity(0.18)).frame(height: 1)
+                    WorkHoursSetting(settings: settings)
                 }
 
                 SettingsGroup("Notifications") {
@@ -226,6 +223,7 @@ struct SettingsView: View {
         .onChange(of: settings.eveningHour) { _, _ in model.updateInsights() }
         .onChange(of: settings.dayStartHour) { _, _ in model.updateInsights() }  // morning note time
         .onChange(of: settings.dayEndHour) { _, _ in model.updateInsights() }
+        .onChange(of: settings.workHours) { _, _ in model.updateInsights() }
         .onChange(of: settings.hiddenInsights) { _, _ in model.updateInsights() }
         .onChange(of: settings.excludedCalendarIDs) { _, _ in model.updateInsights() }
         .onChange(of: settings.eveningNudge) { _, on in notificationsChanged(on: on) }
@@ -422,7 +420,7 @@ struct DayHours: View {
                     .foregroundStyle(Theme.text)
                 Spacer(minLength: Space.s)
                 Text(hour(value.wrappedValue))
-                    .font(Theme.mono(.subheadline, .medium))
+                    .font(Theme.sans(.subheadline, .medium))
                     .foregroundStyle(Theme.muted)
             }
         }
@@ -431,6 +429,87 @@ struct DayHours: View {
 
     private func hour(_ value: Int) -> String {
         Formats.hour(value, calendar: .current) + (value >= 24 ? " (next day)" : "")
+    }
+}
+
+/// When you work, for a job that isn't on your calendar. Runa plans around it. Off until
+/// you switch it on; for shifts that change, a calendar is the better place.
+private struct WorkHoursSetting: View {
+    @Bindable var settings: RunaSettings
+
+    var body: some View {
+        let calendar = Calendar.current
+        VStack(alignment: .leading, spacing: Space.m) {
+            Toggle(isOn: on) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Work hours")
+                        .font(Theme.sans(.body))
+                    Text("Runa won't suggest anything in these hours. Include the trip there and back. If your shifts change, put them on your calendar instead.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(Theme.accent)
+            if let work = settings.workHours {
+                HStack(spacing: Space.xs) {
+                    ForEach(weekdays(calendar), id: \.self) { day in dayButton(day, work: work, calendar: calendar) }
+                }
+                row("From", work.start, in: 0...1410) { settings.workHours = WorkHours(days: work.days, start: $0, end: max(work.end, $0 + 60)) }
+                row("To", work.end, in: (work.start + 60)...(work.start + 960)) { settings.workHours = WorkHours(days: work.days, start: work.start, end: $0) }
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .animation(.snappy(duration: 0.25), value: settings.workHours != nil)
+    }
+
+    private var on: Binding<Bool> {
+        Binding(get: { settings.workHours != nil }, set: { settings.workHours = $0 ? WorkHours() : nil })
+    }
+
+    /// The week as this calendar starts it (Monday in most places, Sunday in the US).
+    private func weekdays(_ calendar: Calendar) -> [Int] {
+        (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
+    }
+
+    private func dayButton(_ day: Int, work: WorkHours, calendar: Calendar) -> some View {
+        let picked = work.days.contains(day)
+        return Button {
+            Haptic.choice.play()
+            var days = work.days
+            if picked { days.remove(day) } else { days.insert(day) }
+            settings.workHours = WorkHours(days: days, start: work.start, end: work.end)
+        } label: {
+            Text(calendar.veryShortStandaloneWeekdaySymbols[day - 1])
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(picked ? Theme.onAccent : Theme.text)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(Circle().fill(picked ? Theme.accentFill : Theme.text.opacity(0.055)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(calendar.standaloneWeekdaySymbols[day - 1])
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+
+    private func row(_ title: String, _ value: Int, in range: ClosedRange<Int>, set: @escaping (Int) -> Void) -> some View {
+        Stepper(value: Binding(get: { value }, set: set), in: range, step: 30) {
+            HStack {
+                Text(title)
+                    .font(Theme.sans(.body))
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: Space.s)
+                Text(clock(value))
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    private func clock(_ minutes: Int) -> String {
+        let calendar = Calendar.current
+        let time = WorkHours.clock(minutes, on: Date(), calendar: calendar).map { Formats.time($0, calendar: calendar) } ?? ""
+        return time + (minutes >= 1440 ? " (next day)" : "")
     }
 }
 

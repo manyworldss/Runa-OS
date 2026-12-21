@@ -81,7 +81,8 @@ extension RunaModel {
         let soon = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
         let start = max(line.start, soon)
         guard line.end > start else { return [] }
-        return DayLine.freeStretches(line.events, from: start, to: line.end)
+        let free = DayLine.freeStretches(line.events, from: start, to: line.end)
+        return WorkHours.outside(settings.workHours?.times(on: day, calendar: .current) ?? [], free)
     }
 
     /// The block for a to-do at the start of a free stretch: its padded size, at least

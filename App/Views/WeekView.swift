@@ -399,7 +399,7 @@ private struct DayRow: View {
                 Text(summary(calendar: calendar))
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .padding(.leading, 36 + Space.m)
             }
             if !legs.isEmpty {

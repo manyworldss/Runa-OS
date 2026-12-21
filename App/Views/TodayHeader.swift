@@ -107,8 +107,7 @@ private struct Sentence: View {
 
 #endif
 
-/// A line of words and figures where the figures are set in the mono and the words in the
-/// sans: "4h 30m booked + 2h to-dos". Built from plain Text pieces, like `TightFigure`.
+/// A line of words and figures where the figures stand out (heavier, in the text colour): "4h 30m booked + 2h to-dos". Built from plain Text pieces, like `TightFigure`.
 struct FigureLine: View {
     let text: String
     var style: Font.TextStyle = .subheadline
@@ -118,7 +117,7 @@ struct FigureLine: View {
         words.enumerated().reduce(Text("")) { line, item in
             let (index, word) = item
             let piece = word.contains(where: \.isNumber)
-                ? Text(word).font(Theme.mono(style, .medium)).foregroundStyle(Theme.text)
+                ? Text(word).font(Theme.sans(style, .semibold)).foregroundStyle(Theme.text)
                 : Text(word).font(Theme.sans(style)).foregroundStyle(Theme.muted)
             return index == 0 ? piece : line + Text(" ").font(Theme.sans(style)) + piece
         }

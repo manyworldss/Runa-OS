@@ -86,9 +86,12 @@ public enum Insights {
     public struct Window: Equatable, Sendable {
         public var dayStartHour: Int
         public var dayEndHour: Int
-        public init(dayStartHour: Int, dayEndHour: Int) {
+        /// Your work hours, if you've set them: Runa offers nothing in them.
+        public var work: WorkHours?
+        public init(dayStartHour: Int, dayEndHour: Int, work: WorkHours? = nil) {
             self.dayStartHour = dayStartHour
             self.dayEndHour = dayEndHour
+            self.work = work
         }
     }
 
@@ -197,6 +200,7 @@ public enum Insights {
                 notBefore: calendar.isDate(day, inSameDayAs: now) ? now : nil,
                 profile: profile,
                 todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: planned, now: now, calendar: calendar),
+                work: window.work?.times(on: day, calendar: calendar) ?? [],
                 calendar: calendar
             )
         }

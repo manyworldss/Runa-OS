@@ -23,7 +23,7 @@ final class RunaSettings {
     /// questions you've answered. Not synced: calendars (their identifiers differ from
     /// device to device), notifications (on one device only, by design), and looks.
     static let syncedKeys: Set<String> = [
-        "dayStartHour", "dayEndHour", "hiddenInsights", "hiddenEvents",
+        "dayStartHour", "dayEndHour", "workHours", "hiddenInsights", "hiddenEvents",
         "dismissedInsights", "dismissals", "questionSkips", "lastQuestion",
     ]
 
@@ -38,6 +38,8 @@ final class RunaSettings {
     /// Your usual waking hours: the "time available" in the load calculation.
     var dayStartHour: Int { didSet { store(dayStartHour, "dayStartHour") } }
     var dayEndHour: Int { didSet { store(dayEndHour, "dayEndHour") } }
+    /// When you work, if you've said (off until you do). Runa offers nothing in it.
+    var workHours: WorkHours? { didSet { store(workHours?.saved ?? WorkHours.off, "workHours") } }
     /// From this hour the card looks at tomorrow instead of the rest of today.
     var eveningHour: Int { didSet { defaults.set(eveningHour, forKey: "eveningHour") } }
     /// Calendars you've turned off: everything else counts toward your load, including
@@ -124,6 +126,7 @@ final class RunaSettings {
         onboarded = defaults.bool(forKey: "onboarded")
         dayStartHour = defaults.object(forKey: "dayStartHour") as? Int ?? 8
         dayEndHour = defaults.object(forKey: "dayEndHour") as? Int ?? 23
+        workHours = WorkHours(saved: defaults.dictionary(forKey: "workHours") as? [String: [Int]])
         eveningHour = defaults.object(forKey: "eveningHour") as? Int ?? 19
         excludedCalendarIDs = Set(defaults.stringArray(forKey: "excludedCalendarIDs") ?? [])
         eveningNudge = defaults.bool(forKey: "eveningNudge")
@@ -188,6 +191,9 @@ final class RunaSettings {
             switch key {
             case "dayStartHour": if let v = value as? Int, v != dayStartHour { dayStartHour = v }
             case "dayEndHour": if let v = value as? Int, v != dayEndHour { dayEndHour = v }
+            case "workHours":
+                let v = WorkHours(saved: value as? [String: [Int]])
+                if v != workHours { workHours = v }
             case "hiddenInsights": if let v = value as? [String], Set(v) != hiddenInsights { hiddenInsights = Set(v) }
             case "hiddenEvents": if let v = value as? [String: String], v != hiddenEvents { hiddenEvents = v }
             case "dismissedInsights":
@@ -303,6 +309,7 @@ struct DayInputs: Equatable {
     let profile: LoadProfile
     let dayStartHour: Int
     let dayEndHour: Int
+    let work: WorkHours?
     let eveningHour: Int
     let excluded: Set<String>
 }
@@ -342,7 +349,7 @@ extension RunaModel {
         let inputs = DayInputs(now: now, hasCalendar: calendarService.hasAccess, calendarVersion: calendarService.version,
                                todos: todos, planned: plannedTodos, slack: todoSlack, records: records, profile: profile,
                                dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour,
-                               eveningHour: settings.eveningHour, excluded: settings.excludedCalendarIDs)
+                               work: settings.workHours, eveningHour: settings.eveningHour, excluded: settings.excludedCalendarIDs)
         if dayMemo.inputs != inputs {
             dayMemo.inputs = inputs
             dayMemo.values.removeAll(keepingCapacity: true)
@@ -371,6 +378,7 @@ extension RunaModel {
             notBefore: evening ? nil : now,
             profile: profile,
             todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys), now: now, calendar: calendar),
+            work: settings.workHours?.times(on: day, calendar: calendar) ?? [],
             calendar: calendar
         )
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
@@ -674,7 +682,7 @@ extension RunaModel {
         // starting at now was a new question every tick.
         let upcoming = upcomingWeek()
         let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
-        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
+        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours)
         let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
         if newWeek != week { week = newWeek }
         // What you've finished and what you've answered: deadlines you've done, blocks
@@ -727,7 +735,7 @@ extension RunaModel {
     private func finishInsights() {
         guard let week, calendarService.hasAccess else { return }
         let calendar = Calendar.current
-        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
+        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours)
         let upcoming = upcomingWeek()
         // The one question worth asking, if any answer would change how a day reads.
         let asking = askedToday ? nil : WorthAsking.eventQuestion(

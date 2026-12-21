@@ -249,6 +249,8 @@ public struct DayForecast: Equatable, Sendable {
     public let longestFree: DateInterval?
     /// Every free stretch of 30 minutes or more, in order.
     public let freeBlocks: [DateInterval]
+    /// Your work hours that day, if you've set them: never free, and never counted.
+    public let work: [DateInterval]
     public let suggestedBlock: DateInterval?
     public let multiplier: TimeMultiplier
 
@@ -263,6 +265,7 @@ public struct DayForecast: Equatable, Sendable {
         notBefore: Date? = nil,
         profile: LoadProfile = .general,
         todoMinutes: Double = 0,
+        work: [DateInterval] = [],
         calendar: Calendar
     ) -> DayForecast {
         let midnight = calendar.startOfDay(for: day)
@@ -307,7 +310,11 @@ public struct DayForecast: Equatable, Sendable {
         var longest: DateInterval?
         var freeBlocks: [DateInterval] = []
         var cursor = windowStart
-        for interval in busy + [DateInterval(start: windowEnd, duration: 0)] {
+        let atWork = work.compactMap { shift -> DateInterval? in
+            let start = max(shift.start, windowStart), end = min(shift.end, windowEnd)
+            return end > start ? DateInterval(start: start, end: end) : nil
+        }
+        for interval in merged(busy + atWork) + [DateInterval(start: windowEnd, duration: 0)] {
             if interval.start > cursor {
                 let gap = DateInterval(start: cursor, end: interval.start)
                 if gap.duration > (longest?.duration ?? 0) { longest = gap }
@@ -341,6 +348,7 @@ public struct DayForecast: Equatable, Sendable {
             deadlines: deadlines,
             longestFree: longest,
             freeBlocks: freeBlocks,
+            work: atWork,
             suggestedBlock: block,
             multiplier: TimeMultiplier.estimate(from: records)
         )
