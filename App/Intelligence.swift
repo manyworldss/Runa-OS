@@ -149,7 +149,7 @@ final class Intelligence {
     /// Whether the model (not you, not the word lists) made this event private or a deadline: for ✦.
     func modelMadePrivate(_ item: CalendarItem, in service: CalendarService) -> Bool {
         guard let reading = service.readings[item.kindKey] else { return false }
-        return reading.personal && reading.userPrivate == nil
+        return reading.personal && reading.userPrivate == nil && !CalendarItem.isEveryday(item.title)
             && !CalendarItem(title: item.title, start: item.start, end: item.end).isPrivate
     }
 

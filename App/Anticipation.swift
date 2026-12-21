@@ -90,12 +90,12 @@ final class RunaSettings {
     /// The preset Home matches now, or nil when you've customised it.
     var homeStyle: HomeStyle? {
         HomeStyle.allCases.first { style in
-            style.detail == moreDetail && HomeSection.allCases.allSatisfy { style.sections.contains($0) == shows($0) }
+            style.detail == moreDetail && HomeSection.offered.allSatisfy { style.sections.contains($0) == shows($0) }
         }
     }
 
     func applyHome(_ style: HomeStyle) {
-        hiddenHomeSections = Set(HomeSection.allCases.filter { !style.sections.contains($0) }.map(\.rawValue))
+        hiddenHomeSections = Set(HomeSection.offered.filter { !style.sections.contains($0) }.map(\.rawValue))
         moreDetail = style.detail
     }
     /// Palette, type weight and corners (see `Look`). Kept in the App Group so the
@@ -134,6 +134,18 @@ final class RunaSettings {
         appearance = defaults.string(forKey: "appearance") ?? "system"
         moreDetail = defaults.bool(forKey: "moreDetail")
         hiddenHomeSections = Set(defaults.stringArray(forKey: "hiddenHomeSections") ?? [])
+        #if os(iOS)
+        // Dec 21: Today got smaller, and Simple is where it starts. Once, and only if you
+        // hadn't made your own mix or asked for everything.
+        if !defaults.bool(forKey: "homeStartsSimple") {
+            defaults.set(true, forKey: "homeStartsSimple")
+            let presets: [Set<String>] = [[], ["card", "worth", "schedule"]]
+            if !moreDetail, presets.contains(hiddenHomeSections) {
+                hiddenHomeSections = ["worth", "graphic"]
+                defaults.set(Array(hiddenHomeSections), forKey: "hiddenHomeSections")
+            }
+        }
+        #endif
         // Read-back was removed on Dec 18; forget its settings.
         defaults.removeObject(forKey: "readBack")
         defaults.removeObject(forKey: "readBackVoice")
@@ -277,6 +289,31 @@ final class EventRating {
     }
 }
 
+/// What today's cards are worked out from. While none of it has changed, the answer
+/// hasn't either, and `kept` hands back the last one.
+struct DayInputs: Equatable {
+    let now: Date
+    let hasCalendar: Bool
+    let calendarVersion: Int
+    let todos: [Todo]
+    let planned: [String: Date]
+    let slack: [UUID: Double]
+    let records: [TaskRecord]
+    let profile: LoadProfile
+    let dayStartHour: Int
+    let dayEndHour: Int
+    let eveningHour: Int
+    let excluded: Set<String>
+}
+
+@MainActor
+final class DayMemo {
+    fileprivate var inputs: DayInputs?
+    fileprivate var values: [String: Any] = [:]
+
+    fileprivate struct Box<Value> { let value: Value }
+}
+
 /// A card answer that can still be taken back.
 struct LastAnswer: Equatable {
     let id = UUID()
@@ -297,9 +334,28 @@ struct DayCard {
 }
 
 extension RunaModel {
-    var currentCard: DayCard? {
+    /// The day card, its brief, the day's rows and the rest are each asked for by several
+    /// views, several times a redraw, and each was worked out again every time (Dec 21).
+    /// Reading the inputs here is also what makes a view redraw when one of them changes.
+    func kept<Value>(_ name: String, _ make: () -> Value) -> Value {
+        let inputs = DayInputs(now: now, hasCalendar: calendarService.hasAccess, calendarVersion: calendarService.version,
+                               todos: todos, planned: plannedTodos, slack: todoSlack, records: records, profile: profile,
+                               dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour,
+                               eveningHour: settings.eveningHour, excluded: settings.excludedCalendarIDs)
+        if dayMemo.inputs != inputs {
+            dayMemo.inputs = inputs
+            dayMemo.values.removeAll(keepingCapacity: true)
+        }
+        if let known = dayMemo.values[name] as? DayMemo.Box<Value> { return known.value }
+        let value = make()
+        dayMemo.values[name] = DayMemo.Box(value: value)
+        return value
+    }
+
+    var currentCard: DayCard? { kept("card") { makeCurrentCard() } }
+
+    private func makeCurrentCard() -> DayCard? {
         guard calendarService.hasAccess else { return nil }
-        _ = calendarService.version  // re-read when the calendar changes
         let calendar = Calendar.current
         let evening = calendar.component(.hour, from: now) >= settings.eveningHour
         let day = evening
@@ -446,18 +502,29 @@ extension RunaModel {
     private func saveRatings() {
         do { try context.save() } catch { noteError("Couldn't save your answer: \(error.localizedDescription)") }
         loadLearning()
+        updateInsights()
     }
 
     func isAnswered(_ card: DayCard) -> Bool { answeredCards.contains(card.key) }
 
-    func respond(to card: DayCard, with response: String, focusEventID: String? = nil) {
+    /// - Parameter planned: what went on the calendar, for the receipt. Skipping a
+    ///   suggestion needs none: the card moving on is the answer.
+    func respond(to card: DayCard, with response: String, focusEventID: String? = nil,
+                 planned: (name: String, start: Date)? = nil) {
         let answer = CardResponse(
             forDay: card.forecast.day, kind: card.kind.rawValue,
             level: card.forecast.level.rawValue, ratio: card.forecast.ratio, response: response
         )
         context.insert(answer)
         saveResponses()
-        offerUndo(LastAnswer(cardKey: card.key, responseID: answer.uuid, focusEventID: focusEventID))
+        let last = LastAnswer(cardKey: card.key, responseID: answer.uuid, focusEventID: focusEventID)
+        if let planned {
+            say("\(Todo.shownName(planned.name)) · \(whenText(planned.start))",
+                keep: { lastAnswer = last }, undo: { [weak self] in self?.undoLastAnswer() })
+        } else {
+            say("Skipped for \(card.kind == .tomorrow ? "tomorrow" : "today")",
+                keep: { lastAnswer = last }, undo: { [weak self] in self?.undoLastAnswer() })
+        }
     }
 
     /// What you answered on a card (planned, blocked, notNow…), if anything.
@@ -465,6 +532,10 @@ extension RunaModel {
 
     /// The card's content: shape, facts, timeline and the plan on offer.
     func brief(for card: DayCard) -> DayBrief {
+        kept("brief|\(card.key)") { makeBrief(for: card) }
+    }
+
+    private func makeBrief(for card: DayCard) -> DayBrief {
         DayBrief.make(
             forecast: card.forecast,
             items: calendarService.items(on: card.forecast.day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour),
@@ -514,7 +585,8 @@ extension RunaModel {
         do {
             let title = todo.map { Todo.blockTitle(for: $0.name) } ?? Todo.blockTitle(for: Todo.plainFocus)
             let eventID = try calendarService.protect(slot, title: title)
-            respond(to: card, with: todo == nil ? "blocked" : "planned", focusEventID: eventID)
+            respond(to: card, with: todo == nil ? "blocked" : "planned", focusEventID: eventID,
+                    planned: (todo?.name ?? Todo.plainFocus, slot.start))
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
         }
@@ -525,7 +597,7 @@ extension RunaModel {
         guard let block = card.forecast.suggestedBlock else { return }
         do {
             let eventID = try calendarService.protect(block)
-            respond(to: card, with: "blocked", focusEventID: eventID)
+            respond(to: card, with: "blocked", focusEventID: eventID, planned: (Todo.plainFocus, block.start))
         } catch {
             noteError("Couldn't add the focus block: \(error.localizedDescription)")
         }
@@ -548,15 +620,6 @@ extension RunaModel {
         saveResponses()
     }
 
-    /// Undo stays available for 8 seconds, long enough to notice a mis-tap.
-    private func offerUndo(_ answer: LastAnswer) {
-        lastAnswer = answer
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(8))
-            if self?.lastAnswer?.id == answer.id { self?.lastAnswer = nil }
-        }
-    }
-
     func loadAnsweredCards() {
         loadSavedAnswers()
         updateInsights()
@@ -573,6 +636,8 @@ extension RunaModel {
         let keys = Set(answers.keys)
         if keys != answeredCards { answeredCards = keys }
         if answers != cardAnswers { cardAnswers = answers }
+        let latest = responses.map(\.answeredAt).max()
+        if latest != lastAnsweredAt { lastAnsweredAt = latest }
         loadLearning()
         loadTodos()
     }
@@ -586,9 +651,12 @@ extension RunaModel {
 // MARK: - The week ahead and insights
 
 extension RunaModel {
-    /// Reads the next 7 days and the past 4 weeks, finds what's worth knowing, and
-    /// re-plans the evening notifications if their text changed. Runs on the 15-second tick.
+    /// Reads the next 7 days and the past 4 weeks and finds what's worth knowing. Called
+    /// straight after anything changes, so the plan, the hours, the strip and the list all
+    /// say the same thing in the same frame. What isn't on the screen you're touching (the
+    /// widget, the notifications, the question to ask) follows when your taps pause.
     func updateInsights() {
+        guard !holdingUpdates else { return }
         guard calendarService.hasAccess else {
             if week != nil { week = nil; insights = [] }
             if question != nil { question = nil }
@@ -603,7 +671,7 @@ extension RunaModel {
         // Asked from the start of today, not from now, so the calendar's answer is reused
         // until the calendar changes (`CalendarService` keeps answers by range); a range
         // starting at now was a new question every tick.
-        let upcoming = calendarService.items(from: today, to: weekEnd, excluding: excluded).filter { $0.end > now }
+        let upcoming = upcomingWeek()
         let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
         let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
@@ -617,12 +685,6 @@ extension RunaModel {
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
                                   hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished)
         if found != insights { insights = found }
-        // The one question worth asking, if any answer would change how a day reads.
-        let asking = askedToday ? nil : WorthAsking.eventQuestion(
-            in: newWeek, now: now, window: window, profile: profile, calendar: calendar,
-            stated: Set(eventDifficulty.keys),
-            skipped: Set(settings.questionSkips.filter { $0.value > now }.keys))
-        if asking != question { question = asking }
         // To-dos that already have a focus block ahead, and where the others would fit.
         // A finished to-do's block isn't a plan any more, even while it's still on the calendar.
         var planned: [String: Date] = [:]
@@ -650,12 +712,41 @@ extension RunaModel {
             slack[todo.id] = Insights.slack(for: todo, in: newWeek, now: now, calendar: calendar)
         }
         if slack != todoSlack { todoSlack = slack }
+        refreshWraps(week: newWeek)
+
+        insightsRefresh?.cancel()
+        insightsRefresh = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self?.finishInsights()
+        }
+    }
+
+    /// The rest of `updateInsights`, once you've paused.
+    private func finishInsights() {
+        guard let week, calendarService.hasAccess else { return }
+        let calendar = Calendar.current
+        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour)
+        let upcoming = upcomingWeek()
+        // The one question worth asking, if any answer would change how a day reads.
+        let asking = askedToday ? nil : WorthAsking.eventQuestion(
+            in: week, now: now, window: window, profile: profile, calendar: calendar,
+            stated: Set(eventDifficulty.keys),
+            skipped: Set(settings.questionSkips.filter { $0.value > now }.keys))
+        if asking != question { question = asking }
         let summary = followThrough()
         if summary != followThroughSummary { followThroughSummary = summary }
-        refreshWraps(week: newWeek)
         intelligence.readNewTitles(in: calendarService)
-        planNudges(week: newWeek, upcoming: upcoming)
-        publishSnapshot(week: newWeek, upcoming: upcoming)
+        planNudges(week: week, upcoming: upcoming)
+        publishSnapshot(week: week, upcoming: upcoming)
+    }
+
+    /// Everything on the calendar from now to a week from today.
+    private func upcomingWeek() -> [CalendarItem] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        guard let weekEnd = calendar.date(byAdding: .day, value: 7, to: today) else { return [] }
+        return calendarService.items(from: today, to: weekEnd, excluding: settings.excludedCalendarIDs).filter { $0.end > now }
     }
 
     /// One notification per evening for the next 7 evenings, each carrying a short

@@ -64,6 +64,29 @@ public struct CalendarItem: Equatable, Sendable {
         "meds", "medication", "medications", "pill", "pills", "insulin", "inhaler", "dose", "doses",
     ]
 
+    /// Words for plainly everyday things. A title made only of these is never private on the
+    /// model's word: on Dec 21 it read "Gym" as a personal appointment, and Today said
+    /// "Private" where it should have said Gym.
+    static let everydayWords: Set<String> = [
+        "gym", "workout", "exercise", "training", "run", "running", "jog", "walk", "hike", "bike", "ride", "cycling",
+        "swim", "swimming", "yoga", "pilates", "spin", "lift", "lifting", "weights", "cardio", "stretch", "climbing",
+        "tennis", "basketball", "soccer", "football", "golf", "practice", "match", "game",
+        "groceries", "grocery", "shopping", "errands", "laundry", "cleaning", "clean", "cooking", "cook", "meal", "prep",
+        "breakfast", "brunch", "lunch", "dinner", "coffee", "commute", "haircut", "barber",
+        "work", "shift", "class", "lecture", "lab", "study", "library", "meeting", "standup",
+        "dog", "park", "movie", "party", "birthday", "flight", "church",
+    ]
+
+    /// Whether a title is only everyday words, up to "with" or "at" (so "Gym with Sam" and
+    /// "Lunch at Joe's" count, and "Yoga for grief" doesn't). A health word anywhere in it
+    /// still makes it private: the word lists are read first.
+    public static func isEveryday(_ title: String) -> Bool {
+        let words = title.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+        let named = words.prefix { !["with", "w", "at"].contains($0) }
+        guard named.contains(where: { everydayWords.contains($0) }) else { return false }
+        return named.allSatisfy { everydayWords.contains($0) || ["the", "a", "my", "and", "in", "morning", "evening", "early", "late", "day"].contains($0) }
+    }
+
     private var mentionsMedicine: Bool {
         flaggedMedicine || reading.medicine
     }

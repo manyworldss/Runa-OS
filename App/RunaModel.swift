@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import Observation
 import SwiftData
@@ -47,6 +48,8 @@ final class RunaModel {
     var recentBlock: RecentBlock?
     /// The latest answer on each card, by card key.
     var cardAnswers: [String: String] = [:]
+    /// When you last answered a suggestion, so another doesn't follow on its heels.
+    var lastAnsweredAt: Date?
     /// To-dos with a focus block ahead (name → when), and where open ones would fit.
     var plannedTodos: [String: Date] = [:]
     var todoFits: [String: Date] = [:]
@@ -68,10 +71,17 @@ final class RunaModel {
     let intelligence = Intelligence()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
-    /// A pending recompute of the week after a to-do change (see `saveTodos`).
+    /// The slower half of the week, waiting for a pause in your taps (see `updateInsights`).
     @ObservationIgnored var insightsRefresh: Task<Void, Never>?
+    /// Several changes at once (a whole Runway): the week is worked out after the last.
+    @ObservationIgnored var holdingUpdates = false
     /// The to-do you just added, undoable for a few seconds.
     var recentTodo: RecentTodo?
+    /// The one line that says what just changed (see `Receipt`).
+    var receipt: Receipt?
+    @ObservationIgnored var receiptTimer: Task<Void, Never>?
+    /// Today's answers, kept until something they're worked out from changes (see `kept`).
+    @ObservationIgnored let dayMemo = DayMemo()
     let calendarService = CalendarService()
     let settings = RunaSettings()
 
@@ -83,6 +93,8 @@ final class RunaModel {
     /// saved immediately, so dropping the old context loses nothing.
     @ObservationIgnored private(set) var context: ModelContext
     @ObservationIgnored private var ticker: Timer?
+    @ObservationIgnored private var remoteObserver: NSObjectProtocol?
+    @ObservationIgnored private var remoteChange: Task<Void, Never>?
 
     private static let folderKey = "dataFolderPath"
     private static let importedKey = "importedLegacyCSV"
@@ -103,7 +115,7 @@ final class RunaModel {
         calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
         // Anything that changes the calendar (an event added in the Calendar app, the
         // event sheet, a sync) is worked into the week at once, not on the next tick.
-        calendarService.onChange = { [weak self] in self?.scheduleInsightsUpdate() }
+        calendarService.onChange = { [weak self] in self?.updateInsights() }
 
         #if os(macOS)
         if !UserDefaults.standard.bool(forKey: Self.importedKey) {
@@ -117,9 +129,30 @@ final class RunaModel {
         calendarService.readings = intelligence.savedReadings()
         refresh()
         loadAnsweredCards()
-        // Every 15 seconds: pick up changes synced from your other device (`tick`).
-        ticker = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+        // On the minute: the clock, and anything it changes (`tick`). It was every 15
+        // seconds, and each one read the whole database again.
+        let nextMinute = Calendar.current.nextDate(after: Date(), matching: DateComponents(second: 0), matchingPolicy: .nextTime)
+        let timer = Timer(fire: nextMinute ?? Date().addingTimeInterval(60), interval: 60, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.tick() }
+        }
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        ticker = timer
+        // Something was saved to the database: iCloud, from your other device, or Runa
+        // itself. Read once things have been quiet for a moment.
+        remoteObserver = NotificationCenter.default.addObserver(
+            forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.storeChanged() }
+        }
+    }
+
+    private func storeChanged() {
+        remoteChange?.cancel()
+        remoteChange = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.tick()
         }
     }
 
@@ -203,7 +236,7 @@ final class RunaModel {
 
     /// Re-reads the database. Cheap at this size, and it's how changes synced
     /// from the other device show up.
-    /// Everything the 15-second tick does, at once: for pull to refresh and for iOS
+    /// Everything the tick does, at once: for pull to refresh and for iOS
     /// waking Runa in the background (`BackgroundRefresh`). Re-reads the calendar,
     /// works out the week again and rewrites the planned notifications.
     func refreshNow() {
@@ -227,15 +260,10 @@ final class RunaModel {
         let profile: LoadProfile
     }
 
-    /// The 15-second tick. Re-reading the database is cheap, and it's how changes synced
-    /// from your other device show up. Measured Dec 18 in the simulator: each tick asked
-    /// the calendar again and redrew every card, and scrolling through one froze for a
-    /// third of a second. Now:
-    /// - The clock moves a minute at a time. Nothing shows seconds, and every view that
-    ///   reads `now` redraws when it moves.
-    /// - The week is worked out again only when the minute, the calendar or what's saved
-    ///   changed. Anything else that changes it (an answer, a setting, a to-do) calls
-    ///   `updateInsights` itself.
+    /// Once a minute, and after a sync from your other device. Nothing shows seconds, so
+    /// the clock moves a minute at a time, and the week is worked out again only when the
+    /// minute, the calendar or what's saved changed. Anything else that changes it (an
+    /// answer, a setting, a to-do) calls `updateInsights` itself.
     func tick() {
         let fresh = Date()
         if !Calendar.current.isDate(fresh, equalTo: now, toGranularity: .minute) { now = fresh }

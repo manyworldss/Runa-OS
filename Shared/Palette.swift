@@ -375,6 +375,25 @@ enum Accent: String, CaseIterable, Identifiable {
     /// because the only readable version of this colour is a different colour.
     var dayWordsInInk: Bool { self == .gold || self == .volt }
 
+    /// The sky on Today's one bold block (Dec 21): the accent at dusk, darker overhead and
+    /// lighter at the horizon, the way the app icon is drawn. The same by day and at night,
+    /// and always dark enough for white words (7:1, `PaletteTests`).
+    ///
+    /// Gold, volt and mono have no dusk of their own (a dark gold is brown, a dark volt is
+    /// olive), so they get graphite.
+    var dusk: (top: RGB, horizon: RGB) {
+        func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB {
+            (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
+        }
+        let night: RGB = Shade(0x0D0B14, 0x0D0B14).light
+        let hue: RGB
+        switch self {
+        case .gold, .ochre, .volt, .slate: hue = Shade(0x5A5D68, 0x5A5D68).light
+        default: hue = shade.light
+        }
+        return (mix(hue, night, 0.74), mix(hue, night, 0.28))
+    }
+
     /// The colour words in the accent take on a look ("Due tomorrow", "Pick time").
     func words(on look: Look) -> Shade {
         dayWordsInInk ? Shade(look.text.light, shade.dark) : shade

@@ -1,19 +1,27 @@
 #if os(iOS)
 import SwiftUI
 
-/// Primary tabs reachable from the floating glass dock in the thumb zone.
+/// The two screens, either side of the mic in the bar.
 private enum AppTab: String, CaseIterable, Identifiable {
     case today
     case week
 
     var id: String { rawValue }
     var title: String { self == .today ? "Today" : "Week" }
-    var symbol: String { self == .today ? "sun.max" : "calendar" }
+    func symbol(chosen: Bool) -> String {
+        switch self {
+        case .today: return chosen ? "sun.max.fill" : "sun.max"
+        case .week: return "calendar"
+        }
+    }
 }
 
-/// The iPhone root screen: a single serene architectural column for Today and Week, a
-/// floating neutral Liquid Glass dock with a reachable `+` Quick-Add button at the bottom,
-/// and a clean standalone onboarding flow before setup completes.
+/// The iPhone's frame: Today or Week, the bar under them, and onboarding before setup's done.
+///
+/// Dec 21: the bar is a flat strip the page ends at. The floating dock needed a gradient,
+/// a backing and two shadows to stay readable over the page, and that's what the owner saw
+/// as "shadows at the bottom of the page". Both screens stay alive now, so switching keeps
+/// your place and doesn't build the screen again.
 struct PhoneView: View {
     let model: RunaModel
     @Environment(\.scenePhase) private var scenePhase
@@ -23,6 +31,8 @@ struct PhoneView: View {
     @State private var showingQuickAdd = false
     @State private var quickAddSeed = ""
     @State private var quickAddVoice = false
+    /// Goes up when Today is tapped while it's open: back to today and the top.
+    @State private var todayAgain = 0
     /// Siri, the Action button or a shortcut asked to talk to Runa (`SayToRunaIntent`).
     private let voiceLaunch = VoiceLaunch.shared
 
@@ -56,63 +66,33 @@ struct PhoneView: View {
     private var mainExperience: some View {
         NavigationStack {
             ZStack(alignment: .bottom) {
-                Group {
-                    switch tab {
-                    case .today:
-                        TodayScrollView(
-                            model: model,
-                            openSettings: { showingSettings = true },
-                            openWeekTasks: {
-                                Haptic.choice.play()
-                                weekMode = .task
-                                tab = .week
-                            },
-                            openWeek: {
-                                Haptic.choice.play()
-                                weekMode = .time
-                                tab = .week
-                            }
-                        )
-                    case .week:
-                        WeekView(model: model, embedded: true, initialMode: weekMode, openSettings: { showingSettings = true })
-                    }
-                }
-                .transaction { $0.animation = nil }
-                .statusBarFade()
-
-                // Solid opaque dock backing strictly covers the dock and bottom home-indicator
-                // safe area so cards never ghost behind or bleed through the floating dock.
                 VStack(spacing: 0) {
-                    LinearGradient(
-                        colors: [Theme.background.opacity(0), Theme.background],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 28)
-                    Theme.background
-                        .frame(height: 66)
-                    Color.clear
-                        .frame(height: 0)
-                        .background(Theme.background, ignoresSafeAreaEdges: .bottom)
-                }
-                .allowsHitTesting(false)
-
-                VStack(spacing: Space.s) {
-                    if !showingQuickAdd, let recent = model.recentTodo {
-                        UndoLine(
-                            text: recent.summary,
-                            freeUp: recent.freeUp.map { block in (block.label(now: model.now), { model.freeUp(block) }) }
-                        ) {
-                            withAnimation(.snappy) { model.undoRecentTodo() }
-                        }
-                        .padding(.horizontal, Space.m)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    TabView(selection: $tab) {
+                        TodayView(
+                            model: model,
+                            home: todayAgain,
+                            openSettings: { showingSettings = true },
+                            openWeek: { show(.week, planner: .time) },
+                            openTodos: { show(.week, planner: .task) },
+                            openVoice: openListening
+                        )
+                        .tag(AppTab.today)
+                        .toolbar(.hidden, for: .tabBar)
+                        WeekView(model: model, embedded: true, plannerMode: $weekMode, openSettings: { showingSettings = true })
+                            .tag(AppTab.week)
+                            .toolbar(.hidden, for: .tabBar)
                     }
-
-                    FloatingDock(selection: $tab, openVoice: openListening)
+                    .overlay(alignment: .bottom) {
+                        if !showingQuickAdd {
+                            ReceiptBar(model: model)
+                                .padding(.horizontal, Space.m)
+                                .padding(.bottom, Space.s)
+                        }
+                    }
+                    BottomBar(selection: tab, choose: choose, openVoice: openListening)
                 }
-                .padding(.bottom, Space.s)
-                .animation(.snappy(duration: 0.25), value: model.recentTodo)
+                // The bar stays down when a keyboard comes up; quick add rides on top of it.
+                .ignoresSafeArea(.keyboard, edges: .bottom)
 
                 if showingQuickAdd {
                     QuickAddOverlay(
@@ -120,11 +100,9 @@ struct PhoneView: View {
                         initialText: quickAddSeed,
                         startVoice: quickAddVoice,
                         dismiss: {
-                            withAnimation(.snappy(duration: 0.24)) {
-                                showingQuickAdd = false
-                                quickAddSeed = ""
-                                quickAddVoice = false
-                            }
+                            withAnimation(.snappy(duration: 0.24)) { showingQuickAdd = false }
+                            quickAddSeed = ""
+                            quickAddVoice = false
                         }
                     )
                     .zIndex(10)
@@ -172,6 +150,21 @@ struct PhoneView: View {
 }
 
 extension PhoneView {
+    fileprivate func show(_ next: AppTab, planner: WeekPlanner.Mode) {
+        Haptic.choice.play()
+        weekMode = planner
+        tab = next
+    }
+
+    fileprivate func choose(_ next: AppTab) {
+        Haptic.choice.play()
+        if next == tab {
+            if next == .today { todayAgain += 1 }
+        } else {
+            tab = next
+        }
+    }
+
     /// Quick add, already listening, with no keyboard: one tap from the dock, or a word
     /// to Siri. Reopens it if it was open to type, so the mic takes over.
     fileprivate func openListening() {
@@ -187,93 +180,6 @@ extension PhoneView {
         }
         quickAddVoice = true
         withAnimation(.snappy(duration: 0.28)) { showingQuickAdd = true }
-    }
-}
-
-/// Today's scrollable content column, keeping its exact scroll position while Quick-Add opens above it.
-private struct TodayScrollView: View {
-    let model: RunaModel
-    let openSettings: () -> Void
-    let openWeekTasks: () -> Void
-    let openWeek: () -> Void
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            VerticalPage {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    // The day as a sentence is the title (identity pass, Dec 18).
-                    TodayHeader(model: model, openSettings: openSettings)
-
-                    CalendarAccessNote(model: model)
-
-                    // The one thing to decide comes first (Dec 17 UX pass): Runa's job is
-                    // to anticipate, and the suggestion was third, half under the dock,
-                    // below four numbers about the day. Hidden when nothing needs deciding.
-                    NextStepCard(model: model)
-
-                    // What Home shows is yours to choose (`HomeStyle`, Settings → Home).
-                    let settings = model.settings
-                    // Tonight in the evening, Your week on the day your week starts (`Wrap`).
-                    // Hidden the rest of the time.
-                    if settings.shows(.wrap) {
-                        WrapCard(model: model, openWeek: openWeek)
-                    }
-                    // The day instrument (Horizon Arc / Ruler Bar / Radial Ring / Line)
-                    if settings.shows(.graphic) {
-                        LoopFieldView(model: model, showsDayLabel: false)
-                    }
-
-                    // The day card: the sentence is already the title, so on the Day lens it
-                    // holds the counts and the other lenses (Open, To-dos, Week).
-                    if settings.shows(.card) {
-                        DayCardView(model: model, sentenceAbove: true) {
-                            withAnimation(.snappy) {
-                                proxy.scrollTo("todos-section", anchor: .top)
-                            }
-                        }
-                    }
-
-                    CheckInView(model: model)
-                    BlockedNote(model: model)
-
-                    if settings.shows(.todos) {
-                        TodoListView(model: model, homeLimit: 3, onSeeAll: openWeekTasks)
-                            .id("todos-section")
-                            .padding(.top, Space.xs)
-                    }
-
-                    let worth = model.homeInsights
-                    if settings.shows(.worth),
-                       !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
-                        WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.", openWeek: openWeek)
-                    }
-
-                    if settings.shows(.schedule), model.calendarService.hasAccess {
-                        ScheduleView(model: model)
-                    }
-
-                    StatusNotes(model: model)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Space.s)
-                }
-                .animation(.snappy, value: model.recentInsight == nil)
-                .padding(.horizontal, Space.l + Space.xs)
-                .padding(.top, Space.s)
-                .padding(.bottom, 118)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .refreshable {
-                model.refreshNow()
-            }
-            // No light behind the page. The accent glow that sat here held still while
-            // the page scrolled over it, so it read as a smudge behind the cards, not
-            // as light (owner, Dec 18: "you can literally see the background light as
-            // an object"). What it showed, the day's load and where now is, is in the
-            // sentence, the level and the day's arc.
-            #if DEBUG && targetEnvironment(simulator)
-            .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
-            #endif
-        }
     }
 }
 
@@ -323,63 +229,18 @@ struct ScreenHeader: View {
     }
 }
 
-/// Floating neutral Liquid Glass tab dock (`Today` / `Week`) paired with a reachable solid
-/// accent circular `+` Quick-Add button. Respects Reduce Transparency and Increase Contrast
-/// automatically via `navigationSurface`.
-private struct FloatingDock: View {
-    @Binding var selection: AppTab
-    /// Straight to listening (Dec 17: "why does the user need the keyboard to start?").
-    /// The one way to add from the dock: the + beside it opened the same panel to type,
-    /// and the listening panel has its own Type button (owner, Dec 18: "the plus button
-    /// is now redundant"). Without the microphone, the panel opens with the text line.
+/// Today, the mic, Week. A flat strip in the page's own card colour with a hairline on
+/// top: it ends the page instead of floating over it.
+private struct BottomBar: View {
+    let selection: AppTab
+    let choose: (AppTab) -> Void
+    /// Straight to listening (Dec 17: "why does the user need the keyboard to start?"). The
+    /// panel has its own Type button, and opens to type when there's no microphone.
     let openVoice: () -> Void
-    @Namespace private var pill
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let dark = scheme == .dark
-        let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
-        HStack(spacing: Space.s + 2) {
-            HStack(spacing: Space.xs) {
-                ForEach(AppTab.allCases) { item in
-                    let active = selection == item
-                    Button {
-                        guard selection != item else { return }
-                        Haptic.choice.play()
-                        // No withAnimation: the page swaps atomically; only the pill slides.
-                        selection = item
-                    } label: {
-                        HStack(spacing: Space.xs + 2) {
-                            Image(systemName: item.symbol)
-                                .font(.system(size: 14, weight: .medium))
-                            Text(item.title)
-                                .font(Theme.sans(.subheadline, active ? .semibold : .medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .foregroundStyle(active ? Theme.onAccent : Theme.text.opacity(0.78))
-                        .padding(.horizontal, Space.l)
-                        .frame(minHeight: Metrics.target)
-                        .background {
-                            if active {
-                                Capsule().fill(Theme.accentFill)
-                                    .matchedGeometryEffect(id: "tab", in: pill)
-                            }
-                        }
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(active ? .isSelected : [])
-                }
-            }
-            .padding(4)
-            .animation(.snappy(duration: 0.28), value: selection)
-            .navigationSurface(Capsule())
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-
-            // The mic is the main action now, so it takes the accent the + had.
+        HStack(spacing: 0) {
+            item(.today)
             Button {
                 Haptic.firm.play()
                 openVoice()
@@ -387,17 +248,40 @@ private struct FloatingDock: View {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.onAccent)
-                    .frame(width: 52, height: 52)
-                    .accentGlass(Circle())
-                    .shadow(color: Color.black.opacity(lifted ? (dark ? 0.42 : 0.16) : 0.08),
-                            radius: lifted ? 14 : 6, y: lifted ? 5 : 2)
-                    .contentShape(Circle())
+                    .frame(width: 54, height: 54)
+                    .background(Circle().fill(Theme.accentFill))
+                    .frame(width: 88)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("Add")
             .accessibilityHint("Opens quick add, listening. Say a to-do, a list or an appointment, or choose Type.")
+            item(.week)
         }
+        .padding(.top, Space.s)
+        .padding(.bottom, Space.xs)
         .padding(.horizontal, Space.l)
+        .background(Theme.cardBackground, ignoresSafeAreaEdges: .bottom)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.text.opacity(0.08)).frame(height: 1 / 3) }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func item(_ tab: AppTab) -> some View {
+        let chosen = selection == tab
+        return Button { choose(tab) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: tab.symbol(chosen: chosen))
+                    .font(.system(size: 20, weight: chosen ? .semibold : .regular))
+                    .frame(height: 24)
+                Text(tab.title).font(Theme.sans(.caption2, chosen ? .semibold : .medium))
+            }
+            .foregroundStyle(chosen ? Theme.accentText : Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .animation(.easeOut(duration: 0.12), value: chosen)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 #endif

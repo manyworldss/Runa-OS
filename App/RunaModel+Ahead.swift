@@ -8,13 +8,13 @@ extension RunaModel {
     func hideEvent(_ item: CalendarItem) {
         settings.hiddenEvents[item.kindKey] = item.title
         calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
-        scheduleInsightsUpdate()
+        updateInsights()
     }
 
     func unhideEvent(kind: String) {
         settings.hiddenEvents[kind] = nil
         calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
-        scheduleInsightsUpdate()
+        updateInsights()
     }
 }
 
@@ -52,6 +52,10 @@ extension RunaModel {
     /// Any day as a line, like the home screen's today: your day window, stretched to
     /// fit an early start or late finish, private events unnamed.
     func line(for day: Date) -> (events: [DayLine.Event], start: Date, end: Date) {
+        kept("line|\(day.timeIntervalSinceReferenceDate)") { makeLine(for: day) }
+    }
+
+    private func makeLine(for day: Date) -> (events: [DayLine.Event], start: Date, end: Date) {
         let calendar = Calendar.current
         let midnight = calendar.startOfDay(for: day)
         var start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight) ?? midnight

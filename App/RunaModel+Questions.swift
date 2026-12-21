@@ -18,7 +18,7 @@ extension RunaModel {
         self.question = nil
         show(RecentQuestion(question: question, answer: difficulty, lastQuestionBefore: before,
                             summary: question.outcome(of: difficulty, now: now, calendar: .current)))
-        scheduleInsightsUpdate()
+        updateInsights()
     }
 
     /// "Not now": Runa doesn't ask about this kind of event for two weeks, and asks
@@ -31,7 +31,7 @@ extension RunaModel {
         self.question = nil
         show(RecentQuestion(question: question, answer: nil, lastQuestionBefore: before,
                             summary: "Runa won't ask about “\(question.title)” for two weeks."))
-        scheduleInsightsUpdate()
+        updateInsights()
     }
 
     /// Puts the question back as it was: an answer is cleared (the event counts as it
@@ -49,11 +49,7 @@ extension RunaModel {
     }
 
     private func show(_ recent: RecentQuestion) {
-        recentQuestion = recent
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(6))
-            if self?.recentQuestion == recent { self?.recentQuestion = nil }
-        }
+        say(recent.summary, keep: { recentQuestion = recent }, undo: { [weak self] in self?.undoQuestion() })
     }
 }
 

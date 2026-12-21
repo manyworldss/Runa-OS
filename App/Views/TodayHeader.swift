@@ -145,7 +145,7 @@ struct SettingsButton: View {
                 .frame(width: Metrics.target, height: Metrics.target)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("Settings")
     }
 }

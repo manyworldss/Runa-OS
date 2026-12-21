@@ -3,7 +3,7 @@ import SwiftData
 
 /// A to-do, stored and synced through iCloud. Every property has a default, as
 /// CloudKit requires. New type: needs a CloudKit schema deploy before TestFlight
-/// (README → "Before each TestFlight build").
+/// (Docs/Developing.md → "Before each TestFlight build").
 @Model
 final class TodoEntry {
     var uuid: UUID = UUID()
@@ -116,7 +116,11 @@ extension RunaModel {
     /// How many free times to offer where you're scheduling or moving something (the
     /// times after adding, Push to…, the editor's push row). Three felt like too few
     /// to choose from (owner, Dec 17).
-    static let moreTimes = 8
+    ///
+    /// Eight, until Dec 21, was a wall of times nobody picks from ("let's not just spam
+    /// times and dates that don't make sense"): four good ones, and "Pick a time" for any
+    /// other.
+    static let moreTimes = 4
 
     /// Free stretches for a to-do, right now (see `Insights.slots`). Empty without a calendar.
     /// `limit`: 3 for a suggestion, more where you're choosing a time (`moreTimes`).
@@ -131,7 +135,7 @@ extension RunaModel {
         do {
             let title = Todo.blockTitle(for: todo?.name ?? Todo.plainFocus)
             let eventID = try calendarService.protect(slot, title: title)
-            scheduleInsightsUpdate()
+            updateInsights()
             return eventID ?? ""
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
@@ -145,7 +149,7 @@ extension RunaModel {
     func addEvent(_ title: String, at interval: DateInterval) -> String? {
         do {
             let eventID = try calendarService.protect(interval, title: title)
-            scheduleInsightsUpdate()
+            updateInsights()
             return eventID ?? ""
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
@@ -158,17 +162,26 @@ extension RunaModel {
         do { try calendarService.removeEvent(withID: eventID) } catch {
             noteError("Couldn't remove it: \(error.localizedDescription)")
         }
-        scheduleInsightsUpdate()
+        updateInsights()
     }
 
-    /// The receipt above the add bar: what just changed, with Undo. A little longer
-    /// when it also offers to free up a finished to-do's block.
+    /// The receipt for a change to your to-dos, with Undo, and Free up when a finished
+    /// one still has time on your calendar.
     func showReceipt(_ added: RecentTodo) {
-        recentTodo = added
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(added.freeUp == nil ? 6 : 9))
-            if self?.recentTodo == added { self?.recentTodo = nil }
-        }
+        say(added.summary,
+            extra: added.freeUp.map { block in
+                Receipt.Extra(title: "Free up \(block.label(now: now))") { [weak self] in self?.freeUp(block) }
+            },
+            keep: { recentTodo = added },
+            undo: { [weak self] in self?.undoRecentTodo() })
+    }
+
+    /// The receipt for time put on your calendar: what, and when.
+    func sayPlanned(_ name: String, eventID: String?, start: Date) {
+        say("\(Todo.shownName(name)) · \(whenText(start))", undo: { [weak self] in
+            guard let self, let eventID else { return }
+            unplace(eventID: eventID)
+        })
     }
 
     /// A to-do's focus block still ahead, to offer freeing up once it's done or gone.
@@ -278,12 +291,7 @@ extension RunaModel {
             let title = insight.blockTitle.map(Todo.blockTitle(for:)) ?? Todo.blockTitle(for: Todo.plainFocus)
             let eventID = try calendarService.protect(slot, title: title)
             updateInsights()
-            let added = RecentBlock(eventID: eventID, title: title, start: slot.start)
-            recentBlock = added
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(8))
-                if self?.recentBlock?.id == added.id { self?.recentBlock = nil }
-            }
+            sayBlock(RecentBlock(eventID: eventID, title: title, start: slot.start))
         } catch {
             noteError("Couldn't add the block: \(error.localizedDescription)")
         }
@@ -303,8 +311,18 @@ extension RunaModel {
     func push(_ todo: Todo, to slot: DateInterval) {
         guard let current = plannedTodos[todo.name] else { return }
         do {
+            let before = calendarService.items(on: current, excluding: [])
+                .first { $0.title == Todo.blockTitle(for: todo.name) && abs($0.start.timeIntervalSince(current)) < 60 }
             if try calendarService.moveEvent(titled: Todo.blockTitle(for: todo.name), startingAt: current, to: slot) {
                 updateInsights()
+                say("Moved \(todo.name) to \(whenText(slot.start))", undo: before.map { before in
+                    { [weak self] in
+                        guard let self else { return }
+                        _ = try? calendarService.moveEvent(titled: before.title, startingAt: slot.start,
+                                                           to: DateInterval(start: before.start, end: before.end))
+                        updateInsights()
+                    }
+                })
             } else {
                 noteError("Couldn't find “\(todo.name)” on your calendar to move it.")
             }
@@ -322,15 +340,15 @@ extension RunaModel {
             let title = Todo.blockTitle(for: todo.name)
             let eventID = try calendarService.protect(slot, title: title)
             updateInsights()
-            let added = RecentBlock(eventID: eventID, title: title, start: slot.start)
-            recentBlock = added
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(8))
-                if self?.recentBlock?.id == added.id { self?.recentBlock = nil }
-            }
+            sayBlock(RecentBlock(eventID: eventID, title: title, start: slot.start))
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
         }
+    }
+
+    private func sayBlock(_ added: RecentBlock) {
+        say("\(Todo.shownName(String(added.title.dropFirst("Focus · ".count)))) · \(whenText(added.start))",
+            keep: { recentBlock = added }, undo: { [weak self] in self?.undoRecentBlock() })
     }
 
     func undoRecentBlock() {
@@ -351,23 +369,22 @@ extension RunaModel {
         return try? context.fetch(descriptor).first
     }
 
-    /// The list updates at once; the week (insights, best times, widget, evening
-    /// notification) is worked out a moment later, once, after you stop tapping.
-    /// Recomputing it on every tap read the calendar five weeks back each time, which
-    /// is what made ticking things off feel sticky.
+    /// Everything that follows from the change shows in the same moment (Dec 21, the
+    /// owner: "you make a decision and it doesn't reflect across the different parts of
+    /// the application, so it doesn't feel alive"). Until then the week waited half a
+    /// second, because working it out took a tenth of one.
     private func saveTodos() {
         do { try context.save() } catch { noteError("Couldn't save the to-do: \(error.localizedDescription)") }
         loadTodos()
-        scheduleInsightsUpdate()
+        updateInsights()
     }
 
-    func scheduleInsightsUpdate() {
-        insightsRefresh?.cancel()
-        insightsRefresh = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            self?.updateInsights()
-        }
+    /// Several changes as one: the week is worked out once, after the last of them.
+    func together(_ changes: () -> Void) {
+        holdingUpdates = true
+        changes()
+        holdingUpdates = false
+        updateInsights()
     }
 }
 
@@ -392,7 +409,7 @@ struct RecentTodo: Equatable {
     var freeUp: FreeUp? = nil
 }
 
-/// A block you just added from an insight, undoable for 8 seconds.
+/// A block you just added from an insight, undoable while its receipt shows.
 struct RecentBlock: Equatable {
     let id = UUID()
     let eventID: String?

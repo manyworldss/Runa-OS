@@ -72,7 +72,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
 /// invent a meeting. Comparisons are against the person's own past weeks, read from the
 /// same calendar, so Runa has a baseline on day one without anything logged.
 ///
-/// Grounding (see README for full references):
+/// Grounding (see Docs/Reference.md for full references):
 /// - Heavier week than your own usual: personal baselines beat general norms because
 ///   people adapt to their typical load.
 /// - Heavy days in a row: recovery between demanding periods matters (effort–recovery

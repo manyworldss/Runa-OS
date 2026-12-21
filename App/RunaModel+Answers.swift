@@ -49,12 +49,13 @@ extension RunaModel {
             summary: insight.kind.isDeadline ? "Done. \(insight.title)" : "Got it. \(insight.title)",
             offerToStop: recent.count >= 3 && !insight.kind.isDeadline ? group : nil
         )
-        recentInsight = answered
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(answered.offerToStop == nil ? 6 : 10))
-            if self?.recentInsight == answered { self?.recentInsight = nil }
-        }
-        scheduleInsightsUpdate()
+        say(answered.summary,
+            extra: answered.offerToStop.map { group in
+                Receipt.Extra(title: "Stop showing these") { [weak self] in self?.stopShowing(group) }
+            },
+            keep: { recentInsight = answered },
+            undo: { [weak self] in self?.undoDismiss() })
+        updateInsights()
     }
 
     func undoDismiss() {
@@ -74,7 +75,7 @@ extension RunaModel {
     func stopShowing(_ group: String) {
         settings.hiddenInsights.insert(group)
         settings.dismissals[group] = nil
-        recentInsight = nil
+        clearReceipt()
         updateInsights()
     }
 
@@ -90,7 +91,7 @@ extension RunaModel {
             let when = TodoLoad.dayText(interval.start, now: now, calendar: calendar).capitalizedFirst
                 + " " + Formats.range(interval.start, interval.end, calendar: calendar)
             showReceipt(RecentTodo(change: .freed(title: block.title, interval: interval), summary: "Freed up \(when)"))
-            scheduleInsightsUpdate()
+            updateInsights()
         } catch {
             noteError("Couldn't remove it: \(error.localizedDescription)")
         }

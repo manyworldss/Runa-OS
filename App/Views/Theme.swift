@@ -236,7 +236,7 @@ struct Chip: View {
                     .contentShape(ControlShape())
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -344,49 +344,41 @@ private struct NavigationSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// Framed card elevation: on Slate (`usesGlass`), solid opaque white (#FFFFFF day) or
-/// elevated graphite (#16181C night) with a whisper-subtle top-left specular rim and soft
-/// elevation shadow; under Reduce Transparency or Increase Contrast (and on matte looks),
-/// flat crisp solid surfaces with hairline borders.
+/// A card. On Slate it's one flat surface: white on grey by day, graphite on black at
+/// night, and nothing else. Until Dec 21 it also had a shiny white rim and a shadow under
+/// it, and ten of those down a page is what made Runa look "kind of plastic" (the owner).
+/// The matte looks keep their hairline and their own depth (`Look.elevation`).
 struct CardFrameModifier: ViewModifier {
+    #if os(iOS)
+    var corner: CGFloat = 28
+    var padding: CGFloat = Space.l + Space.xs
+    #else
     var corner: CGFloat = 22
     var padding: CGFloat = Space.l
+    #endif
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.corner(corner), style: .continuous)
-        let dark = scheme == .dark
-        let lifted = Theme.look.usesGlass && !reduceTransparency && contrast != .increased
-        let border: AnyShapeStyle = {
-            if contrast == .increased {
-                return AnyShapeStyle(Theme.text.opacity(0.32))
-            }
-            if lifted {
-                return AnyShapeStyle(LinearGradient(
-                    colors: [
-                        Color.white.opacity(dark ? 0.14 : 0.95),
-                        Theme.text.opacity(dark ? 0.05 : 0.07)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
-            }
-            return Theme.cardEdge
-        }()
-        // A single crisp shadow on the card's shape only (much cheaper while scrolling
-        // and avoids the dirty grey double-halo on light matte looks).
+        let flat = Theme.look.usesGlass
         let depth = Theme.look.elevation
-        let strength = contrast == .increased ? 0 : (dark ? depth.night * 0.65 : min(depth.day, 0.06))
-        content
+        // A single shadow on the card's shape only, much cheaper while scrolling.
+        let strength = flat || contrast == .increased ? 0 : (scheme == .dark ? depth.night * 0.65 : min(depth.day, 0.06))
+        let padded = content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                shape.fill(Theme.cardFill)
-                    .shadow(color: Color.black.opacity(strength), radius: min(depth.radius, 10), y: min(depth.y, 4))
-            )
-            .overlay(shape.strokeBorder(border, lineWidth: Theme.look.card.edgeWidth))
+        if flat {
+            padded
+                .background(shape.fill(Theme.cardBackground))
+                .overlay { if contrast == .increased { shape.strokeBorder(Theme.text.opacity(0.32), lineWidth: 1) } }
+        } else {
+            padded
+                .background(shape.fill(Theme.cardFill)
+                    .shadow(color: Color.black.opacity(strength), radius: min(depth.radius, 10), y: min(depth.y, 4)))
+                .overlay(shape.strokeBorder(contrast == .increased ? AnyShapeStyle(Theme.text.opacity(0.32)) : Theme.cardEdge,
+                                            lineWidth: Theme.look.card.edgeWidth))
+        }
     }
 }
 

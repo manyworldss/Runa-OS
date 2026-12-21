@@ -30,8 +30,11 @@ import SwiftUI
 /// phones where Runa's own mic can't listen on-device, or pasted) is offered as a list
 /// to split, and Return splits it. Before, one time in it turned the whole list into a
 /// single appointment, so Add to calendar was the only real choice.
-/// Frosted popover overlay opened by the floating `+` button without shifting scroll position.
-/// Dismissible via tap outside, Escape key, or the Close button; cancelling returns to the exact scroll spot.
+///
+/// The panel over the page. One thing at a time, Dec 21: listening, or what was heard, or a
+/// line to type with the keyboard up. Each ends by closing the whole panel, so there's never
+/// a text box left behind with no keyboard (the owner: "when you close it, there's another
+/// box at the bottom where you can type, but then there's no keyboard").
 struct QuickAddOverlay: View {
     let model: RunaModel
     var initialText: String = ""
@@ -39,46 +42,20 @@ struct QuickAddOverlay: View {
     let dismiss: () -> Void
 
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let dark = scheme == .dark
         ZStack(alignment: .bottom) {
-            Group {
-                if reduceTransparency {
-                    Color.black.opacity(dark ? 0.65 : 0.4)
-                } else {
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .overlay(Theme.background.opacity(dark ? 0.52 : 0.44))
-                }
-            }
-            .ignoresSafeArea()
-            .onTapGesture(perform: dismiss)
-            .accessibilityLabel("Dismiss quick add")
-            .accessibilityAddTraits(.isButton)
+            // A plain dim, not a blur: the blur was worked out again for the whole page on
+            // every frame of the voice orb over it.
+            Color.black.opacity(scheme == .dark ? 0.6 : 0.36)
+                .ignoresSafeArea()
+                .onTapGesture(perform: dismiss)
+                .accessibilityLabel("Close")
+                .accessibilityAddTraits(.isButton)
 
-            VStack(spacing: Space.s) {
-                HStack {
-                    Spacer()
-                    Button(action: dismiss) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.text)
-                            .frame(width: 38, height: 38)
-                            .navigationSurface(Circle())
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
-                }
-                .padding(.horizontal, Space.m)
-
-                Composer(model: model, initialText: initialText, startVoice: startVoice, autoFocus: !startVoice, onDismiss: dismiss)
-            }
-            .padding(.bottom, Space.s)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            Composer(model: model, initialText: initialText, startVoice: startVoice, autoFocus: !startVoice, onDismiss: dismiss)
+                .padding(.bottom, Space.s)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
         .onKeyPress(.escape) {
             dismiss()
@@ -117,12 +94,17 @@ struct Composer: View {
     @State private var addedEvents: [AddedEvent] = []
     /// Background model pass over a reviewed list; cancelled on close/add/cancel.
     @State private var reviewTask: Task<Void, Never>?
+    /// The line to type in is showing. Only with the keyboard: see `QuickAddOverlay`.
+    @State private var typing = false
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: Space.s) {
             if dictation.isActive {
-                Listening(dictation: dictation, type: typeInstead)
+                Listening(dictation: dictation, type: typeInstead) {
+                    dictation.cancel()
+                    onDismiss?()
+                }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
                 HeardList(items: $heard, readback: spokenList ? readback : nil,
@@ -130,7 +112,12 @@ struct Composer: View {
                           cancel: {
                               reviewTask?.cancel()
                               reviewTask = nil
-                              withAnimation(.snappy) { heard = [] }
+                              if spokenList {
+                                  onDismiss?()
+                              } else {
+                                  withAnimation(.snappy) { heard = [] }
+                                  openLine()
+                              }
                           })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
@@ -143,19 +130,13 @@ struct Composer: View {
                 PlacePanel(model: model, todos: placing, events: addedEvents, placed: $placed, done: finishPlacing, undoAll: undoPlacing,
                            rename: rename)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if onDismiss == nil, let recent = model.recentTodo {
-                UndoLine(text: recent.summary,
-                         freeUp: recent.freeUp.map { block in (block.label(now: model.now), { model.freeUp(block) }) }) {
-                    withAnimation(.snappy) { model.undoRecentTodo() }
-                }
-                .transition(.opacity)
             }
             if case .unavailable(let note) = dictation.state {
                 Note(text: note) { dictation.dismissNote() }
             }
-            // While listening the voice panel has its own controls; a text line and a
-            // second stop button under it gave two ways to do one thing.
-            if !dictation.isActive {
+            // Listening and the heard list have their own controls; a text line under them
+            // gave two ways to do one thing.
+            if typing && !dictation.isActive && heard.isEmpty {
                 bar
                     .transition(.opacity)
             }
@@ -168,9 +149,20 @@ struct Composer: View {
         .animation(.snappy(duration: 0.25), value: placing.isEmpty)
         .animation(.snappy(duration: 0.25), value: addedEvents.isEmpty)
         .animation(.snappy(duration: 0.25), value: trimmed.isEmpty)
-        .animation(.snappy(duration: 0.25), value: model.recentTodo)
+        .animation(.snappy(duration: 0.25), value: typing)
         .onChange(of: dictation.heard) { _, heard in
             if let heard { received(heard.text) }
+        }
+        .onChange(of: dictation.state) { _, state in
+            switch state {
+            case .idle: closeIfNothingHeard()
+            case .unavailable: openLine()
+            default: break
+            }
+        }
+        .onChange(of: focused) { _, focused in
+            // The keyboard went down on an empty line: you're done here.
+            if !focused { closeIfDone() }
         }
         .task(id: line) { await refine() }
         .onChange(of: trimmed.isEmpty) { _, empty in
@@ -197,6 +189,7 @@ struct Composer: View {
                 #endif
             }
             if autoFocus {
+                typing = true
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(120))
                     focused = true
@@ -230,12 +223,13 @@ struct Composer: View {
                 .padding(.vertical, Space.m)
                 .accessibilityHint("Type a to-do, like essay due friday, hard. Then choose how hard it is to add it.")
             if focused && trimmed.isEmpty && !dictation.isActive {
-                RoundButton(symbol: "keyboard.chevron.compact.down", label: "Hide keyboard", filled: false) { focused = false }
+                RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { focused = false }
             }
             if trimmed.isEmpty || dictation.isActive {
                 RoundButton(symbol: dictation.isActive ? "stop.fill" : "mic", label: dictation.isActive ? "Stop listening" : "Say a list",
                             filled: dictation.isActive) {
                     Haptic.firm.play()
+                    typing = false
                     focused = false
                     if !dictation.isActive { dictation.vocabulary = model.voiceVocabulary() }
                     dictation.toggle()
@@ -386,10 +380,13 @@ struct Composer: View {
         eventDraft = nil
         if action == .saved {
             Haptic.success.play()
+            model.say("Added \(trimmed.isEmpty ? "it" : current.name.capitalizedFirst) to your calendar")
             line = ""
             refined = nil
+            onDismiss?()
+        } else {
+            openLine()
         }
-        focused = true
     }
 
     /// Voice: one thing or several, they go to the review list with a sentence of what
@@ -398,8 +395,44 @@ struct Composer: View {
     private func received(_ text: String) {
         let lines = QuickAdd.split(text, now: model.now, calendar: .current)
         guard !lines.isEmpty else { return }
+        typing = false
         focused = false
         review(lines, spoken: true)
+    }
+
+    /// The line and the keyboard, together.
+    private func openLine() {
+        typing = true
+        Task { @MainActor in
+            // Once the line is on screen, so it can take the keyboard.
+            try? await Task.sleep(for: .milliseconds(60))
+            focused = true
+        }
+    }
+
+    /// Listening ended by itself with nothing in it: say so and close, instead of leaving
+    /// an empty panel up.
+    private func closeIfNothingHeard() {
+        Task { @MainActor in
+            // What was heard arrives with the same change; let it land first.
+            try? await Task.sleep(for: .milliseconds(80))
+            guard !typing, !dictation.isActive, isEmpty else { return }
+            model.say("Didn't catch that. Tap the mic to try again.")
+            onDismiss?()
+        }
+    }
+
+    private func closeIfDone() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(80))
+            guard typing, !focused, !dictation.isActive, isEmpty else { return }
+            onDismiss?()
+        }
+    }
+
+    /// Nothing typed, heard, being placed or open in Apple's event sheet.
+    private var isEmpty: Bool {
+        trimmed.isEmpty && heard.isEmpty && placing.isEmpty && addedEvents.isEmpty && eventDraft == nil
     }
 
     /// "Type" on the voice panel: stop listening, put what was heard so far in the line
@@ -409,7 +442,7 @@ struct Composer: View {
         dictation.cancel()
         let words = said.trimmingCharacters(in: .whitespacesAndNewlines)
         if !words.isEmpty { line = words }
-        focused = true
+        openLine()
     }
 
     /// What Runa heard, in one sentence for the screen: the names as they stand in the
@@ -813,6 +846,7 @@ private struct Listening: View {
     let dictation: Dictation
     /// Stop listening and type instead, starting from what was heard.
     let type: (String) -> Void
+    let cancel: () -> Void
     /// To-dos finished so far (one bead each), and when the latest settled.
     @State private var settled = 0
     @State private var settledAt: Date?
@@ -861,9 +895,7 @@ private struct Listening: View {
                 }
                 .disabled(dictation.state == .finishing)
                 Spacer()
-                VoiceControl(symbol: "xmark", label: "Cancel", size: 52, filled: false) {
-                    dictation.cancel()
-                }
+                VoiceControl(symbol: "xmark", label: "Cancel", size: 52, filled: false, action: cancel)
             }
             .padding(.horizontal, Space.l)
         }
@@ -1222,22 +1254,33 @@ private struct HeardList: View {
             .frame(maxHeight: 300)
             .scrollBounceBehavior(.basedOnSize)
             HStack {
-                Button("Cancel", action: cancel)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if missing > 0 {
-                    Text("\(missing) to go")
-                        .font(Theme.mono(.caption))
+                Button(action: cancel) {
+                    Text("Cancel")
+                        .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.muted)
+                        .frame(minHeight: Metrics.target)
+                        .padding(.trailing, Space.l)
+                        .contentShape(Rectangle())
                 }
-                PillButton(title: "Add \(items.count)", action: add)
-                    .disabled(missing > 0 || items.isEmpty)
-                    .opacity(missing > 0 ? 0.4 : 1)
+                .buttonStyle(.press)
+                Spacer()
+                // What's left to do, in words, until the button can be pressed. A faded
+                // button couldn't be read and didn't say why (Dec 21).
+                if missing > 0 {
+                    Text(missing == 1 ? "Pick how hard to add it" : "Pick how hard for \(missing) more")
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
+                        .contentTransition(.numericText())
+                        .frame(minHeight: Metrics.target)
+                } else {
+                    PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
             }
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
+        .animation(.snappy(duration: 0.22), value: missing)
     }
 }
 
@@ -1488,38 +1531,6 @@ private struct EventAddedRow: View {
     }
 }
 
-/// "Added “essay” · Undo" (or Deleted, or Done), for a few seconds after each change.
-struct UndoLine: View {
-    let text: String
-    /// "Free up Thu 2 PM": a finished to-do's focus block, still on the calendar.
-    var freeUp: (label: String, action: () -> Void)? = nil
-    let undo: () -> Void
-
-    var body: some View {
-        HStack(spacing: Space.m) {
-            Text(text).font(Theme.sans(.subheadline)).lineLimit(1)
-            Spacer()
-            if let freeUp {
-                Button("Free up \(freeUp.label)") { Haptic.soft.play(); freeUp.action() }
-                    .buttonStyle(.plain)
-                    .font(Theme.sans(.subheadline, .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityHint("Takes its focus block off your calendar, so the time is free again.")
-            }
-            Button("Undo", action: undo)
-                .buttonStyle(.plain)
-                .font(Theme.sans(.subheadline, .semibold))
-                .foregroundStyle(Theme.accentText)
-                .fixedSize()
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.m)
-        .panelGlass(cornerRadius: 18)
-    }
-}
-
 private struct Note: View {
     let text: String
     let dismiss: () -> Void
@@ -1565,7 +1576,7 @@ private struct RoundButton: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(label)
     }
 }

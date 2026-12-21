@@ -207,18 +207,7 @@ struct EventRow: View {
                 .foregroundStyle(item.isPrivate ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            // ✦ only where the model, not you or the word lists, made the call.
-            if item.isPrivate && model.intelligence.modelMadePrivate(item, in: model.calendarService) {
-                ModelMark(explanation: ModelMark.privateEvent(item.title),
-                          correction: ("Not private: show it", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
-            } else if item.looksLikeDeadline && model.intelligence.modelMadeDeadline(item, in: model.calendarService) {
-                ModelMark(explanation: ModelMark.deadline(item.title),
-                          correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
-            } else if item.looksLikeDeadline {
-                Text("DUE")
-                    .font(Theme.mono(.caption2, .medium))
-                    .foregroundStyle(Theme.accentText)
-            }
+            EventMark(model: model, item: item)
             Spacer(minLength: Space.s)
             if !item.isPrivate && (detailed || model.settings.moreDetail || model.eventDifficulty[item.kindKey] != nil) {
                 DifficultyMenu(current: model.eventDifficulty[item.kindKey]) { choice in
@@ -230,37 +219,68 @@ struct EventRow: View {
         .accessibilityElement(children: .contain)
         // Fix what Runa got wrong, by hand: works on every phone, with or without
         // Apple Intelligence, and applies to every event with this name.
-        .contextMenu {
-            let intelligence = model.intelligence
-            let service = model.calendarService
-            if item.title.hasPrefix("Focus · ") {
-                // Runa's own block: finish the to-do, or give the time back.
-                let name = String(item.title.dropFirst("Focus · ".count))
-                if let todo = model.todos.first(where: { $0.name == name && !$0.done }) {
-                    Button("Done", systemImage: "checkmark") { Haptic.success.play(); model.toggleDone(todo) }
-                }
-                Button("Take off calendar", systemImage: "calendar.badge.minus", role: .destructive) {
-                    Haptic.soft.play()
-                    model.freeUp(FreeUp(title: item.title, start: item.start))
-                }
-            } else {
+        .contextMenu { EventActions(model: model, item: item) }
+    }
+}
+
+/// What you can do about an event or one of Runa's blocks: from a long press, or a tap on
+/// it in Today's list.
+struct EventActions: View {
+    let model: RunaModel
+    let item: CalendarItem
+
+    var body: some View {
+        let intelligence = model.intelligence
+        let service = model.calendarService
+        if item.title.hasPrefix("Focus · ") {
+            // Runa's own block: finish the to-do, or give the time back.
+            let name = String(item.title.dropFirst("Focus · ".count))
+            if let todo = model.todos.first(where: { $0.name == name && !$0.done }) {
+                Button("Done", systemImage: "checkmark") { Haptic.success.play(); model.toggleDone(todo) }
+            }
+            Button("Take off calendar", systemImage: "calendar.badge.minus", role: .destructive) {
+                Haptic.soft.play()
+                model.freeUp(FreeUp(title: item.title, start: item.start))
+            }
+        } else {
             Button("Not relevant: hide it", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
             if item.isPrivate {
-                Button("Not private: show it") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
+                Button("Not private: show it", systemImage: "eye") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
             } else {
                 Menu("How hard") {
                     ForEach(Todo.Difficulty.allCases, id: \.self) { level in
                         Button(level.label.capitalized) { Haptic.choice.play(); model.setDifficulty(level, for: item) }
                     }
                 }
-                Button("Mark private") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
+                Button("Mark private", systemImage: "lock") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
                 if item.looksLikeDeadline {
-                    Button("Not a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, false, in: service) }
+                    Button("Not a deadline", systemImage: "flag.slash") { Haptic.firm.play(); intelligence.setDeadline(item, false, in: service) }
                 } else {
-                    Button("Mark as a deadline") { Haptic.firm.play(); intelligence.setDeadline(item, true, in: service) }
+                    Button("Mark as a deadline", systemImage: "flag") { Haptic.firm.play(); intelligence.setDeadline(item, true, in: service) }
                 }
             }
-            }
+        }
+    }
+}
+
+/// ✦ where the model made the call about an event (with a way to correct it), or "DUE" on
+/// a deadline.
+struct EventMark: View {
+    let model: RunaModel
+    let item: CalendarItem
+
+    var body: some View {
+        // ✦ only where the model, not you or the word lists, made the call.
+        if item.isPrivate && model.intelligence.modelMadePrivate(item, in: model.calendarService) {
+            ModelMark(explanation: ModelMark.privateEvent(item.title),
+                      correction: ("Not private: show it", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
+        } else if item.looksLikeDeadline && model.intelligence.modelMadeDeadline(item, in: model.calendarService) {
+            ModelMark(explanation: ModelMark.deadline(item.title),
+                      correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
+        } else if item.looksLikeDeadline {
+            Text("DUE")
+                .font(Theme.mono(.caption2, .medium))
+                .foregroundStyle(Theme.accentText)
         }
     }
 }
@@ -334,7 +354,6 @@ struct TodoListView: View {
                               send: SharedList.text(open, calendar: .current))
                 #if os(macOS)
                 QuickAddField(model: model)
-                TodoReceipt(model: model)
                 #else
                 if open.isEmpty && done.isEmpty {
                     Text("Nothing yet. Tap the mic below to say a to-do or a list. You can type there too.")
@@ -446,9 +465,12 @@ private struct TodoGroups {
 /// tick sits at the right edge, where a right thumb reaches it (Hoober, 2013), with a
 /// 44pt target instead of the old 22pt one. Rows are split by space, not rules, so the
 /// leaders are the only lines.
-private struct TodoCard: View {
+struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
+    /// Today's list: the date, the name and the tick. How hard it is and where it would fit
+    /// are one tap away in the editor (Dec 21).
+    var quiet = false
     /// The one most pressing to-do: its date outlined in the accent. Every other date is
     /// plain text (owner's call, Dec 18).
     var highlighted = false
@@ -478,7 +500,7 @@ private struct TodoCard: View {
                 // The bars say how hard; the words only with More detail (testers found
                 // the list busy, Dec 15). VoiceOver always hears them.
                 HStack(spacing: Space.s) {
-                    WeightMark(difficulty: todo.difficulty)
+                    if !quiet || model.settings.moreDetail { WeightMark(difficulty: todo.difficulty) }
                     // A date that went by is said here, under the name, so "New date" in
                     // the date column stays short.
                     if let dueDate = todo.due, !todo.done, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
@@ -492,7 +514,7 @@ private struct TodoCard: View {
                             .font(Theme.mono(.caption2))
                             .foregroundStyle(.secondary)
                     }
-                    if !todo.done { PlanStatus(model: model, todo: todo) }
+                    if !todo.done, !quiet || model.settings.moreDetail { PlanStatus(model: model, todo: todo) }
                 }
             }
             .layoutPriority(1)
@@ -633,7 +655,7 @@ extension TodoCard {
                         Button("No date") { redate(nil) }
                     }
                 } label: {
-                    DueBadge(text: "New date", highlighted: highlighted, actionColour: true)
+                    DueBadge(text: "New date", highlighted: highlighted, actionColour: true, quiet: quiet)
                 }
                 .menuIndicator(.hidden)
                 #if os(macOS)
@@ -642,11 +664,11 @@ extension TodoCard {
                 .fixedSize()
                 .accessibilityLabel("\(label). Pick a new date")
             } else {
-                DueBadge(text: label, highlighted: highlighted)
+                DueBadge(text: label, highlighted: highlighted, quiet: quiet)
                     .accessibilityLabel("Due \(label)")
             }
         } else {
-            DueBadge(text: todo.done ? "Done" : "–", highlighted: false)
+            DueBadge(text: todo.done ? "Done" : quiet ? "Any day" : "–", highlighted: false, quiet: quiet)
                 .accessibilityHidden(true)
         }
     }
@@ -665,14 +687,16 @@ private struct DueBadge: View {
     let highlighted: Bool
     /// "New date": something to tap, so always in the accent.
     var actionColour = false
+    /// No outline, and flush with the times above it in Today's list.
+    var quiet = false
 
     var body: some View {
         Text(text)
             .foregroundStyle(highlighted || actionColour ? Theme.accentText : Theme.muted)
-        .font(Theme.sans(.caption, .medium))
-        .padding(.horizontal, Space.s)
+        .font(Theme.sans(quiet ? .footnote : .caption, .medium))
+        .padding(.horizontal, quiet ? 0 : Space.s)
         .padding(.vertical, 3)
-        .overlay(ControlShape().strokeBorder(highlighted ? Theme.accent : .clear, lineWidth: 1))
+        .overlay(ControlShape().strokeBorder(highlighted && !quiet ? Theme.accent : .clear, lineWidth: 1))
         .contentShape(Rectangle())
         .fixedSize()
     }
@@ -713,43 +737,6 @@ private struct PlanStatus: View {
         }
     }
 }
-
-#if os(macOS)
-/// The Mac's version of the iPhone composer's receipt: "Done: Econ essay", with Undo,
-/// and Free up when the finished to-do still has a focus block ahead.
-private struct TodoReceipt: View {
-    let model: RunaModel
-
-    var body: some View {
-        Group {
-            if let recent = model.recentTodo {
-                HStack(spacing: Space.m) {
-                    Text(recent.summary)
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                    if let block = recent.freeUp {
-                        Button("Free up \(block.label(now: model.now))") { model.freeUp(block) }
-                            .buttonStyle(.plain)
-                            .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                            .help("Takes its focus block off your calendar, so the time is free again.")
-                    }
-                    Button("Undo") { withAnimation(.snappy) { model.undoRecentTodo() } }
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.caption, .medium))
-                        .foregroundStyle(Theme.accentText)
-                        .fixedSize()
-                }
-                .transition(.opacity)
-            }
-        }
-        .animation(.snappy(duration: 0.25), value: model.recentTodo)
-    }
-}
-#endif
 
 /// One line to add a to-do: "essay due fri, hard, big". Runa reads it (rules, plus the
 /// on-device model where available) and shows what it understood as chips to confirm

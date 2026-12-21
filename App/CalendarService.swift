@@ -26,12 +26,20 @@ final class CalendarService {
     @ObservationIgnored private(set) var unreadTitles: Set<String> = []
 
     @ObservationIgnored private let store = EKEventStore()
-    /// The last answers to `items(from:to:)`, kept until the calendar changes (`version`)
-    /// or Runa writes to it. Every card on Today asks for today's events each time it
-    /// draws, and each ask was an EventKit query on the main thread; on a phone with a
-    /// few busy calendars that made Today slow to scroll and to answer a tap (Dec 18).
-    @ObservationIgnored private var cache: [String: [CalendarItem]] = [:]
-    @ObservationIgnored private var cacheVersion = -1
+    /// Five weeks back to four weeks ahead, read from EventKit once and kept as plain
+    /// values (Dec 21). Until then every range a screen asked about was its own EventKit
+    /// query on the main thread, about ten of them after every tap. Now a day, a week or
+    /// a month is a slice of this list. What Runa writes is put into it straight away, so
+    /// every screen shows it at once; anything changed elsewhere is read again in the
+    /// background, and screens redraw only if it's really different.
+    @ObservationIgnored private var loaded: Loaded?
+    @ObservationIgnored private var reloading: Task<Void, Never>?
+    /// Goes up with each of Runa's own writes, so a reading that began before one isn't
+    /// mistaken for the calendar as it is after it.
+    @ObservationIgnored private var writes = 0
+    /// Slices of `loaded` already cut, kept until the calendar changes (`version`).
+    @ObservationIgnored private var slices: [Slice: [CalendarItem]] = [:]
+    @ObservationIgnored private var slicesVersion = -1
     @ObservationIgnored private var observer: NSObjectProtocol?
     /// Called after the calendar changes, so the week is worked out again right away.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
@@ -43,8 +51,7 @@ final class CalendarService {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.loadCalendars()
-                self?.version += 1
-                self?.onChange?()
+                self?.reload()
             }
         }
     }
@@ -63,6 +70,7 @@ final class CalendarService {
         _ = try? await store.requestFullAccessToEvents()
         status = EKEventStore.authorizationStatus(for: .event)
         loadCalendars()
+        loaded = nil
         version += 1
     }
 
@@ -88,22 +96,129 @@ final class CalendarService {
     func items(from start: Date, to end: Date, excluding excluded: Set<String>, includingMedicine: Bool = false) -> [CalendarItem] {
         guard hasAccess, end > start else { return [] }
         // Reading `version` here also makes whoever asked redraw when the calendar changes.
-        if cacheVersion != version || cache.count > 64 {
-            cache.removeAll()
-            cacheVersion = version
+        if slicesVersion != version || slices.count > 128 {
+            slices.removeAll(keepingCapacity: true)
+            slicesVersion = version
         }
-        let key = "\(start.timeIntervalSinceReferenceDate)|\(end.timeIntervalSinceReferenceDate)|\(includingMedicine)|\(excluded.sorted().joined(separator: ","))"
-        if let known = cache[key] { return known }
-        var chosen: [EKCalendar]?  // nil: every calendar
-        if !excluded.isEmpty {
-            chosen = calendars.filter { !excluded.contains($0.calendarIdentifier) }
-            if chosen?.isEmpty == true { return [] }
-        }
-        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-        let found = CalendarItem.unique(store.events(matching: predicate).map(item(from:))
+        let slice = Slice(start: start, end: end, excluded: excluded, medicine: includingMedicine)
+        if let known = slices[slice] { return known }
+        let rows = rows(from: start, to: end).filter { !excluded.contains($0.calendarID) }
+        let found = CalendarItem.unique(rows.map(item(from:))
             .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) })
-        cache[key] = found
+        slices[slice] = found
         return found
+    }
+
+    // MARK: The calendar in memory
+
+    /// One event as EventKit gave it, before anything Runa has learned about its title.
+    private struct Row: Equatable, Sendable {
+        var id: String?
+        var title: String
+        var start: Date
+        var end: Date
+        var isAllDay: Bool
+        var calendarID: String
+
+        /// The identifier can change when an event reaches iCloud, and nothing on screen
+        /// depends on it, so it doesn't count as a change.
+        static func == (a: Row, b: Row) -> Bool {
+            a.title == b.title && a.start == b.start && a.end == b.end
+                && a.isAllDay == b.isAllDay && a.calendarID == b.calendarID
+        }
+
+        static func inOrder(_ a: Row, _ b: Row) -> Bool {
+            if a.start != b.start { return a.start < b.start }
+            if a.end != b.end { return a.end < b.end }
+            if a.title != b.title { return a.title < b.title }
+            return a.calendarID < b.calendarID
+        }
+
+        func touches(_ start: Date, _ end: Date) -> Bool {
+            self.start < end && (self.end > start || self.start >= start)
+        }
+    }
+
+    private struct Loaded: Sendable {
+        var range: DateInterval
+        var rows: [Row]
+    }
+
+    private struct Slice: Hashable {
+        let start: Date
+        let end: Date
+        let excluded: Set<String>
+        let medicine: Bool
+    }
+
+    /// What's kept: a week more than the four weeks back Runa compares with, and a week
+    /// more than the three ahead it looks for a heavy one in.
+    private static func keptRange(around now: Date) -> DateInterval {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -35, to: today) ?? today
+        let end = calendar.date(byAdding: .day, value: 28, to: today) ?? today.addingTimeInterval(28 * 86_400)
+        return DateInterval(start: start, end: end)
+    }
+
+    nonisolated private static func read(_ store: EKEventStore, _ range: DateInterval) -> [Row] {
+        let predicate = store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
+        return store.events(matching: predicate).map { event in
+            Row(id: event.eventIdentifier, title: event.title ?? "", start: event.startDate, end: event.endDate,
+                isAllDay: event.isAllDay, calendarID: event.calendar?.calendarIdentifier ?? "")
+        }.sorted(by: Row.inOrder)
+    }
+
+    private func rows(from start: Date, to end: Date) -> [Row] {
+        if loaded == nil {
+            let range = Self.keptRange(around: Date())
+            loaded = Loaded(range: range, rows: Self.read(store, range))
+        }
+        guard let loaded, start >= loaded.range.start, end <= loaded.range.end else {
+            // Further out than Runa keeps: asked for directly.
+            return Self.read(store, DateInterval(start: start, end: end))
+        }
+        return loaded.rows.filter { $0.touches(start, end) }
+    }
+
+    /// Reads the calendar again in the background, and redraws only if something in it
+    /// changed. A sync arrives as a burst of notifications, so it waits for a pause.
+    func reload() {
+        guard hasAccess else { return }
+        reloading?.cancel()
+        let store = store
+        reloading = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled, let self else { return }
+            let range = Self.keptRange(around: Date())
+            let before = writes
+            let rows = await Task.detached(priority: .userInitiated) { Self.read(store, range) }.value
+            guard !Task.isCancelled else { return }
+            // Runa wrote to the calendar while this was being read: read it again.
+            guard before == writes else { return reload() }
+            let changed = loaded.map { $0.rows != rows || $0.range != range } ?? true
+            loaded = Loaded(range: range, rows: rows)
+            guard changed else { return }
+            version += 1
+            onChange?()
+        }
+    }
+
+    /// One of Runa's own changes, made to the copy in memory as well, so every screen
+    /// shows it in the same moment.
+    private func wrote(_ change: (inout [Row]) -> Void) {
+        writes += 1
+        if var now = loaded {
+            change(&now.rows)
+            now.rows.sort(by: Row.inOrder)
+            loaded = now
+        }
+        version += 1
+    }
+
+    private func note(_ event: EKEvent) -> Row {
+        Row(id: event.eventIdentifier, title: event.title ?? "", start: event.startDate, end: event.endDate,
+            isAllDay: event.isAllDay, calendarID: event.calendar?.calendarIdentifier ?? "")
     }
 
     /// Adds a focus block to your default calendar. Only called after you tap "Block it".
@@ -117,8 +232,9 @@ final class CalendarService {
         event.endDate = interval.end
         event.calendar = target
         try store.save(event, span: .thisEvent)
-        cache.removeAll()
-        return event.eventIdentifier
+        let row = note(event)
+        wrote { $0.append(row) }
+        return row.id
     }
 
     #if os(iOS)
@@ -169,6 +285,7 @@ final class CalendarService {
             try? store.save(event, span: .thisEvent, commit: false)
         }
         try? store.commit()
+        loaded = nil
         version += 1
     }
     #endif
@@ -180,10 +297,15 @@ final class CalendarService {
                                                  end: start.addingTimeInterval(86_400), calendars: nil)
         guard let event = store.events(matching: predicate)
             .first(where: { $0.title == title && abs($0.startDate.timeIntervalSince(start)) < 60 }) else { return false }
+        let before = note(event)
         event.startDate = interval.start
         event.endDate = interval.end
         try store.save(event, span: .thisEvent)
-        version += 1
+        let after = note(event)
+        wrote { rows in
+            rows.removeAll { $0 == before }
+            rows.append(after)
+        }
         return true
     }
 
@@ -201,7 +323,11 @@ final class CalendarService {
         }
         if renamed > 0 {
             try store.commit()
-            version += 1
+            wrote { rows in
+                for index in rows.indices where rows[index].title == title && rows[index].start >= start {
+                    rows[index].title = newTitle
+                }
+            }
         }
         return renamed
     }
@@ -215,17 +341,18 @@ final class CalendarService {
         guard let event = store.events(matching: predicate)
             .first(where: { $0.title == title && abs($0.startDate.timeIntervalSince(start)) < 60 }) else { return nil }
         let interval = DateInterval(start: event.startDate, end: event.endDate)
+        let before = note(event)
         try store.remove(event, span: .thisEvent)
-        version += 1
+        wrote { rows in rows.removeAll { $0 == before } }
         return interval
     }
 
     /// Removes an event Runa added (only used to undo Block it).
     func removeEvent(withID id: String) throws {
         guard let event = store.event(withIdentifier: id) else { return }
+        let before = note(event)
         try store.remove(event, span: .thisEvent)
-        cache.removeAll()
-        version += 1
+        wrote { rows in rows.removeAll { $0 == before } }
     }
 
     /// Re-checks permission, e.g. when the app comes forward: access granted in Settings,
@@ -233,15 +360,20 @@ final class CalendarService {
     func refreshAccess() {
         let before = status
         loadCalendars()
-        if status != before { version += 1 }
+        if status != before {
+            loaded = nil
+            version += 1
+        } else {
+            reload()
+        }
     }
 
     func markRead(_ titles: some Sequence<String>) { unreadTitles.subtract(titles) }
 
-    private func item(from event: EKEvent) -> CalendarItem {
-        var item = CalendarItem(title: event.title ?? "", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay)
+    private func item(from row: Row) -> CalendarItem {
+        var item = CalendarItem(title: row.title, start: row.start, end: row.end, isAllDay: row.isAllDay)
         if let reading = readings[item.kindKey] {
-            item.flaggedPrivate = reading.userPrivate ?? reading.personal
+            item.flaggedPrivate = reading.userPrivate ?? (reading.personal && !CalendarItem.isEveryday(item.title))
             item.flaggedDeadline = reading.userDeadline ?? reading.deadline
             item.flaggedMedicine = reading.medicine ?? false
             // Your word overrides the word lists too.
@@ -255,7 +387,8 @@ final class CalendarService {
 
     private func loadCalendars() {
         status = EKEventStore.authorizationStatus(for: .event)
-        calendars = hasAccess ? store.calendars(for: .event).sorted { $0.title < $1.title } : []
+        let known = hasAccess ? store.calendars(for: .event).sorted { $0.title < $1.title } : []
+        if known != calendars { calendars = known }
     }
 }
 

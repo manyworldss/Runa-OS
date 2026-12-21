@@ -31,21 +31,23 @@ extension RunaModel {
         let busy = (week?.itemsByDay.flatMap { $0 } ?? []).filter { !$0.isAllDay && !$0.isMedicine }
         var eventIDs: [String] = []
         var skipped = 0
-        for leg in legs {
-            let clashes = busy.contains { $0.start < leg.slot.end && $0.end > leg.slot.start }
-            guard leg.slot.start >= now.addingTimeInterval(-5 * 60), !clashes,
-                  plannedTodos[leg.todo.name] == nil,
-                  let eventID = place(leg.todo, at: leg.slot) else {
-                skipped += 1
-                continue
+        together {
+            for leg in legs {
+                let clashes = busy.contains { $0.start < leg.slot.end && $0.end > leg.slot.start }
+                guard leg.slot.start >= now.addingTimeInterval(-5 * 60), !clashes,
+                      plannedTodos[leg.todo.name] == nil,
+                      let eventID = place(leg.todo, at: leg.slot) else {
+                    skipped += 1
+                    continue
+                }
+                if !eventID.isEmpty { eventIDs.append(eventID) }
             }
-            if !eventID.isEmpty { eventIDs.append(eventID) }
         }
         return (eventIDs, skipped)
     }
 
     /// Takes a whole runway back off the calendar.
     func undoRunway(_ eventIDs: [String]) {
-        for eventID in eventIDs { unplace(eventID: eventID) }
+        together { for eventID in eventIDs { unplace(eventID: eventID) } }
     }
 }

@@ -121,13 +121,9 @@ private struct NextStepBody: View {
     var body: some View {
         let brief = model.brief(for: card)
         let answered = model.isAnswered(card)
-        let undoing = model.lastAnswer?.cardKey == card.key
-        let saidNo = model.answer(for: card) == "notNow"
-
         Group {
-            if answered && (undoing || saidNo) {
-                AnsweredLine(model: model, card: card)
-                    .cardFrame()
+            if model.answer(for: card) == "notNow" {
+                // Skipped: it leaves. The receipt says so, with Undo.
             } else if let plan = brief.plan {
                 PlanRow(model: model, card: card, plan: plan)
                     .id(plan.slot.start)
@@ -141,7 +137,7 @@ private struct NextStepBody: View {
                 }
             }
         }
-        .animation(.snappy(duration: 0.28), value: "\(answered)|\(undoing)|\(brief.plan?.slot.start.timeIntervalSince1970 ?? 0)")
+        .animation(.snappy(duration: 0.28), value: "\(answered)|\(brief.plan?.slot.start.timeIntervalSince1970 ?? 0)")
     }
 }
 
@@ -516,32 +512,6 @@ private struct PlanRow: View {
     }
 }
 
-private struct AnsweredLine: View {
-    let model: RunaModel
-    let card: DayCard
-
-    var body: some View {
-        HStack {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.subheadline)
-                .foregroundStyle(Theme.accentText)
-                .accessibilityHidden(true)
-            Text(model.lastAnswer?.focusEventID != nil || model.answer(for: card) == "planned" || model.answer(for: card) == "blocked"
-                 ? "Planned. It's on your calendar." : "Left open for now.")
-                .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(Theme.text)
-            Spacer()
-            if model.lastAnswer?.cardKey == card.key {
-                Button("Undo") { Haptic.soft.play(); model.undoLastAnswer() }
-                    .buttonStyle(.plain)
-                    .font(Theme.sans(.subheadline, .semibold))
-                    .foregroundStyle(Theme.accentText)
-                    .frame(minHeight: Metrics.target)
-            }
-        }
-    }
-}
-
 private struct PlannedLine: View {
     let model: RunaModel
     let day: Date
@@ -599,7 +569,7 @@ struct PillButton: View {
                 .padding(.vertical, Metrics.chipPadding * 0.65)
                 .accentGlass(ControlShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
     }
 }
 

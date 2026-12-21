@@ -1,0 +1,138 @@
+import XCTest
+@testable import RunaCore
+
+final class AgendaTests: XCTestCase {
+    private var calendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        return cal
+    }
+
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 14 + day, hour: hour, minute: minute))!
+    }
+
+    private func event(_ title: String, _ day: Int, _ from: Int, _ to: Int) -> CalendarItem {
+        CalendarItem(title: title, start: at(day, from), end: at(day, to))
+    }
+
+    private func todo(_ name: String, due: Date? = nil) -> Todo {
+        Todo(name: name, difficulty: .medium, size: .medium, due: due)
+    }
+
+    private func today(_ items: [CalendarItem], todos: [Todo] = [], planned: [String: Date] = [:],
+                       slack: [UUID: Double] = [:], now: Date) -> Agenda.Day {
+        Agenda.day(now, items: items, todos: todos, planned: planned, slack: slack, now: now, calendar: calendar)
+    }
+
+    func testEventsAndPlannedTodosAreOneListInOrder() {
+        let read = todo("Read chapter")
+        let day = today([event("Gym", 0, 18, 19), event("Focus · Read chapter", 0, 16, 17), event("Class", 0, 9, 10)],
+                        todos: [read], planned: ["Read chapter": at(0, 16)], now: at(0, 12))
+        XCTAssertEqual(day.earlier.map(\.name), ["Class"])
+        XCTAssertEqual(day.rows.map(\.name), ["Read chapter", "Gym"])
+        XCTAssertEqual(day.rows.first?.todo, read)
+        XCTAssertTrue(day.todos.isEmpty, "it has a time, so it isn't listed twice")
+    }
+
+    func testTimeForAFinishedTodoIsntListed() {
+        var read = todo("Read chapter")
+        read.done = true
+        XCTAssertTrue(today([event("Focus · Read chapter", 0, 16, 17)], todos: [read], now: at(0, 12)).rows.isEmpty)
+        // Plain focus time has no to-do and stays.
+        XCTAssertEqual(today([event("Focus · protected with Runa", 0, 16, 17)], now: at(0, 12)).rows.first?.name, "Focus time")
+    }
+
+    func testATodoWhoseTimePassedIsBackOnTheList() {
+        let read = todo("Read chapter")
+        let day = today([event("Focus · Read chapter", 0, 9, 10)], todos: [read], now: at(0, 12))
+        XCTAssertEqual(day.earlier.count, 1)
+        XCTAssertEqual(day.todos, [read])
+    }
+
+    func testAnotherDayListsOnlyWhatsDueThen() {
+        let friday = todo("Essay", due: at(4, 0)), whenever = todo("Call the bank")
+        let day = Agenda.day(at(4, 0), items: [event("Advisor", 4, 11, 12)], todos: [friday, whenever], now: at(0, 12), calendar: calendar)
+        XCTAssertEqual(day.todos, [friday])
+        XCTAssertEqual(day.rows.map(\.state), [.ahead])
+        XCTAssertTrue(day.earlier.isEmpty)
+    }
+
+    func testTodosAreTightestFirstThenByDate() {
+        let a = todo("A", due: at(3, 0)), b = todo("B", due: at(1, 0)), c = todo("C"), d = todo("D", due: at(5, 0))
+        XCTAssertEqual(today([], todos: [c, a, b, d], slack: [d.id: 1], now: at(0, 12)).todos.map(\.name), ["D", "B", "A", "C"])
+    }
+
+    func testPrivateAppointmentsAreNeverNamed() {
+        XCTAssertEqual(today([event("Dentist", 0, 15, 16)], now: at(0, 12)).rows.first?.name, "Private")
+    }
+
+    func testTheLeadIsWhatYoureIn() {
+        let day = today([event("Shift", 0, 9, 17), event("Focus · Read", 0, 12, 13), event("Gym", 0, 18, 19)],
+                        todos: [todo("Read")], now: at(0, 12, 30))
+        guard case .during(let row, let then) = Agenda.lead(day, suggestion: at(0, 17), now: at(0, 12, 30), calendar: calendar) else {
+            return XCTFail("expected what's on now")
+        }
+        XCTAssertEqual(row.name, "Read", "the time you set aside wins over the shift around it")
+        XCTAssertEqual(then?.name, "Gym")
+    }
+
+    func testASuggestionLeadsUntilSomethingIsClose() {
+        let day = today([event("Gym", 0, 18, 19)], now: at(0, 15))
+        XCTAssertEqual(Agenda.lead(day, suggestion: at(0, 15, 30), now: at(0, 15), calendar: calendar), .suggest)
+        XCTAssertEqual(Agenda.lead(day, suggestion: at(0, 19), now: at(0, 17, 40), calendar: calendar), .next(day.rows[0]))
+        XCTAssertEqual(Agenda.lead(day, suggestion: nil, now: at(0, 15), calendar: calendar), .next(day.rows[0]))
+    }
+
+    func testTomorrowsSuggestionWaitsForTodayToEnd() {
+        let day = today([event("Gym", 0, 21, 22)], now: at(0, 19))
+        XCTAssertEqual(Agenda.lead(day, suggestion: at(1, 9), now: at(0, 19), calendar: calendar), .next(day.rows[0]))
+        let done = today([], now: at(0, 22, 30))
+        XCTAssertEqual(Agenda.lead(done, suggestion: at(1, 9), now: at(0, 22, 30), calendar: calendar), .suggest)
+        XCTAssertEqual(Agenda.lead(done, suggestion: nil, now: at(0, 22, 30), calendar: calendar), .clear)
+    }
+
+    func testMedicineNeverLeads() {
+        let pills = CalendarItem(title: "Take pills", start: at(0, 13), end: at(0, 13, 30))
+        let day = today([pills], now: at(0, 12, 50))
+        XCTAssertEqual(day.rows.count, 1)
+        XCTAssertEqual(Agenda.lead(day, suggestion: nil, now: at(0, 12, 50), calendar: calendar), .clear)
+    }
+
+    func testTheShareOfADayCountsOverlapsOnce() {
+        let items = [event("Class", 0, 8, 10), event("Same class", 0, 9, 11), event("Late show", 0, 22, 24),
+                     CalendarItem(title: "Holiday", start: at(0, 0), end: at(1, 0), isAllDay: true)]
+        // 8–11 and 22–23 of a day from 8 to 23: 4 of 15 hours.
+        XCTAssertEqual(Agenda.share(of: items, from: at(0, 8), to: at(0, 23)), 4.0 / 15, accuracy: 0.001)
+        XCTAssertEqual(Agenda.share(of: [], from: at(0, 8), to: at(0, 23)), 0)
+    }
+
+    func testSpansReadPlainly() {
+        XCTAssertEqual(Agenda.until(at(0, 13, 6), now: at(0, 12)), "in 1h 6m")
+        XCTAssertEqual(Agenda.until(at(0, 14), now: at(0, 12)), "in 2h")
+        XCTAssertEqual(Agenda.until(at(0, 12, 5), now: at(0, 12)), "in 5 min")
+        XCTAssertEqual(Agenda.until(at(0, 12), now: at(0, 12)), "now")
+        XCTAssertEqual(Agenda.left(until: at(0, 12, 35), now: at(0, 12)), "35 min left")
+    }
+}
+
+/// The on-device model read "Gym" as a private appointment (Dec 21).
+final class EverydayTitleTests: XCTestCase {
+    func testEverydayThingsStayNamed() {
+        for title in ["Gym", "Morning run", "Gym with Sam", "Lunch at Joe's", "Work shift", "Grocery shopping", "Yoga class"] {
+            XCTAssertTrue(CalendarItem.isEveryday(title), title)
+        }
+    }
+
+    func testAnythingElseIsLeftToTheModel() {
+        for title in ["Session w/ Maya", "Yoga for grief", "Group", "Support meeting downtown", "", "Appointment"] {
+            XCTAssertFalse(CalendarItem.isEveryday(title), title)
+        }
+    }
+
+    func testHealthWordsStillWin() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(CalendarItem(title: "Gym physio", start: start, end: start + 3600).isPrivate)
+        XCTAssertTrue(CalendarItem(title: "Lunch with therapist", start: start, end: start + 3600).isPrivate)
+    }
+}

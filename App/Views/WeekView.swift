@@ -16,7 +16,8 @@ struct WeekView: View {
     let model: RunaModel
     var embedded = false
     #if os(iOS)
-    var initialMode: WeekPlanner.Mode = .time
+    /// By time or To-dos. The phone holds it, so Today can open Week on your to-dos.
+    @Binding var plannerMode: WeekPlanner.Mode
     #endif
     var openSettings: (() -> Void)? = nil
     @State private var crunch: Insights.Crunch?
@@ -28,16 +29,11 @@ struct WeekView: View {
     @State private var hours: PeekDay?
     /// The to-do you picked, to place in one of the days.
     @State private var picked: UUID?
-    @State private var placed: (todo: String, eventID: String, start: Date)?
     @State private var lookingBack = false
     /// The Runway draft being looked at, and what was just added from one.
     @State private var runway: Runway.Draft?
     @State private var runwayTaken: RunwayTaken?
     @State private var runwaySuggested = 0
-    #if os(iOS)
-    @State private var plannerMode: WeekPlanner.Mode = .time
-    #endif
-
     var body: some View {
         let calendar = Calendar.current
         let sunday = calendar.component(.weekday, from: model.now) == 1
@@ -88,7 +84,6 @@ struct WeekView: View {
                         }
                         .cardFrame()
                     }
-                    BlockedNote(model: model)
                     if runwayBusy {
                         RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested)
                     }
@@ -96,7 +91,6 @@ struct WeekView: View {
                     // one-at-a-time picker waits.
                     #if os(iOS)
                     PlannerModePicker(mode: $plannerMode, hint: nil)
-                    if let placed { placedNote(placed, calendar: calendar) }
                     // Atomic mode swap: keeps ToPlace + WeekLines together and prevents
                     // outgoing views or DayGrid snapshots from overlapping To-dos mid-switch.
                     Group {
@@ -120,7 +114,6 @@ struct WeekView: View {
                     if runway == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)
                     }
-                    if let placed { placedNote(placed, calendar: calendar) }
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
                               draft: runway?.legs ?? [])
                     #endif
@@ -148,7 +141,7 @@ struct WeekView: View {
             #else
             .padding(.horizontal, Space.l + Space.xs)
             .padding(.top, embedded ? Space.s : Space.l)
-            .padding(.bottom, embedded ? 118 : Space.l)
+            .padding(.bottom, Space.xl)
             #endif
         }
         .runaSurface()
@@ -163,9 +156,6 @@ struct WeekView: View {
         // Further ahead and further back: worked out when you open Week and when your
         // to-dos or plans change, not on every tick.
         .onAppear {
-            #if os(iOS)
-            plannerMode = initialMode
-            #endif
             lookAround()
         }
         #if DEBUG && targetEnvironment(simulator)
@@ -206,37 +196,12 @@ struct WeekView: View {
         commit(todo, model.block(for: todo, in: stretch))
     }
 
-    /// Adds the block to the calendar, with Undo for a few seconds.
+    /// Adds the block to the calendar. The receipt says what and when, with Undo.
     private func commit(_ todo: Todo, _ block: DateInterval) {
         guard let eventID = model.place(todo, at: block) else { return }
         Haptic.success.play()
-        withAnimation(.snappy) {
-            placed = (todo.name, eventID, block.start)
-            picked = nil
-        }
-        let mine = eventID
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(8))
-            if placed?.eventID == mine { withAnimation(.snappy) { placed = nil } }
-        }
-    }
-
-    private func placedNote(_ placed: (todo: String, eventID: String, start: Date), calendar: Calendar) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Put “\(placed.todo)” at \(TodoLoad.dayText(placed.start, now: model.now, calendar: calendar)) \(Formats.time(placed.start, calendar: calendar)).")
-                .font(Theme.sans(.subheadline))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Space.s)
-            Button("Undo") {
-                Haptic.soft.play()
-                model.unplace(eventID: placed.eventID)
-                withAnimation(.snappy) { self.placed = nil }
-            }
-            .buttonStyle(.plain)
-            .font(Theme.sans(.subheadline, .semibold))
-            .foregroundStyle(Theme.accentText)
-        }
-        .cardFrame()
+        withAnimation(.snappy) { picked = nil }
+        model.sayPlanned(todo.name, eventID: eventID, start: block.start)
     }
 }
 
@@ -749,8 +714,7 @@ private struct TuningRing: View {
 }
 
 /// Worth knowing, answerable. Every row can be acted on (Block it, or a time) or
-/// answered ("Got it", or "Done" for a deadline), and the answer shows underneath with
-/// Undo. Before, rows only went away when the calendar changed, so a deadline you'd
+/// answered ("Got it", or "Done" for a deadline), and the receipt has Undo. Before, rows only went away when the calendar changed, so a deadline you'd
 /// finished kept telling you about itself.
 struct WorthKnowing: View {
     let model: RunaModel
@@ -765,21 +729,17 @@ struct WorthKnowing: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InsightList(insights: insights, title: "Worth knowing", empty: empty,
-                        showsEmpty: model.question == nil && model.recentQuestion == nil,
+                        showsEmpty: model.question == nil,
                         onBlock: model.block(_:at:), onDismiss: model.dismiss(_:),
                         now: model.now,
                         onSeeDay: { day in Haptic.choice.play(); peek = PeekDay(day: day) },
                         onOpenWeek: openWeek)
-            InsightReceipt(model: model)
             // After what's worth knowing: a question is optional, the facts come first.
             if let question = model.question {
                 QuestionRow(model: model, question: question)
             }
-            QuestionReceipt(model: model)
         }
-        .animation(.snappy, value: model.recentInsight)
         .animation(.snappy, value: model.question?.id)
-        .animation(.snappy, value: model.recentQuestion)
         .cardFrame()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
     }
@@ -830,36 +790,6 @@ private struct QuestionRow: View {
         .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .transition(.opacity)
-    }
-}
-
-/// What your answer changed ("“Work shift” counts as hard now. Tomorrow reads
-/// heavy."), with Undo, for a few seconds.
-private struct QuestionReceipt: View {
-    let model: RunaModel
-
-    var body: some View {
-        if let recent = model.recentQuestion {
-            HStack(alignment: .firstTextBaseline) {
-                Text(recent.summary)
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button { Haptic.soft.play(); withAnimation(.snappy) { model.undoQuestion() } } label: {
-                    Text("Undo").padding(Space.m).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .font(Theme.sans(.caption, .medium))
-                .foregroundStyle(Theme.accentText)
-                .fixedSize()
-                .padding(-Space.m)
-            }
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
-            .transition(.opacity)
-        }
     }
 }
 
@@ -993,58 +923,7 @@ struct QuietPillButton: View {
                 .background(ControlShape().strokeBorder(Theme.accentText.opacity(0.45), lineWidth: 1))
                 .contentShape(ControlShape())
         }
-        .buttonStyle(.plain)
-    }
-}
-
-/// "Done: “Essay due” Friday. Undo" for a few seconds after you answer an insight,
-/// and, after the third "Got it" for one kind in two weeks, an offer to stop showing
-/// that kind. Runa suggests; you switch it off (and Settings can switch it back).
-struct InsightReceipt: View {
-    let model: RunaModel
-
-    var body: some View {
-        if let answered = model.recentInsight {
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(answered.summary)
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    Spacer()
-                    Button { Haptic.soft.play(); withAnimation(.snappy) { model.undoDismiss() } } label: {
-                        Text("Undo").padding(Space.m).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .font(Theme.sans(.caption, .medium))
-                    .foregroundStyle(Theme.accentText)
-                    .padding(-Space.m)
-                }
-                if let group = answered.offerToStop,
-                   let name = Insight.groups.first(where: { $0.id == group })?.title {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("That's three times for “\(name)” lately. Stop showing it?")
-                            .font(Theme.sans(.caption))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        Button { Haptic.soft.play(); withAnimation(.snappy) { model.stopShowing(group) } } label: {
-                            Text("Stop showing").padding(Space.m).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.caption, .medium))
-                        .foregroundStyle(Theme.accentText)
-                        .fixedSize()
-                        .padding(-Space.m)
-                        .accessibilityHint("You can turn it back on in Settings, under What Runa watches for.")
-                    }
-                }
-            }
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
-            .transition(.opacity)
-        }
+        .buttonStyle(.press)
     }
 }
 
@@ -1066,30 +945,6 @@ private struct SlotChoices: View {
     private func label(_ slot: DateInterval, calendar: Calendar) -> String {
         TodoLoad.dayText(slot.start, now: Date(), calendar: calendar).capitalizedFirst
             + " " + Formats.time(slot.start, calendar: calendar)
-    }
-}
-
-/// "Added Focus · Essay, Tue 14:00. Undo" for a few seconds after you pick a time.
-/// Every change Runa makes to your calendar can be taken back.
-struct BlockedNote: View {
-    let model: RunaModel
-
-    var body: some View {
-        if let added = model.recentBlock {
-            HStack {
-                // A block with no to-do is "focus time", not “Focus · protected with Runa”.
-                let what = added.title == Todo.blockTitle(for: Todo.plainFocus) ? "focus time" : "“\(added.title)”"
-                Text("Added \(what), \(TodoLoad.dayText(added.start, now: model.now, calendar: .current)) \(Formats.time(added.start, calendar: .current)).")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button("Undo") { Haptic.soft.play(); model.undoRecentBlock() }
-                    .buttonStyle(.plain)
-                    .font(Theme.sans(.caption, .medium))
-                    .foregroundStyle(Theme.accentText)
-            }
-        }
     }
 }
 

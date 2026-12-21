@@ -1,0 +1,164 @@
+import Foundation
+
+/// One day as one list, and the one thing at the top of it.
+///
+/// Dec 21. The home screen had grown to nine sections (a sentence, a level, a suggestion,
+/// a drawing, a card of counts, to-dos, things worth knowing, events, notes), and events
+/// and planned to-dos sat in different ones. The owner: "it should be easier to decide
+/// what to do when you actually open the application". So: what's now or next, on its
+/// own, then everything the day holds in the order it happens.
+public enum Agenda {
+    /// Something at a time: an event, or a to-do you gave time to.
+    public struct Row: Equatable, Sendable, Identifiable {
+        public enum State: Sendable { case past, now, ahead }
+
+        public let item: CalendarItem
+        /// The open to-do this time is for, if it's one of Runa's blocks.
+        public let todo: Todo?
+        /// Time you set aside with Runa, with or without a to-do.
+        public let isPlan: Bool
+        public let state: State
+
+        public var id: String { "\(item.title)|\(item.start.timeIntervalSinceReferenceDate)" }
+        public var start: Date { item.start }
+        public var end: Date { item.end }
+
+        /// What to call it: a private appointment is never named.
+        public var name: String {
+            if isPlan { return Todo.shownName(String(item.title.dropFirst(Agenda.planPrefix.count))) }
+            return item.isPrivate ? "Private" : item.title
+        }
+    }
+
+    public struct Day: Equatable, Sendable {
+        /// Over already (today only).
+        public let earlier: [Row]
+        /// On now or still to come, in order.
+        public let rows: [Row]
+        /// The whole day: a holiday, a birthday.
+        public let allDay: [CalendarItem]
+        /// To-dos with no time yet that belong on this day, tightest first.
+        public let todos: [Todo]
+
+        public var isEmpty: Bool { earlier.isEmpty && rows.isEmpty && allDay.isEmpty && todos.isEmpty }
+    }
+
+    static let planPrefix = "Focus · "
+
+    /// - Parameters:
+    ///   - items: everything on that day, medicine included (it's listed as "Private").
+    ///   - todos: all to-dos.
+    ///   - planned: the ones with time ahead, by name, and when.
+    ///   - slack: hours to spare for each, for the order (`Insights.slack`).
+    public static func day(
+        _ day: Date, items: [CalendarItem], todos: [Todo], planned: [String: Date] = [:],
+        slack: [UUID: Double] = [:], now: Date, calendar: Calendar
+    ) -> Day {
+        let open = todos.filter { !$0.done }
+        let isToday = calendar.isDate(day, inSameDayAs: now)
+        let rows = items.filter { !$0.isAllDay }
+            .sorted { $0.start != $1.start ? $0.start < $1.start : $0.end < $1.end }
+            .compactMap { item -> Row? in
+                let isPlan = item.title.hasPrefix(planPrefix)
+                let todo = isPlan ? open.first { Todo.blockTitle(for: $0.name) == item.title } : nil
+                let state: Row.State = item.end <= now ? .past : item.start <= now ? .now : .ahead
+                // Time set aside for a to-do that's since been ticked off or deleted isn't
+                // something to do any more.
+                if isPlan, todo == nil, state != .past, item.title != Todo.blockTitle(for: Todo.plainFocus) { return nil }
+                return Row(item: item, todo: todo, isPlan: isPlan, state: state)
+            }
+
+        // Today: what's open and has no time. Another day: only what's due then.
+        let waiting = open.filter { planned[$0.name] == nil }
+        let listed = isToday ? waiting : waiting.filter { $0.due.map { calendar.isDate($0, inSameDayAs: day) } ?? false }
+        return Day(
+            earlier: isToday ? rows.filter { $0.state == .past } : [],
+            rows: isToday ? rows.filter { $0.state != .past } : rows,
+            allDay: items.filter(\.isAllDay),
+            todos: tightestFirst(listed, slack: slack)
+        )
+    }
+
+    /// Least to spare first; then by date, undated last; then as they were.
+    public static func tightestFirst(_ todos: [Todo], slack: [UUID: Double]) -> [Todo] {
+        todos.enumerated().sorted { a, b in
+            switch (slack[a.element.id], slack[b.element.id]) {
+            case let (x?, y?) where x != y: return x < y
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: break
+            }
+            switch (a.element.due, b.element.due) {
+            case let (x?, y?) where x != y: return x < y
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
+    /// The one thing the screen leads with.
+    public enum Lead: Equatable, Sendable {
+        /// You're in it: until when, and what follows.
+        case during(Row, then: Row?)
+        /// Runa has a time to suggest for a to-do.
+        case suggest
+        /// Nothing now; this is next.
+        case next(Row)
+        /// Nothing left today.
+        case clear
+    }
+
+    /// Something this close needs you more than planning does.
+    static let soon: TimeInterval = 30 * 60
+
+    /// - Parameter suggestion: when the time Runa suggests starts, if it has one.
+    public static func lead(_ today: Day, suggestion: Date?, now: Date, calendar: Calendar) -> Lead {
+        // Reminders to take medicine take no time, and Runa never pushes them.
+        let rows = today.rows.filter { !$0.item.isMedicine }
+        let ahead = rows.first { $0.state == .ahead }
+        // Two at once: the one you set aside yourself, then the one that began last.
+        let current = rows.filter { $0.state == .now }
+            .max { a, b in a.isPlan != b.isPlan ? !a.isPlan : a.start < b.start }
+        if let current { return .during(current, then: ahead) }
+        if let ahead, ahead.start.timeIntervalSince(now) <= soon { return .next(ahead) }
+        if let suggestion {
+            // Tomorrow's suggestion waits until today is done.
+            if calendar.isDate(suggestion, inSameDayAs: now) || ahead == nil { return .suggest }
+        }
+        return ahead.map { .next($0) } ?? .clear
+    }
+
+    /// How much of your waking day has something in it, 0 to 1: overlaps count once, and
+    /// what runs past your day doesn't count. For the days in the strip.
+    public static func share(of items: [CalendarItem], from start: Date, to end: Date) -> Double {
+        guard end > start else { return 0 }
+        var booked: TimeInterval = 0
+        var reached = start
+        for item in items.filter({ !$0.isAllDay && !$0.isMedicine }).sorted(by: { $0.start < $1.start }) {
+            let from = max(item.start, reached), to = min(item.end, end)
+            if to > from { booked += to.timeIntervalSince(from) }
+            reached = max(reached, to)
+        }
+        return min(1, booked / end.timeIntervalSince(start))
+    }
+
+    /// "in 1h 6m", "in 5 min", "now": how long until something starts.
+    public static func until(_ date: Date, now: Date) -> String {
+        let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))
+        guard minutes > 0 else { return "now" }
+        return "in " + span(minutes)
+    }
+
+    /// "35 min left".
+    public static func left(until end: Date, now: Date) -> String {
+        let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))
+        return minutes > 0 ? span(minutes) + " left" : "ending now"
+    }
+
+    /// "45 min", "2h", "1h 30m".
+    public static func span(_ minutes: Int) -> String {
+        guard minutes >= 60 else { return "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(minutes % 60)m"
+    }
+}

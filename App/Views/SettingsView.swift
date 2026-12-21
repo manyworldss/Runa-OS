@@ -78,7 +78,7 @@ struct SettingsView: View {
                         CalendarDeniedNote()
                     } else {
                         PillButton(title: "Connect calendar") {
-                            Task { await service.requestAccess(); model.scheduleInsightsUpdate() }
+                            Task { await service.requestAccess(); model.updateInsights() }
                         }
                     }
                 }
@@ -219,11 +219,11 @@ struct SettingsView: View {
         }
         // The evening hour and the hidden insights change the planned notifications
         // and the day's numbers; calendars change everything. Work it out again.
-        .onChange(of: settings.eveningHour) { _, _ in model.scheduleInsightsUpdate() }
-        .onChange(of: settings.dayStartHour) { _, _ in model.scheduleInsightsUpdate() }  // morning note time
-        .onChange(of: settings.dayEndHour) { _, _ in model.scheduleInsightsUpdate() }
-        .onChange(of: settings.hiddenInsights) { _, _ in model.scheduleInsightsUpdate() }
-        .onChange(of: settings.excludedCalendarIDs) { _, _ in model.scheduleInsightsUpdate() }
+        .onChange(of: settings.eveningHour) { _, _ in model.updateInsights() }
+        .onChange(of: settings.dayStartHour) { _, _ in model.updateInsights() }  // morning note time
+        .onChange(of: settings.dayEndHour) { _, _ in model.updateInsights() }
+        .onChange(of: settings.hiddenInsights) { _, _ in model.updateInsights() }
+        .onChange(of: settings.excludedCalendarIDs) { _, _ in model.updateInsights() }
         .onChange(of: settings.eveningNudge) { _, on in notificationsChanged(on: on) }
         .onChange(of: settings.morningNote) { _, on in notificationsChanged(on: on) }
         .onChange(of: settings.blockReminder) { _, minutes in notificationsChanged(on: minutes > 0) }
@@ -232,7 +232,7 @@ struct SettingsView: View {
     /// Turning a notification on asks for permission; if it's refused, the switch goes
     /// back off and says why, instead of looking on and never arriving.
     private func notificationsChanged(on: Bool) {
-        guard on else { model.scheduleInsightsUpdate(); return }
+        guard on else { model.updateInsights(); return }
         notificationsBlocked = false
         Task {
             let allowed = await EveningNudge.schedule(hour: settings.eveningHour)
@@ -242,7 +242,7 @@ struct SettingsView: View {
                 settings.blockReminder = 0
                 notificationsBlocked = true
             }
-            model.scheduleInsightsUpdate()
+            model.updateInsights()
         }
     }
 }
@@ -283,7 +283,7 @@ struct HomeChoice: View {
                 }
                 .buttonStyle(.plain)
                 if open {
-                    ForEach(HomeSection.allCases) { section in
+                    ForEach(HomeSection.offered) { section in
                         Toggle(isOn: Binding(get: { settings.shows(section) }, set: { settings.setShows(section, $0) })) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(section.title)
@@ -301,7 +301,7 @@ struct HomeChoice: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Text("What to do next always shows: it's the one thing Runa is for.")
+                    Text("What to do now always shows: it's the one thing Runa is for.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -694,7 +694,7 @@ struct CalendarAccessNote: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     PillButton(title: "Connect calendar") {
-                        Task { await service.requestAccess(); model.scheduleInsightsUpdate() }
+                        Task { await service.requestAccess(); model.updateInsights() }
                     }
                 }
             }

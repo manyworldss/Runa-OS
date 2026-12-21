@@ -59,11 +59,10 @@ struct PanelView: View {
                         if settings.shows(.graphic) { LoopFieldView(model: model) }
                         if settings.shows(.card) { DayCardView(model: model) }
                         CheckInView(model: model)
-                        BlockedNote(model: model)
                         if settings.shows(.todos) { TodoListView(model: model) }
                         let worth = model.homeInsights
                         if settings.shows(.worth),
-                           !worth.isEmpty || model.recentInsight != nil || model.question != nil || model.recentQuestion != nil {
+                           !worth.isEmpty || model.question != nil {
                             WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.",
                                          openWeek: { withAnimation(.snappy(duration: 0.2)) { tab = .week } })
                         }
@@ -75,6 +74,7 @@ struct PanelView: View {
                 }
                 .frame(maxHeight: 640)
                 }
+                ReceiptBar(model: model)
                 FooterView(model: model, showingSettings: $showingSettings)
             } else {
                 OnboardingView(model: model)

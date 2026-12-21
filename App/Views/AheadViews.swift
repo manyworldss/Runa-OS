@@ -128,12 +128,11 @@ struct FollowThroughCard: View {
 }
 
 /// One day from the week: its line, and every free stretch with a way to put an open
-/// to-do in it. Undo for a few seconds after placing, like everywhere else.
+/// to-do in it. The receipt says what went where, with Undo.
 struct DayPeek: View {
     let model: RunaModel
     let day: Date
     @Environment(\.dismiss) private var dismiss
-    @State private var placed: (todo: String, eventID: String, start: Date)?
     /// Planning it yourself, from a free stretch.
     @State private var pickFrom: PickFrom?
 
@@ -196,25 +195,6 @@ struct DayPeek: View {
 
                 PeekLine(line: line, now: isToday ? model.now : nil, done: model.finishedNames,
                          free: stretches.reduce(0.0) { $0 + $1.duration })
-
-                if let placed {
-                    HStack {
-                        Text("Put “\(placed.todo)” at \(Formats.time(placed.start, calendar: calendar))")
-                            .font(Theme.sans(.subheadline))
-                        Spacer()
-                        Button("Undo") {
-                            Haptic.soft.play()
-                            model.unplace(eventID: placed.eventID)
-                            withAnimation(.snappy) { self.placed = nil }
-                        }
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.subheadline, .semibold))
-                        .foregroundStyle(Theme.accentText)
-                        .frame(minHeight: 44)
-                    }
-                    .cardFrame()
-                    .transition(.opacity.combined(with: .offset(y: -6)))
-                }
 
                 if !blocks.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -282,6 +262,8 @@ struct DayPeek: View {
             }
             .padding(Space.l + Space.xs)
         }
+        // The sheet covers the page's own receipt, so it has one too.
+        .overlay(alignment: .bottom) { ReceiptBar(model: model).padding(Space.m) }
         .runaSurface()
         #if os(macOS)
         .frame(width: 380, height: 520)
@@ -293,7 +275,7 @@ struct DayPeek: View {
             PickTimeSheet(model: model, choices: open, allowsFocus: true, chosen: open.first,
                           suggested: from.start, day: day) { todo, interval in
                 guard let eventID = model.place(todo, at: interval) else { return }
-                showPlaced(todo?.name ?? "Focus time", eventID: eventID, start: interval.start)
+                model.sayPlanned(todo?.name ?? Todo.plainFocus, eventID: eventID, start: interval.start)
             }
         }
         #endif
@@ -303,16 +285,7 @@ struct DayPeek: View {
         let block = model.block(for: todo, in: stretch)
         guard let eventID = model.place(todo, at: block) else { return }
         Haptic.success.play()
-        showPlaced(todo.name, eventID: eventID, start: block.start)
-    }
-
-    private func showPlaced(_ name: String, eventID: String, start: Date) {
-        withAnimation(.snappy) { placed = (name, eventID, start) }
-        let mine = placed?.eventID
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(8))
-            if placed?.eventID == mine { withAnimation(.snappy) { placed = nil } }
-        }
+        model.sayPlanned(todo.name, eventID: eventID, start: block.start)
     }
 }
 

@@ -39,6 +39,14 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// White words sit on both ends of the dusk block on Today.
+    func testWhiteWordsReadOnTheDuskBlock() {
+        for accent in Accent.allCases {
+            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), accent.dusk.top), 7, "\(accent.name), overhead")
+            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), accent.dusk.horizon), 7, "\(accent.name), at the horizon")
+        }
+    }
+
     /// One accent, one colour: a button is the same colour as the accent's text and
     /// lines, by day and by night. Gold and Volt are the exception (Dec 18): their
     /// readable day shades were other colours, so by day their words are in the text

@@ -1,0 +1,732 @@
+#if os(iOS)
+import SwiftUI
+
+/// Today on iPhone, rebuilt on Dec 21 around one question: what do I do now?
+///
+/// Three things, top to bottom. The next seven days, to move between them. One bold block
+/// with the one thing to do or decide. Then the day as one list, in the order it happens,
+/// with what still has no time under it.
+///
+/// Before that there were nine sections, each a card of the same weight, and the to-do
+/// list started below the fold. The owner: "it should be easier to decide what to do when
+/// you actually open the application", and "start small, make sure it's all working, and
+/// then build off of that minimal scope". The more there is to choose from, the longer
+/// choosing takes (Hick, 1952), and when everything has the same weight nothing leads.
+struct TodayView: View {
+    let model: RunaModel
+    /// Goes up when Today is tapped in the bar while it's already open: back to today,
+    /// and to the top.
+    var home = 0
+    let openSettings: () -> Void
+    let openWeek: () -> Void
+    let openTodos: () -> Void
+    let openVoice: () -> Void
+
+    /// The day in the list, from the strip; nil is today.
+    @State private var picked: Date?
+    @State private var peek: PeekDay?
+
+    var body: some View {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: model.now)
+        // A day picked yesterday is over once today starts.
+        let day = picked.flatMap { $0 > today ? $0 : nil } ?? today
+        let isToday = day == today
+        VStack(spacing: 0) {
+            TopPanel(model: model, day: day, isToday: isToday, openSettings: openSettings) { choice in
+                guard choice != day else { return }
+                Haptic.choice.play()
+                withAnimation(.snappy(duration: 0.28)) { picked = choice }
+            }
+            ScrollViewReader { proxy in
+                VerticalPage {
+                    VStack(spacing: Space.s) {
+                        if isToday {
+                            Group {
+                                if model.calendarService.hasAccess {
+                                    FocusCard(model: model, openWeek: openWeek, openVoice: openVoice)
+                                } else {
+                                    CalendarAccessNote(model: model)
+                                }
+                            }
+                            .modifier(LetsListPass())
+                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                        }
+                        DayList(model: model, day: day, isToday: isToday, openTodos: openTodos,
+                                openDay: { Haptic.choice.play(); peek = PeekDay(day: day) })
+                            .id(day)
+                            .transition(.opacity)
+                            .zIndex(1)
+                        if isToday { more.zIndex(1) }
+                    }
+                    .padding(.horizontal, Space.s)
+                    .padding(.top, Space.s)
+                    .padding(.bottom, Space.xl)
+                    .id("top")
+                }
+                .refreshable { model.refreshNow() }
+                .onChange(of: day) { proxy.scrollTo("top", anchor: .top) }
+                .onChange(of: home) {
+                    withAnimation(.snappy(duration: 0.35)) {
+                        picked = nil
+                        proxy.scrollTo("top", anchor: .top)
+                    }
+                }
+                #if DEBUG && targetEnvironment(simulator)
+                .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
+                #endif
+            }
+        }
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaStrip 2`: starts on the day after tomorrow.
+        .task {
+            if let ahead = UserDefaults.standard.string(forKey: "RunaStrip").flatMap(Int.init), ahead > 0, ahead < 7 {
+                picked = model.stripDays[ahead]
+            }
+        }
+        #endif
+    }
+
+    /// Below the day: only what you've left switched on (Settings → Home).
+    @ViewBuilder private var more: some View {
+        let settings = model.settings
+        // Tonight in the evening, Your week on the day your week starts.
+        if settings.shows(.wrap) { WrapCard(model: model, openWeek: openWeek) }
+        if settings.shows(.worth) {
+            let worth = model.homeInsights
+            if !worth.isEmpty || model.question != nil {
+                WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.", openWeek: openWeek)
+            }
+        }
+        if settings.shows(.graphic) { LoopFieldView(model: model, showsDayLabel: false) }
+        if settings.moreDetail { CheckInView(model: model) }
+        StatusNotes(model: model)
+            .padding(.horizontal, Space.l)
+            .padding(.top, Space.xs)
+    }
+}
+
+/// As the page scrolls, the bold block lags behind and steps back, and the list slides
+/// over it: the one thing to do gives way once you've gone looking for something else.
+private struct LetsListPass: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let still = reduceMotion
+        content.visualEffect { view, proxy in
+            let gone = still ? 0 : max(0, -proxy.frame(in: .scrollView(axis: .vertical)).minY)
+            return view
+                .scaleEffect(1 - min(gone / 1600, 0.07), anchor: .top)
+                .offset(y: gone * 0.45)
+                .opacity(1 - min(gone / 520, 0.5))
+        }
+    }
+}
+
+// MARK: - The block shape
+
+extension View {
+    /// Today's blocks: one flat surface with a big soft corner. No shadow and no shiny
+    /// rim (the owner, Dec 21: "kind of plastic"); the page and the block differ in
+    /// lightness and that's enough. Volt is black and white, so there it's an outline.
+    func dayBlock(corner: CGFloat = 28) -> some View {
+        modifier(DayBlock(corner: corner))
+    }
+}
+
+private struct DayBlock: ViewModifier {
+    let corner: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(corner), style: .continuous)
+        let outlined = Theme.look.card.fill == 0 || contrast == .increased
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(shape.fill(Theme.cardBackground))
+            .overlay { if outlined { shape.strokeBorder(Theme.text.opacity(0.35), lineWidth: 1) } }
+    }
+}
+
+// MARK: - The top
+
+/// Which day, and the days around it. It stays put while the list scrolls under it.
+private struct TopPanel: View {
+    let model: RunaModel
+    let day: Date
+    let isToday: Bool
+    let openSettings: () -> Void
+    let pick: (Date) -> Void
+
+    var body: some View {
+        let calendar = Calendar.current
+        VStack(alignment: .leading, spacing: Space.l) {
+            HStack(alignment: .center, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(day.formatted(isToday ? .dateTime.weekday(.wide).month(.wide).day() : .dateTime.month(.wide).day()))
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.muted)
+                    Text(isToday ? "Today" : calendar.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
+                        .font(Theme.screenTitle)
+                        .tracking(-0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .contentTransition(.opacity)
+                Spacer(minLength: Space.s)
+                Button {
+                    Haptic.choice.play()
+                    openSettings()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: Metrics.target, height: Metrics.target)
+                        .background(Circle().fill(Theme.text.opacity(0.055)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel("Settings")
+            }
+            .padding(.horizontal, Space.l + Space.xs)
+
+            HStack(spacing: 0) {
+                ForEach(model.stripDays, id: \.self) { date in
+                    StripDay(model: model, date: date, chosen: date == day) { pick(date) }
+                }
+            }
+            .padding(.horizontal, Space.s)
+            // Seven across has to fit on every phone.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }
+        .padding(.top, Space.xs)
+        .padding(.bottom, Space.m)
+        .background {
+            UnevenRoundedRectangle(bottomLeadingRadius: Theme.corner(28), bottomTrailingRadius: Theme.corner(28), style: .continuous)
+                .fill(Theme.cardBackground)
+                .ignoresSafeArea(edges: .top)
+        }
+        .overlay(alignment: .bottom) {
+            if Theme.look.card.fill == 0 { Rectangle().fill(Theme.text.opacity(0.35)).frame(height: 1) }
+        }
+    }
+}
+
+/// One day in the strip: its number in a circle that fills up with how much of the day is
+/// taken, so a full Thursday shows from across the week before you tap it.
+private struct StripDay: View {
+    let model: RunaModel
+    let date: Date
+    let chosen: Bool
+    let pick: () -> Void
+
+    var body: some View {
+        let share = model.share(of: date)
+        Button(action: pick) {
+            VStack(spacing: 7) {
+                Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(Theme.sans(.caption, .medium))
+                    .foregroundStyle(chosen ? Theme.text : Theme.muted)
+                    .lineLimit(1)
+                Text(date.formatted(.dateTime.day()))
+                    .font(Theme.sans(.subheadline, chosen ? .semibold : .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 38, height: 38)
+                    .background {
+                        ZStack {
+                            Circle().fill(Theme.text.opacity(0.045))
+                            // Grey is what's booked, as on the day's drawings.
+                            Tide(level: share).fill(Theme.text.opacity(0.13)).clipShape(Circle())
+                        }
+                    }
+                    .overlay {
+                        Circle()
+                            .strokeBorder(Theme.accent, lineWidth: 2)
+                            .padding(-4)
+                            .opacity(chosen ? 1 : 0)
+                            .scaleEffect(chosen ? 1 : 0.86)
+                    }
+                    .animation(.spring(response: 0.45, dampingFraction: 0.8), value: share)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+        .accessibilityValue(share < 0.05 ? "Open" : "\(Int((share * 100).rounded())) percent booked")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// Fills from the bottom to `level`, with a slight curve on top, like a horizon.
+private struct Tide: Shape {
+    var level: Double
+    var animatableData: Double {
+        get { level }
+        set { level = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard level > 0.01 else { return Path() }
+        let top = rect.maxY - rect.height * min(level, 1)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: top + 2.5))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: top + 2.5), control: CGPoint(x: rect.midX, y: top - 2.5))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - The one thing
+
+/// The one thing: what you're in, what's next, or a time for a to-do. One line in white,
+/// the rest quieter, over Runa's moon coming up behind the horizon. The moon isn't
+/// decoration: it climbs as what you're in goes on, or as what's next gets close, and it's
+/// full once the day has nothing left.
+private struct FocusCard: View {
+    let model: RunaModel
+    let openWeek: () -> Void
+    let openVoice: () -> Void
+    @State private var sheet: Sheet?
+
+    private enum Sheet: Identifiable {
+        case plan(DayCard, DayBrief.Plan)
+        case move(Todo)
+
+        var id: String {
+            switch self {
+            case .plan(let card, _): "plan|\(card.key)"
+            case .move(let todo): "move|\(todo.id)"
+            }
+        }
+    }
+
+    /// What the block says.
+    private struct Face {
+        let eyebrow: String
+        let title: String
+        var detail: String? = nil
+        /// How far up the moon is, 0 to 1.
+        let moon: Double
+    }
+
+    var body: some View {
+        let lead = model.lead
+        let face = face(for: lead)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(face.eyebrow)
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(.white.opacity(0.86))
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                // Clear of the moon.
+                .padding(.trailing, 92)
+                .frame(minHeight: 56, alignment: .top)
+            Text(face.title)
+                .font(Theme.daySentence)
+                .tracking(-0.6)
+                .foregroundStyle(.white)
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let detail = face.detail {
+                Text(detail)
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Space.xs + 2)
+            }
+            actions(for: lead)
+        }
+        .contentTransition(.opacity)
+        .padding(.horizontal, Space.l + Space.xs)
+        .padding(.top, Space.l + 2)
+        .padding(.bottom, Space.l + 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { Moonrise(up: face.moon) }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous))
+        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: lead)
+        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: face.title)
+        .accessibilityElement(children: .contain)
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .plan(let card, let plan):
+                PickTimeSheet(model: model, choices: [plan.todo].compactMap { $0 } + plan.alternatives, allowsFocus: true,
+                              chosen: plan.todo, suggested: plan.slot.start, day: card.forecast.day) { todo, interval in
+                    model.acceptPlan(interval, todo: todo, card: card)
+                }
+            case .move(let todo):
+                PickTimeSheet(model: model, choices: [todo], chosen: todo, suggested: model.pushOptions(for: todo).first?.start,
+                              day: model.now, moving: Todo.blockTitle(for: todo.name), confirmTitle: "Move it") { _, interval in
+                    model.push(todo, to: interval)
+                }
+            }
+        }
+    }
+
+    private func face(for lead: Agenda.Lead) -> Face {
+        let calendar = Calendar.current
+        let now = model.now
+        func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
+        switch lead {
+        case .during(let row, let then):
+            let length = max(row.end.timeIntervalSince(row.start), 60)
+            return Face(eyebrow: "Now · \(Agenda.left(until: row.end, now: now))", title: row.name,
+                        detail: then.map { "Then \($0.name) at \(time($0.start))" } ?? "Nothing booked after this",
+                        moon: now.timeIntervalSince(row.start) / length)
+        case .suggest:
+            guard let plan = model.suggestion?.plan, let todo = plan.todo else {
+                return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1)
+            }
+            let start = plan.slot.start
+            let when = calendar.isDate(start, inSameDayAs: now) ? time(start) : model.whenText(start)
+            var details = [Agenda.span(Int(plan.slot.duration / 60))]
+            if let due = todo.due { details.append(dueText(due)) }
+            return Face(eyebrow: "A good time for this", title: "\(todo.name) at \(when)?",
+                        detail: details.joined(separator: " · "), moon: 0.42)
+        case .next(let row):
+            let away = row.start.timeIntervalSince(now)
+            // It clears the horizon over the last two hours.
+            return Face(eyebrow: "Next · \(Agenda.until(row.start, now: now))", title: row.name,
+                        detail: Formats.range(row.start, row.end, calendar: calendar), moon: 0.15 + 0.6 * max(0, 1 - away / 7200))
+        case .clear:
+            return Face(eyebrow: "Rest of today", title: "Nothing else booked", detail: model.tomorrowLine, moon: 1)
+        }
+    }
+
+    private func dueText(_ due: Date) -> String {
+        TodoLoad.isPastDue(due, now: model.now, calendar: .current)
+            ? TodoLoad.dueLabel(due, now: model.now, calendar: .current)
+            : "due \(TodoLoad.dayText(due, now: model.now, calendar: .current))"
+    }
+
+    @ViewBuilder private func actions(for lead: Agenda.Lead) -> some View {
+        switch lead {
+        case .during(let row, _):
+            if let todo = row.todo {
+                row(of: "Done", { Haptic.success.play(); model.toggleDone(todo) }) {
+                    quiet("Move") { sheet = .move(todo) }
+                }
+            }
+        case .suggest:
+            if let (card, plan) = model.suggestion {
+                row(of: "Plan it", { Haptic.success.play(); model.acceptPlan(plan.slot, todo: plan.todo, card: card) }) {
+                    quiet("Other time") { sheet = .plan(card, plan) }
+                        .accessibilityHint("Choose the day, the exact time and how long")
+                    quiet("Skip") { model.respond(to: card, with: "notNow") }
+                        .accessibilityHint("Runa won't suggest another today")
+                }
+            }
+        case .next:
+            EmptyView()
+        case .clear:
+            if model.todos.contains(where: { !$0.done && model.plannedTodos[$0.name] == nil }) {
+                row(of: "Plan the week", openWeek) { EmptyView() }
+            } else {
+                row(of: "Add a to-do", openVoice) { EmptyView() }
+            }
+        }
+    }
+
+    /// One white button, and the quiet ones after it.
+    private func row(of title: String, _ act: @escaping () -> Void, @ViewBuilder others: () -> some View) -> some View {
+        HStack(spacing: Space.xs) {
+            Button(action: act) {
+                Text(title)
+                    .font(Theme.sans(.subheadline, .semibold))
+                    .foregroundStyle(Color(Shade(0x17131F, 0x17131F)))
+                    .lineLimit(1)
+                    .padding(.horizontal, Space.l + 2)
+                    .frame(minHeight: Metrics.target)
+                    .background(Capsule().fill(.white))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.press)
+            .fixedSize()
+            others()
+            Spacer(minLength: 0)
+        }
+        .padding(.top, Space.l)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func quiet(_ title: String, _ act: @escaping () -> Void) -> some View {
+        Button {
+            Haptic.choice.play()
+            act()
+        } label: {
+            Text(title)
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1)
+                .padding(.horizontal, Space.m)
+                .frame(minHeight: Metrics.target)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .fixedSize()
+    }
+}
+
+/// Dusk with the moon coming up behind the land: the app icon, as the block's background.
+/// Four plain shapes, so it costs nothing to scroll.
+private struct Moonrise: View {
+    /// 0: just showing. 1: clear of the horizon.
+    let up: Double
+
+    var body: some View {
+        let dusk = AccentStore.shared.accent.dusk
+        let top = Color(Shade(dusk.top, dusk.top)), horizon = Color(Shade(dusk.horizon, dusk.horizon))
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [top, horizon], startPoint: .top, endPoint: .bottom).frame(height: 84)
+            Circle()
+                .fill(Color(Shade(0xF6F2FF, 0xF6F2FF)))
+                .frame(width: 40, height: 40)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 34)
+                .offset(y: 16 + 34 * (1 - min(max(up, 0), 1)))
+            Land(rise: 22).fill(horizon).opacity(0.9).padding(.top, 46)
+            Land(rise: 18).fill(top).padding(.top, 56)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The ground: a low hill, highest under the moon.
+private struct Land: Shape {
+    let rise: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + rise))
+        path.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY + rise * 0.55),
+                      control1: CGPoint(x: rect.width * 0.38, y: rect.minY + rise * 0.8),
+                      control2: CGPoint(x: rect.width * 0.72, y: rect.minY - rise * 0.55))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - The day as a list
+
+/// Everything a day holds in the order it happens, then what has no time yet.
+private struct DayList: View {
+    let model: RunaModel
+    let day: Date
+    let isToday: Bool
+    let openTodos: () -> Void
+    let openDay: () -> Void
+    @State private var showEarlier = false
+    @State private var showDone = false
+    /// To-dos without a time shown here. The rest are one tap away.
+    private static let limit = 5
+
+    var body: some View {
+        let agenda = model.agenda(for: day)
+        let done = isToday ? model.todos.filter(\.done) : []
+        let pressing = isToday ? TodoLoad.mostPressing(agenda.todos, slack: model.todoSlack, now: model.now, calendar: .current) : nil
+        VStack(alignment: .leading, spacing: 0) {
+            heading(agenda)
+
+            if !agenda.earlier.isEmpty {
+                fold("\(agenda.earlier.count) earlier", open: $showEarlier)
+                if showEarlier {
+                    ForEach(agenda.earlier) { row in TimedRow(model: model, row: row).transition(.opacity) }
+                }
+            }
+            ForEach(agenda.rows) { row in
+                TimedRow(model: model, row: row)
+                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            }
+
+            if !agenda.todos.isEmpty {
+                Theme.label(isToday ? "Needs a time" : "Due")
+                    .padding(.top, agenda.rows.isEmpty && agenda.earlier.isEmpty ? 0 : Space.l)
+                    .padding(.bottom, Space.xs)
+                ForEach(agenda.todos.prefix(Self.limit)) { todo in
+                    TodoCard(model: model, todo: todo, quiet: true, highlighted: todo.id == pressing)
+                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                }
+                if agenda.todos.count > Self.limit {
+                    link("See all \(agenda.todos.count)", action: openTodos)
+                }
+            }
+
+            if agenda.isEmpty && done.isEmpty {
+                Text(isToday ? "Nothing here yet. Tap the mic and say what you need to do." : "Nothing on this day yet.")
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, Space.s)
+            }
+
+            if !done.isEmpty {
+                fold("\(done.count) done", open: $showDone)
+                if showDone {
+                    ForEach(done) { todo in TodoCard(model: model, todo: todo, quiet: true).transition(.opacity) }
+                }
+            }
+
+            if model.calendarService.hasAccess {
+                link("Free time", action: openDay)
+                    .accessibilityHint("Opens the day's free stretches, where you can plan a to-do.")
+            }
+        }
+        .padding(.horizontal, Space.l + Space.xs)
+        .padding(.top, Space.l + 2)
+        .padding(.bottom, Space.s)
+        .dayBlock()
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: agenda)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: done)
+    }
+
+    @ViewBuilder private func heading(_ agenda: Agenda.Day) -> some View {
+        if let gist = model.gist(for: day) {
+            Text(gist)
+                .font(Theme.sans(.headline, .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, Space.s)
+        }
+        if !agenda.allDay.isEmpty {
+            Text(agenda.allDay.map { $0.isPrivate ? "Private" : $0.title }.joined(separator: " · "))
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(2)
+                .padding(.bottom, Space.s)
+                .accessibilityLabel("All day: " + agenda.allDay.map { $0.isPrivate ? "Private" : $0.title }.joined(separator: ", "))
+        }
+    }
+
+    /// "3 earlier", folded.
+    private func fold(_ title: String, open: Binding<Bool>) -> some View {
+        Button {
+            Haptic.choice.play()
+            withAnimation(.snappy(duration: 0.25)) { open.wrappedValue.toggle() }
+        } label: {
+            HStack(spacing: Space.xs + 2) {
+                Text(title).contentTransition(.numericText())
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .rotationEffect(.degrees(open.wrappedValue ? 180 : 0))
+            }
+            .font(Theme.sans(.footnote, .medium))
+            .foregroundStyle(Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .accessibilityValue(open.wrappedValue ? "Showing" : "Hidden")
+    }
+
+    private func link(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+            }
+            .font(Theme.sans(.subheadline, .medium))
+            .foregroundStyle(Theme.accentText)
+            .frame(minHeight: Metrics.target)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+    }
+}
+
+/// One line with a time: when, what, how long. Your own planned to-dos have the tick and
+/// open to change them; an event opens what you can do about it.
+private struct TimedRow: View {
+    let model: RunaModel
+    let row: Agenda.Row
+    @State private var editing = false
+    /// The time column, as wide as the to-dos' date column under it.
+    @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 74
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 0) {
+            if let todo = row.todo {
+                Button { Haptic.choice.play(); editing = true } label: { words }
+                    .buttonStyle(.press)
+                    .accessibilityHint("Change it or move it")
+                    .contextMenu { EventActions(model: model, item: row.item) }
+                    .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: false) }
+                Tick(name: todo.name) { withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { model.toggleDone(todo) } }
+            } else {
+                Menu { EventActions(model: model, item: row.item) } label: { words }
+                    .menuStyle(.button)
+                    .buttonStyle(.press)
+                EventMark(model: model, item: row.item)
+            }
+        }
+        .opacity(row.state == .past ? 0.5 : 1)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var words: some View {
+        let calendar = Calendar.current
+        let minutes = Int(row.end.timeIntervalSince(row.start) / 60)
+        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(row.state == .now ? "Now" : Formats.time(row.start, calendar: calendar))
+                .font(Theme.sans(.footnote, .medium))
+                .monospacedDigit()
+                .foregroundStyle(row.state == .now ? Theme.accentText : Theme.muted)
+                .frame(minWidth: column, alignment: .leading)
+            Text(row.name)
+                .font(Theme.sans(.body, .medium))
+                .foregroundStyle(row.item.isPrivate ? Theme.muted : Theme.text)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+            Spacer(minLength: Space.s)
+            if minutes > 0, !row.item.isMedicine {
+                Text(Agenda.span(minutes))
+                    .font(Theme.sans(.footnote))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize()
+            }
+        }
+        .frame(minHeight: Metrics.target)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The circle that ticks a planned to-do off, filling as it lands.
+private struct Tick: View {
+    let name: String
+    let act: () -> Void
+    @State private var filled = false
+
+    var body: some View {
+        Button {
+            guard !filled else { return }
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { filled = true }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(220))
+                Haptic.success.play()
+                act()
+                filled = false
+            }
+        } label: {
+            ZStack {
+                ControlShape.tick.strokeBorder(filled ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
+                ControlShape.tick.fill(Theme.accent).padding(4).scaleEffect(filled ? 1 : 0.01)
+            }
+            .frame(width: 22, height: 22)
+            .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+        .accessibilityLabel("Mark \(name) done")
+    }
+}
+#endif
