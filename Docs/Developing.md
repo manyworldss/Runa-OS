@@ -1,0 +1,53 @@
+# Developing Runa
+
+How the code is laid out, how to build it, and what to do before each TestFlight build. What Runa does and why is in the [README](../README.md) and [Reference.md](Reference.md).
+
+## Layout
+
+```
+App/                 the iPhone and Mac app (SwiftUI, SwiftData)
+Sources/RunaCore/    the rules, no UI: load, insights, when to ask, the day line, to-dos, quick add
+Shared/              code shared with the widget
+Widgets/             Home Screen and Lock Screen widgets (iPhone)
+Tests/RunaCoreTests/ tests for RunaCore
+Runa/                the Xcode project
+Design/AppIcon/      the icon: make-icon.js draws it and writes every size, the launch
+                     screen's tile, and flat layers for Icon Composer
+```
+
+The Xcode project compiles `App/`, `Sources/RunaCore/` and `Shared/` directly. `Package.swift` exists only for `swift test` (it also builds `Shared/Palette.swift`, so the colours can be tested). Targets: iOS 17 and macOS 14.
+
+## First-time setup
+
+Open `Runa/Runa.xcodeproj`. Everything is configured except what needs your Apple account:
+
+1. **Signing & Capabilities → iCloud:** tick **CloudKit** and the container `iCloud.com.runaOS.Runa`, and **Key-value storage** (the entitlements already ask for it; tick it if Xcode shows a signing error).
+2. **Push Notifications** (and on the Mac, **Background Modes → Remote notifications**), so each device hears about changes from the other.
+3. Check **Background Modes → Background fetch** is ticked on iPhone. That's what keeps notifications current while Runa is closed.
+4. Run on the Mac (**My Mac**, ⌘R) or on an iPhone (turn on Developer Mode first). Both devices need the same iCloud account.
+
+The widget target and the App Group `group.com.runaOS.Runa` are already set up. To try a widget, open Runa once, then add it from the Home Screen.
+
+**Testing background refresh:** run on the iPhone from Xcode, put Runa in the background, then choose **Debug → Simulate Background Fetch**.
+
+## Before each TestFlight build
+
+TestFlight uses iCloud's **production** database, which only changes when you deploy. After adding or changing anything that syncs (a `@Model`):
+
+1. Add the type to `RunaApp.syncedModels`.
+2. Run a debug build with the schema initializer on. On iPhone (cable connected): `xcrun devicectl device process launch --device <UDID> --terminate-existing --console com.runaOS.Runa -- -initializeCloudKitSchema YES`. It prints `Runa: CloudKit schema initialized`.
+3. In the [CloudKit Console](https://icloud.developer.apple.com): Development → **Deploy Schema Changes**.
+
+Skip this and testers' new data silently won't sync. Fields in production can never be removed or renamed.
+
+## If something goes wrong
+
+- **"iCloud sync is off on this device":** the iCloud container isn't ticked. Runa still works on that device alone.
+- **Errors about "main actor" or "actor isolation":** keep **Default Actor Isolation** set to `nonisolated`. The newer `MainActor` default conflicts with SwiftData's iCloud sync.
+- **No calendar prompt on the Mac:** System Settings → Privacy & Security → Calendars, turn Runa on, reopen Runa.
+- **No menu bar icon:** it may be hidden behind the notch, or blocked in System Settings → Menu Bar.
+
+## Tests
+
+`swift test` from the repo root, or open `Package.swift` in Xcode and press ⌘U.
+

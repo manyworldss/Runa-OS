@@ -2,7 +2,7 @@
 
 For AI coding agents other than Claude Code (Claude reads `CLAUDE.md`). Both files say the same thing. If they ever disagree, `CLAUDE.md` wins; point out the difference in your summary.
 
-Runa is an iPhone and Mac app (SwiftUI) that finds time for what you need to do, around what's already on your calendar. It's also the owner's HCI research project. `README.md` describes every feature and the research behind it. Read it before changing anything people will see.
+Runa is an iPhone and Mac app (SwiftUI) that finds time for what you need to do, around what's already on your calendar. It's also the owner's HCI research project. `Docs/Reference.md` describes every feature and the research behind it; `README.md` is the short front page. Read it before changing anything people will see.
 
 ## Your role
 
@@ -65,7 +65,7 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 - Keep SwiftUI bodies split into small subviews; large bodies time out the type checker.
 - Use the tokens: `Space` in `App/Views/Typography.swift` (xs 4, s 8, m 12, l 16, xl 24, xxl 32), `Theme.sans` (Inter) and `Theme.mono` (Martian Mono), `cardFrame()`, and `Metrics.target` in `App/Views/Theme.swift` for tap targets (44 pt iPhone, 28 pt Mac). No literal spacing or font sizes where a token exists.
 - The accent is one solid colour, never a paler tint or tinted glass. Any colour change must keep `PaletteTests` passing: text at least 7:1, muted text at least 4.5:1, accents at least 4.5:1, on page and card, in every look, accent, Day and Night.
-- Synced data (SwiftData with CloudKit): every property needs a default. A new `@Model` goes in `RunaApp.syncedModels` and needs a CloudKit schema deploy before TestFlight (README, "Before each TestFlight build"). Fields in production can never be removed or renamed.
+- Synced data (SwiftData with CloudKit): every property needs a default. A new `@Model` goes in `RunaApp.syncedModels` and needs a CloudKit schema deploy before TestFlight (`Docs/Developing.md`, "Before each TestFlight build"). Fields in production can never be removed or renamed.
 - Synchronized folders: a new `.swift` file in a listed folder joins its target automatically, so don't edit `project.xcproj` to add files. The widget target sees only `Shared/`, `Widgets/` and `Runa/RunaWidgets/`.
 - Don't change `CURRENT_PROJECT_VERSION`. The owner bumps it when uploading a build.
 - Don't guess at Apple APIs. If you're unsure one exists on iOS 17, say so and give a fallback.
@@ -74,7 +74,7 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 
 If people will see a change, update in the same change:
 
-- `README.md` (what Runa does and why);
+- `Docs/Reference.md` (every feature, rule and source). `README.md` stays short: what Runa does, why, the research, screenshots. Change it only when one of those changes;
 - the open row of the build table in `Testing/Plan.md`.
 
 Planned builds live under "Next builds" in `Plan.md`; they're proposals until the owner decides.
