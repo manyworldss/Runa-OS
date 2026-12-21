@@ -133,19 +133,20 @@ final class RunaSettings {
         useIntelligence = defaults.object(forKey: "useIntelligence") as? Bool ?? true
         appearance = defaults.string(forKey: "appearance") ?? "system"
         moreDetail = defaults.bool(forKey: "moreDetail")
-        hiddenHomeSections = Set(defaults.stringArray(forKey: "hiddenHomeSections") ?? [])
+        var hidden = Set(defaults.stringArray(forKey: "hiddenHomeSections") ?? [])
         #if os(iOS)
         // Dec 21: Today got smaller, and Simple is where it starts. Once, and only if you
         // hadn't made your own mix or asked for everything.
         if !defaults.bool(forKey: "homeStartsSimple") {
             defaults.set(true, forKey: "homeStartsSimple")
             let presets: [Set<String>] = [[], ["card", "worth", "schedule"]]
-            if !moreDetail, presets.contains(hiddenHomeSections) {
-                hiddenHomeSections = ["worth", "graphic"]
-                defaults.set(Array(hiddenHomeSections), forKey: "hiddenHomeSections")
+            if !defaults.bool(forKey: "moreDetail"), presets.contains(hidden) {
+                hidden = ["worth", "graphic"]
+                defaults.set(Array(hidden), forKey: "hiddenHomeSections")
             }
         }
         #endif
+        hiddenHomeSections = hidden
         // Read-back was removed on Dec 18; forget its settings.
         defaults.removeObject(forKey: "readBack")
         defaults.removeObject(forKey: "readBackVoice")
