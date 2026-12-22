@@ -431,21 +431,24 @@ public enum Insights {
     /// 30 minutes up to 2 hours (a first session for anything bigger), starts after now,
     /// and doesn't overlap anything in `avoiding` (slots already picked).
     ///
+    /// `minutes` asks for another length: half an hour when that's all there is, or what's
+    /// left of a big one.
+    ///
     /// The early and late hours `PlanTime` keeps clear are offered only when nothing else
     /// is left before it's due. Until Dec 22 they weren't, and Runa said "Not enough free
     /// time before it's due" with Thursday evening free.
     public static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
-                             avoiding: [DateInterval] = [], limit: Int = 3) -> [DateInterval] {
-        let good = slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, anyTime: false)
+                             avoiding: [DateInterval] = [], limit: Int = 3, minutes: Double? = nil) -> [DateInterval] {
+        let good = slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes, anyTime: false)
         guard good.isEmpty, todo.due != nil else { return good }
-        return slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, anyTime: true)
+        return slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes, anyTime: true)
     }
 
     private static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
-                              avoiding: [DateInterval], limit: Int, anyTime: Bool) -> [DateInterval] {
+                              avoiding: [DateInterval], limit: Int, minutes: Double?, anyTime: Bool) -> [DateInterval] {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
-        let wanted = max(30, min(todo.blockMinutes, 120)) * 60
+        let wanted = max(30, min(minutes ?? todo.blockMinutes, 120)) * 60
         // Within each day, difficulty decides which stretch comes first: a hard to-do
         // gets the roomiest one (room to run over, and not squeezed between things),
         // an easy one the tightest gap that fits, saving long stretches for harder
@@ -598,7 +601,9 @@ public enum Insights {
             guard let block = options.first else { continue }
             used.append(block)
             let slotDay = calendar.startOfDay(for: block.start)
-            let part = entry.todo.plannedMinutes > 120 ? "A first \(hours(wanted / 3600)) on it; it's about \(hours(entry.todo.plannedMinutes / 60)) in all." : "About \(hours(entry.todo.plannedMinutes / 60)), \(entry.todo.difficulty.label)."
+            // The time it sets aside, not how long it'll take you: that, Runa doesn't know
+            // (the owner, Dec 22: "careful saying, oh, this will take you 4 hours").
+            let part = entry.todo.plannedMinutes > 120 ? "\(hours(wanted / 3600)) to start with." : "\(hours(wanted / 3600)), or as long as you like."
             found.append(Insight(
                 kind: .todoBestTime, day: slotDay,
                 title: options.count == 1

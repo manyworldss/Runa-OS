@@ -92,7 +92,8 @@ struct TodayView: View {
             try? await Task.sleep(for: .seconds(4))
             guard let found = model.need else { return print("NEED none") }
             print("NEED \(found.need.name) \(found.slot)")
-            if answer.hasPrefix("skip") { model.skip(found) } else { model.accept(found, at: found.slot) }
+            if answer.hasPrefix("skip") { model.skip(found) } else if answer == "later" { model.snooze(found) }
+            else { model.accept(found, at: answer == "short" ? DateInterval(start: found.slot.start, duration: RunaModel.shortVersion) : found.slot) }
             @MainActor func has() -> String { "todo \(model.todos.contains { $0.name == found.need.name }) planned \(model.plannedTodos[found.need.name] != nil) offered \(model.need == found)" }
             print("NEED after: \(has()) receipt \(model.receipt?.text ?? "none")")
             guard answer.hasSuffix("undo") else { return }
@@ -404,7 +405,8 @@ private struct FocusCard: View {
             let when = calendar.isDate(start, inSameDayAs: now) ? time(start) : model.whenText(start)
             var details = [Agenda.span(Int(plan.slot.duration / 60))]
             if let due = todo.due { details.append(dueText(due)) }
-            return Face(eyebrow: "A good time for this", title: "\(todo.name) at \(when)?",
+            // Not "a good time for this": it's a free time, and whether it's good is yours to say.
+            return Face(eyebrow: "Could fit \(calendar.isDate(start, inSameDayAs: now) ? "today" : TodoLoad.dayText(start, now: now, calendar: calendar))", title: "\(todo.name) at \(when)?",
                         detail: details.joined(separator: " · "), moon: 0.42)
         case .next(let row):
             let away = row.start.timeIntervalSince(now)
@@ -425,30 +427,53 @@ private struct FocusCard: View {
         case .during(let row, _):
             if let todo = row.todo {
                 buttons("Done", { Haptic.success.play(); model.toggleDone(todo) }) {
-                    quiet("Move") { sheet = .move(todo) }
+                    notNow { planned(todo, row) }
                 }
             }
         case .need:
             if let found = model.need {
                 buttons("Plan it", { Haptic.success.play(); model.accept(found, at: found.slot) }) {
-                    quiet("Other time") { sheet = .need(found) }
-                        .accessibilityHint("Choose the day, the exact time and how long")
-                    // Covers "already did" and "not doing that" alike; which one is your business.
-                    quiet("I'm good") { model.skip(found) }
-                        .accessibilityHint("Runa won't bring this one up again")
+                    notNow {
+                        if found.slot.duration > RunaModel.shortVersion {
+                            choice("Just 30 minutes", "hourglass") { model.accept(found, at: short(found.slot)) }
+                        }
+                        choice("Another time", "clock") { sheet = .need(found) }
+                        choice(model.askAgainTitle(found.need), "arrow.uturn.forward") { model.snooze(found) }
+                        Divider()
+                        // Covers "already did" and "not doing that" alike; which one is your business.
+                        choice("I'm good, drop it", "checkmark") { model.skip(found) }
+                    }
                 }
             }
         case .suggest:
             if let (card, plan) = model.suggestion {
                 buttons("Plan it", { Haptic.success.play(); model.acceptPlan(plan.slot, todo: plan.todo, card: card) }) {
-                    quiet("Other time") { sheet = .plan(card, plan) }
-                        .accessibilityHint("Choose the day, the exact time and how long")
-                    quiet("Skip") { model.respond(to: card, with: "notNow") }
-                        .accessibilityHint("Runa won't suggest another today")
+                    notNow {
+                        if plan.slot.duration > RunaModel.shortVersion {
+                            choice("Just 30 minutes", "hourglass") { model.acceptPlan(short(plan.slot), todo: plan.todo, card: card) }
+                        }
+                        choice("Another time", "clock") { sheet = .plan(card, plan) }
+                        if let todo = plan.todo, let other = Todo.orderInstead(todo.name) {
+                            choice("\(other) instead", "bag") { model.orderInstead(todo) }
+                        }
+                        Divider()
+                        choice(card.kind == .tomorrow ? "Leave tomorrow as it is" : "Leave today as it is", "moon") {
+                            model.respond(to: card, with: "notNow")
+                        }
+                    }
                 }
             }
-        case .next:
-            EmptyView()
+        case .next(let row):
+            if let todo = row.todo {
+                HStack(spacing: 0) {
+                    notNow { planned(todo, row) }
+                    Spacer(minLength: 0)
+                }
+                // Its words line up with the ones above, not its padding.
+                .padding(.leading, -Space.m)
+                .padding(.top, Space.s)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            }
         case .clear:
             if model.todos.contains(where: { !$0.done && model.plannedTodos[$0.name] == nil }) {
                 buttons("Plan the week", openWeek) { EmptyView() }
@@ -456,6 +481,46 @@ private struct FocusCard: View {
                 buttons("Add a to-do", openVoice) { EmptyView() }
             }
         }
+    }
+
+    /// What you could do instead with something that has a time already.
+    @ViewBuilder private func planned(_ todo: Todo, _ row: Agenda.Row) -> some View {
+        if row.end.timeIntervalSince(max(row.start, model.now)) > RunaModel.shortVersion, model.now < row.start.addingTimeInterval(15 * 60) {
+            choice("Just 30 minutes", "hourglass") { model.shorten(todo) }
+        }
+        if let slot = model.anotherDay(for: todo) {
+            choice("Move to \(model.whenText(slot.start))", "calendar") { model.push(todo, to: slot) }
+        }
+        choice("Another time", "clock") { sheet = .move(todo) }
+        if let other = Todo.orderInstead(todo.name) {
+            choice("\(other) instead", "bag") { model.orderInstead(todo) }
+        }
+    }
+
+    private func short(_ slot: DateInterval) -> DateInterval { DateInterval(start: slot.start, duration: RunaModel.shortVersion) }
+
+    private func choice(_ title: String, _ symbol: String, _ act: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol) { Haptic.soft.play(); act() }
+    }
+
+    /// "Not now", and what you could do instead (`RunaModel+NotNow`). One button where there
+    /// were two: the card asks one thing, and the rest is there when the answer isn't yes.
+    private func notNow(@ViewBuilder _ choices: @escaping () -> some View) -> some View {
+        Menu {
+            choices()
+        } label: {
+            HStack(spacing: 5) {
+                Text("Not now").font(Theme.sans(.subheadline, .medium)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.7)
+            }
+            .foregroundStyle(.white.opacity(0.9))
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: Metrics.target)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityHint("Shows what you could do instead")
     }
 
     /// One white button, and the quiet ones after it.

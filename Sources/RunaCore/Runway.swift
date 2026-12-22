@@ -29,12 +29,17 @@ public enum Runway {
         /// still isn't ticked off. Runa can't tell whether you did the work, only that
         /// it's still open, so that's all it says.
         public let stillOpenSince: Date?
-        public var id: UUID { todo.id }
+        /// What it's for, when it isn't on your list yet: an hour to prepare before the
+        /// interview, a bag to pack. Adding the draft writes it down.
+        public let need: EventNeed?
+        /// A big to-do has several, so its own id isn't enough.
+        public var id: String { "\(todo.id)|\(Int(slot.start.timeIntervalSince1970))" }
 
-        public init(todo: Todo, slot: DateInterval, stillOpenSince: Date? = nil) {
+        public init(todo: Todo, slot: DateInterval, stillOpenSince: Date? = nil, need: EventNeed? = nil) {
             self.todo = todo
             self.slot = slot
             self.stillOpenSince = stillOpenSince
+            self.need = need
         }
     }
 
@@ -43,17 +48,27 @@ public enum Runway {
         public var legs: [Leg]
         /// To-dos due this week with no free time left before they're due.
         public var noRoom: [Todo]
+        /// Big ones due this week that got some time, and no more could be found.
+        public var short: [Todo]
 
-        public init(legs: [Leg] = [], noRoom: [Todo] = []) {
+        public init(legs: [Leg] = [], noRoom: [Todo] = [], short: [Todo] = []) {
             self.legs = legs
             self.noRoom = noRoom
+            self.short = short
         }
 
         public var isEmpty: Bool { legs.isEmpty && noRoom.isEmpty }
 
-        /// The draft without one to-do, the others where they were.
-        public func removing(_ id: UUID) -> Draft {
-            Draft(legs: legs.filter { $0.id != id }, noRoom: noRoom.filter { $0.id != id })
+        /// The draft without one block, the others where they were.
+        public func removing(_ id: Leg.ID) -> Draft {
+            Draft(legs: legs.filter { $0.id != id }, noRoom: noRoom, short: short)
+        }
+
+        /// Which block of a big to-do this is, "2 of 3"; nil when it has just the one.
+        public func part(_ leg: Leg) -> (number: Int, of: Int)? {
+            let all = legs.filter { $0.todo.id == leg.todo.id }
+            guard all.count > 1, let index = all.firstIndex(where: { $0.id == leg.id }) else { return nil }
+            return (index + 1, all.count)
         }
     }
 
@@ -77,10 +92,23 @@ public enum Runway {
     /// (`Scorecard.Hours`), once there are enough of them: a part of the day where
     /// planned work rarely happens costs up to two hours' worth of load.
     static let missedHoursCost = 120.0
+    /// How much of a work day counts as load. Nothing did until Dec 22, so with work hours
+    /// set, a Wednesday after nine hours at work looked as light as a free Saturday. Not
+    /// all of it: then everything would land on the weekend.
+    static let workShare = 0.25
+    /// After a day at work, this many minutes is an evening; past it, another day is better
+    /// unless there isn't one. The first try at a week with a full-time job, six assignments
+    /// and two interviews (the owner's, Dec 22) had four hours on a Tuesday night.
+    static let eveningMinutes = 150.0
+    static let fullEveningCost = 200.0
+    /// The longest one sitting. A bigger to-do gets several.
+    static let sitting = 120.0
 
     /// The draft for these to-dos over `week`.
     /// - Parameters:
     ///   - planned: names of to-dos that already have a block ahead; they're left alone.
+    ///   - needs: what's coming up calls for and isn't written down (`EventNeeds`). Placed
+    ///     first: an hour before Thursday's interview has fewer places to go.
     ///   - stillOpen: names of open to-dos whose last block has passed, and when it started
     ///     (`stillOpen(todos:earlier:planned:now:calendar:)`).
     ///   - hours: when your planned blocks tend to get done (`Scorecard.hours`). Used only
@@ -89,6 +117,7 @@ public enum Runway {
         week: Insights.Week,
         todos: [Todo],
         planned: Set<String>,
+        needs: [EventNeed] = [],
         stillOpen: [String: Date] = [:],
         hours: Scorecard.Hours? = nil,
         now: Date,
@@ -111,24 +140,37 @@ public enum Runway {
                 return a.name < b.name
             }
 
-        // Each day's calendar load (weighted by how hard its events are), without the
-        // to-dos' even spread: Runway is what replaces that guess.
-        var load = week.days.map { Double(max(0, $0.requiredMinutes - $0.todoMinutes)) }
+        // Each day's calendar load (weighted by how hard its events are) and a share of
+        // work, without the to-dos' even spread: Runway is what replaces that guess.
+        var load = week.days.map(dayLoad)
         var count = Array(repeating: 0, count: week.days.count)
         var hasHard = Array(repeating: false, count: week.days.count)
+        var given = Array(repeating: 0.0, count: week.days.count)
         var taken: [DateInterval] = []
         var legs: [Leg] = []
         var noRoom: [Todo] = []
+        var short: [Todo] = []
 
-        for todo in open {
+        func add(_ leg: Leg, on index: Int) {
+            legs.append(leg)
+            taken.append(leg.slot)
+            load[index] += leg.slot.duration / 60 * leg.todo.difficulty.weight
+            count[index] += 1
+            given[index] += leg.slot.duration / 60
+            if leg.todo.difficulty == .hard { hasHard[index] = true }
+        }
+
+        /// The best place for one sitting, kept off days it already has one on if it can be.
+        func best(for todo: Todo, minutes: Double) -> (slot: DateInterval, index: Int)? {
             var options = Insights.slots(for: todo, in: week, now: now, calendar: calendar,
-                                         avoiding: taken, limit: 21)
+                                         avoiding: taken, limit: 21, minutes: minutes)
             // With hours learned, also try the start of each part of the day inside free
             // stretches, so an afternoon can win even where a stretch starts at 8 AM.
             if learned != nil {
-                options += partStarts(for: todo, in: week, now: now, calendar: calendar, avoiding: taken)
+                options += partStarts(for: todo, minutes: minutes, in: week, now: now, calendar: calendar, avoiding: taken)
                     .filter { start in !options.contains { $0.start == start.start } }
             }
+            let itsDays = Set(legs.filter { $0.todo.id == todo.id }.map { calendar.startOfDay(for: $0.slot.start) })
             var best: (slot: DateInterval, index: Int, cost: Double)?
             // Options come day by day, and within a day in the order `slots` prefers for
             // the difficulty (roomiest stretch for hard work), so the first of equal cost wins.
@@ -138,26 +180,50 @@ public enum Runway {
                 var cost = load[index] + Double(index) * laterDayCost
                 cost += Double(max(0, count[index] - perDay + 1)) * crowdedDayCost
                 if week.days[index].level == .heavy { cost += heavyDayCost }
-                if todo.difficulty == .hard && hasHard[index] { cost += secondHardCost }
+                if !week.days[index].work.isEmpty, given[index] + minutes > eveningMinutes { cost += fullEveningCost }
+                if itsDays.contains(calendar.startOfDay(for: slot.start)) || (todo.difficulty == .hard && hasHard[index]) { cost += secondHardCost }
                 if let learned {
                     let part = Scorecard.Part(hour: calendar.component(.hour, from: slot.start))
                     cost += (1 - learned.expected(part)) * missedHoursCost
                 }
                 if best == nil || cost < best!.cost { best = (slot, index, cost) }
             }
-            guard let best else {
+            return best.map { ($0.slot, $0.index) }
+        }
+
+        for need in needs.sorted(by: { $0.event < $1.event }) {
+            let slot = EventNeeds.slot(for: need, free: { date in
+                week.days.first { calendar.isDate($0.day, inSameDayAs: date) }.map { WorkHours.outside(taken, $0.freeBlocks) } ?? []
+            }, now: now, calendar: calendar)
+            guard let slot, let index = week.days.firstIndex(where: { calendar.isDate($0.day, inSameDayAs: slot.start) }) else { continue }
+            add(Leg(todo: need.todo(calendar: calendar), slot: slot, need: need), on: index)
+        }
+        for todo in open {
+            guard let place = best(for: todo, minutes: min(todo.blockMinutes, sitting)) else {
                 // Only worth saying for something due this week; an undated or later
                 // to-do simply waits.
                 if let due = todo.due, due < afterWeek { noRoom.append(todo) }
                 continue
             }
-            legs.append(Leg(todo: todo, slot: best.slot, stillOpenSince: stillOpen[todo.name]))
-            taken.append(best.slot)
-            load[best.index] += best.slot.duration / 60 * todo.difficulty.weight
-            count[best.index] += 1
-            if todo.difficulty == .hard { hasHard[best.index] = true }
+            add(Leg(todo: todo, slot: place.slot, stillOpenSince: stillOpen[todo.name]), on: place.index)
         }
-        return Draft(legs: legs.sorted { $0.slot.start < $1.slot.start }, noRoom: noRoom)
+        // Then the rest of the big ones due this week, once everything has a first sitting.
+        // Until Dec 22 a paper worth half a day got two hours, and nothing said so.
+        for todo in open where todo.due.map({ $0 < afterWeek }) ?? false && legs.contains(where: { $0.todo.id == todo.id }) {
+            var left = todo.blockMinutes - sitting
+            while left >= 30 {
+                let minutes = min(left, sitting)
+                guard let place = best(for: todo, minutes: minutes) else { short.append(todo); break }
+                add(Leg(todo: todo, slot: place.slot), on: place.index)
+                left -= minutes
+            }
+        }
+        return Draft(legs: legs.sorted { $0.slot.start < $1.slot.start }, noRoom: noRoom, short: short)
+    }
+
+    /// What a day already carries, in weighted minutes: its events, and a share of work.
+    static func dayLoad(_ day: DayForecast) -> Double {
+        Double(max(0, day.requiredMinutes - day.todoMinutes)) + day.work.reduce(0) { $0 + $1.duration / 60 } * workShare
     }
 
     /// The one time Runa has for each open to-do: where Runway would put it, or, for one
@@ -168,10 +234,10 @@ public enum Runway {
     /// worked a time out on their own, so the same to-do was "Thu 7:30 PM" in one place and
     /// "Sat 9 AM" in the next: two answers to one question, and no reason to believe either
     /// (consistency; Nielsen, 1994).
-    public static func times(week: Insights.Week, todos: [Todo], planned: Set<String>,
+    public static func times(week: Insights.Week, todos: [Todo], planned: Set<String>, needs: [EventNeed] = [],
                              stillOpen: [String: Date] = [:], hours: Scorecard.Hours? = nil,
                              now: Date, calendar: Calendar) -> [UUID: DateInterval] {
-        let draft = draft(week: week, todos: todos, planned: planned, stillOpen: stillOpen, hours: hours,
+        let draft = draft(week: week, todos: todos, planned: planned, needs: needs, stillOpen: stillOpen, hours: hours,
                           now: now, calendar: calendar)
         var times = Dictionary(draft.legs.map { ($0.todo.id, $0.slot) }, uniquingKeysWith: { first, _ in first })
         var taken = draft.legs.map(\.slot)
@@ -201,11 +267,11 @@ public enum Runway {
     /// Blocks starting at noon, 5 PM and 9 PM (the parts of the day after the morning)
     /// wherever one fits in a free stretch before the to-do is due, not before now and
     /// not on anything already taken. The same length and due-day rule as `Insights.slots`.
-    static func partStarts(for todo: Todo, in week: Insights.Week, now: Date, calendar: Calendar,
+    static func partStarts(for todo: Todo, minutes: Double? = nil, in week: Insights.Week, now: Date, calendar: Calendar,
                            avoiding: [DateInterval]) -> [DateInterval] {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
-        let wanted = max(30, min(todo.blockMinutes, 120)) * 60
+        let wanted = max(30, min(minutes ?? todo.blockMinutes, sitting)) * 60
         return week.days
             .filter { day in
                 guard let dueDay else { return true }
@@ -253,26 +319,28 @@ public enum Runway {
         }
         var parts: [String] = []
         let legDays = unique(draft.legs.map { calendar.startOfDay(for: $0.slot.start) })
-        switch (draft.legs.count, legDays.count) {
+        let todos = Set(draft.legs.map(\.todo.id)).count
+        switch (todos, legDays.count) {
         case (0, _): break
-        case (1, _): parts.append("1 to-do, \(day(legDays[0])).")
+        case (1, 1): parts.append("1 to-do, \(day(legDays[0])).")
+        case (1, let d): parts.append("1 to-do over \(d) days.")
         case (let n, 1): parts.append("\(n) to-dos, all \(day(legDays[0])).")
         case (let n, let d): parts.append("\(n) to-dos over \(d) days.")
         }
 
         let hardDays = unique(draft.legs.filter { $0.todo.difficulty == .hard }.map { calendar.startOfDay(for: $0.slot.start) })
-        if !hardDays.isEmpty, draft.legs.count > 1 {
-            let loads = week.days.map { Double(max(0, $0.requiredMinutes - $0.todoMinutes)) }.sorted()
+        if !hardDays.isEmpty, todos > 1 {
+            let loads = week.days.map(dayLoad).sorted()
             let middle = loads.isEmpty ? 0 : loads[loads.count / 2]
             let lighter = hardDays.allSatisfy { hardDay in
                 guard let forecast = week.days.first(where: { calendar.isDate($0.day, inSameDayAs: hardDay) }) else { return false }
-                return Double(max(0, forecast.requiredMinutes - forecast.todoMinutes)) <= middle
+                return dayLoad(forecast) <= middle
             }
             if lighter {
-                let hardCount = draft.legs.filter { $0.todo.difficulty == .hard }.count
-                parts.append(hardCount == 1
+                let hardCount = Set(draft.legs.filter { $0.todo.difficulty == .hard }.map(\.todo.id)).count
+                parts.append(hardCount == 1 && hardDays.count == 1
                     ? "The hard one is \(onDay(hardDays[0], day(hardDays[0]))), a lighter day."
-                    : "The hard ones are \(hardDays.count == 1 ? onDay(hardDays[0], day(hardDays[0])) : "on " + days(hardDays)), \(hardDays.count == 1 ? "a lighter day" : "lighter days").")
+                    : "\(hardCount == 1 ? "The hard one is" : "The hard ones are") \(hardDays.count == 1 ? onDay(hardDays[0], day(hardDays[0])) : "on " + days(hardDays)), \(hardDays.count == 1 ? "a lighter day" : "lighter days").")
             }
         }
 
@@ -292,6 +360,10 @@ public enum Runway {
             } else {
                 parts.append("No room for \(list) in time.")
             }
+        }
+        // Not "you're an hour short": how long it takes you is a guess until it's done.
+        if let todo = draft.short.first {
+            parts.append("“\(todo.name)” may need more time than there is before it's due.")
         }
         return parts.joined(separator: " ")
     }

@@ -45,12 +45,11 @@ extension RunaModel {
 
     /// Yes: it becomes a to-do, with time on your calendar. One Undo takes back both.
     func accept(_ found: FoundNeed, at slot: DateInterval) {
-        let need = found.need
-        let last = Calendar.current.startOfDay(for: need.latest.addingTimeInterval(-1))
+        let need = found.need, new = need.todo(calendar: .current)
         var made: Todo?
         var eventID: String?
         together {
-            made = addTodo(name: need.name, difficulty: need.kind == .prepare ? .medium : .easy, size: need.minutes >= 60 ? .medium : .small, due: last)
+            made = addTodo(name: new.name, difficulty: new.difficulty, size: new.size, due: new.due)
             eventID = place(made, at: slot)
             settle(need)
         }
@@ -84,15 +83,16 @@ extension RunaModel {
             })
     }
 
-    /// Answered, for as long as it's about; synced, so another device doesn't ask again.
-    private func settle(_ need: EventNeed) {
+    /// Answered, for as long as it's about (or until a time you'd rather be asked);
+    /// synced, so another device doesn't ask again.
+    func settle(_ need: EventNeed, until: Date? = nil) {
         var expiring = settings.dismissedInsights.filter { $0.value > now }
-        expiring[need.id] = need.event.addingTimeInterval(86_400)
+        expiring[need.id] = until ?? need.event.addingTimeInterval(86_400)
         settings.dismissedInsights = expiring
         lastNeedAt = now
     }
 
-    private func unsettle(_ need: EventNeed) {
+    func unsettle(_ need: EventNeed) {
         settings.dismissedInsights[need.id] = nil
         lastNeedAt = nil
     }

@@ -3,9 +3,13 @@ import SwiftUI
 /// What was just added from a runway, while it can be undone.
 struct RunwayTaken: Equatable, Identifiable {
     let id = UUID()
-    let eventIDs: [String]
-    let count: Int
-    let skipped: Int
+    var eventIDs: [String] = []
+    /// To-dos, not blocks: a big one has several.
+    var count = 0
+    var skipped = 0
+    /// What an event called for, written down with it.
+    var made: [Todo] = []
+    var needs: [EventNeed] = []
 }
 
 /// Runway on Week (owner, Dec 18): Runa lays your open to-dos across the next 7 days, as
@@ -25,6 +29,11 @@ struct RunwayCard: View {
     /// How many the draft had when it was built, for the scorecard. Kept by Week, since
     /// the offer (inside the week card) and the draft (its own card) are separate views.
     @Binding var suggested: Int
+    /// How many of the draft have landed. They come in one after another, in under a
+    /// second, here and on the days at once, so you see your week being laid out (the
+    /// owner, Dec 22: "you just do it, and it goes quick").
+    @Binding var landed: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The offer as one row inside Week's summary card, not a card of its own (owner,
     /// Dec 18: not a fan of the top of Week).
     var inline = false
@@ -65,13 +74,25 @@ struct RunwayCard: View {
     private func build() {
         Haptic.firm.play()
         let built = model.runwayDraft()
-        suggested = built?.legs.count ?? 0
+        let count = built?.legs.count ?? 0
+        suggested = count
+        landed = reduceMotion || count < 2 ? .max : 0
         withAnimation(.snappy) { draft = built }
+        guard landed == 0 else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(160))
+            for n in 1...count where draft != nil {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.76)) { landed = n }
+                Haptic.choice.play()
+                try? await Task.sleep(for: .milliseconds(max(40, min(110, 800 / count))))
+            }
+            landed = .max
+        }
     }
 
     /// Worth offering with two or more open to-dos, or one still open after its block.
     private var offers: Bool {
-        model.week != nil && (model.runwayOpen.count >= 2 || !model.stillOpenTodos.isEmpty)
+        model.week != nil && (model.runwayOpen.count + model.openNeeds.count >= 2 || !model.stillOpenTodos.isEmpty)
     }
 
     // MARK: The offer
@@ -127,15 +148,19 @@ struct RunwayCard: View {
             }
             ForEach(days, id: \.key) { day, legs in
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Theme.label(dayTitle(day, calendar: calendar))
+                    let first = place(of: legs[0], in: draft)
+                    Theme.label(dayTitle(day, calendar: calendar)).opacity(first < landed ? 1 : 0)
                     ForEach(legs) { leg in
-                        LegRow(leg: leg, now: model.now) {
+                        let isDown = place(of: leg, in: draft) < landed
+                        LegRow(leg: leg, part: draft.part(leg), now: model.now) {
                             Haptic.soft.play()
                             let rest = draft.removing(leg.id)
                             // The last one taken off ends the draft: all taken off, none added.
                             if rest.legs.isEmpty { finish(added: 0, left: 0) }
                             withAnimation(.snappy) { self.draft = rest.isEmpty ? nil : rest }
                         }
+                        .opacity(isDown ? 1 : 0)
+                        .offset(x: isDown ? 0 : -28, y: isDown ? 0 : 10)
                     }
                 }
             }
@@ -150,7 +175,7 @@ struct RunwayCard: View {
                 .frame(minHeight: 44)
             } else {
                 HStack(spacing: Space.m) {
-                    PillButton(title: draft.legs.count == 1 ? "Add it" : "Add all \(draft.legs.count)") { add(draft) }
+                    PillButton(title: draft.legs.count == 1 ? "Add it" : "Add all") { add(draft) }
                     Button("Not now") {
                         Haptic.soft.play()
                         finish(added: 0, left: draft.legs.count)
@@ -169,6 +194,11 @@ struct RunwayCard: View {
             }
         }
         .cardFrame()
+    }
+
+    /// Where it comes in the draft, so rows land in the order of the week.
+    private func place(of leg: Runway.Leg, in draft: Runway.Draft) -> Int {
+        draft.legs.firstIndex { $0.id == leg.id } ?? 0
     }
 
     private func dayTitle(_ day: Date, calendar: Calendar) -> String {
@@ -192,14 +222,14 @@ struct RunwayCard: View {
         Haptic.success.play()
         withAnimation(.snappy) {
             self.draft = nil
-            taken = RunwayTaken(eventIDs: result.eventIDs, count: result.eventIDs.count, skipped: result.skipped)
+            taken = result
         }
     }
 
     // MARK: Added
 
     private func added(_ taken: RunwayTaken) -> some View {
-        let what = taken.count == 1 ? "Put 1 to-do on your calendar." : "Put \(taken.count) to-dos on your calendar."
+        let what = taken.count == 1 ? "That one has a time now." : "All \(taken.count) have a time now."
         let skipped = taken.skipped == 0 ? ""
             : taken.skipped == 1 ? " 1 didn't fit any more; give it a time below."
             : " \(taken.skipped) didn't fit any more; give them a time below."
@@ -211,7 +241,7 @@ struct RunwayCard: View {
             if !taken.eventIDs.isEmpty {
                 Button("Undo") {
                     Haptic.soft.play()
-                    model.undoRunway(taken.eventIDs)
+                    model.undoRunway(taken)
                     withAnimation(.snappy) { self.taken = nil }
                 }
                 .buttonStyle(.plain)
@@ -231,6 +261,8 @@ struct RunwayCard: View {
 /// how hard and when it's due underneath; × takes it off the draft.
 private struct LegRow: View {
     let leg: Runway.Leg
+    /// Which sitting of a big one: 2 of 3.
+    let part: (number: Int, of: Int)?
     let now: Date
     let remove: () -> Void
 
@@ -266,7 +298,10 @@ private struct LegRow: View {
 
     /// "2:00 – 3:45 PM · hard · by Fri · still open after yesterday's block"
     private func detail(calendar: Calendar) -> String {
-        var parts = [Formats.range(leg.slot.start, leg.slot.end, calendar: calendar), leg.todo.difficulty.label]
+        var parts = [Formats.range(leg.slot.start, leg.slot.end, calendar: calendar)]
+        if let part { parts.append("\(part.number) of \(part.of)") }
+        if leg.need != nil { return (parts + ["goes on your list too"]).joined(separator: " · ") }
+        parts.append(leg.todo.difficulty.label)
         if let due = leg.todo.due {
             parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar))
         }

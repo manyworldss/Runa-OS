@@ -33,8 +33,18 @@ public struct EventNeed: Equatable, Sendable, Identifiable {
     public let days: [Date]
     /// The latest it can end.
     public let latest: Date
+    /// The event in your own words, when that says it best: "White elephant at work".
+    public var title: String? = nil
+    /// "$20", if the event says so.
+    public var budget: String? = nil
 
     public var id: String { "need|\(kind.rawValue)|\(name.lowercased())|\(Int(event.timeIntervalSince1970))" }
+
+    /// What it becomes on your list, by the last day it can be done.
+    public func todo(calendar: Calendar) -> Todo {
+        Todo(name: name, difficulty: kind == .prepare ? .medium : .easy, size: minutes >= 60 ? .medium : .small,
+             due: calendar.startOfDay(for: latest.addingTimeInterval(-1)))
+    }
 }
 
 public enum EventNeeds {
@@ -75,7 +85,7 @@ public enum EventNeeds {
         // Private stays unread, and Runa's own blocks aren't events.
         let known = items.filter { !$0.isPrivate && !$0.isMedicine && !$0.title.hasPrefix(Agenda.planPrefix) }
         let found = trips(in: known, now: now, calendar: calendar, isPlace: isPlace) + birthdays(in: known, now: now, calendar: calendar)
-            + interviews(in: known, now: now, calendar: calendar)
+            + swaps(in: known, now: now, calendar: calendar) + interviews(in: known, now: now, calendar: calendar)
         return found
             .filter { $0.from <= now && !isCovered($0, todos: todos, items: items, now: now) }
             .sorted { $0.event < $1.event }
@@ -225,13 +235,44 @@ public enum EventNeeds {
             let day = calendar.startOfDay(for: item.start)
             guard day > today, let who = person(item.title), seen.insert(who.lowercased()).inserted else { return nil }
             func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
-            // The first day with time for it from tomorrow, in hand two days before; then
-            // today, then the last day. Today first would mean "in half an hour?", and a
-            // time that moved on every time you looked.
-            let days = stride(from: giftFrom, through: giftBy, by: -1).map(before).filter { $0 > today }
-                + [today] + [before(1)].filter { $0 > today }
             return EventNeed(kind: .gift, about: who, name: "Get a gift for \(who)", event: day, nights: nil, minutes: giftMinutes,
-                             from: before(giftFrom), days: days, latest: day)
+                             from: before(giftFrom), days: giftDays(before: day, today: today, calendar: calendar), latest: day)
+        }
+    }
+
+    /// The first day with time for it from tomorrow, in hand two days before; then today,
+    /// then the last day. Today first would mean "in half an hour?", and a time that moved
+    /// on every time you looked.
+    private static func giftDays(before day: Date, today: Date, calendar: Calendar) -> [Date] {
+        func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
+        return stride(from: giftFrom, through: giftBy, by: -1).map(before).filter { $0 > today } + [today] + [before(1)].filter { $0 > today }
+    }
+
+    // MARK: Things you bring a gift to
+
+    private static let swapWords = #"\b(white elephant|yankee swap|dirty santa|secret santa|gift (?:exchange|swap)|(?:baby|bridal|wedding) shower|house ?warming)\b"#
+    /// Something about it, or someone else's part in it.
+    private static let notTheSwap = #"\b(plan(?:ning)?|organi[sz]e|sign[- ]?up|draw|names?|rsvp|cancel(?:led|ed)?|gifts? (?:due|deadline)|set ?up|clean ?up)\b"#
+
+    /// The owner, Dec 22: "let's say it's a white elephant party at work… you had to get a
+    /// gift and it's a $20 gift and you need to be reminded." Whatever the holiday, or none.
+    static func swaps(in items: [CalendarItem], now: Date, calendar: Calendar) -> [EventNeed] {
+        let today = calendar.startOfDay(for: now)
+        return items.compactMap { item in
+            let title = spaced(item.title), low = title.lowercased()
+            let day = calendar.startOfDay(for: item.start)
+            guard day > today, person(item.title) == nil, !matches(notTheSwap, low),
+                  let what = capture(#"(?i)"# + swapWords, in: title, group: 1)?.lowercased() else { return nil }
+            let about = what == "secret santa" ? "Secret Santa" : what == "dirty santa" ? "Dirty Santa" : what
+            let budget = capture(#"([$£€]\s?\d{1,3})\b"#, in: title, group: 1)
+            // "White elephant at work ($20)": the budget has its own place.
+            let plainTitle = title.replacingOccurrences(of: #"\s*[\(\[,–-]?\s*(?:max\.?|limit|under|up to|about)?\s*[$£€]\s?\d{1,3}\s*(?:max\.?|limit|gifts?|budget|or less|or under)?\s*[\)\]]?"#,
+                                                        with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespaces)
+            func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
+            return EventNeed(kind: .gift, about: about, name: about == "Secret Santa" ? "Get a Secret Santa gift" : "Get a gift for the \(about)",
+                             event: day, nights: nil, minutes: giftMinutes, from: before(giftFrom),
+                             days: giftDays(before: day, today: today, calendar: calendar), latest: day,
+                             title: (plainTitle.isEmpty ? about : plainTitle).capitalizedFirst, budget: budget)
         }
     }
 
@@ -340,6 +381,7 @@ public enum EventNeeds {
         switch need.kind {
         case .pack: return need.about.map { "\($0) \(when)" } ?? "You leave \(when)"
         case .gift:
+            if let title = need.title { return "\(title) \(when)" }
             let who = need.about ?? "Someone"
             return "\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when)"
         case .prepare: return "\((need.about ?? "Interview").capitalizedFirst) \(when)"
@@ -358,13 +400,15 @@ public enum EventNeeds {
     }
 
     /// What **Plan it** would do, as something you could use: "Tonight at 8 PM is free." An
-    /// interview's own time comes first, since it's the easy one to mix up.
+    /// interview's own time comes first, since it's the easy one to mix up; so does what a
+    /// gift should cost, if the calendar says.
     public static func opening(_ need: EventNeed, at start: Date, now: Date, calendar: Calendar) -> String {
         let time = Formats.time(start, calendar: calendar)
         let word = dayWord(start, now: now, calendar: calendar)
         let day = word == "today" ? (calendar.component(.hour, from: start) >= 18 ? "Tonight" : "Today") : word.capitalizedFirst
         let own = need.kind == .prepare ? clock(need, calendar: calendar) : ""
-        return (own.isEmpty ? "" : "It's\(own). ") + "\(day) at \(time) is free."
+        let cost = need.budget.map { "Around \($0). " } ?? ""
+        return cost + (own.isEmpty ? "" : "It's\(own). ") + "\(day) at \(time) is free."
     }
 
     /// " at 10 AM", or nothing for one that's down as all day.

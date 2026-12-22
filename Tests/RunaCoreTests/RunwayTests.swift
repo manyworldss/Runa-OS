@@ -59,7 +59,7 @@ final class RunwayTests: XCTestCase {
         let times = Runway.times(week: week(items, todos: todos), todos: todos, planned: [], now: now, calendar: calendar)
         let legs = draft(items, todos).legs
         XCTAssertFalse(legs.isEmpty)
-        for leg in legs { XCTAssertEqual(times[leg.id], leg.slot, leg.todo.name) }
+        for leg in legs { XCTAssertEqual(times[leg.todo.id], leg.slot, leg.todo.name) }
     }
 
     /// Runway holds back undated to-dos when days fill up. They still get a time of their
@@ -190,6 +190,75 @@ final class RunwayTests: XCTestCase {
         let without = result.removing(essay.id)
         XCTAssertEqual(without.legs.map(\.todo.name), ["Groceries"])
         XCTAssertEqual(without.legs.first?.slot, result.legs.first { $0.todo.name == "Groceries" }?.slot)
+    }
+
+    // MARK: Big ones, needs, and work days (the owner's week, Dec 22)
+
+    func testABigToDoGetsSeveralSittingsOnDifferentDays() {
+        let result = draft([], [todo("Paper", .hard, .large, due: 6)])
+        XCTAssertEqual(result.legs.map { Int($0.slot.duration / 60) }.reduce(0, +), 300)
+        XCTAssertEqual(Set(result.legs.map { day(of: $0) }).count, 3)
+        XCTAssertTrue(result.legs.allSatisfy { $0.slot.duration <= 7200 && $0.slot.start < at(6, 0) })
+        XCTAssertEqual(result.legs.map { result.part($0)?.number }, [1, 2, 3])
+        let two = result.removing(result.legs[1].id)
+        XCTAssertEqual(two.legs, [result.legs[0], result.legs[2]], "× takes off one sitting, not the paper")
+    }
+
+    func testABigToDoForLaterOrForNoDayOnlyStarts() {
+        XCTAssertEqual(draft([], [todo("Thesis", .hard, .large, due: 20)]).legs.count, 1)
+        XCTAssertEqual(draft([], [todo("Garage", .easy, .large, due: nil)]).legs.count, 1)
+    }
+
+    func testWhenTheresNotEnoughTimeItSaysSoWithoutAClaimAboutHowLongItTakes() {
+        // Only Monday, 9 to 11, before it's due on Wednesday.
+        let items = [event("Conference", day: 0, 11, 22), event("Conference", day: 0, 8, 9), event("Conference", day: 1, 8, 22)]
+        let paper = todo("Paper", .hard, .large, due: 2)
+        let result = draft(items, [paper])
+        XCTAssertEqual(result.legs.count, 1)
+        XCTAssertEqual(result.short, [paper])
+        XCTAssertTrue(sentence(items, [paper]).hasSuffix("“Paper” may need more time than there is before it's due."))
+    }
+
+    func testAnInterviewIsPreparedForAndNothingElseTakesThatTime() {
+        let items = [event("NASA interview", day: 3, 16, 17)]
+        let todos = [todo("Essay", .hard, due: 5), todo("Groceries", .easy, .small, due: nil)]
+        let needs = EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar)
+        let result = Runway.draft(week: week(items, todos: todos), todos: todos, planned: [], needs: needs, now: now, calendar: calendar)
+        let prep = result.legs.first { $0.need != nil }
+        XCTAssertEqual(prep?.todo.name, "Prepare for NASA interview")
+        XCTAssertEqual(day(of: prep), 2, "the day before")
+        XCTAssertEqual(result.legs.count, 3)
+        for leg in result.legs where leg.id != prep?.id { XCTAssertFalse(leg.slot.start < prep!.slot.end && leg.slot.end > prep!.slot.start) }
+    }
+
+    /// "I'm working a full day at work. I know that I have 6 assignments due that week for
+    /// school. And I also know that I have 2 interviews that week… How do I plan time to study?"
+    func testAFullTimeJobSixAssignmentsAndTwoInterviews() {
+        let items = [event("Phone interview: Delta", day: 2, 12, 13), event("NASA interview", day: 4, 16, 17),
+                     event("White elephant at work ($20)", day: 3, 15, 16)]
+        let assignments = [todo("Discussion post", .easy, .small, due: 2), todo("Stats problem set", .hard, due: 3),
+                           todo("Reading response", .medium, due: 4), todo("Research paper", .hard, .large, due: 6),
+                           todo("Quiz 5", .medium, .small, due: 6), todo("Lab write-up", .medium, due: 6)]
+        let todos = assignments + [todo("Groceries", .easy, .small, due: nil), todo("Send Mom a postcard", .easy, .small, due: nil),
+                                   todo("Plan the Asheville trip", .medium, due: nil)]
+        let work = WorkHours(days: [2, 3, 4, 5, 6], start: 8 * 60 + 30, end: 17 * 60 + 30)
+        let life = Insights.Window(dayStartHour: 7, dayEndHour: 23, work: work)
+        let week = Insights.week(upcoming: items, past: [], now: now, window: life, todos: todos, calendar: calendar)
+        let result = Runway.draft(week: week, todos: todos, planned: [], needs: EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar),
+                                  now: now, calendar: calendar)
+        XCTAssertTrue(result.noRoom.isEmpty && result.short.isEmpty)
+        for todo in todos {
+            let given = result.legs.filter { $0.todo.id == todo.id }
+            XCTAssertEqual(given.reduce(0) { $0 + $1.slot.duration / 60 }, todo.blockMinutes, todo.name)
+            if let due = todo.due { XCTAssertTrue(given.allSatisfy { $0.slot.end <= calendar.startOfDay(for: due) }, todo.name) }
+        }
+        XCTAssertEqual(result.legs.filter { $0.need != nil }.map(\.todo.name),
+                       ["Prepare for phone interview: Delta", "Get a gift for the white elephant", "Prepare for NASA interview"])
+        for day in 0..<5 {
+            let evening = result.legs.filter { calendar.isDate($0.slot.start, inSameDayAs: at(day, 0)) }
+            XCTAssertTrue(evening.allSatisfy { $0.slot.start >= at(day, 17, 30) && $0.slot.end <= at(day, 21) }, "nothing at work, nothing late")
+            XCTAssertLessThanOrEqual(evening.reduce(0) { $0 + $1.slot.duration / 60 }, 180, "an evening left")
+        }
     }
 
     // MARK: Still open after a block

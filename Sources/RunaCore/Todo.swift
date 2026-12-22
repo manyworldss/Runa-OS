@@ -60,6 +60,15 @@ public struct Todo: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// The same thing without going there: "Groceries" is "Order groceries". Nil when it
+    /// isn't that kind of errand, or you're ordering already.
+    public static func orderInstead(_ name: String) -> String? {
+        let words = Set(name.lowercased().split { !$0.isLetter }.map(String.init))
+        guard !words.isDisjoint(with: ["groceries", "grocery"]),
+              words.isDisjoint(with: ["order", "online", "delivery", "list", "budget", "app"]) else { return nil }
+        return "Order groceries"
+    }
+
     /// Padding on the size you pick. The general finding that work runs longer than
     /// planned, as a single number; the value is our choice (the same one the old
     /// task timer started from), not a figure from the paper.

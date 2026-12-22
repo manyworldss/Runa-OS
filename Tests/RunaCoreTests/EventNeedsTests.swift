@@ -222,4 +222,44 @@ final class EventNeedsTests: XCTestCase {
         XCTAssertEqual(Agenda.lead(day, need: true, suggestion: at(0, 9), now: at(0, 8), calendar: calendar), .need)
         XCTAssertEqual(Agenda.lead(day, need: true, suggestion: nil, now: at(0, 9, 45), calendar: calendar), .next(day.rows[0]))
     }
+
+    // MARK: Things you bring a gift to (Dec 22)
+
+    func testAWhiteElephantAtWorkCallsForAGift() {
+        let party = CalendarItem(title: "White elephant at work ($20 limit)", start: at(4, 15), end: at(4, 16))
+        let need = EventNeeds.find(in: [party], todos: [], now: at(0, 9), calendar: calendar).first
+        XCTAssertEqual(need?.name, "Get a gift for the white elephant")
+        XCTAssertEqual(need?.budget, "$20")
+        XCTAssertEqual(need.map { EventNeeds.heading($0, now: at(0, 9), calendar: calendar) }, "White elephant at work on Friday")
+        XCTAssertEqual(need.map { EventNeeds.opening($0, at: at(1, 18), now: at(0, 9), calendar: calendar) }, "Around $20. Tomorrow at 6 PM is free.")
+        let slot = need.flatMap { EventNeeds.slot(for: $0, free: { [DateInterval(start: $0.addingTimeInterval(8 * 3600), duration: 14 * 3600)] }, now: at(0, 9), calendar: calendar) }
+        XCTAssertLessThan(slot?.end ?? .distantFuture, at(4, 0), "in hand before the day")
+    }
+
+    func testOtherGiftEventsAndWhatIsntOne() {
+        func names(_ title: String) -> [String] {
+            EventNeeds.find(in: [CalendarItem(title: title, start: at(4, 15), end: at(4, 16))], todos: [], now: at(0, 9), calendar: calendar).map(\.name)
+        }
+        XCTAssertEqual(names("Secret Santa"), ["Get a Secret Santa gift"])
+        XCTAssertEqual(names("Priya's baby shower"), ["Get a gift for the baby shower"])
+        XCTAssertEqual(names("Sam's housewarming"), ["Get a gift for the housewarming"])
+        for title in ["Plan the white elephant", "Secret Santa names", "Secret Santa sign up", "Elephant documentary", "Shower", "White elephant cancelled"] {
+            XCTAssertEqual(names(title), [], title)
+        }
+    }
+
+    func testAGiftAlreadyOnTheListIsntAskedFor() {
+        let party = CalendarItem(title: "White elephant at work", start: at(4, 15), end: at(4, 16))
+        let have = Todo(name: "Buy white elephant gift", difficulty: .easy, size: .small, due: nil)
+        XCTAssertTrue(EventNeeds.find(in: [party], todos: [have], now: at(0, 9), calendar: calendar).isEmpty)
+        let other = Todo(name: "Gift for Dad", difficulty: .easy, size: .small, due: nil)
+        XCTAssertFalse(EventNeeds.find(in: [party], todos: [other], now: at(0, 9), calendar: calendar).isEmpty)
+    }
+
+    func testGroceriesCanBeOrderedInstead() {
+        XCTAssertEqual(Todo.orderInstead("Groceries"), "Order groceries")
+        XCTAssertEqual(Todo.orderInstead("Go grocery shopping"), "Order groceries")
+        XCTAssertNil(OpenHours.needed(for: "Order groceries"), "at any hour, which is the point")
+        for name in ["Order groceries", "Grocery list", "Essay"] { XCTAssertNil(Todo.orderInstead(name), name) }
+    }
 }

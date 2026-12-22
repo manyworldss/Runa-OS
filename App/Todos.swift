@@ -337,14 +337,14 @@ extension RunaModel {
     }
 
     /// Moves a planned to-do's block on your calendar to another free time.
-    func push(_ todo: Todo, to slot: DateInterval) {
+    func push(_ todo: Todo, to slot: DateInterval, saying: String? = nil) {
         guard let current = plannedTodos[todo.name] else { return }
         do {
             let before = calendarService.items(on: current, excluding: [])
                 .first { $0.title == Todo.blockTitle(for: todo.name) && abs($0.start.timeIntervalSince(current)) < 60 }
             if try calendarService.moveEvent(titled: Todo.blockTitle(for: todo.name), startingAt: current, to: slot) {
                 updateInsights()
-                say("Moved \(todo.name) to \(whenText(slot.start))", undo: before.map { before in
+                say(saying ?? "Moved \(todo.name) to \(whenText(slot.start))", undo: before.map { before in
                     { [weak self] in
                         guard let self else { return }
                         _ = try? calendarService.moveEvent(titled: before.title, startingAt: slot.start,

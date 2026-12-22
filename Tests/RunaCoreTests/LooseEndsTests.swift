@@ -94,6 +94,13 @@ final class LooseEndsTests: XCTestCase {
         XCTAssertEqual(names, ["Essay", "Meal prep", "Read", "Taxes"])
     }
 
+    /// "Seven things" out loud, at the end of a hard week, is a telling-off.
+    func testALongListIsntCountedOutLoud() {
+        let said = answer([birthday("Maya", 5)], (0..<6).map { todo("Reading \($0)", by: 1) })
+        XCTAssertTrue(said.hasPrefix("A few things. Maya's birthday"), said)
+        XCTAssertTrue(said.hasSuffix("The rest are in Runa."), said)
+    }
+
     func testOneNameIsSaidOnce() {
         XCTAssertEqual(answer([birthday("Maya", 5)], [todo("Essay", by: 1), todo("essay", by: 3)]),
                        "Two things. Maya's birthday is on Saturday. No gift on your list yet. Essay by tomorrow, and it has no time yet.")

@@ -6,7 +6,9 @@ import UserNotifications
 /// what to do with them"):
 /// - **Plan it** on tomorrow's summary takes Runa's suggested time (opens Runa, so the
 ///   new block shows with Undo).
-/// - **Done** on a block reminder ticks the to-do off without opening Runa.
+/// - **Done** on a block reminder ticks the to-do off without opening Runa. **Just 30 min**
+///   cuts it down where it is; **Another day** moves it to the next free time on one, and
+///   opens Runa to say when.
 ///
 /// Also shows Runa's notifications while Runa is open, instead of dropping them.
 final class NotificationActions: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
@@ -15,6 +17,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate, @un
 
     static let plan = "runa.plan.it"
     static let done = "runa.done"
+    static let short = "runa.short"
+    static let anotherDay = "runa.another.day"
 
     /// Registers the buttons and takes over the notification delegate. Call once at launch.
     @MainActor
@@ -27,7 +31,9 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate, @un
                                    actions: [UNNotificationAction(identifier: Self.plan, title: "Plan it", options: [.foreground])],
                                    intentIdentifiers: []),
             UNNotificationCategory(identifier: EveningNudge.blockCategory,
-                                   actions: [UNNotificationAction(identifier: Self.done, title: "Done", options: [])],
+                                   actions: [UNNotificationAction(identifier: Self.done, title: "Done", options: []),
+                                             UNNotificationAction(identifier: Self.short, title: "Just 30 min", options: []),
+                                             UNNotificationAction(identifier: Self.anotherDay, title: "Another day", options: [.foreground])],
                                    intentIdentifiers: []),
         ])
     }
@@ -47,6 +53,8 @@ final class NotificationActions: NSObject, UNUserNotificationCenterDelegate, @un
             if let name, let model = self.model {
                 switch action {
                 case Self.done: model.finishFromNotification(name)
+                case Self.short: model.shortenFromNotification(name)
+                case Self.anotherDay: model.anotherDayFromNotification(name)
                 case Self.plan: if let start { model.planFromNotification(name, at: start) }
                 default: break
                 }

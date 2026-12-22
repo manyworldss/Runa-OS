@@ -534,7 +534,7 @@ extension RunaModel {
             say("\(Todo.shownName(planned.name)) · \(whenText(planned.start))",
                 keep: { lastAnswer = last }, undo: { [weak self] in self?.undoLastAnswer() })
         } else {
-            say("Skipped for \(card.kind == .tomorrow ? "tomorrow" : "today")",
+            say(card.kind == .tomorrow ? "Leaving tomorrow as it is" : "Leaving today as it is",
                 keep: { lastAnswer = last }, undo: { [weak self] in self?.undoLastAnswer() })
         }
     }
@@ -713,7 +713,7 @@ extension RunaModel {
         let stillOpen = Runway.stillOpen(todos: todos, earlier: earlier, planned: Set(planned.keys), now: now, calendar: calendar)
         if stillOpen != stillOpenTodos { stillOpenTodos = stillOpen }
         // Before anything that names a time, so they all name this one.
-        let times = Runway.times(week: newWeek, todos: todos, planned: Set(planned.keys), stillOpen: stillOpen,
+        let times = Runway.times(week: newWeek, todos: todos, planned: Set(planned.keys), needs: openNeeds.map(\.need), stillOpen: stillOpen,
                                  hours: learnedHours(), now: now, calendar: calendar)
         if times != todoTimes { todoTimes = times }
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
@@ -836,7 +836,7 @@ extension RunaModel {
             // notification can't answer (owner, Dec 18: "hard to decipher what to do with them").
             var action: (category: String, info: [String: String])?
             if let plan = brief.plan, let todo = plan.todo {
-                parts.append("Runa suggests “\(todo.name)” at \(Formats.time(plan.slot.start, calendar: calendar)).")
+                parts.append("“\(todo.name)” could fit at \(Formats.time(plan.slot.start, calendar: calendar)).")
                 action = (EveningNudge.planCategory, ["todo": todo.name, "start": String(plan.slot.start.timeIntervalSince1970)])
             }
             var body = parts.isEmpty ? "Nothing booked. A free day." : parts.joined(separator: " ")
@@ -875,8 +875,9 @@ extension RunaModel {
                     id: "\(EveningNudge.prefix).block.\(Int(block.start.timeIntervalSince1970))",
                     date: block.start.addingTimeInterval(-lead),
                     title: "\(shown) in \(settings.blockReminder) min",
-                    body: "Planned \(Formats.range(block.start, block.end, calendar: calendar))."
-                        + (plain ? "" : " Done already? Tap Done."),
+                    // A reminder, not a summons (the owner, Dec 22: "maybe I can't do that right
+                    // now"). Hold it for Done, half an hour, or another day.
+                    body: "\(Formats.range(block.start, block.end, calendar: calendar)), if it still works for you.",
                     staleAfter: block.end,
                     category: plain ? nil : EveningNudge.blockCategory,
                     info: plain ? [:] : ["todo": name])
@@ -948,7 +949,8 @@ enum EveningNudge {
         return (try? await center.requestAuthorization(options: [.alert, .sound])) == true
     }
 
-    /// Buttons: "Plan it" on an evening suggestion, "Done" on a block reminder
+    /// Buttons: "Plan it" on an evening suggestion; "Done", "Just 30 min" and "Another day"
+    /// on a block reminder
     /// (`NotificationActions` handles them).
     static let planCategory = "runa.plan"
     static let blockCategory = "runa.block"

@@ -12,7 +12,7 @@ extension RunaModel {
     /// blocks tend to get done (`learnedHours`). Nil without a calendar.
     func runwayDraft() -> Runway.Draft? {
         guard let week else { return nil }
-        return Runway.draft(week: week, todos: todos, planned: Set(plannedTodos.keys),
+        return Runway.draft(week: week, todos: todos, planned: Set(plannedTodos.keys), needs: openNeeds.map(\.need),
                             stillOpen: stillOpenTodos, hours: learnedHours(), now: Date(), calendar: .current)
     }
 
@@ -24,30 +24,44 @@ extension RunaModel {
 
     /// Puts each leg on the calendar as "Focus · name". A leg whose time has passed, or
     /// that something new on the calendar now overlaps, is skipped rather than double-
-    /// booked: the draft is what you saw, so Runa doesn't quietly move it. Returns the
-    /// new events' ids (for Undo) and how many were skipped.
-    func takeRunway(_ legs: [Runway.Leg]) -> (eventIDs: [String], skipped: Int) {
+    /// booked: the draft is what you saw, so Runa doesn't quietly move it. What an event
+    /// calls for goes on your list too.
+    func takeRunway(_ legs: [Runway.Leg]) -> RunwayTaken {
         let now = Date()
         let busy = (week?.itemsByDay.flatMap { $0 } ?? []).filter { !$0.isAllDay && !$0.isMedicine }
-        var eventIDs: [String] = []
-        var skipped = 0
+        var taken = RunwayTaken()
+        var names = Set<String>()
         together {
             for leg in legs {
                 let clashes = busy.contains { $0.start < leg.slot.end && $0.end > leg.slot.start }
                 guard leg.slot.start >= now.addingTimeInterval(-5 * 60), !clashes,
                       plannedTodos[leg.todo.name] == nil,
                       let eventID = place(leg.todo, at: leg.slot) else {
-                    skipped += 1
+                    taken.skipped += 1
                     continue
                 }
-                if !eventID.isEmpty { eventIDs.append(eventID) }
+                names.insert(leg.todo.name)
+                if !eventID.isEmpty { taken.eventIDs.append(eventID) }
+                if let need = leg.need {
+                    let new = leg.todo
+                    if let made = addTodo(name: new.name, difficulty: new.difficulty, size: new.size, due: new.due) { taken.made.append(made) }
+                    settle(need)
+                    taken.needs.append(need)
+                }
             }
         }
-        return (eventIDs, skipped)
+        // The panel says it, with one Undo for all of it.
+        recentTodo = nil
+        taken.count = names.count
+        return taken
     }
 
-    /// Takes a whole runway back off the calendar.
-    func undoRunway(_ eventIDs: [String]) {
-        together { for eventID in eventIDs { unplace(eventID: eventID) } }
+    /// Takes a whole runway back: off the calendar, and what it added off your list.
+    func undoRunway(_ taken: RunwayTaken) {
+        together {
+            for eventID in taken.eventIDs { unplace(eventID: eventID) }
+            for todo in taken.made { deleteTodo(todo, offeringUndo: false) }
+            for need in taken.needs { unsettle(need) }
+        }
     }
 }

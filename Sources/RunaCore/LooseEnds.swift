@@ -65,9 +65,11 @@ public enum LooseEnds {
                 ? "Nothing that Runa can see, on your calendar or your list."
                 : "Nothing on your list. Runa can't see your calendar, so it can't check that."
         }
-        var parts = ends.count == 1 ? [] : ["\(count(ends.count).capitalizedFirst) things."]
+        // The number is a fact up to four. "Seven things" is a telling-off (the owner, Dec 22:
+        // "Runa is a little bit abrupt").
+        var parts = ends.count == 1 ? [] : ends.count > said + 1 ? ["A few things."] : ["\(count(ends.count).capitalizedFirst) things."]
         parts += lines(Array(ends.prefix(said)), now: now, calendar: calendar)
-        if ends.count > said { parts.append("And \(count(ends.count - said)) more in Runa.") }
+        if ends.count > said { parts.append(ends.count == said + 1 ? "And one more in Runa." : "The rest are in Runa.") }
         if !hasCalendar { parts.append("Runa can't see your calendar, so that's only your list.") }
         return parts.joined(separator: " ")
     }
@@ -82,6 +84,7 @@ public enum LooseEnds {
                 switch need.kind {
                 case .pack: coming.append("\(need.about.map { "\($0) is" } ?? "You leave") \(when). Packing isn't on your list yet.")
                 case .gift:
+                    if let title = need.title { coming.append("\(title) is \(when). No gift on your list yet."); break }
                     let who = need.about ?? "Someone"
                     coming.append("\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when). No gift on your list yet.")
                 case .prepare:

@@ -1,6 +1,10 @@
 import Foundation
 import RunaCore
 
+if CommandLine.arguments.contains("juggle") {
+    Juggling.run()
+    exit(0)
+}
 if CommandLine.arguments.contains("weeks") {
     WeekAudit.run()
     exit(0)

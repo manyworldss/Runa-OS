@@ -312,6 +312,7 @@ final class CalendarService {
         case "weekend": add("Ski trip", day: 1, from: 0, hours: 47, allDay: true)
         case "interview": add("NASA interview", day: 3, from: 10, hours: 1)
         case "gift": add("Maya's birthday", day: 5, from: 0, hours: 23, allDay: true)
+        case "swap": add("White elephant at work ($20)", day: 4, from: 15, hours: 1)
         default: return
         }
         try? store.commit()
