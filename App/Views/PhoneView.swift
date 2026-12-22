@@ -120,6 +120,12 @@ struct PhoneView: View {
                 SettingsView(model: model)
             }
             #if DEBUG && targetEnvironment(simulator)
+            // `-RunaPlan <name>`: plans it at Runa's time after 4 s, on whatever screen is open.
+            .task {
+                guard let name = UserDefaults.standard.string(forKey: "RunaPlan") else { return }
+                try? await Task.sleep(for: .seconds(4))
+                if let todo = model.todos.first(where: { $0.name == name }) { withAnimation(.snappy) { model.planTodo(todo) } }
+            }
             .task {
                 if DebugTour.opensWeek {
                     tab = .week
@@ -130,7 +136,7 @@ struct PhoneView: View {
                     quickAddSeed = text
                     quickAddVoice = false
                     showingQuickAdd = true
-                } else if DebugTour.open == "voice" {
+                } else if DebugTour.open.hasPrefix("voice") {
                     quickAddSeed = ""
                     quickAddVoice = true
                     showingQuickAdd = true

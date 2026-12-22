@@ -182,6 +182,21 @@ struct Composer: View {
             if startVoice && !dictation.isActive {
                 #if DEBUG && targetEnvironment(simulator)
                 dictation.fakeListening()
+                // `voice:close` closes it with the panel's ✕ after 4 s; `voice:add` answers
+                // how hard for each one heard and adds them.
+                Task { @MainActor in
+                    if DebugTour.argument("voice") == "close" {
+                        try? await Task.sleep(for: .seconds(4))
+                        dictation.cancel()
+                        onDismiss?()
+                    } else if DebugTour.argument("voice") == "add" {
+                        while heard.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+                        try? await Task.sleep(for: .seconds(1))
+                        for index in heard.indices where heard[index].add.difficulty == nil { heard[index].add.difficulty = .medium }
+                        try? await Task.sleep(for: .milliseconds(500))
+                        addHeard()
+                    }
+                }
                 #else
                 Haptic.firm.play()
                 dictation.vocabulary = model.voiceVocabulary()
@@ -623,7 +638,7 @@ private struct Preview: View {
                 SplitButton(count: listCount, action: split)
             }
             HStack(spacing: Space.s) {
-                Text(draft.name.isEmpty ? "…" : draft.name)
+                Text(draft.name.isEmpty ? "…" : Todo.titled(draft.name))
                     .font(Theme.sans(.headline))
                     .lineLimit(1)
                 if byModel { ModelMark(explanation: ModelMark.readLine) }

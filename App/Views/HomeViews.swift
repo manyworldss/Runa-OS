@@ -31,7 +31,7 @@ struct SectionHeader: View {
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.accentText)
                         // A full 44 pt target without making the header taller.
-                        .frame(width: Metrics.target, height: Metrics.target)
+                        .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
                         .contentShape(Rectangle())
                         .padding(.vertical, -14)
                 }
@@ -749,17 +749,7 @@ struct PlanTap: View {
             Button {
                 Haptic.success.play()
                 withAnimation(.snappy) { model.planTodo(todo) }
-            } label: {
-                Text("Plan \(Self.when(time.start, now: model.now))")
-                    .font(Theme.sans(.footnote, .semibold))
-                    .foregroundStyle(Theme.accentText)
-                    .padding(.horizontal, Space.m)
-                    .frame(minHeight: 32)
-                    .background(Capsule().fill(Theme.accentFill.opacity(0.12)))
-                    // A full 44 pt to press without making the row taller.
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-            }
+            } label: { Self.face("Plan \(Self.when(time.start, now: model.now))") }
             .buttonStyle(.press)
             .padding(.vertical, -4)
             .accessibilityLabel("Plan \(todo.name) \(Self.when(time.start, now: model.now))")
@@ -768,6 +758,19 @@ struct PlanTap: View {
                 .font(Theme.sans(.footnote))
                 .foregroundStyle(Theme.muted)
         }
+    }
+
+    /// The button's look: a quiet wash of the accent, so a list of them doesn't shout.
+    static func face(_ title: String) -> some View {
+        Text(title)
+            .font(Theme.sans(.footnote, .semibold))
+            .foregroundStyle(Theme.accentText)
+            .padding(.horizontal, Space.m)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(Theme.accentFill.opacity(0.12)))
+            // A full 44 pt to press without making the row taller.
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
     }
 
     /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
@@ -1050,29 +1053,28 @@ struct TodoEditor: View {
                             }
                         }
                     }
-                    // Your own time, to the minute: plan it, or move it if it's planned.
+                    // Runa's time first, said in full ("the suggested time" asked you to say yes
+                    // to something you couldn't see; Dec 22), then your own, to the minute.
                     if !todo.done {
-                        Button(model.plannedTodos[todo.name] == nil ? "Plan it at a time I pick…" : "Move it to a time I pick…") {
-                            Haptic.choice.play()
-                            choosing = true
+                        HStack(spacing: Space.l) {
+                            if model.plannedTodos[todo.name] == nil, let time = model.todoTimes[todo.id] {
+                                Button {
+                                    Haptic.success.play()
+                                    model.planTodo(todo)
+                                    dismiss()
+                                } label: { PlanTap.face("Plan \(PlanTap.when(time.start, now: model.now))") }
+                                    .buttonStyle(.press)
+                            }
+                            Button(model.plannedTodos[todo.name] != nil ? "Move it to a time I pick…"
+                                   : model.todoTimes[todo.id] == nil ? "Pick a time…" : "Another time…") {
+                                Haptic.choice.play()
+                                choosing = true
+                            }
+                            .buttonStyle(.press)
+                            .font(Theme.sans(.subheadline, .medium))
+                            .foregroundStyle(Theme.accentText)
+                            .frame(minHeight: Metrics.target)
                         }
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.accentText)
-                        .frame(minHeight: 44)
-                    }
-                    // The time itself, not "the suggested time": you were asked to say yes to
-                    // something you couldn't see (Dec 22).
-                    if !todo.done, model.plannedTodos[todo.name] == nil, let time = model.todoTimes[todo.id] {
-                        Button("Plan it \(PlanTap.when(time.start, now: model.now))") {
-                            Haptic.success.play()
-                            model.planTodo(todo)
-                            dismiss()
-                        }
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.accentText)
-                        .frame(minHeight: 44)
                     }
                 }) { edited in
                     if let edited, let difficulty = edited.difficulty {
