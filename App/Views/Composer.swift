@@ -85,6 +85,8 @@ struct Composer: View {
     /// To-dos just added from a spoken list, waiting for you to pick times.
     @State private var placing: [Todo] = []
     @State private var placed: [UUID: Placement] = [:]
+    /// The ones in `placing` that were on your list before: said again, not added again.
+    @State private var already: Set<UUID> = []
     @State private var nudge = false
     /// An appointment from the line, open in Apple's event sheet.
     @State private var eventDraft: EventDraft?
@@ -127,8 +129,8 @@ struct Composer: View {
                         setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent, split: splitLine)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !placing.isEmpty || !addedEvents.isEmpty {
-                PlacePanel(model: model, todos: placing, events: addedEvents, placed: $placed, done: finishPlacing, undoAll: undoPlacing,
-                           rename: rename)
+                PlacePanel(model: model, todos: placing, already: already, events: addedEvents, placed: $placed, done: finishPlacing,
+                           undoAll: undoPlacing, rename: rename)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if case .unavailable(let note) = dictation.state {
@@ -353,6 +355,7 @@ struct Composer: View {
         let draft = current
         guard !draft.name.isEmpty else { return }
         Haptic.firm.play()
+        let before = Set(model.todos.map(\.id))
         var added: Todo?
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             added = model.addTodo(name: draft.name, difficulty: difficulty, size: draft.size ?? .usual(for: draft.name), due: draft.due)
@@ -363,6 +366,7 @@ struct Composer: View {
         // to put it on; typing the next to-do closes it.
         if let added, model.week != nil {
             placing = [added]
+            already = before.intersection([added.id])
             placed = [:]
         }
         focused = true   // ready for the next one
@@ -511,8 +515,10 @@ struct Composer: View {
         Haptic.success.play()
         let todos = heard.filter { $0.kind == .todo }.map(\.add)
         let events = heard.filter { $0.kind == .event }
+        let before = Set(model.todos.map(\.id))
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             placing = model.addTodos(todos)
+            already = before.intersection(placing.map(\.id))
             addedEvents = events.compactMap { (item: HeardItem) -> AddedEvent? in
                 let title = item.add.name.capitalizedFirst
                 let start = eventTime(for: item.add)
@@ -528,7 +534,7 @@ struct Composer: View {
     private func finishPlacing() {
         // The panel had its own Undo, so no second "Added 3 to-dos · Undo" after it.
         model.recentTodo = nil
-        withAnimation(.snappy) { placing = []; placed = [:]; addedEvents = [] }
+        withAnimation(.snappy) { placing = []; already = []; placed = [:]; addedEvents = [] }
         onDismiss?()
     }
 
@@ -536,7 +542,7 @@ struct Composer: View {
     private func undoPlacing() {
         for placement in placed.values { model.unplace(eventID: placement.eventID) }
         for event in addedEvents { model.unplace(eventID: event.eventID) }
-        for todo in placing { model.deleteTodo(todo, offeringUndo: false) }
+        for todo in placing where !already.contains(todo.id) { model.deleteTodo(todo, offeringUndo: false) }
         finishPlacing()
     }
 
@@ -1387,6 +1393,8 @@ private struct HeardRow: View {
 private struct PlacePanel: View {
     let model: RunaModel
     let todos: [Todo]
+    /// Of those, the ones that were on your list before.
+    var already: Set<UUID> = []
     var events: [AddedEvent] = []
     @Binding var placed: [UUID: Placement]
     let done: () -> Void
@@ -1419,7 +1427,7 @@ private struct PlacePanel: View {
                         EventAddedRow(event: event)
                     }
                     ForEach(todos) { todo in
-                        PlaceRow(model: model, todo: todo, placement: placed[todo.id], time: time(for: todo),
+                        PlaceRow(model: model, todo: todo, already: already.contains(todo.id), placement: placed[todo.id], time: time(for: todo),
                                  // One to-do: its time is the big button.
                                  offers: todos.count > 1,
                                  rename: { rename(todo, $0) },
@@ -1434,7 +1442,8 @@ private struct PlacePanel: View {
             .fixedSize(horizontal: false, vertical: true)
             .scrollBounceBehavior(.basedOnSize)
             HStack(spacing: Space.l) {
-                quiet(todos.count + events.count == 1 ? "Undo" : "Undo all", action: undoAll)
+                // Nothing new, nothing to take back.
+                if added > 0 || !events.isEmpty { quiet(added + events.count == 1 ? "Undo" : "Undo all", action: undoAll) }
                 Spacer(minLength: 0)
                 if waiting.isEmpty || (waiting.count == 1 && todos.count > 1) {
                     PillButton(title: "Done", action: done)
@@ -1481,8 +1490,11 @@ private struct PlacePanel: View {
         .buttonStyle(.press)
     }
 
+    private var added: Int { todos.count - already.count }
+
     private var title: String {
-        switch (todos.count, events.count) {
+        switch (added, events.count) {
+        case (0, 0): return "Already on your list"
         case (0, 1): return "Added to your calendar"
         case (0, let n): return "Added \(n) to your calendar"
         case (1, 0): return "Added"
@@ -1518,7 +1530,7 @@ private struct PlacePanel: View {
         withAnimation(.snappy) { placed[todo.id] = Placement(slot: slot, eventID: eventID) }
         // Every to-do has a time: nothing left to decide, so the panel closes itself
         // after a moment (long enough to see it worked, or to tap Undo).
-        if todos.allSatisfy({ placed[$0.id] != nil }) {
+        if todos.allSatisfy({ placed[$0.id] != nil || model.plannedTodos[$0.name] != nil }) {
             let all = placed.mapValues(\.eventID)
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1.6))
@@ -1539,6 +1551,8 @@ private struct PlacePanel: View {
 private struct PlaceRow: View {
     let model: RunaModel
     let todo: Todo
+    /// It was on your list before you said it.
+    let already: Bool
     let placement: Placement?
     let time: DateInterval?
     /// Its time shows as a button here (not when it's the card's one big button).
@@ -1550,16 +1564,22 @@ private struct PlaceRow: View {
     let undo: () -> Void
 
     var body: some View {
+        // On the calendar since before this card: say when, and leave it there.
+        let before = already && placement == nil ? model.plannedTodos[todo.name] : nil
+        let open = placement == nil && before == nil && model.week != nil
+        let facts = [already ? "already on your list" : nil, before.map { PlanTap.when($0, now: model.now) },
+                     before == nil ? todo.due.map { "due " + TodoLoad.dayText($0, now: model.now, calendar: .current) } : nil]
+            .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 0) {
                 EditableName(name: todo.name, commit: rename)
                 HStack(spacing: Space.s) {
-                    if let due = todo.due {
-                        Text("due " + TodoLoad.dayText(due, now: model.now, calendar: .current))
+                    if !facts.isEmpty {
+                        Text(facts)
                             .font(Theme.sans(.footnote))
                             .foregroundStyle(Theme.muted)
                     }
-                    if placement == nil, model.week != nil {
+                    if open {
                         Button(action: choose) {
                             Text(time == nil ? "Pick a time" : "Another time")
                                 .font(Theme.sans(.footnote, .medium))
@@ -1571,7 +1591,7 @@ private struct PlaceRow: View {
                         .accessibilityLabel("Pick your own time for \(todo.name)")
                     }
                 }
-                if placement == nil, time == nil, model.week != nil {
+                if open, time == nil {
                     Text(PlanTap.noRoom(for: todo, now: model.now))
                         .font(Theme.sans(.footnote))
                         .foregroundStyle(Theme.muted)

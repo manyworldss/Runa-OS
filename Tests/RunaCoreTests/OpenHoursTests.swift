@@ -81,6 +81,20 @@ final class OpenHoursTests: XCTestCase {
         XCTAssertEqual(leg?.slot.start, at(0, 18))
     }
 
+    func testSayingATodoAgainIsTheSameTodo() {
+        let open = [todo("Groceries"), todo("Essay", due: 4), todo("Laundry", due: 2)]
+        func again(_ name: String, _ due: Int? = nil) -> String? {
+            Todo.repeated(name, due: due.map { at($0, 9) }, in: open, calendar: calendar)?.name
+        }
+        XCTAssertEqual(again("groceries"), "Groceries")
+        XCTAssertEqual(again("Groceries ", 3), "Groceries", "a date said this time belongs to it")
+        XCTAssertEqual(again("Essay", 4), "Essay")
+        XCTAssertEqual(again("laundry"), "Laundry")
+        XCTAssertNil(again("Essay", 11), "two essays, two dates")
+        XCTAssertNil(again("Grocery list"))
+        XCTAssertNil(Todo.repeated("Gym", due: nil, in: [Todo(name: "Gym", difficulty: .easy, size: .small, due: nil, done: true)], calendar: calendar))
+    }
+
     func testUsualSizes() {
         for name in ["Call the bank", "Email Sam", "Reply to the landlord", "Pay rent"] { XCTAssertEqual(Todo.Size.usual(for: name), .small, name) }
         for name in ["Essay", "Groceries", "Callback design", ""] { XCTAssertEqual(Todo.Size.usual(for: name), .medium, name) }

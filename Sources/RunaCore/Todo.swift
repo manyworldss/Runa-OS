@@ -87,6 +87,20 @@ public struct Todo: Equatable, Sendable, Identifiable {
         return first.uppercased() + name.dropFirst()
     }
 
+    /// The open to-do a new one repeats: the same name, whatever its capitals, unless each
+    /// has its own due day (two essays due on two Fridays are two to-dos).
+    ///
+    /// Until Dec 22 saying "groceries" again made a second one, and since a block on the
+    /// calendar is matched by name, planning either marked both as planned.
+    public static func repeated(_ name: String, due: Date?, in open: [Todo], calendar: Calendar) -> Todo? {
+        func plain(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        return open.first { todo in
+            guard !todo.done, plain(todo.name) == plain(name) else { return false }
+            guard let due, let known = todo.due else { return true }
+            return calendar.isDate(due, inSameDayAs: known)
+        }
+    }
+
     /// The title of the calendar block Runa adds when you protect time for a to-do.
     public static func blockTitle(for name: String) -> String { "Focus · \(name)" }
 

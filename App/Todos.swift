@@ -63,11 +63,26 @@ extension RunaModel {
     func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) -> Todo? {
         let trimmed = Todo.titled(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return nil }
+        if let known = Todo.repeated(trimmed, due: due, in: todos, calendar: .current) {
+            let same = keep(known, due: due)
+            saveTodos()
+            say("“\(known.name)” is already on your list")
+            return same
+        }
         let todo = Todo(name: trimmed, difficulty: difficulty, size: size, due: due)
         context.insert(TodoEntry(todo))
         saveTodos()
         showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
         return todo
+    }
+
+    /// One you added again: a due day said this time is kept if it had none.
+    private func keep(_ known: Todo, due: Date?) -> Todo {
+        guard known.due == nil, let due else { return known }
+        todoEntry(known.id)?.due = due
+        var changed = known
+        changed.due = due
+        return changed
     }
 
     /// A new date for a to-do whose date went by, at the same time of day, or none.
@@ -95,22 +110,29 @@ extension RunaModel {
                                summary: moving.count == 1 ? "Moved “\(moving[0].name)” to tomorrow" : "Moved \(moving.count) to-dos to tomorrow"))
     }
 
-    /// Adds a whole spoken list at once, undoable as one. Returns what was added, so
-    /// the composer can offer times for each.
+    /// Adds a whole spoken list at once, undoable as one. Returns what was added, and any
+    /// said again that were already on the list (`Todo.repeated`), so the composer can
+    /// offer times for each.
     @discardableResult
     func addTodos(_ drafts: [QuickAdd]) -> [Todo] {
         var added: [Todo] = []
+        var known: [Todo] = []
         for draft in drafts {
             let trimmed = Todo.titled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines))
             guard !trimmed.isEmpty, let difficulty = draft.difficulty else { continue }
+            if let again = Todo.repeated(trimmed, due: draft.due, in: todos + added, calendar: .current) {
+                if !(added + known).contains(where: { $0.id == again.id }) { known.append(keep(again, due: draft.due)) }
+                continue
+            }
             let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .usual(for: trimmed), due: draft.due)
             context.insert(TodoEntry(todo))
             added.append(todo)
         }
-        guard !added.isEmpty else { return [] }
+        guard !(added + known).isEmpty else { return [] }
         saveTodos()
+        guard !added.isEmpty else { return known }
         showReceipt(RecentTodo(change: .added(added.map(\.id)), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
-        return added
+        return added + known
     }
 
     /// How many free times to offer where you're moving something ("Push to…", the editor's
