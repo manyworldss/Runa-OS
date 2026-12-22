@@ -46,7 +46,7 @@ extension RunaModel {
 /// `-RunaOpen <screen>` opens a screen at launch, so a layout check can screenshot
 /// every screen from the terminal without tapping (Testing/SpacingCheck.md):
 ///
-///     bottom (Home scrolled to the end) · week · settings · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
+///     bottom (Home scrolled to the end) · week · settings (settings:look for the look and app icon) · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
 ///     runway (Week with a Runway draft open) · tick:all or tick:<to-do name> (ticks them off one by one after 3 s) · close:<to-do name> (ticks one off from its row after 3 s, with the motion) · editor:<to-do name> · compose:<text> (the add bar, typed) · voice (listening,
 ///     with a fake voice). For setup, launch with `-onboarded NO`, plus `-RunaOpen setup:<step>` (0–5) or `setup:<look>` (the look step with that look picked).
 ///

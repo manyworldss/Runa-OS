@@ -199,6 +199,9 @@ struct SettingsView: View {
         .statusBarFade()
         .toolbar(.hidden, for: .navigationBar)
         #endif
+        #if DEBUG && targetEnvironment(simulator)
+        .defaultScrollAnchor(DebugTour.argument("settings") == nil ? .top : .bottom)
+        #endif
         .sheet(isPresented: $showingHow) {
             VerticalPage {
                 VStack(alignment: .leading, spacing: Space.l) {

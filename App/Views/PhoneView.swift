@@ -123,7 +123,7 @@ struct PhoneView: View {
             .task {
                 if DebugTour.opensWeek {
                     tab = .week
-                } else if DebugTour.open == "settings" {
+                } else if DebugTour.open == "settings" || DebugTour.argument("settings") != nil {
                     try? await Task.sleep(for: .milliseconds(350))
                     showingSettings = true
                 } else if let text = DebugTour.argument("compose") {
