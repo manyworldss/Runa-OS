@@ -254,7 +254,7 @@ Good ideas for later, with what we know so far. Not promises.
 - **The design term:** microinteractions (Dan Saffer's book): something sets it off, a rule decides what happens, and feedback shows you it worked. The feedback is the animation, the sound or the tap you feel.
 - **What Runa has now:** buttons dip when pressed, the circle fills when you finish something, Runway lands one piece at a time, the moon rises as the next thing gets close.
 - **The gap:** the bottom bar. Tapping Today or Week only changes the colour, over about a tenth of a second. Nothing moves, and it's the most-used control in the app.
-- **Proposed, first and only one for now:** tap Today and the moon in its icon comes up; tap Week and its days fill in, left to right. Under a third of a second, once per tap, and the screen changes straight away without waiting for it. Off with Reduce Motion.
+- **Proposed, first and only one for now:** tap Today and the little sun in its icon comes up over the horizon; tap Week and the dots in its calendar fill in, left to right. Under a third of a second, once per tap, and the screen changes straight away without waiting for it. Off with Reduce Motion.
 - **The test for any other:** it has to show that something happened. If it only decorates, leave it out.
 
 ### New theme names, and maybe colours · for Dec 23
