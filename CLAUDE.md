@@ -14,7 +14,7 @@ Runa is the owner's research project and product. They set direction and make pr
 - Repo: `Design/Decisions.md`. Every design decision goes in the day it's made, with why (the owner, Dec 22), and so does feedback from people using Runa, with nothing that says who they are.
 
 ## Standing constraints
-- No screen monitoring, keystroke logging, browser history, or tracking of other apps. Calendar and email only as sources the user connects (scoped, revocable).
+- No screen monitoring, keystroke logging, browser history, or tracking of other apps. Calendar, Apple's Reminders and email only as sources the user connects (scoped, revocable). Reminders is off until they turn it on (the owner, Dec 22).
 - Cloud model API allowed; show what leaves the Mac; provider must not train on user data.
 - No diagnosis or medical claims. No open chat box.
 - Not a study-buddy or writing assistant (that idea lives in the owner's separate Axiom project). Writing work counts as load Runa plans around; Runa never helps write it.

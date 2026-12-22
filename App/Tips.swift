@@ -25,8 +25,9 @@ struct DragBlockTip: Tip {
     var image: Image? { Glyph.grab.line }
 }
 
-/// How someone finds out Runa can look in Reminders. Setup doesn't ask: it asks for the
-/// calendar, and two permissions in a row get refused more. Two chances to notice it.
+/// How someone finds out Runa can look in Reminders. Setup doesn't ask: Apple's question
+/// comes only after you've read what it's for and tapped. A request with its reason is
+/// turned down about half as often (Android vitals, "Permission denials"). Shown twice at most.
 struct RemindersTip: Tip {
     var title: Text { Text("Use Apple's Reminders?") }
     var message: Text? { Text("Runa can show today's here, and check your grocery list before you go.") }

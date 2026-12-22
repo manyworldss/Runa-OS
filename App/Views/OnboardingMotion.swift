@@ -193,7 +193,7 @@ struct PrivacyPromises: View {
             (.chip, "Thinks on the device",
              "Where your \(Self.device) has Apple Intelligence, Runa uses Apple's on-device model. No cloud AI."),
             (.hidden, "Looks nowhere else",
-             "No email, no screen, no other apps. No account, no ads, no tracking."),
+             "No email, no screen, no watching other apps. No account, no ads, no tracking."),
         ]
     }
 

@@ -70,7 +70,6 @@ struct TodayView: View {
                                 remindersTip.invalidate(reason: .actionPerformed)
                                 Task { await model.turnOnReminders() }
                             }
-                            .padding(.horizontal, Space.xs)
                         }
                         if isToday { more }
                     }

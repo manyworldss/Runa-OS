@@ -25,7 +25,8 @@ Everything is free during the test. When Runa comes out it will have a free vers
 - **Adds to your calendar:** only times you tap, and you can undo them.
 - **Voice:** your speech is turned into text on your iPhone. It isn't sent anywhere.
 - **Private things:** doctor's visits, therapy and similar count as busy time. Runa never names them, asks about them or learns from them.
-- **Never reads:** your email, your screen or your other apps.
+- **Reads only if you turn it on:** Apple's Reminders.
+- **Never reads:** your email, your screen or what you do in other apps.
 - **Sync:** your to-dos and answers sync through your own iCloud. I can't see them.
 
 I only see what you send me, plus what TestFlight shows every developer, like crash reports and which version you're on.

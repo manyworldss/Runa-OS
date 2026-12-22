@@ -46,6 +46,17 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 - **Everything can be undone** for a few seconds: adding, deleting, ticking off, and placing on the calendar.
 - **Finishing one closes what was about it.** Tick off "econ essay" and a calendar deadline like "Econ essay due" stops being flagged, its focus block stops counting as a plan, and "what's next" stops counting down to it. If the block is still ahead, Runa offers **Free up Thu 14:00** to take it off your calendar, with Undo.
 
+### Reminders (optional)
+
+Off until you turn it on in Settings → Reminders. iOS asks for it separately from the calendar.
+
+- **Today's reminders** show under your to-dos, marked "From Reminders": what's for that day in order, then what went by in the last two weeks. One with no day stays in Reminders, so a shopping list never fills up Today.
+- **Tick one off here and it's done there,** with Undo. A repeating one comes back on its next day, so it has no Undo.
+- **On both lists? It's shown once.** The same name (and the same day, if both have one) counts as one thing. Tick it off in either place and it's done in both.
+- **Find a time** (tap a reminder) makes it a to-do with time on your calendar.
+- **Groceries** says how your grocery list is doing: "Your grocery list is empty", or how many things are on it. Tap to add to it, with commas or one on each line. It goes to your list called Groceries (or Shopping) in Reminders, or a new one.
+- **Any list can be switched off** in the same place.
+
 ### Week
 
 Your next seven days, forecast first. On iPhone the title is the week as a sentence, as on Today: "Heavy days: today and Friday.", with the hours booked, the busiest day when the title names none, and, once there's history, how it compares with your usual week under it.
@@ -73,7 +84,7 @@ Settings → Home → Choose sections can switch them off.
 
 Runa answers without opening. One question, one answer: it isn't a chat, and Runa never starts it.
 
-- **"Ask Runa what I'm forgetting."** First what's coming that isn't on your list (a trip with no packing, a birthday with no gift, an interview with no time to prepare), then to-dos for the next few days that have no time, then what's still open from before. A to-do that has had no day for over a week comes up too, one a day, taking turns. Three at most out loud. It says "nothing that Runa can see", not "nothing", because it only knows your calendar and your list.
+- **"Ask Runa what I'm forgetting."** First what's coming that isn't on your list (a trip with no packing, a birthday with no gift, an interview with no time to prepare), then to-dos for the next few days that have no time, then what's still open from before. With Reminders on, it looks there too, and starts with groceries if you're going today or tomorrow and the list is empty. A to-do that has had no day for over a week comes up too, one a day, taking turns. Three at most out loud. It says "nothing that Runa can see", not "nothing", because it only knows your calendar, your list and, if you turned it on, Reminders.
 - **"What's next in Runa?"** What you're in, until when, and what follows.
 - **"Find a time in Runa."** Runa's time for the to-do with the least time left. It goes on your calendar only if you say yes.
 - **"Talk to Runa."** Opens Runa, listening.
@@ -124,7 +135,7 @@ About a minute, in six steps. Everything in it can be changed later in Settings.
 - **Welcome.** It starts as the launch screen; the mark moves up into its tile, the one line of what Runa does comes into focus word by word, and under the button it says: "No account. Your calendar stays on your iPhone."
 - **How it works.** A short example plays by itself: a sample day draws in, Runa says it in one sentence, and a to-do gets a time in the gap the sentence named. The three lines underneath light up as each part happens. People learn an app faster from a worked example than from a description of it (Carroll, 1990). The same example is in Settings → How Runa works.
 - **Your theme,** picked by seeing it.
-- **Privacy.** Four promises arrive one at a time: your calendar is read on the device and sent nowhere; your to-dos and answers sync only through your own iCloud; the only AI is Apple's on-device model; and Runa never looks at email, your screen or other apps, with no account, ads or tracking. This step comes right before the calendar permission, so the reason comes before the system asks (Apple's Human Interface Guidelines on privacy). Each promise is true of the code.
+- **Privacy.** Four promises arrive one at a time: your calendar is read on the device and sent nowhere; your to-dos and answers sync only through your own iCloud; the only AI is Apple's on-device model; and Runa never looks at email, your screen or what you do in other apps, with no account, ads or tracking. This step comes right before the calendar permission, so the reason comes before the system asks (Apple's Human Interface Guidelines on privacy). Each promise is true of the code.
 - **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it. The button says Connecting… while iOS gets its question ready, which can take several seconds, and offers Settings if it never comes. If your calendar was already connected, it says so. After a reinstall or on a new iPhone, your to-dos come back from your iCloud, and Runa says that once.
 - **Your waking hours** and **notifications.**
 
@@ -257,6 +268,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., & Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. *Psychological Bulletin, 132*(3), 354–380.
 - Apple. (n.d.). *Human Interface Guidelines: Privacy*. https://developer.apple.com/design/human-interface-guidelines/privacy
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
+- Clark, A., & Chalmers, D. (1998). The extended mind. *Analysis, 58*(1), 7–19.
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
 - Cowan, N. (2001). The magical number 4 in short-term memory: A reconsideration of mental storage capacity. *Behavioral and Brain Sciences, 24*(1), 87–114.
 - Daminger, A. (2019). The cognitive dimension of household labor. *American Sociological Review, 84*(4), 609–633.
@@ -278,6 +290,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683.
+- Harrison, T. L., et al. (2014). Prospective memory: Effects of divided attention on spontaneous retrieval. *Memory & Cognition*. https://doi.org/10.3758/s13421-013-0357-y
 - McDaniel, M. A., & Einstein, G. O. (2000). Strategic and automatic processes in prospective memory retrieval: A multiprocess framework. *Applied Cognitive Psychology, 14*(7), S127–S144.
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press.
 - Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140.
@@ -289,6 +302,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
 - Pilcher, J. J., Lambert, B. J., & Huffcutt, A. I. (2000). Differential effects of permanent and rotating shifts on self-report sleep length: A meta-analytic review. *Sleep, 23*(2), 155–163.
 - Pousman, Z., & Stasko, J. (2006). A taxonomy of ambient information systems: Four patterns of design. *Proceedings of AVI 2006*, 67–74.
+- Risko, E. F., & Gilbert, S. J. (2016). Cognitive offloading. *Trends in Cognitive Sciences, 20*(9), 676–688.
 - Shneiderman, B. (1996). The eyes have it: A task by data type taxonomy for information visualizations. *Proceedings of the 1996 IEEE Symposium on Visual Languages*, 336–343.
 - Sirois, F., & Pychyl, T. (2013). Procrastination and the priority of short-term mood regulation: Consequences for future self. *Social and Personality Psychology Compass, 7*(2), 115–127.
 - Sniehotta, F. F., Schwarzer, R., Scholz, U., & Schüz, B. (2005). Action planning and coping planning for long-term lifestyle change: Theory and assessment. *European Journal of Social Psychology, 35*(4), 565–576.

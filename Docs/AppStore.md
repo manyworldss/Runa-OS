@@ -5,7 +5,7 @@ iPhone first; the Mac app comes later. Checked Dec 22, 2026. Requirements marked
 ## Done
 
 - **Privacy manifest** for the app and the widget: no tracking, nothing collected, and why Runa reads saved settings (`App/PrivacyInfo.xcprivacy`, `Widgets/PrivacyInfo.xcprivacy`).
-- **Permission messages** say what Runa really does with the calendar, the microphone and speech.
+- **Permission messages** say what Runa really does with the calendar, Reminders, the microphone and speech. Reminders is asked for only when someone turns it on.
 - **Speech stays on the phone** on every iOS version Runa supports, so "Data Not Collected" is a true answer.
 - **Encryption question** answered in the project (`ITSAppUsesNonExemptEncryption`).
 - **Built with a current Xcode** (27.3; Apple asks for 26 or later †).

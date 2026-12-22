@@ -10,6 +10,19 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa makes your phone smarter: it can use Apple's Reminders · Dec 22
+
+- **The idea (the owner):** "having Runa just make your phone smarter is good." Apple's Reminders is already there, so use it "to pull information and offer nudges." And: "our phones are an extension of us... how do we make that augmentation more valuable to the person that's using it in a non-intrusive way, where they just feel like their phone has just gotten smarter?"
+- **Decided:** Runa can read Reminders, and only when the person turns it on ("we need the person to turn on the reminders"). It's the third source, after the calendar and email.
+- **What it does:** today's reminders sit under your to-dos, marked as from Reminders. Tick one off in either place and it's done in both. "What am I forgetting?" looks there too. And Groceries says how your grocery list is doing: when it's empty you see it before you go, and can fill it in one go.
+- **Why there and not as a notification:** a reminder works best at the moment it's for (McDaniel & Einstein, 2000). The line sits on the groceries themselves.
+- **The research behind it:** philosophers have argued a notebook you always carry works as part of your memory (Clark & Chalmers, 1998). Letting something outside your head do some of the work is called cognitive offloading; it has large benefits, and possible costs (Risko & Gilbert, 2016). And in a lab study, a demanding second task made people forget what they'd meant to do, unless the reminder was easy to notice; then the difference went away (Harrison et al., 2014).
+- **Runa sits on top.** It never asks you to move your lists in. That's the answer to "why not just use Reminders?"
+- **What not to claim:** that Runa makes *you* smarter. The research says you forget less, not that you think better. "Your phone gets smarter, so you forget less" is one we can defend.
+- **Choices I made:** a shopping list never fills up Today, since only reminders with a day show. Ones that went by stay for two weeks. A repeating one can be ticked off but not undone, because Reminders has already moved on to the next.
+- **The promise in setup changed with it:** "no other apps" became "no watching other apps", since Reminders is one, and a promise has to stay true.
+- **If Apple builds it (the owner):** "maybe this app will be meaningless at that point, but I still want to try."
+
 ### Runa has to feel like its own · Dec 22
 
 - **The owner:** "I don't want it to feel like somebody else's app... taste is a big part of why people download apps." Good function is "the basic core thing. Every app has to have" it. How it looks and feels is what gets people to come back and share it.
@@ -250,18 +263,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
-### Runa makes your phone smarter
+### What else Apple has that Runa could use
 
-- **The idea (the owner, Dec 22):** "having Runa just make your phone smarter is good." Apple's Reminders is already there, so use it "to pull information and offer nudges."
-- **Why it matters to them:** "our phones are an extension of us... how do we make that augmentation more valuable to the person that's using it in a non-intrusive way, where they just feel like their phone has just gotten smarter?" And: "when you have crunch, you forget things."
-- **The research behind it:** philosophers have argued a notebook you always carry works as part of your memory (Clark & Chalmers, 1998). Letting something outside your head do some of the work is called cognitive offloading; it has large benefits, and possible costs (Risko & Gilbert, 2016). And in a lab study, a demanding second task made people forget what they'd meant to do, unless the reminder was easy to notice; then the difference went away (Harrison et al., 2014). That's Runa's case: when you're swamped, the right nudge has to be easy to see.
-- **What not to claim:** that Runa makes *you* smarter. The research says you forget less, not that you think better. "Your phone gets smarter, so you forget less" is one we can defend.
-- **If Apple builds it (the owner):** "maybe this app will be meaningless at that point, but I still want to try."
-- **What it means:** Runa sits on top of what people already use and notices what's missing, instead of asking them to move everything in. That's also a clear answer to "why not just use Reminders?"
-- **What the iPhone allows:** with permission, an app can read the lists in Reminders and add to them. It's a separate question from the calendar one. Reminders covers what someone put there on purpose, so it isn't watching other apps.
-- **What it would do for groceries:** see that Groceries is on today and that your grocery list is empty, and ask. The list itself stays in Reminders, which already sorts it into aisles.
-- **Needs the owner's yes first:** the working agreement allows calendar and email as sources. Reminders would be a third: off until turned on, and easy to turn off.
-- **Watch for:** doubles. If a to-do is in both places, ticking it off in one has to tick it off in the other.
+The owner, Dec 22: look at "what other apps or services Apple has" that could help guide someone. Each one asked for on its own, and off until turned on.
+
+- **Travel time (Apple Maps). My pick for next.** An event has an address, so Runa could see that a 30-minute gap needs 40 minutes of driving, and say so before you plan into it. Needs your location, or where you're leaving from. The address goes to Apple.
+- **Share to Runa.** The Share button in any app: a text, an email or a page becomes a to-do. No permission at all, since you hand it over yourself. Apps can't read Mail, Messages or Notes, so this is the honest way in.
+- **The camera.** Point it at a flyer or a syllabus and get the dates. Read on the phone. Later.
+- **Weather.** Nice ("rain at 5, when you're walking home"), but nobody has said they forget things because of it. Later, if testers ask.
+- **A real alarm (AlarmKit).** It gets through Silent and Focus. That's an order, not a nudge, so only for something a person marks as can't-miss.
+- **Contacts.** Not needed: birthdays already come through the calendar.
+- **No: Health and Screen Time.** Health is close to medical, and Screen Time is watching other apps. Both are against Runa's own rules.
 
 ### A list you can take into the store
 
