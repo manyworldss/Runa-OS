@@ -13,19 +13,23 @@ extension RunaModel {
     var need: FoundNeed? {
         guard !needsQuiet else { return nil }
         let today = Calendar.current.startOfDay(for: now)
-        let answered = dismissedInsightIDs
-        return foundNeeds.first { found in
-            let group = found.need.kind.group
+        return openNeeds.first { found in
             // After a no to one birthday, the next person's waits for another day.
-            return !settings.hiddenInsights.contains(group) && !answered.contains(found.need.id)
-                && !(settings.dismissals[group] ?? []).contains { $0 >= today }
-        }
+            found.slot != nil && !(settings.dismissals[found.need.kind.group] ?? []).contains { $0 >= today }
+        }.flatMap { found in found.slot.map { FoundNeed(need: found.need, slot: $0) } }
+    }
+
+    /// All of them that you haven't answered or turned off, with a time if there is one.
+    /// For when you ask ("What am I forgetting?"), so nothing is held back for later.
+    var openNeeds: [(need: EventNeed, slot: DateInterval?)] {
+        let answered = dismissedInsightIDs
+        return foundNeeds.filter { !settings.hiddenInsights.contains($0.need.kind.group) && !answered.contains($0.need.id) }
     }
 
     /// You've just answered one, so nothing else is asked for a while.
     var needsQuiet: Bool { lastNeedAt.map { now.timeIntervalSince($0) < 3600 } ?? false }
 
-    private var foundNeeds: [FoundNeed] {
+    private var foundNeeds: [(need: EventNeed, slot: DateInterval?)] {
         guard calendarService.hasAccess else { return [] }
         return kept("needs") {
             let calendar = Calendar.current
@@ -35,10 +39,7 @@ extension RunaModel {
                   let to = calendar.date(byAdding: .day, value: 28, to: today) else { return [] }
             let items = calendarService.items(from: from, to: to, excluding: settings.excludedCalendarIDs)
             return EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar, isPlace: PlaceNames.contains)
-                .compactMap { need in
-                    EventNeeds.slot(for: need, free: freeStretches(on:), now: now, calendar: calendar)
-                        .map { FoundNeed(need: need, slot: $0) }
-                }
+                .map { need in (need: need, slot: EventNeeds.slot(for: need, free: freeStretches(on:), now: now, calendar: calendar)) }
         }
     }
 

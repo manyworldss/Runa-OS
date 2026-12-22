@@ -734,6 +734,13 @@ extension RunaModel {
         }
     }
 
+    /// The same, at once: Siri changed something while Runa isn't on screen, and the phone
+    /// can stop it before the pause is over, leaving the widget behind.
+    func finishInsightsNow() {
+        insightsRefresh?.cancel()
+        finishInsights()
+    }
+
     /// The rest of `updateInsights`, once you've paused.
     private func finishInsights() {
         guard let week, calendarService.hasAccess else { return }

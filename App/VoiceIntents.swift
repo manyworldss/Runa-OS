@@ -36,6 +36,35 @@ struct RunaShortcuts: AppShortcutsProvider {
             shortTitle: "Talk to Runa",
             systemImageName: "mic"
         )
+        AppShortcut(
+            intent: ForgettingIntent(),
+            phrases: [
+                "What am I forgetting in \(.applicationName)",
+                "Ask \(.applicationName) what I'm forgetting",
+                "\(.applicationName), what am I forgetting",
+            ],
+            shortTitle: "What am I forgetting?",
+            systemImageName: "moon.stars"
+        )
+        AppShortcut(
+            intent: WhatsNextIntent(),
+            phrases: [
+                "What's next in \(.applicationName)",
+                "Ask \(.applicationName) what's next",
+                "\(.applicationName), what's next",
+            ],
+            shortTitle: "What's next?",
+            systemImageName: "calendar"
+        )
+        AppShortcut(
+            intent: FindTimeIntent(),
+            phrases: [
+                "Find a time in \(.applicationName)",
+                "Ask \(.applicationName) to find a time",
+            ],
+            shortTitle: "Find a time",
+            systemImageName: "clock"
+        )
     }
 }
 

@@ -1,0 +1,104 @@
+import XCTest
+@testable import RunaCore
+
+/// Monday 14 December 2026, noon, unless a test says otherwise.
+final class LooseEndsTests: XCTestCase {
+    private var calendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        cal.locale = Locale(identifier: "en_US")
+        return cal
+    }
+
+    private func at(_ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 14 + day, hour: hour, minute: minute))!
+    }
+
+    private var now: Date { at(0, 12) }
+
+    private func todo(_ name: String, by day: Int?, done: Bool = false) -> Todo {
+        Todo(name: name, difficulty: .medium, size: .medium, due: day.map { at($0) }, done: done)
+    }
+
+    private func needs(_ items: [CalendarItem], todos: [Todo] = []) -> [EventNeed] {
+        EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar)
+    }
+
+    private func answer(_ items: [CalendarItem] = [], _ todos: [Todo] = [], planned: [String: Date] = [:], hasCalendar: Bool = true) -> String {
+        let ends = LooseEnds.find(needs: needs(items, todos: todos), todos: todos, planned: planned, now: now, calendar: calendar)
+        return LooseEnds.sentence(ends, hasCalendar: hasCalendar, now: now, calendar: calendar)
+    }
+
+    private func birthday(_ who: String, _ day: Int) -> CalendarItem {
+        CalendarItem(title: "\(who)'s birthday", start: at(day), end: at(day + 1), isAllDay: true)
+    }
+
+    private func flight(_ to: String, _ day: Int) -> CalendarItem {
+        CalendarItem(title: "Flight to \(to)", start: at(day, 9), end: at(day, 12))
+    }
+
+    func testWhatNobodyWroteDown() {
+        XCTAssertEqual(answer([birthday("Maya", 5)]), "Maya's birthday is on Saturday, and a gift isn't on your list.")
+        XCTAssertEqual(answer([flight("Miami", 1)]), "Miami is tomorrow, and packing isn't on your list.")
+    }
+
+    func testWrittenDownIsntForgotten() {
+        let gift = todo("Gift for Maya", by: nil)
+        XCTAssertEqual(answer([birthday("Maya", 5)], [gift]), "Nothing on your calendar or your list for the next few days.")
+    }
+
+    func testTodosWithNoTimeSoonestFirst() {
+        XCTAssertEqual(answer([birthday("Maya", 5)], [todo("Read chapter 4", by: 3), todo("Essay", by: 1), todo("Call the bank", by: 0)]),
+                       "Four things. Call the bank needs doing today and has no time yet. Essay needs doing by tomorrow and has no time yet. "
+                       + "Read chapter 4 needs doing by Thursday and has no time yet. And one more in Runa.")
+    }
+
+    func testAPlannedOneOrAFarOneOrADoneOneIsntSaid() {
+        let todos = [todo("Essay", by: 1), todo("Taxes", by: 9), todo("Laundry", by: 0, done: true), todo("Someday", by: nil)]
+        XCTAssertEqual(answer([], todos, planned: ["Essay": at(0, 15)]), "Nothing on your calendar or your list for the next few days.")
+    }
+
+    func testWhatsLeftFromBeforeComesLast() {
+        XCTAssertEqual(answer([], [todo("Library book", by: -6), todo("Email Sam", by: -1), todo("Essay", by: 1)]),
+                       "Three things. Essay needs doing by tomorrow and has no time yet. Email Sam is still open from yesterday. "
+                       + "Library book is still open from Tuesday.")
+    }
+
+    func testItSaysWhatItCouldntSee() {
+        XCTAssertEqual(answer(hasCalendar: false), "Nothing on your list. Runa can't see your calendar, so it can't check that.")
+        XCTAssertEqual(answer([], [todo("Essay", by: 1)], hasCalendar: false),
+                       "Essay needs doing by tomorrow and has no time yet. Runa can't see your calendar, so that's only your list.")
+    }
+
+    // MARK: What's next
+
+    private func next(_ items: [CalendarItem], todos: [Todo] = [], planned: [String: Date] = [:]) -> String {
+        Agenda.spoken(Agenda.day(now, items: items, todos: todos, planned: planned, now: now, calendar: calendar),
+                      tomorrow: "Tomorrow starts at 9 AM.", now: now, calendar: calendar)
+    }
+
+    private func event(_ title: String, _ from: Date, _ to: Date) -> CalendarItem { CalendarItem(title: title, start: from, end: to) }
+
+    func testWhatsNext() {
+        XCTAssertEqual(next([event("Class", at(0, 11), at(0, 13)), event("Gym", at(0, 17), at(0, 18))]), "Class until 1 PM, then Gym at 5 PM.")
+        XCTAssertEqual(next([event("Class", at(0, 11), at(0, 13))]), "Class until 1 PM. Nothing booked after that.")
+        XCTAssertEqual(next([event("Gym", at(0, 13, 20), at(0, 14))]), "Gym at 1:20 PM, in an hour and 20 minutes.")
+        XCTAssertEqual(next([event("Gym", at(0, 17), at(0, 18))]), "Gym at 5 PM.")
+        XCTAssertEqual(next([]), "Nothing else booked today. Tomorrow starts at 9 AM.")
+    }
+
+    func testATimeOfferedOutLoud() {
+        func offer(_ start: Date, _ minutes: Double) -> String {
+            Agenda.spokenOffer("Essay", at: DateInterval(start: start, duration: minutes * 60), now: now, calendar: calendar)
+        }
+        XCTAssertEqual(offer(at(1, 15), 120), "Essay tomorrow at 3 PM, for 2 hours?")
+        XCTAssertEqual(offer(at(0, 17, 30), 45), "Essay today at 5:30 PM, for 45 minutes?")
+        XCTAssertEqual(offer(at(3, 9), 90), "Essay on Thursday at 9 AM, for an hour and 30 minutes?")
+    }
+
+    func testAPrivateAppointmentIsNeverNamedOutLoud() {
+        let therapy = event("Therapy", at(0, 14), at(0, 15))
+        XCTAssertEqual(next([therapy]), "Something private at 2 PM.")
+        XCTAssertEqual(next([event("Class", at(0, 11), at(0, 13)), therapy]), "Class until 1 PM, then something private at 2 PM.")
+    }
+}

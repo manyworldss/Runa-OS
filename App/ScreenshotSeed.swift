@@ -21,8 +21,70 @@ extension RunaModel {
         }
     }
 
+    /// `-RunaAsk next|forgetting|time|todos` runs what Siri would, through the real actions,
+    /// and prints the answer as "ASK …" (read it with `simctl launch --console-pty`).
+    func answerIfAsked() async {
+        guard let ask = UserDefaults.standard.string(forKey: "RunaAsk") else { return }
+        func say(_ line: String) { print("ASK \(line)"); fflush(stdout) }
+        do {
+            switch ask {
+            case "next": say(try RunaModel.forSiri().spokenNext())
+            case "forgetting": say(try RunaModel.forSiri().spokenLooseEnds())
+            case "time":
+                let model = try RunaModel.forSiri()
+                say(model.timeToOffer(for: nil).map { Agenda.spokenOffer($0.todo.name, at: $0.slot, now: model.now, calendar: .current) } ?? model.noTimeToOffer(for: nil))
+            case "todos":
+                guard #available(iOS 27.0, *) else { return say("needs iOS 27") }
+                try await tryReminders(say)
+            default: say("doesn't know “\(ask)”")
+            }
+        } catch { say("failed: \(error)") }
+    }
+
+    /// Adds, finds, renames, moves, ticks off and deletes a to-do through the iOS 27 actions.
+    @available(iOS 27.0, *)
+    private func tryReminders(_ say: (String) -> Void) async throws {
+        let calendar = Calendar.current
+        let friday = calendar.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(3 * 86_400))
+        func state(_ id: UUID) -> String {
+            todos.first { $0.id == id }.map { "\($0.name) | by \($0.due.map { Formats.day($0, calendar: calendar) } ?? "no day") | time \(plannedTodos[$0.name].map(whenText) ?? "none") | done \($0.done)" } ?? "gone"
+        }
+        let create = CreateReminderIntent()
+        create.title = "water the plants"
+        create.images = []
+        create.tags = []
+        create.urls = []
+        create.dueDate = friday
+        let made = try await create.perform().value
+        guard let made else { return say("nothing came back") }
+        say("added: \(state(made.id))")
+        say("found: \(try await ReminderQuery().entities(matching: "plants").map(\.title))")
+        let update = UpdateReminderIntent()
+        update.target = made
+        update.title = "Water the garden"
+        var at3 = calendar.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(86_400))
+        at3.hour = 15
+        update.dueDate = at3
+        _ = try await update.perform()
+        say("moved: \(state(made.id))")
+        at3.hour = 17
+        update.dueDate = at3
+        _ = try await update.perform()
+        say("moved again: \(state(made.id)), blocks \(calendarService.items(from: Date(), to: Date().addingTimeInterval(3 * 86_400), excluding: []).filter { $0.title == "Focus · Water the garden" }.count)")
+        let done = UpdateReminderIntent()
+        done.target = made
+        done.isCompleted = true
+        _ = try await done.perform()
+        say("ticked: \(state(made.id))")
+        deleteFromSiri([made.id])
+        say("deleted: \(state(made.id))")
+        create.recurrence = Calendar.RecurrenceRule(calendar: calendar, frequency: .weekly)
+        do { _ = try await create.perform(); say("repeat: added, which is wrong") } catch { say("repeat: \(error)") }
+    }
+
     func seedIfAsked() async {
         applyDebugOverrides()
+        defer { Task { await answerIfAsked() } }
         let defaults = UserDefaults.standard
         if let kind = defaults.string(forKey: "RunaNeed") { calendarService.seedNeed(kind, now: Date()) }
         guard defaults.bool(forKey: "RunaSeed"), !defaults.bool(forKey: "RunaSeeded") else { return }

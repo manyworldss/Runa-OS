@@ -317,6 +317,26 @@ public enum EventNeeds {
         }
     }
 
+    /// The day as it's said: "today", "tomorrow", "on Thursday", "on January 4".
+    static func spokenDay(_ date: Date, now: Date, calendar: Calendar, bare: Bool = false) -> String {
+        let gap = nights(from: now, to: date, calendar: calendar)
+        if gap == 0 { return "today" }
+        if gap == 1 { return "tomorrow" }
+        let day = (2...6).contains(gap) ? calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1] : monthDay(date, calendar: calendar)
+        return bare ? day : "on \(day)"
+    }
+
+    /// "yesterday", "Tuesday", "December 3".
+    static func pastDay(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let gap = nights(from: date, to: now, calendar: calendar)
+        if gap <= 1 { return "yesterday" }
+        return gap <= 6 ? calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1] : monthDay(date, calendar: calendar)
+    }
+
+    private static func monthDay(_ date: Date, calendar: Calendar) -> String {
+        "\(calendar.monthSymbols[calendar.component(.month, from: date) - 1]) \(calendar.component(.day, from: date))"
+    }
+
     // MARK: Helpers
 
     static func nights(from start: Date, to end: Date, calendar: Calendar) -> Int {
