@@ -156,15 +156,16 @@ struct SettingsView: View {
                 }
 
                 // How much Home shows, then looks last (Dec 17 UX pass): Settings opened on
-                // 7 looks and 15 colours, with the calendars and your day a long scroll below.
+                // looks and colours, with the calendars and your day a long scroll below.
                 SettingsGroup("Home", .home) {
                     HomeChoice(settings: settings)
                 }
 
-                SettingsGroup("Look", .palette) {
-                    LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
-                    Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
-                    AccentChoice(settings: settings)
+                SettingsGroup("Theme", .palette) {
+                    // An accent picked before Dec 22 stays until you tap a theme; until then
+                    // none of them is quite what you have, so none is marked.
+                    LookPicker(selection: settings.accent == settings.look.accent ? settings.look : nil,
+                               keeping: settings.look, labeled: false) { settings.choose($0) }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
                     DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
@@ -608,35 +609,34 @@ struct AppearancePicker: View {
     }
 }
 
-/// The looks as live previews: flagship Slate spans full width at the top, followed by
-/// the six quiet matte looks in a symmetrical 2×3 grid with zero orphan tiles. Picking
-/// one changes the whole app at once and resets Accent to that look's default.
+/// The themes, each drawn as its own sky, the way it looks at the top of Today. Picking one
+/// changes the whole app at once.
 struct LookPicker: View {
-    /// The look marked as picked: yours in Settings; none in setup until you tap one.
+    /// The one marked as picked: yours in Settings; none in setup until you tap one.
     let selection: Look?
-    /// Its own label in setup; none in Settings, where the group is already "Look".
+    /// An older look to keep on show for whoever has it (`Look.offered`).
+    var keeping: Look? = nil
+    /// Its own label in setup; none in Settings, where the group is already "Theme".
     var labeled = true
     let pick: (Look) -> Void
 
-    /// Steel and Graphite only for whoever already has them (`Look.offered`).
-    private var matteLooks: [Look] { Look.offered(keeping: selection).filter { $0 != .slate } }
-
     var body: some View {
+        let looks = Look.offered(keeping: keeping ?? selection)
         VStack(alignment: .leading, spacing: Space.s) {
-            if labeled { Theme.label("Look") }
-            LookTile(look: .slate, selected: selection == .slate, featured: true) {
-                Haptic.choice.play()
-                withAnimation(.easeInOut(duration: 0.3)) { pick(.slate) }
-            }
+            if labeled { Theme.label("Theme") }
+            // Dusk across the top, where Runa starts; the rest two by two.
+            if let first = looks.first { tile(first) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
                       alignment: .leading, spacing: Space.s) {
-                ForEach(matteLooks) { look in
-                    LookTile(look: look, selected: selection == look, featured: false) {
-                        Haptic.choice.play()
-                        withAnimation(.easeInOut(duration: 0.3)) { pick(look) }
-                    }
-                }
+                ForEach(looks.dropFirst()) { tile($0) }
             }
+        }
+    }
+
+    private func tile(_ look: Look) -> some View {
+        LookTile(look: look, selected: selection == look) {
+            Haptic.choice.play()
+            withAnimation(.easeInOut(duration: 0.3)) { pick(look) }
         }
     }
 }
@@ -644,56 +644,34 @@ struct LookPicker: View {
 private struct LookTile: View {
     let look: Look
     let selected: Bool
-    var featured: Bool = false
     let pick: () -> Void
 
     var body: some View {
-        let corner = (14 * look.cornerScale).rounded()
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Button(action: pick) {
-            VStack(alignment: .leading, spacing: Space.xs + 2) {
-                LookSample(look: look)
-                    .frame(height: featured ? 32 : 28)
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(look.name)
-                        .font(.custom(look.emphasisFont, size: Typography.size(.subheadline), relativeTo: .subheadline))
-                        .foregroundStyle(Color(look.text))
-                    if featured {
-                        Text("Glass")
-                            .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(Color(look.accent.shade))
-                    }
-                    Spacer(minLength: 0)
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color(look.accent.shade))
-                    }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Space.xs + 2) {
+                    Text(look.name).font(Theme.sans(.subheadline, .semibold))
+                    if selected { Image(systemName: "checkmark.circle.fill").font(.footnote.weight(.semibold)) }
                 }
                 Text(look.summary)
-                    .font(.custom("Inter-Regular", size: Typography.size(.caption2), relativeTo: .caption2))
-                    .foregroundStyle(Color(look.muted))
+                    .font(Theme.sans(.caption))
+                    .opacity(0.8)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, minHeight: featured ? 98 : 104, alignment: .topLeading)
-            .background(shape.fill(Color(look.background)))
-            .overlay(shape.strokeBorder(selected ? Color(look.accent.shade) : Theme.muted.opacity(0.28), lineWidth: selected ? 2 : 1))
+            .foregroundStyle(.white)
+            .padding(.horizontal, Space.m)
+            .padding(.top, 84)
+            .padding(.bottom, Space.m)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background { Moonrise(up: 0.7, sky: look.accent.sky) }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(selected ? Theme.text : Theme.muted.opacity(0.28), lineWidth: selected ? 2 : 1))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(look.name): \(look.summary)")
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// The day in a look's own colours and corners, in the form you picked (bar, ring or
-/// line): what the home screen will look like.
-private struct LookSample: View {
-    let look: Look
-
-    var body: some View {
-        SampleDay(ink: DayInk(look: look))
     }
 }
 
@@ -751,100 +729,6 @@ private struct AppIconPicker: View {
     }
 }
 #endif
-
-struct AccentChoice: View {
-    @Bindable var settings: RunaSettings
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Theme.label("Accent")
-            AccentPicker(selection: $settings.accent)
-            Text("Marks what's happening now and what you've picked. A new look brings its own accent; you can change it any time.")
-                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-/// Colour swatches: the featured accents first (Mono is black and white), the rest
-/// under "More accents". Each is named for what it looks like by day and at night
-/// (`Accent.name`); Ochre, a twin of Gold by day, is offered only to whoever has it.
-struct AccentPicker: View {
-    @Binding var selection: Accent
-    @State private var showAll = false
-
-    private var moreAccents: [Accent] {
-        Accent.offered(keeping: selection).filter { !Accent.featured.contains($0) }
-    }
-
-    private let columns = [
-        GridItem(.flexible(), spacing: Space.s),
-        GridItem(.flexible(), spacing: Space.s)
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            LazyVGrid(columns: columns, alignment: .leading, spacing: Space.s) {
-                ForEach(Accent.featured) { accent in
-                    swatchChip(accent)
-                }
-            }
-
-            DisclosureGroup(isExpanded: $showAll) {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: Space.s) {
-                    ForEach(moreAccents) { accent in
-                        swatchChip(accent)
-                    }
-                }
-                .padding(.top, Space.s)
-            } label: {
-                Text("More accents (\(moreAccents.count))")
-                    .font(Theme.mono(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .frame(minHeight: 36)
-            }
-            .tint(Theme.accent)
-        }
-        .onAppear {
-            if moreAccents.contains(selection) { showAll = true }
-        }
-    }
-
-    private func swatchChip(_ accent: Accent) -> some View {
-        let color = Theme.color(for: accent)
-        let selected = selection == accent
-        return Button {
-            Haptic.choice.play()
-            withAnimation(.snappy(duration: 0.2)) { selection = accent }
-        } label: {
-            HStack(spacing: Space.s) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 16, height: 16)
-                    .overlay(Circle().strokeBorder(Theme.text.opacity(0.15), lineWidth: 0.5))
-                Text(accent.name)
-                    .font(Theme.sans(.subheadline, selected ? .semibold : .regular))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 0)
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(color)
-                }
-            }
-            .padding(.horizontal, Space.m)
-            .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
-            .background(Capsule().fill(Theme.look.usesGlass ? Theme.text.opacity(selected ? 0.07 : 0.035) : Theme.wash(selected ? 0.08 : 0.04)))
-            .overlay(Capsule().strokeBorder(selected ? color : Theme.text.opacity(0.12), lineWidth: selected ? 1.5 : 1))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(accent == .slate ? "Mono, black and white" : accent.name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
 
 /// On the home screen when Runa can't read the calendar (access turned off after
 /// setup, or never given). Without it the line and day card are empty with no

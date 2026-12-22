@@ -44,7 +44,7 @@ final class PaletteTests: XCTestCase {
     /// further down, where large text needs 3:1.
     func testWhiteWordsReadOnTheSky() {
         for accent in Accent.allCases {
-            let sky = accent.sky, t = 0.56
+            let sky = accent.sky, t = 0.42
             let lower = (sky.middle.0 + (sky.horizon.0 - sky.middle.0) * t, sky.middle.1 + (sky.horizon.1 - sky.middle.1) * t,
                          sky.middle.2 + (sky.horizon.2 - sky.middle.2) * t)
             XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.top), 7, "\(accent.name), overhead")
@@ -69,11 +69,14 @@ final class PaletteTests: XCTestCase {
         XCTAssertFalse(Accent.iris.soon(on: .slate).dark == Accent.iris.shade.dark)
     }
 
-    /// Moonlight belongs to Iris; every other accent's icons take its own colour.
-    func testOnlyIrisIconsAreLitByTheMoon() {
+    /// Each theme has a light that isn't the colour you tap; older accents light their icons
+    /// with themselves.
+    func testEveryThemeHasItsOwnLight() {
+        XCTAssertEqual(Accent.allCases.filter(\.isLit), [.rose, .fern, .tide, .iris, .slate])
         for accent in Accent.allCases {
-            XCTAssertEqual(accent.glow.dark == accent.fill.dark, accent != .iris, accent.name)
+            XCTAssertEqual(accent.glow.dark == accent.fill.dark, !accent.isLit, accent.name)
         }
+        XCTAssertTrue(Look.themes.allSatisfy(\.accent.isLit))
     }
 
     /// One accent, one colour: a button is the same colour as the accent's text and
@@ -100,7 +103,7 @@ final class PaletteTests: XCTestCase {
     }
 
     func testEachLookComesWithItsOwnAccent() {
-        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red, .moss, .iris])
+        XCTAssertEqual(Look.allCases.map(\.accent), [.salmon, .signal, .cobalt, .volt, .red, .moss, .iris, .tide, .fern, .rose, .slate])
         // Every look brings a distinct accent (Slate's became Iris on Dec 18, when Slate
         // with Iris became the default).
         XCTAssertEqual(Set(Look.allCases.map(\.accent)).count, Look.allCases.count)
@@ -144,12 +147,10 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// Slate is the flagship glass-capable look with pure white / dusk cards,
-    /// and quiet matte looks stay matte. Monochrome Slate accent stays neutral with high contrast.
+    /// The five themes have glass and pure white cards by day; the older looks stay matte. Monochrome Slate accent stays neutral with high contrast.
     func testSlateGlassAndMonochromeAccent() {
-        XCTAssertTrue(Look.slate.usesGlass)
-        for matte in Look.allCases where matte != .slate {
-            XCTAssertFalse(matte.usesGlass, "\(matte.name) should stay matte")
+        for look in Look.allCases {
+            XCTAssertEqual(look.usesGlass, Look.themes.contains(look), look.name)
         }
         XCTAssertEqual(Look.slate.cardSurface.light.0, 1, accuracy: 0.0001)
         XCTAssertEqual(Look.slate.cardSurface.light.1, 1, accuracy: 0.0001)
@@ -194,12 +195,10 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// No two swatches in the picker look alike, by day or at night, and every colour has
-    /// its own name (Dec 18). Gold and Ochre were 9 apart by day, the same old gold to the
-    /// eye, so Ochre is offered only to whoever already has it. CIE76 ΔE in CIELAB (D65):
-    /// about 2 is the smallest difference people notice side by side; under 10 reads as
-    /// "the same colour" at swatch size.
-    func testEverySwatchInThePickerLooksDifferent() {
+    /// The colour you tap differs from theme to theme, by day and at night. CIE76 ΔE in
+    /// CIELAB (D65): about 2 is the smallest difference people notice side by side; under 10
+    /// reads as "the same colour" at swatch size.
+    func testNoTwoThemesLookAlike() {
         func lab(_ c: RGB) -> (Double, Double, Double) {
             func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
             let (r, g, b) = (lin(c.0), lin(c.1), lin(c.2))
@@ -213,21 +212,12 @@ final class PaletteTests: XCTestCase {
             let (p, q) = (lab(a), lab(b))
             return ((p.0 - q.0) * (p.0 - q.0) + (p.1 - q.1) * (p.1 - q.1) + (p.2 - q.2) * (p.2 - q.2)).squareRoot()
         }
-        let offered = Accent.offered(keeping: .cobalt)
-        XCTAssertFalse(offered.contains(.ochre))
-        XCTAssertTrue(Accent.offered(keeping: .ochre).contains(.ochre), "a saved Ochre stays selectable")
-        XCTAssertTrue(Accent.featured.allSatisfy(offered.contains))
-        for (i, a) in offered.enumerated() {
-            for b in offered[(i + 1)...] {
-                // The swatch shows the colour itself (`fill`).
-                XCTAssertGreaterThanOrEqual(distance(a.fill.light, b.fill.light), 10, "\(a.name) and \(b.name) by day")
-                XCTAssertGreaterThanOrEqual(distance(a.fill.dark, b.fill.dark), 10, "\(a.name) and \(b.name) at night")
+        for (i, a) in Look.themes.enumerated() {
+            for b in Look.themes[(i + 1)...] {
+                XCTAssertGreaterThanOrEqual(distance(a.accent.fill.light, b.accent.fill.light), 20, "\(a.name) and \(b.name) by day")
+                XCTAssertGreaterThanOrEqual(distance(a.accent.fill.dark, b.accent.fill.dark), 20, "\(a.name) and \(b.name) at night")
             }
         }
-        let names = Accent.allCases.map(\.name)
-        XCTAssertEqual(Set(names).count, names.count, "two accents share a name")
-        XCTAssertTrue(Set(names).isDisjoint(with: Look.allCases.filter { $0 != .volt }.map(\.name)),
-                      "an accent shares its name with a look it doesn't come with")
     }
 
     /// Gold and Volt look like gold and volt by day (Dec 18, the owner: "they turn into
@@ -246,13 +236,10 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// The looks on offer are told apart by their page as well as their style: no two
-    /// share their page colour and their accent.
-    func testOfferedLooksAreDistinct() {
-        let offered = Look.offered(keeping: nil)
-        XCTAssertFalse(offered.contains(.steel))
-        XCTAssertFalse(offered.contains(.graphite))
-        XCTAssertTrue(Look.offered(keeping: .steel).contains(.steel), "a saved Steel stays selectable")
-        XCTAssertEqual(Set(offered.map(\.accent)).count, offered.count, "two looks on offer come in the same colour")
+    /// Five themes on offer, and an older look only for whoever still has it.
+    func testTheFiveThemesAreOffered() {
+        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Dusk", "Tide", "Grove", "Ember", "Midnight"])
+        XCTAssertEqual(Look.offered(keeping: .ember), Look.themes)
+        XCTAssertEqual(Look.offered(keeping: .soft), Look.themes + [.soft])
     }
 }

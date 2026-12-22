@@ -10,20 +10,28 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 - **Decided:** at night the default look is deep purple, not black. The block at the top of Today is a sunset: purple down to amber, with a warm moon.
 - **Why:** black with grey cards looks like many other apps. The evening sky is already the app icon, so the app and its icon are now one thing. The owner, choosing from four drawings: "something that is dark but pops and looks a little bit unique."
-- **Also considered:** black as it was; black with a warm moon; Dusk with the mic button lit amber. The last one was a close second, so it stays one tap away: pick Gold as the accent.
+- **Also considered:** black as it was; black with a warm moon; Dusk with the mic button lit amber. The last one was a close second. It could come back as a theme of its own.
 - **Stays true:** Runa follows the phone's light or dark setting. Every colour is tested for readable contrast.
 - **Would change our mind:** people saying it's hard to read at night, or that purple looks like every AI app.
 
+### Five whole themes, not looks and colours to mix · Dec 22
+
+- **Decided:** Dusk, Tide, Grove, Ember and Midnight. Each sets everything together: page, cards, the colour you tap, a second light and a sky.
+- **Why:** the owner: "if we just make 4 or 5 themes that just look pretty, all together, then we don't have to worry about having so many different choices." Seven looks and sixteen accents made 112 combinations, and most had never been looked at. Five can each be made good. People still get to say who they are (Marathe & Sundar, 2011).
+- **Also considered:** keeping the accent list under "More". Dropped: a mix that looks wrong is Runa's fault, not the person's.
+- **Kept:** anyone with an older look or accent keeps it until they tap a theme.
+- **Would change our mind:** people asking for a colour that isn't there.
+
 ### Purple means tap, gold means soon · Dec 22
 
-- **Decided:** the soonest to-do has its day in gold with a small clock. Every other day is plain grey. Purple is only for things you can tap and what you picked.
+- **Decided:** the soonest to-do has its day in gold with a small clock. Every other day is plain grey. Purple is only for things you can tap and what you picked. (In the other themes: their light, and their colour.)
 - **Why:** the owner: "I kind of liked it when it was gold." There was a reason to: in purple, "By tomorrow" looked like "Free time", which is a link. The clock means nobody has to rely on colour alone (WCAG 1.4.1). By day the words are dark and only the clock is gold, because gold words on white have to be brown to be readable.
 - **Also considered:** a clock on every row. Dropped: five clocks say nothing.
 - **Would change our mind:** show someone the screen for five seconds and ask what "By tomorrow" means. If they can't say, it isn't clear enough.
 
 ### Moonlight is the second colour · Dec 22
 
-- **Decided:** with Iris, icons and the moon have a warm light in them. Icons are two-tone, and in any other accent the second tone is that accent.
+- **Decided:** in Dusk, icons and the moon have a warm light in them. Icons are two-tone. Every theme has a second light like this.
 - **Why:** purple alone is common. The warm light is what makes it Runa's.
 - **Also considered:** a colour for each kind of event. Dropped: people would have to learn a code.
 - **Would change our mind:** anyone reading the amber as a warning.

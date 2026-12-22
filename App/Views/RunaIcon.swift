@@ -60,9 +60,9 @@ struct RunaIcon: View {
 
     @Environment(\.colorScheme) private var scheme
 
-    /// Moonlight on Dusk has to be nearly solid: at half strength over purple, amber turns
-    /// brown (Dec 22). By day the page is white and a light wash is enough.
-    private var moonlit: Bool { tint == nil && scheme == .dark && AccentStore.shared.accent == .iris }
+    /// A theme's light has to be nearly solid at night: at half strength over purple, amber
+    /// turns brown (Dec 22). By day the page is white and a light wash is enough.
+    private var moonlit: Bool { tint == nil && scheme == .dark && AccentStore.shared.accent.isLit }
 
     var body: some View {
         ZStack {

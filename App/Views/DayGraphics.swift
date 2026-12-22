@@ -79,14 +79,6 @@ extension DayInk {
         let wash = accent.wash
         return Color(light: wash.shade.light, lightAlpha: wash.day, dark: wash.shade.dark, darkAlpha: wash.night)
     }
-
-    /// A look's own colours and corners, for its tile in the look picker.
-    init(look: Look) {
-        self.init(text: Color(look.text), muted: Color(look.muted), accent: Color(look.accent.fill),
-                  openWash: Self.wash(look.accent),
-                  background: Color(look.background), corner: (9 * look.cornerScale).rounded(),
-                  lineScale: look.lineScale, label: Theme.mono(.caption2))
-    }
 }
 
 /// The drawing shared by every place the day appears (Dec 17 redesign).

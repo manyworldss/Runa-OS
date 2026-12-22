@@ -653,10 +653,9 @@ private struct DayStep: View {
     }
 }
 
-/// Make it yours. Runa asks for a look instead of picking one: the screen changes as
-/// you tap, so you choose by seeing it, and the colour and Day or Night follow once
-/// you've picked (one choice at a time). Before you tap, setup shows the default,
-/// Slate in iris, but nothing is selected.
+/// Make it yours. Runa asks for a theme instead of picking one: the screen changes as
+/// you tap, so you choose by seeing it, and Day or Night follows once you've picked (one
+/// choice at a time). Before you tap, setup shows Dusk, but nothing is selected.
 private struct LookStep: View {
     @Bindable var settings: RunaSettings
     @Binding var picked: Look?
@@ -664,7 +663,7 @@ private struct LookStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             StepTitle(text: "Make it yours")
-            Text("Pick a look, then how your day is drawn. Runa changes as you tap, so you can see it before you go on.")
+            Text("Pick a theme, then how your day is drawn. Runa changes as you tap, so you can see it before you go on.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             LookPicker(selection: picked) { look in
@@ -675,8 +674,6 @@ private struct LookStep: View {
                 Text("Pick one to continue.")
                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
             } else {
-                AccentChoice(settings: settings)
-                    .transition(.opacity)
                 DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     .transition(.opacity)
                 AppearancePicker(settings: settings)

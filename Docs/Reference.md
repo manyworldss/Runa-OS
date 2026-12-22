@@ -78,7 +78,7 @@ Each one is optional, none repeats or escalates, and Runa clears its own out-of-
 
 ### Settings
 
-The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, your usual hours, notifications, what Runa watches for, on-device intelligence, and how it looks: the look, the accent colour, Day or Night and, on iPhone, the app icon in purple, blue, gold or graphite.
+The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, your usual hours, notifications, what Runa watches for, on-device intelligence, and how it looks: the theme, Day or Night and, on iPhone, the app icon in purple, blue, gold or graphite.
 
 **Work hours** (off until you set them) are for a job that isn't on your calendar: the days, and from when to when, with the trip there and back. Runa offers nothing in them, unless you switch on **I can fit things in at work**: then it offers times there too, between your meetings, for a day at home or a job with room in it. Setup doesn't ask. Some people keep work and the rest apart and some mix them, and which suits you is a preference (Kreiner, 2006), so Runa waits: pass on a weekday daytime and pick your own, and a short hint says you can set them. They aren't an event and don't count as load, or every weekday would read heavy; the day's sentence is about the time around them ("Work until 5 PM, then free."). For shifts that change, use a calendar.
 
@@ -86,21 +86,23 @@ The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, you
 
 **Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus your day drawn, difficulty in words, and how the levels are tuned). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
-### Looks
+### Themes
 
-Seven looks, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. Each sets the palette, type weight, line weight and surface together. The accent colour, Day or Night, and how the day is drawn work with any of them.
+Five themes, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. Each is a whole: the page, the cards, the colour you tap, the light in the icons and the sky at the top of Today. Day or Night, and how the day is drawn, work with any of them.
 
-- **Soft:** warm off-white or near-black, pastel accents.
-- **Graphite:** neutral, signal orange, bolder type and a heavier line.
-- **Steel:** blue-grey or blue-black, cobalt.
-- **Volt:** white or black, acid green (a deep olive by day, where acid green is too light to read).
-- **Carbon:** aluminium or gunmetal, red. Red here only marks now and what you picked, never a warning.
-- **Clay:** sand or dark clay, moss. Depth comes from lightness, not shadows.
-- **Slate:** light grey by day and dusk at night, the deep purple of the app icon's sky, with iris (violet). Runa starts in Slate with Iris. The one look with Liquid Glass on its floating controls (the dock, switchers and round buttons), with solid ones under Reduce Transparency or Increase Contrast.
+| Theme | At night | You tap | Its light |
+|---|---|---|---|
+| **Dusk** (where Runa starts) | deep purple | violet | gold |
+| **Tide** | deep water | sea blue | coral |
+| **Grove** | forest | leaf green | sun |
+| **Ember** | wine | rose | firelight |
+| **Midnight** | black | white | one warm light |
 
-With Iris, icons and the moon have a warm light in them, and so does the day on your soonest to-do; purple is for what you can tap. In every other accent an icon's second tone is that accent. The block at the top of Today is a sunset with Iris and Gold, and the accent at dusk with the others.
+By day all five have white cards on a pale page. The theme's light is in the icons, the moon and the day on your soonest to-do; the other colour is for what you can tap. Floating controls are Liquid Glass, and solid under Reduce Transparency or Increase Contrast.
 
-In every look, one accent colour on a quiet screen marks only what's happening now and what you've picked, which is what lets it stand out at a glance (Treisman & Gelade, 1980). A look changes colour and weight, never the shape of your day: position is time in every look. Every look is tested against every accent, by day and by night, for readable contrast.
+Until Dec 22 there were seven looks (Soft, Graphite, Steel, Volt, Carbon, Clay, Slate) and sixteen accents to mix. Anyone who picked one keeps it until they tap a theme.
+
+In every theme, one accent colour on a quiet screen marks only what's happening now and what you've picked, which is what lets it stand out at a glance (Treisman & Gelade, 1980). A look changes colour and weight, never the shape of your day: position is time in every look. Every look is tested against every accent, by day and by night, for readable contrast.
 
 ### Setup
 
@@ -108,7 +110,7 @@ About a minute, in six steps. Everything in it can be changed later in Settings.
 
 - **Welcome.** It starts as the launch screen; the mark moves up into its tile, the one line of what Runa does comes into focus word by word, and under the button it says: "No account. Your calendar stays on your iPhone."
 - **How it works.** A short example plays by itself: a sample day draws in, Runa says it in one sentence, and a to-do gets a time in the gap the sentence named. The three lines underneath light up as each part happens. People learn an app faster from a worked example than from a description of it (Carroll, 1990). The same example is in Settings → How Runa works.
-- **Your look,** picked by seeing it.
+- **Your theme,** picked by seeing it.
 - **Privacy.** Four promises arrive one at a time: your calendar is read on the device and sent nowhere; your to-dos and answers sync only through your own iCloud; the only AI is Apple's on-device model; and Runa never looks at email, your screen or other apps, with no account, ads or tracking. This step comes right before the calendar permission, so the reason comes before the system asks (Apple's Human Interface Guidelines on privacy). Each promise is true of the code.
 - **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it.
 - **Your waking hours** and **notifications.**
@@ -134,7 +136,7 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 - **Undo instead of "Are you sure?"** Making mistakes cheap to reverse costs less than confirming every action (Norman, 2013).
 - **Your answers change what it says next.** An assistant should be easy to dismiss, remember what you just did, learn from it, and let you decide how it adapts (Amershi et al., 2019, guidelines 8, 12, 13 and 17). So every insight can be answered, finishing a to-do closes what was about it, and Runa asks before it stops showing a kind of insight.
 - **Calm by default.** Few notifications, nothing flashing, no streaks, rewards or scores for your day (Weiser & Brown, 1996; Ancker et al., 2017; Deci, Koestner & Ryan, 1999).
-- **It's yours.** People customise partly to express who they are, not only for control (Marathe & Sundar, 2011), so setup asks you to pick a look instead of handing you one.
+- **It's yours.** People customise partly to express who they are, not only for control (Marathe & Sundar, 2011), so setup asks you to pick a theme instead of handing you one.
 - **You say how hard something is.** Runa never guesses it, and counts it the way you said.
 - **Lines for comparing.** Position along a common scale is the most accurately read kind of chart (Cleveland & McGill, 1984), so Week puts its seven days on lines against one clock.
 - **Show the week, not a score of it.** What helps you plan is seeing where your days are heading (situation awareness; Endsley, 1995), so Week shows the days themselves and lets you act on them.
