@@ -6,10 +6,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa stands out by how it feels, not by being the only one · Dec 22
+
+- **Decided:** another app doing something similar is not a reason to drop an idea. How Runa looks, feels and works is what should set it apart.
+- **Why:** the owner: "two apps can do the same thing, but they can feel different." They picked the AI app they use every day for that reason, over others that do the same job.
+- **What it changes:** an idea is judged by "is it useful, and does it feel like Runa?" and not by "does anyone else have it?"
+- **Also from today:** explain every study in plain words the first time it comes up. A name alone explains nothing.
+
 ### "What am I forgetting?" · Dec 22 · proposed as the center of Runa
 
 - **Built:** ask Siri and Runa says what's coming that nobody has written down, then what has no time. One answer, only when asked.
-- **Why:** the owner wants Runa to be "its own thing", "based in real research and a need", and not "a chat bot". Keeping a life running takes four kinds of thinking: seeing a need coming, finding options, deciding, and checking it got done (Daminger, 2019; about couples running a home, so applying it to one person's life is our step). To-do apps start once you've done the first. Runa already does a small part of it, with packing and gifts.
+- **Why:** the owner wants Runa to be "its own thing", "based in real research and a need", and not "a chat bot". Keeping a life running takes four kinds of thinking: seeing a need coming, finding options, deciding, and checking it got done (Daminger, 2019: a sociologist who interviewed 35 couples about the thinking behind running a home, so applying it to one person's life is our step). To-do apps start once you've done the first. Runa already does a small part of it, with packing and gifts.
 - **Order:** what isn't written down comes before to-dos. The first version sorted by date and hid a birthday behind three to-dos already on the list.
 - **Honest about its limits:** "nothing that Runa can see", never "nothing". People stop checking for themselves when a helper sounds sure (Parasuraman & Manzey, 2010).
 - **Not decided yet (the owner's call):** whether this is what Runa is about, where it lives on screen, and what it should learn to notice after trips and birthdays.
