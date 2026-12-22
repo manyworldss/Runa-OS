@@ -470,9 +470,16 @@ private struct TodoGroups {
 struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
-    /// Today's list: the date, the name and the tick. How hard it is and where it would fit
-    /// are one tap away in the editor (Dec 21).
+    /// The iPhone's lists: the name, the day under it, and the tick. How hard it is and
+    /// where it would fit are one tap away in the editor (Dec 21).
+    ///
+    /// The day sat in the column where events have their time until Dec 22, so "Tomorrow"
+    /// next to "Read chapter 4" read as when you'd do it, not by when (owner: "it just
+    /// doesn't feel right where it's at… maybe we can put it below"). One place now means
+    /// one thing: on the left is when something happens.
     var quiet = false
+    /// Off on a day's own page, where every to-do under it is for that day.
+    var saysDay = true
     /// Week's to-dos: Runa's time for it under the name, one tap to put it on the calendar.
     var planning = false
     /// The one most pressing to-do: its date outlined in the accent. Every other date is
@@ -489,10 +496,12 @@ struct TodoCard: View {
 
     var body: some View {
         let calendar = Calendar.current
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            // The date's text lines up with the card's edge; the one outline sits cleanly inside.
-            dateCell(calendar)
-                .frame(minWidth: dateColumn, alignment: .leading)
+        HStack(alignment: quiet ? .center : .firstTextBaseline, spacing: Space.s) {
+            if !quiet {
+                // The date's text lines up with the card's edge; the one outline sits cleanly inside.
+                dateCell(calendar)
+                    .frame(minWidth: dateColumn, alignment: .leading)
+            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(todo.name)
@@ -501,13 +510,14 @@ struct TodoCard: View {
                     .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityValue("\(todo.difficulty.label), \(todo.size.label)")
+                if quiet { dayLine(calendar) }
                 // The bars say how hard; the words only with More detail (testers found
                 // the list busy, Dec 15). VoiceOver always hears them.
                 HStack(spacing: Space.s) {
                     if !quiet || model.settings.moreDetail { WeightMark(difficulty: todo.difficulty) }
                     // A date that went by is said here, under the name, so "New date" in
                     // the date column stays short.
-                    if let dueDate = todo.due, !todo.done, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                    if !quiet, let dueDate = todo.due, !todo.done, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
                         Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
                             .font(Theme.sans(.caption))
                             .foregroundStyle(Theme.muted)
@@ -637,6 +647,26 @@ extension TodoCard {
         }
     }
 
+    /// Under the name: "By tomorrow", "Today". One that went by says from when, and offers a
+    /// new date. No date, nothing to say.
+    @ViewBuilder
+    fileprivate func dayLine(_ calendar: Calendar) -> some View {
+        if let dueDate = todo.due, !todo.done, saysDay {
+            if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                HStack(spacing: Space.s) {
+                    Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
+                    dateCell(calendar)
+                }
+            } else {
+                Text(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar).capitalizedFirst)
+                    .font(Theme.sans(.subheadline, highlighted ? .medium : .regular))
+                    .foregroundStyle(highlighted ? Theme.accentText : Theme.muted)
+            }
+        }
+    }
+
     /// When it's due, plainly ("Today", "Fri"); for one that went by, "New date", which
     /// opens the choices. No date: a dash, so the column holds its line.
     @ViewBuilder
@@ -675,7 +705,7 @@ extension TodoCard {
                     .accessibilityLabel(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar))
             }
         } else {
-            DueBadge(text: todo.done ? "Done" : quiet ? "Any day" : "–", highlighted: false, quiet: quiet)
+            DueBadge(text: todo.done ? "Done" : "–", highlighted: false)
                 .accessibilityHidden(true)
         }
     }
@@ -694,13 +724,13 @@ private struct DueBadge: View {
     let highlighted: Bool
     /// "New date": something to tap, so always in the accent.
     var actionColour = false
-    /// No outline, and flush with the times above it in Today's list.
+    /// No outline: it sits in the line under the name.
     var quiet = false
 
     var body: some View {
         Text(text)
             .foregroundStyle(highlighted || actionColour ? Theme.accentText : Theme.muted)
-        .font(Theme.sans(quiet ? .footnote : .caption, .medium))
+        .font(Theme.sans(quiet ? .subheadline : .caption, .medium))
         .padding(.horizontal, quiet ? 0 : Space.s)
         .padding(.vertical, 3)
         .overlay(ControlShape().strokeBorder(highlighted && !quiet ? Theme.accent : .clear, lineWidth: 1))

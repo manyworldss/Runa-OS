@@ -558,59 +558,80 @@ private struct DayList: View {
         let agenda = model.agenda(for: day)
         let done = isToday ? model.todos.filter(\.done) : []
         let pressing = isToday ? TodoLoad.mostPressing(agenda.todos, slack: model.todoSlack, now: model.now, calendar: .current) : nil
-        VStack(alignment: .leading, spacing: 0) {
-            heading(agenda)
-
-            if !agenda.earlier.isEmpty {
-                fold("\(agenda.earlier.count) earlier", open: $showEarlier)
-                if showEarlier {
-                    ForEach(agenda.earlier) { row in TimedRow(model: model, row: row).transition(.opacity) }
+        // Two blocks, because they answer two questions: what happens when, and what else
+        // there is to do. In one list, "Needs a time", "Tomorrow" and the name ran together
+        // as one odd sentence (owner, Dec 22).
+        VStack(spacing: Space.s) {
+            if hasSchedule(agenda, done) {
+                VStack(alignment: .leading, spacing: 0) {
+                    heading(agenda)
+                    if !agenda.earlier.isEmpty {
+                        fold("\(agenda.earlier.count) earlier", open: $showEarlier)
+                        if showEarlier {
+                            ForEach(agenda.earlier) { row in TimedRow(model: model, row: row).transition(.opacity) }
+                        }
+                    }
+                    ForEach(agenda.rows.filter { $0.id != above }) { row in
+                        TimedRow(model: model, row: row)
+                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                    }
+                    if agenda.isEmpty && done.isEmpty {
+                        Text(isToday ? "Nothing here yet. Tap the mic and say what you need to do." : "Nothing on this day yet.")
+                            .font(Theme.sans(.subheadline))
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, Space.s)
+                    }
+                    if model.calendarService.hasAccess {
+                        link("Free time", action: openDay)
+                            .accessibilityHint("Opens the day's free stretches, where you can plan a to-do.")
+                    }
                 }
-            }
-            ForEach(agenda.rows.filter { $0.id != above }) { row in
-                TimedRow(model: model, row: row)
-                    .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                .modifier(ListBlock())
             }
 
-            if !agenda.todos.isEmpty {
-                Theme.label(isToday ? "Needs a time" : "To do")
-                    .padding(.top, agenda.rows.isEmpty && agenda.earlier.isEmpty ? 0 : Space.l)
-                    .padding(.bottom, Space.xs)
-                ForEach(agenda.todos.prefix(Self.limit)) { todo in
-                    TodoCard(model: model, todo: todo, quiet: true, highlighted: todo.id == pressing)
-                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+            if !agenda.todos.isEmpty || !done.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("To do")
+                        .font(Theme.sans(.headline, .semibold))
+                        .padding(.bottom, Space.xs)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(agenda.todos.prefix(Self.limit)) { todo in
+                        TodoCard(model: model, todo: todo, quiet: true, saysDay: isToday, highlighted: todo.id == pressing)
+                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                    }
+                    if agenda.todos.count > Self.limit {
+                        link("See all \(agenda.todos.count)", action: openTodos)
+                    }
+                    if !done.isEmpty {
+                        fold("\(done.count) done", open: $showDone)
+                        if showDone {
+                            ForEach(done) { todo in TodoCard(model: model, todo: todo, quiet: true).transition(.opacity) }
+                        }
+                    }
                 }
-                if agenda.todos.count > Self.limit {
-                    link("See all \(agenda.todos.count)", action: openTodos)
-                }
-            }
-
-            if agenda.isEmpty && done.isEmpty {
-                Text(isToday ? "Nothing here yet. Tap the mic and say what you need to do." : "Nothing on this day yet.")
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, Space.s)
-            }
-
-            if !done.isEmpty {
-                fold("\(done.count) done", open: $showDone)
-                if showDone {
-                    ForEach(done) { todo in TodoCard(model: model, todo: todo, quiet: true).transition(.opacity) }
-                }
-            }
-
-            if model.calendarService.hasAccess {
-                link("Free time", action: openDay)
-                    .accessibilityHint("Opens the day's free stretches, where you can plan a to-do.")
+                .modifier(ListBlock())
             }
         }
-        .padding(.horizontal, Space.l + Space.xs)
-        .padding(.top, Space.l + 2)
-        .padding(.bottom, Space.s)
-        .dayBlock()
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: agenda)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: done)
+    }
+
+    /// Whether the first block has anything in it: without a calendar, a list of to-dos
+    /// stands on its own.
+    private func hasSchedule(_ agenda: Agenda.Day, _ done: [Todo]) -> Bool {
+        model.calendarService.hasAccess || !agenda.rows.isEmpty || !agenda.earlier.isEmpty || !agenda.allDay.isEmpty
+            || model.gist(for: day) != nil || (agenda.isEmpty && done.isEmpty)
+    }
+
+    private struct ListBlock: ViewModifier {
+        func body(content: Content) -> some View {
+            content
+                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.top, Space.l + 2)
+                .padding(.bottom, Space.s)
+                .dayBlock()
+        }
     }
 
     @ViewBuilder private func heading(_ agenda: Agenda.Day) -> some View {
@@ -674,7 +695,7 @@ private struct TimedRow: View {
     let model: RunaModel
     let row: Agenda.Row
     @State private var editing = false
-    /// The time column, as wide as the to-dos' date column under it.
+    /// The time column: wide enough for "12:30 PM", growing with the text size.
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 74
 
     var body: some View {

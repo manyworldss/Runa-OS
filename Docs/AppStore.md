@@ -9,6 +9,7 @@ iPhone first; the Mac app comes later. Checked Dec 22, 2026. Requirements marked
 - **Speech stays on the phone** on every iOS version Runa supports, so "Data Not Collected" is a true answer.
 - **Encryption question** answered in the project (`ITSAppUsesNonExemptEncryption`).
 - **Built with a current Xcode** (27.3; Apple asks for 26 or later †).
+- **iPhone only for the first release** (owner, Dec 22). Tried on an iPad: it runs, but as a stretched phone screen. iPad can be added later; taking it away after release is what's hard. People can still get the iPhone app on an iPad, so it has to work there.
 - **Test tools stay out.** Launch options for screenshots and speed checks only exist in debug builds.
 
 ## Needed before submitting
@@ -21,10 +22,21 @@ iPhone first; the Mac app comes later. Checked Dec 22, 2026. Requirements marked
 | Screenshots | Claude | One size for iPhone (6.5" or 6.9") †. After the icons and wording settle. |
 | Name, subtitle, description, keywords, category, age rating | Owner, with drafts | "Runa" is one letter from Runna, a big running app. Worth deciding before launch, not after. |
 | Free or paid | Owner | Buying anything in the app adds Apple's payment steps and more review. |
-| iPhone only, or iPad too | Owner | The project says iPad and Vision Pro as well, and Runa has never been checked on either. iPad needs its own screenshots † and gets reviewed. Suggest iPhone only for 1.0. |
 | Speed and feel on a real phone | Owner | Only measured in the simulator so far. |
 | VoiceOver and large text, every screen | Claude | Labels are in place on most controls; not walked through end to end. |
 | iCloud schema | Claude checks, owner deploys | Only when a synced type changes (`Docs/Developing.md`). |
+
+## Apple's private cloud model
+
+The owner wants it (Dec 22), off until someone turns it on. What Apple says:
+
+- Free for apps from developers in the App Store Small Business Program with under 2 million first-time downloads. Each person gets a daily limit, higher with iCloud+.
+- "User data is never stored" and "the data is only used for requests". Outside researchers can check it.
+- Needs a phone with Apple Intelligence, a connection, and iOS 27 (from the tools in Xcode 27.3: `PrivateCloudComputeLanguageModel`). It reads about eight times as much at once as the on-device model.
+
+**Owner, before any of it can run:** join the Small Business Program, then ask for the Private Cloud Compute entitlement. Both need the developer account holder.
+
+**Runa's side:** without it everything works as now. With it: pasted lists and messy lines first, where the small model struggles. Private events and medicine are never sent. Settings and setup say what is sent, and the privacy label is checked again.
 
 ## Rules to keep while building
 
@@ -38,4 +50,6 @@ iPhone first; the Mac app comes later. Checked Dec 22, 2026. Requirements marked
 - App privacy and the policy link: https://developer.apple.com/help/app-store-connect/reference/app-information/app-privacy/
 - Support link and version details: https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/
 - Screenshots: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/
+- Private Cloud Compute: https://developer.apple.com/private-cloud-compute/ and https://developer.apple.com/videos/play/wwdc2026/319/
+- Asking for it: https://developer.apple.com/contact/request/private-cloud-compute/
 - Xcode version: https://developer.apple.com/support/upcoming-requirements/

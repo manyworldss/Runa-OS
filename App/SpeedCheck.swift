@@ -17,6 +17,7 @@ enum SpeedCheck {
     /// When Runa's own code started. Before it, the system is loading frameworks, which
     /// takes the simulator seconds and a phone very little.
     static var began: Double?
+    static var started = false
 
     static func run(week: @escaping (Bool) -> Void, type: @escaping (Bool) -> Void,
                     settings: @escaping (Bool) -> Void) async {

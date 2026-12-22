@@ -122,10 +122,15 @@ struct PhoneView: View {
             }
             #if DEBUG && targetEnvironment(simulator)
             .task {
-                guard SpeedCheck.asked else { return }
-                await SpeedCheck.run(week: { tab = $0 ? .week : .today },
-                                     type: { quickAddSeed = ""; quickAddVoice = false; showingQuickAdd = $0 },
-                                     settings: { showingSettings = $0 })
+                guard SpeedCheck.asked, !SpeedCheck.started else { return }
+                SpeedCheck.started = true
+                // On its own: this task ends when Settings covers the screen, and the check
+                // opens Settings.
+                Task { @MainActor in
+                    await SpeedCheck.run(week: { tab = $0 ? .week : .today },
+                                         type: { quickAddSeed = ""; quickAddVoice = false; showingQuickAdd = $0 },
+                                         settings: { showingSettings = $0 })
+                }
             }
             // `-RunaPlan <name>`: plans it at Runa's time after 4 s, on whatever screen is open.
             .task {
