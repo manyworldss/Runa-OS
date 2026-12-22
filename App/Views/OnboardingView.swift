@@ -54,10 +54,15 @@ struct OnboardingView: View {
         }
         .runaSurface()
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
-        // -RunaOpen setup:<step> opens that step; setup:<look> opens the look step with it picked.
+        // -RunaOpen setup:<step> opens that step; setup:<look> opens the look step with it picked;
+        // setup:connect opens the calendar step and taps Connect after two seconds.
         .task {
             guard let value = DebugTour.argument("setup") else { return }
-            if let look = Look(rawValue: value) {
+            if value == "connect" {
+                step = 4
+                try? await Task.sleep(for: .seconds(2))
+                await model.calendarService.requestAccess()
+            } else if let look = Look(rawValue: value) {
                 step = lookStep
                 pickedLook = look
                 model.settings.choose(look)
@@ -143,6 +148,7 @@ struct OnboardingView: View {
                 EveningNudge.cancel()
             }
             settings.onboarded = true
+            model.sayTodosAreBack()
         }
     }
 }
@@ -525,6 +531,8 @@ private struct PrivacyStep: View {
 
 private struct CalendarStep: View {
     let model: RunaModel
+    /// Access was there before this step: from an earlier install, or you went back.
+    @State private var alreadyConnected = false
 
     static let privateAppointments = "Doctor's visits, therapy and similar count as busy, but Runa never names them, asks about them or learns from them. Reminders to take medicine stay private too, and take none of your free time."
 
@@ -533,6 +541,10 @@ private struct CalendarStep: View {
         VStack(alignment: .leading, spacing: 12) {
             if service.hasAccess {
                 StepTitle(text: "Here's your day.")
+                if alreadyConnected {
+                    Text("Your calendar is already connected.")
+                        .foregroundStyle(.secondary)
+                }
                 YourDayPreview(model: model)
                 Text("Which calendars count toward your load? Leave off ones that aren't really yours, like holidays or a shared family calendar.")
                     .foregroundStyle(.secondary)
@@ -557,16 +569,12 @@ private struct CalendarStep: View {
                 Text(Self.privateAppointments)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                PillButton(title: "Connect calendar") {
-                    Task {
-                        await service.requestAccess()
-                        model.loadAnsweredCards()  // work out the week now, for the first look
-                    }
-                }
-                .padding(.top, Space.xs)
+                ConnectCalendar(model: model)
+                    .padding(.top, Space.xs)
             }
         }
         .animation(.easeInOut(duration: 0.35), value: service.hasAccess)
+        .onAppear { alreadyConnected = service.hasAccess }
     }
 }
 

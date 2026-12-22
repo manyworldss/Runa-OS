@@ -10,6 +10,19 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa has to feel like its own · Dec 22
+
+- **The owner:** "I don't want it to feel like somebody else's app... taste is a big part of why people download apps." Good function is "the basic core thing. Every app has to have" it. How it looks and feels is what gets people to come back and share it.
+- **What the research says:** close to that. In a study of good experiences with technology, meeting a need went with how a product feels (interesting, one's own) far more than with how easy it is to use. The authors call ease of use a "hygiene factor": missing, it annoys you; present, it isn't what you love (Hassenzahl, Diefenbach & Göritz, 2010).
+- **What it doesn't say:** nothing here is about Gen Z. Ask testers instead of assuming.
+- **What it means for the order:** function first ("Let's focus on functionality"), then the micro interactions. The owner leads the creative side; Claude builds it and keeps it fast.
+
+### Connecting your calendar never dead-ends · Dec 22
+
+- **What went wrong:** the owner deleted Runa and set it up again. "The calendar wasn't popping up, and then all of my stuff randomly showed up."
+- **Decided:** your day appears once, when it's ready. The button says it's working. If the iPhone doesn't ask, there's a way to Settings. Anything iCloud brings back says so.
+- **Why:** people should always be able to see what the system is doing (Nielsen's first heuristic), and this is the first thing a tester does.
+
 ### Runa is free, with a paid Pro · Dec 22
 
 - **Decided (the owner):** "We are definitely going freemium." What's in Pro, the price and the date are still open.
@@ -227,6 +240,16 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ## Parked
 
 Good ideas for later, with what we know so far. Not promises.
+
+### A list you can take into the store
+
+- **Where it came from (the owner, Dec 22):** out Christmas shopping, "oh wait, I gotta go to the grocery store, but I don't have a list." They'd like a quick checklist, with progress on the Lock Screen or at the top of the phone.
+- **What the iPhone allows:** yes to both. It's called a Live Activity: it sits on the Lock Screen and in the Dynamic Island for up to 8 hours, and it can have buttons, so ticking things off there works. Apple suggests keeping it to one button.
+- **What to watch:** Apple's Reminders already has a grocery list that sorts itself into aisles, free. A plain list in Runa would be a weaker copy.
+- **What only Runa can do:** notice. Groceries is on your day and there's nothing written down for it, so Runa asks before you go: "Groceries today. Want to start a list?" That's "What am I forgetting?" again.
+- **Smallest version:** say the items in one go, tick them off, "4 of 9" on the Lock Screen. It belongs to the Groceries to-do, and closes with it.
+- **Not part of Runway:** Runway finds time for things. This is what you do once you're there. One word for both would blur it.
+- **To find out in the test:** how many people go to the shop without a list, and what they use now.
 
 ### A short run of small things
 

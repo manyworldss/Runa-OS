@@ -88,6 +88,9 @@ final class RunaModel {
     /// The one line that says what just changed (see `Receipt`).
     var receipt: Receipt?
     @ObservationIgnored var receiptTimer: Task<Void, Never>?
+    /// Setup hasn't been finished on this install, and nothing has been added yet, so any
+    /// to-do that's here came from iCloud (`sayTodosAreBack`).
+    @ObservationIgnored var isFreshInstall = false
     /// Today's answers, kept until something they're worked out from changes (see `kept`).
     @ObservationIgnored let dayMemo = DayMemo()
     let calendarService = CalendarService()
@@ -121,6 +124,7 @@ final class RunaModel {
         }
         // Every stored property is set by here, so self can be used.
         calendarService.hiddenKinds = Set(settings.hiddenEvents.keys)
+        isFreshInstall = !settings.onboarded
         // Anything that changes the calendar (an event added in the Calendar app, the
         // event sheet, a sync) is worked into the week at once, not on the next tick.
         calendarService.onChange = { [weak self] in self?.updateInsights() }

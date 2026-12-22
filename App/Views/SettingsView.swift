@@ -74,9 +74,7 @@ struct SettingsView: View {
                     } else if service.wasDenied {
                         CalendarDeniedNote()
                     } else {
-                        PillButton(title: "Connect calendar") {
-                            Task { await service.requestAccess(); model.updateInsights() }
-                        }
+                        ConnectCalendar(model: model)
                     }
                 }
 
@@ -393,6 +391,50 @@ struct CalendarToggles: View {
 
 /// Calendar access was turned off. A button straight to the switch, instead of a
 /// path to follow through the Settings app.
+/// The Connect calendar button, and what happens after it. It says it's working while
+/// iOS asks and Runa reads, and if no question ever appears it offers Settings, so the
+/// button is never a dead end.
+struct ConnectCalendar: View {
+    let model: RunaModel
+    /// Nothing has happened for a few seconds.
+    @State private var slow = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let service = model.calendarService
+        VStack(alignment: .leading, spacing: Space.s) {
+            PillButton(title: service.connecting ? "Connecting…" : service.wasNotAsked ? "Try again" : "Connect calendar") {
+                Task {
+                    await service.requestAccess()
+                    model.loadAnsweredCards()  // work out the week now, for the first look
+                }
+            }
+            .disabled(service.connecting)
+            .opacity(service.connecting ? 0.6 : 1)
+            if service.wasNotAsked || slow {
+                Text("Nothing popped up? Turn on Calendars for Runa in Settings, then come back.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Space.xs)
+                Button("Open Settings") {
+                    if let url = CalendarDeniedNote.settingsURL { openURL(url) }
+                }
+                .buttonStyle(.plain)
+                .font(Theme.sans(.subheadline, .semibold))
+                .foregroundStyle(Theme.accentText)
+                .frame(minHeight: Metrics.target)
+                .contentShape(Rectangle())
+            }
+        }
+        .task(id: service.connecting) {
+            slow = false
+            guard service.connecting else { return }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { slow = true }
+        }
+    }
+}
+
 struct CalendarDeniedNote: View {
     @Environment(\.openURL) private var openURL
 
@@ -747,9 +789,7 @@ struct CalendarAccessNote: View {
                     Text("Connect your calendar so Runa can see what's coming. It reads events on this device only.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    PillButton(title: "Connect calendar") {
-                        Task { await service.requestAccess(); model.updateInsights() }
-                    }
+                    ConnectCalendar(model: model)
                 }
             }
             .cardFrame()

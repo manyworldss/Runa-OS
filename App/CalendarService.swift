@@ -25,7 +25,9 @@ final class CalendarService {
     /// Titles seen without a reading yet, for `Intelligence` to read in the background.
     @ObservationIgnored private(set) var unreadTitles: Set<String> = []
 
-    @ObservationIgnored private let store = EKEventStore()
+    /// One connection for the whole app, replaced once: right after you allow access
+    /// (`connect`).
+    @ObservationIgnored private var store = EKEventStore()
     /// Five weeks back to four weeks ahead, read from EventKit once and kept as plain
     /// values (Dec 21). Until then every range a screen asked about was its own EventKit
     /// query on the main thread, about ten of them after every tap. Now a day, a week or
@@ -44,16 +46,31 @@ final class CalendarService {
     /// Called after the calendar changes, so the week is worked out again right away.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
+    /// True from tapping Connect until your events are ready to show.
+    private(set) var connecting = false
+    /// iOS came back without asking you, so tapping again may do nothing. It asks only
+    /// once, and after a reinstall it doesn't always start over.
+    private(set) var wasNotAsked = false
+
     init() {
         loadCalendars()
+        observe()
+    }
+
+    private func observe() {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = NotificationCenter.default.addObserver(
             forName: .EKEventStoreChanged, object: store, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.loadCalendars()
-                self?.reload()
-            }
+            Task { @MainActor [weak self] in self?.calendarChanged() }
         }
+    }
+
+    private func calendarChanged() {
+        // While connecting, the first full reading is already on its way.
+        guard !connecting else { return }
+        loadCalendars()
+        reload()
     }
 
     /// Events you've told Runa to ignore, by `CalendarItem.kindKey` (every event with
@@ -64,14 +81,44 @@ final class CalendarService {
     var wasDenied: Bool { status == .denied || status == .restricted }
 
     func requestAccess() async {
+        guard !connecting else { return }
+        connecting = true
+        defer { connecting = false }
+        wasNotAsked = false
         #if os(macOS)
         NSApp.activate()  // a menu bar app must come forward for the prompt to show
         #endif
         _ = try? await store.requestFullAccessToEvents()
-        status = EKEventStore.authorizationStatus(for: .event)
+        let answer = EKEventStore.authorizationStatus(for: .event)
+        if answer == .fullAccess {
+            await connect()
+        } else {
+            status = answer
+            wasNotAsked = !wasDenied
+        }
+    }
+
+    /// Opens a new connection now that Runa is allowed in, reads through it in the
+    /// background, and only then says there's access, so your day arrives in one piece.
+    ///
+    /// Until Dec 22 the connection made at launch, before you'd said yes, was kept. One
+    /// like that can come back empty until the app restarts (Apple's developer forums,
+    /// thread 660080). And closing iOS's question brings Runa to the front, which showed
+    /// "Here's your day" through it before this had finished: an empty day, and then
+    /// everything at once when the calendar reported a change. The owner saw it after a
+    /// reinstall.
+    private func connect() async {
+        let fresh = EKEventStore()
+        let range = Self.keptRange(around: Date())
+        let rows = await Task.detached(priority: .userInitiated) { Self.read(fresh, range) }.value
+        store = fresh
+        observe()
+        loaded = Loaded(range: range, rows: rows)
         loadCalendars()
-        loaded = nil
         version += 1
+        onChange?()
+        // Once more in the background: a connection this new may not have every account yet.
+        reload()
     }
 
     /// Events on one day, from every calendar except the ones you turned off.
@@ -389,13 +436,27 @@ final class CalendarService {
     /// Re-checks permission, e.g. when the app comes forward: access granted in Settings,
     /// or a prompt answered while Runa was in the background, otherwise goes unnoticed.
     func refreshAccess() {
-        let before = status
-        loadCalendars()
-        if status != before {
+        // Closing iOS's question brings Runa to the front, which lands here before
+        // `requestAccess` has heard the answer. It's the one that shows your events.
+        guard !connecting else { return }
+        let current = EKEventStore.authorizationStatus(for: .event)
+        guard current != status else {
+            loadCalendars()
+            reload()
+            return
+        }
+        wasNotAsked = false
+        if current == .fullAccess {
+            // Turned on in Settings.
+            connecting = true
+            Task { @MainActor [weak self] in
+                await self?.connect()
+                self?.connecting = false
+            }
+        } else {
+            loadCalendars()
             loaded = nil
             version += 1
-        } else {
-            reload()
         }
     }
 

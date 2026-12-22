@@ -54,6 +54,16 @@ extension RunaModel {
         let doneToday = entries.filter { $0.done && ($0.doneAt.map { calendar.isDateInToday($0) } ?? false) }
         let list = (open + doneToday).map(\.todo)
         if list != todos { todos = list }
+        sayTodosAreBack()
+    }
+
+    /// After a reinstall, or on a new iPhone, iCloud brings your to-dos back a little
+    /// while after Runa opens. Said once, so they don't seem to come from nowhere (the
+    /// owner, Dec 22: "all of my stuff randomly showed up").
+    func sayTodosAreBack() {
+        guard isFreshInstall, settings.onboarded, todos.contains(where: { !$0.done }) else { return }
+        isFreshInstall = false
+        say("Your to-dos are back, from your iCloud.")
     }
 
     /// When each open to-do was added, for "What am I forgetting?".
@@ -69,6 +79,7 @@ extension RunaModel {
     func addTodo(name: String, difficulty: Todo.Difficulty, size: Todo.Size, due: Date?) -> Todo? {
         let trimmed = Todo.titled(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return nil }
+        isFreshInstall = false
         if let known = Todo.repeated(trimmed, due: due, in: todos, calendar: .current) {
             let same = keep(known, due: due)
             saveTodos()
@@ -135,6 +146,7 @@ extension RunaModel {
             added.append(todo)
         }
         guard !(added + known).isEmpty else { return [] }
+        isFreshInstall = false
         saveTodos()
         guard !added.isEmpty else { return known }
         showReceipt(RecentTodo(change: .added(added.map(\.id)), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
