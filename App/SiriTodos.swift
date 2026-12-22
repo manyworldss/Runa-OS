@@ -167,10 +167,13 @@ struct ReminderListEntity {
 }
 
 @available(iOS 27.0, *)
-struct ReminderListQuery: EntityQuery {
+struct ReminderListQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [ReminderListEntity] {
         identifiers.contains(ReminderListEntity.todos.id) ? [.todos] : []
     }
+
+    /// Whatever you call it, it's the one list.
+    func entities(matching string: String) async throws -> [ReminderListEntity] { [.todos] }
 
     func suggestedEntities() async throws -> [ReminderListEntity] { [.todos] }
 }
@@ -188,8 +191,9 @@ struct ReminderSectionEntity {
 }
 
 @available(iOS 27.0, *)
-struct NoSections: EntityQuery {
+struct NoSections: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [ReminderSectionEntity] { [] }
+    func entities(matching string: String) async throws -> [ReminderSectionEntity] { [] }
 }
 
 @available(iOS 27.0, *)
@@ -213,8 +217,9 @@ struct ReminderPlaceEntity {
 }
 
 @available(iOS 27.0, *)
-struct NoPlaces: EntityQuery {
+struct NoPlaces: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [ReminderPlaceEntity] { [] }
+    func entities(matching string: String) async throws -> [ReminderPlaceEntity] { [] }
 }
 
 // MARK: Doing it
