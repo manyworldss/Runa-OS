@@ -10,6 +10,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa's words are written by a person · Dec 22
+
+- **What:** the owner writes the 30 lines people see most: the welcome, the nudges, the ways out, the empty screens, the short confirmations. They're in Notion, on "Runa | The 30 lines I write myself". Claude works out the habits in them and brings the rest in line, and the owner checks those.
+- **Why:** Sunflower "felt like somebody wrote every single line", and Runa's writing shouldn't feel like AI. "Even if I have to write it all myself… I don't mind doing that."
+- **Why not all of them:** by a rough count there are about 450, and most are labels. What makes writing feel written is one person's choices, kept up everywhere.
+- **Still open:** whether Runa ever says "I", whether it's ever funny, and what it would never say. The owner answers those after writing.
+- **What would change our mind:** testers still say a line sounds like a robot wrote it.
+
 ### No new features until people have tried it · Dec 22
 
 - **Decided:** finish what's started, then a TestFlight test with about 100 people. New ideas are parked, not built.
@@ -216,12 +224,6 @@ Good ideas for later, with what we know so far. Not promises.
 - **So if we build it:** only a few at a time, only things that take minutes, only when nothing bigger is waiting for that time, and as a question. That keeps it from being pushy, and from being a way to avoid the paper.
 - **Might be what "Runway" is really for:** short, quick, and then you're off.
 - **For interviews:** use the 2018 study. One author of the 2020 one, Francesca Gino, had other papers retracted over data problems. We haven't checked whether this one is affected.
-
-### Runa's words, written by a person
-
-- **The idea (the owner, Dec 22):** Sunflower "felt like somebody wrote every single line", and Runa's writing shouldn't feel like AI. "Even if I have to write it all myself… I don't mind doing that."
-- **Proposed:** the owner writes the lines people see most: the welcome, the nudges, the empty screens, the short confirmations. About 30. Claude works out the habits in them and brings the rest in line, and the owner checks those.
-- **Why not all of them:** by a rough count there are about 450, and most are labels. What makes writing feel written is one person's choices, kept up everywhere.
 
 ### Runa's name
 
