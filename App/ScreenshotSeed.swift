@@ -1,4 +1,5 @@
 #if DEBUG && os(iOS) && targetEnvironment(simulator)
+import AppIntents
 import Foundation
 
 extension RunaModel {
