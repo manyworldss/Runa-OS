@@ -122,8 +122,8 @@ final class DayArcTests: XCTestCase {
         let work = [DateInterval(start: date(9, 0), end: date(17, 0))]
         let atWork = DayArc.make(events: [], from: start, to: end, now: date(10, 0), closed: work, calendar: calendar)
         XCTAssertEqual(atWork.openStretches, [DateInterval(start: date(17, 0), end: end)])
-        XCTAssertEqual(atWork.statusLine, "Open from 5 PM")
-        XCTAssertEqual(DayArc.make(events: [], from: start, to: end, now: date(8, 10), closed: work, calendar: calendar).statusLine, "Open until 9 AM")
+        XCTAssertEqual(atWork.statusLine, "Open from 17:00")
+        XCTAssertEqual(DayArc.make(events: [], from: start, to: end, now: date(8, 10), closed: work, calendar: calendar).statusLine, "Open until 09:00")
         XCTAssertEqual(DayArc.make(events: [], from: start, to: end, now: nil, closed: work, calendar: calendar).statusLine,
                        "Best gap \(Formats.range(date(17, 0), end, calendar: calendar))")
 
