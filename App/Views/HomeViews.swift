@@ -509,7 +509,7 @@ struct TodoCard: View {
                     .frame(minWidth: dateColumn, alignment: .leading)
             }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: quiet ? 5 : 3) {
                 Text(todo.name)
                     .font(Theme.sans(.body, .medium))
                     .strikethrough(todo.done, color: Theme.muted)
@@ -668,9 +668,14 @@ extension TodoCard {
                     dateCell(calendar)
                 }
             } else {
-                Text(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar).capitalizedFirst)
-                    .font(Theme.sans(.subheadline, highlighted ? .medium : .regular))
-                    .foregroundStyle(highlighted ? Theme.accentText : Theme.muted)
+                // A clock on the soonest one only: a second sign besides the colour (WCAG
+                // 1.4.1), and on every row it would say nothing.
+                HStack(spacing: Space.xs + 2) {
+                    if highlighted { RunaIcon(.clock, size: 16, strength: 0.9) }
+                    Text(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar).capitalizedFirst)
+                        .font(Theme.sans(.subheadline, highlighted ? .medium : .regular))
+                }
+                .foregroundStyle(highlighted ? Theme.soon : Theme.muted)
             }
         }
     }

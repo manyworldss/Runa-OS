@@ -378,8 +378,7 @@ enum Accent: String, CaseIterable, Identifiable {
     var dayWordsInInk: Bool { self == .gold || self == .volt }
 
     /// The second tone inside Runa's icons. Every accent uses itself, except Iris, which
-    /// is lit by the moon: a warm light in the icons and the moon, and nowhere else (owner,
-    /// Dec 22). It never marks anything, so it can't be read as a warning.
+    /// is lit by the moon: a warm light in the icons and the moon (owner, Dec 22).
     var glow: Shade { self == .iris ? Shade(0xF0A63A, 0xFFC46B) : fill }
 
     /// The sky on Today's one bold block, drawn like the app icon. The same by day and at
@@ -411,6 +410,14 @@ enum Accent: String, CaseIterable, Identifiable {
             let top = mix(hue, rgb(0x0D0B14), 0.74), horizon = mix(hue, rgb(0x0D0B14), 0.28)
             return Sky(top: top, middle: mix(top, horizon, 0.55), horizon: horizon, hill: horizon, ground: top, moon: rgb(0xF6F2FF))
         }
+    }
+
+    /// The day on the one most pressing to-do ("By tomorrow"). In moonlight with Iris, so
+    /// the accent keeps one meaning, something you can tap: in purple, "By tomorrow" looked
+    /// like "Free time", which is a link (owner, Dec 22). By day amber can't be read on
+    /// white without going brown, so the words are in ink and the clock beside them is lit.
+    func soon(on look: Look) -> Shade {
+        self == .iris ? Shade(look.text.light, glow.dark) : words(on: look)
     }
 
     /// The colour words in the accent take on a look ("Due tomorrow", "Pick time").

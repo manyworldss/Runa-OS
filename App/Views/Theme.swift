@@ -29,6 +29,9 @@ enum Theme {
     /// The second tone inside an icon (`Accent.glow`).
     static var iconGlow: Color { Color(AccentStore.shared.accent.glow) }
 
+    /// The most pressing to-do's day (`Accent.soon`).
+    static var soon: Color { Color(AccentStore.shared.accent.soon(on: look)) }
+
     /// The words on a filled control: the background colour.
     static var onAccent: Color {
         AccentStore.shared.accent.inkOnFill.map { Color($0) } ?? background

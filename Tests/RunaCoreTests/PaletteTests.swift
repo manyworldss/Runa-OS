@@ -54,6 +54,21 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// The most pressing to-do's day reads on every look's page and cards, and with Iris it
+    /// isn't the colour of things you tap.
+    func testTheSoonestDayReads() {
+        for look in Look.allCases {
+            for accent in Accent.allCases {
+                let soon = accent.soon(on: look)
+                for (surface, when) in [(look.background, "page"), (look.cardSurface, "card")] where !(look == .carbon && when == "card") {
+                    XCTAssertGreaterThanOrEqual(ratio(soon.light, surface.light), 4.5, "\(accent.name) on \(look.name)'s \(when) by day")
+                    XCTAssertGreaterThanOrEqual(ratio(soon.dark, surface.dark), 4.5, "\(accent.name) on \(look.name)'s \(when) at night")
+                }
+            }
+        }
+        XCTAssertFalse(Accent.iris.soon(on: .slate).dark == Accent.iris.shade.dark)
+    }
+
     /// Moonlight belongs to Iris; every other accent's icons take its own colour.
     func testOnlyIrisIconsAreLitByTheMoon() {
         for accent in Accent.allCases {

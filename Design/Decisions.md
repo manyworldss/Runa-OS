@@ -14,10 +14,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **Stays true:** Runa follows the phone's light or dark setting. Every colour is tested for readable contrast.
 - **Would change our mind:** people saying it's hard to read at night, or that purple looks like every AI app.
 
-### Moonlight is the second colour, and it means nothing · Dec 22
+### Purple means tap, gold means soon · Dec 22
+
+- **Decided:** the soonest to-do has its day in gold with a small clock. Every other day is plain grey. Purple is only for things you can tap and what you picked.
+- **Why:** the owner: "I kind of liked it when it was gold." There was a reason to: in purple, "By tomorrow" looked like "Free time", which is a link. The clock means nobody has to rely on colour alone (WCAG 1.4.1). By day the words are dark and only the clock is gold, because gold words on white have to be brown to be readable.
+- **Also considered:** a clock on every row. Dropped: five clocks say nothing.
+- **Would change our mind:** show someone the screen for five seconds and ask what "By tomorrow" means. If they can't say, it isn't clear enough.
+
+### Moonlight is the second colour · Dec 22
 
 - **Decided:** with Iris, icons and the moon have a warm light in them. Icons are two-tone, and in any other accent the second tone is that accent.
-- **Why:** purple alone is common. The warm light is what makes it Runa's. It stays inside icons and the moon, so one accent still marks "now" and what you picked.
+- **Why:** purple alone is common. The warm light is what makes it Runa's.
 - **Also considered:** a colour for each kind of event. Dropped: people would have to learn a code.
 - **Would change our mind:** anyone reading the amber as a warning.
 
