@@ -11,7 +11,8 @@ public enum WeekSentence {
     public struct Line: Equatable, Sendable {
         /// "Heavy days: today and Friday."
         public let gist: String
-        /// "9.5h booked · most on Friday (3.5h) · about your usual 9h"
+        /// "9.5h booked · about your usual 9h", with "most on Friday (3.5h)" when the gist
+        /// names no day.
         public let figures: String
     }
 
@@ -36,7 +37,10 @@ public enum WeekSentence {
         }
 
         var figures = [Insights.hours(week.upcomingHours) + " booked"]
-        if let busiest = week.days.max(by: { $0.bookedMinutes < $1.bookedMinutes }), busiest.bookedMinutes >= 30 {
+        // Only when the title names no day. A heavy day is heavy for its shape (no breaks,
+        // to-dos on it), not only its hours, so the two could disagree: "One heavy day:
+        // today." over "most tomorrow (5h)" (seen Dec 22).
+        if heavy.isEmpty, let busiest = week.days.max(by: { $0.bookedMinutes < $1.bookedMinutes }), busiest.bookedMinutes >= 30 {
             let day = name(busiest.day)
             figures.append("most \(day == "today" || day == "tomorrow" ? day : "on " + day) (\(Insights.hours(Double(busiest.bookedMinutes) / 60)))")
         }

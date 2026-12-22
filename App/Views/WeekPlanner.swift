@@ -686,10 +686,10 @@ private struct TaskGroups: View {
             }
             ForEach(groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionHeader(title: group.title, send: SharedList.text(group.todos, calendar: calendar))
+                    SectionHeader(title: group.title, send: SharedList.text(group.todos, calendar: calendar), prominent: true)
                         .padding(.bottom, Space.xs)
                     ForEach(group.todos) { todo in
-                        TodoCard(model: model, todo: todo, quiet: true, planning: true)
+                        TodoCard(model: model, todo: todo, quiet: true, saysDay: group.title != "Today", planning: true)
                             .transition(.opacity)
                     }
                 }

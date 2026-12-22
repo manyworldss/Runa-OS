@@ -34,11 +34,14 @@ final class WeekSentenceTests: XCTestCase {
     func testNamesTheHeavyDays() {
         let result = line([event("Shift", day: 0, 8, 19), event("Shift", day: 3, 8, 19), event("Lunch", day: 1, 12, 13)])
         XCTAssertEqual(result.gist, "Heavy days: today and Thursday.")
-        XCTAssertEqual(result.figures, "23h booked · most today (11h)")
+        XCTAssertEqual(result.figures, "23h booked")
     }
 
     func testOneHeavyDay() {
-        XCTAssertEqual(line([event("Shift", day: 2, 8, 19)]).gist, "One heavy day: Wednesday.")
+        let result = line([event("Shift", day: 2, 8, 19)])
+        XCTAssertEqual(result.gist, "One heavy day: Wednesday.")
+        // One day named, not two: the title's day and the busiest by hours can differ.
+        XCTAssertFalse(result.figures.contains("most"), result.figures)
     }
 
     func testALightWeek() {

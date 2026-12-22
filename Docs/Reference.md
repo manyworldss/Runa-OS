@@ -47,7 +47,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 
 ### Week
 
-Your next seven days, forecast first. On iPhone the title is the week as a sentence, as on Today: "Heavy days: today and Friday.", with the hours booked, the busiest day and, once there's history, how it compares with your usual week under it.
+Your next seven days, forecast first. On iPhone the title is the week as a sentence, as on Today: "Heavy days: today and Friday.", with the hours booked, the busiest day when the title names none, and, once there's history, how it compares with your usual week under it.
 
 - **Days.** Each day is a line on one clock, its events as bars, with the hours booked and the level at the end, so a packed Thursday and an open Saturday stand out before any detail: overview first, details on demand (Shneiderman, 1996), with every day on one scale so they compare by position (Cleveland & McGill, 1984). Tap a day to see it hour by hour, with a free time to tap for the to-do you picked. Drag your own focus blocks to a new time and Runa says what the new time runs into; your meetings stay where they are. The Mac shows the same seven lines.
 - **To-dos.** Grouped by day (Today, This week, Later), in the same rows as Today. Each has one button with the time Runa has for it ("Plan Thu, 5:30 PM"); tap the row for another time. That time is the same everywhere it's shown: Today's card, Runway, the menus and the notifications all read one answer (`Runway.times`).

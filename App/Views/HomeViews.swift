@@ -12,12 +12,18 @@ struct SectionHeader: View {
     /// Text to send from a share button at the end (`SharedList`), if this section can
     /// be sent to someone.
     var send: String? = nil
+    /// The heading of a block of its own, in the size Today's blocks use.
+    var prominent = false
 
     var body: some View {
         // Centred, not on the baseline, so the share icon sits level with the label;
         // the label and count are the same size, so they line up either way.
         HStack(alignment: .center) {
-            Theme.label(title)
+            if prominent {
+                Text(title).font(Theme.sans(.headline, .semibold)).accessibilityAddTraits(.isHeader)
+            } else {
+                Theme.label(title)
+            }
             Spacer()
             if let trailing {
                 // Counts roll to their new value ("3 open" → "4 open") so you see what
@@ -478,7 +484,7 @@ struct TodoCard: View {
     /// doesn't feel right where it's at… maybe we can put it below"). One place now means
     /// one thing: on the left is when something happens.
     var quiet = false
-    /// Off on a day's own page, where every to-do under it is for that day.
+    /// Off where the heading already says the day: a day's own page, Week's "Today".
     var saysDay = true
     /// Week's to-dos: Runa's time for it under the name, one tap to put it on the calendar.
     var planning = false
@@ -648,10 +654,12 @@ extension TodoCard {
     }
 
     /// Under the name: "By tomorrow", "Today". One that went by says from when, and offers a
-    /// new date. No date, nothing to say.
+    /// new date. No date, nothing to say; and once Week shows when you'll do it, that's
+    /// the time that matters.
     @ViewBuilder
     fileprivate func dayLine(_ calendar: Calendar) -> some View {
-        if let dueDate = todo.due, !todo.done, saysDay {
+        if let dueDate = todo.due, !todo.done,
+           TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) || (saysDay && !(planning && model.plannedTodos[todo.name] != nil)) {
             if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
                 HStack(spacing: Space.s) {
                     Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
@@ -774,7 +782,7 @@ struct PlanTap: View {
     var body: some View {
         if let start = model.plannedTodos[todo.name] {
             Label { Text(Self.when(start, now: model.now).capitalizedFirst) } icon: { RunaIcon(.calendar, size: 17) }
-                .font(Theme.sans(.footnote, .medium))
+                .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityLabel("On your calendar \(Self.when(start, now: model.now))")
         } else if let time = model.todoTimes[todo.id] {
