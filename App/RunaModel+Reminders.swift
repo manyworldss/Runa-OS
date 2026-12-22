@@ -42,7 +42,7 @@ extension RunaModel {
     func finish(_ reminder: AppleReminder) {
         guard setReminders([reminder], done: true) else { return }
         // A repeating one has moved on to its next day, so there's nothing to put back.
-        let undo: () -> Void = { [weak self] in self?.setReminders([reminder], done: false) }
+        let undo: @MainActor () -> Void = { [weak self] in self?.setReminders([reminder], done: false) }
         say("Done: “\(reminder.name)”", undo: reminder.repeats ? nil : undo)
     }
 
