@@ -217,6 +217,12 @@ Good ideas for later, with what we know so far. Not promises.
 - **Might be what "Runway" is really for:** short, quick, and then you're off.
 - **For interviews:** use the 2018 study. One author of the 2020 one, Francesca Gino, had other papers retracted over data problems. We haven't checked whether this one is affected.
 
+### Runa's words, written by a person
+
+- **The idea (the owner, Dec 22):** Sunflower "felt like somebody wrote every single line", and Runa's writing shouldn't feel like AI. "Even if I have to write it all myself… I don't mind doing that."
+- **Proposed:** the owner writes the lines people see most: the welcome, the nudges, the empty screens, the short confirmations. About 30. Claude works out the habits in them and brings the rest in line, and the owner checks those.
+- **Why not all of them:** by a rough count there are about 450, and most are labels. What makes writing feel written is one person's choices, kept up everywhere.
+
 ### Runa's name
 
 - **What we know:** Runna is a big running app, one letter away. Several apps are already called Runa (HR, money, game tools). None we found is a planner. Apple advises against names too close to existing ones.
