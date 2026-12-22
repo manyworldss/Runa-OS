@@ -58,7 +58,7 @@ struct PickTimeSheet: View {
         // `-RunaOpen time:<name> -RunaTips YES` shows it whatever the hours, for screenshots.
         if DebugTour.argument("time") != nil, UserDefaults.standard.bool(forKey: "RunaTips") { return true }
         #endif
-        return model.settings.workHours == nil && WorkHoursTip.fits(suggested, calendar: calendar)
+        return model.settings.workHours == nil && WorkHoursTip.fits(suggested, calendar: .current)
     }
 
     var body: some View {
