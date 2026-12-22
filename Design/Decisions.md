@@ -14,7 +14,8 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 - **Decided (the owner):** "We are definitely going freemium." What's in Pro, the price and the date are still open.
 - **Proposed line between them:** free Runa makes sure nothing gets forgotten. Pro plans the whole week for you. So to-dos, voice, nudges, reminders and "What am I forgetting?" stay free, and Runway is the first candidate for Pro.
-- **Proposed, never for sale:** privacy, undo, accessibility, and a reminder about something that matters. No ads, ever: they'd undo the promise about data.
+- **No ads, ever (the owner):** "I'll never serve ads no matter the price or offer."
+- **Proposed, never for sale:** privacy, undo, accessibility, and a reminder about something that matters.
 - **During the test:** everything is unlocked and there's no upgrade page. Testers are told some of it may be paid later, so nobody feels tricked.
 - **What it rests on:** the owner's call, plus two apps. Structured is free with no ads and sells Pro. Sunflower has four things in both plans and four only in Pro, at $9.99 a month. Its icons and skies weren't locked on the free plan (seen in the owner's recording).
 - **What to expect:** about 2 in 100 downloads pay within 35 days in a typical freemium app (RevenueCat, 2026). A hundred testers can't tell us about price. They can tell us what they'd miss.

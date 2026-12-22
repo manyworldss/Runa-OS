@@ -49,6 +49,7 @@ Decided Dec 22: free, with a paid Pro (`Design/Decisions.md`). Before the public
 - Choose what's in Pro and what it costs. Owner.
 - An upgrade page that shows both plans side by side, says the price and how to cancel, and has a clear way to stay free, a restore button, and links to the terms and privacy policy. Claude.
 - Never on Today, and never in the middle of doing something.
+- No ads in either plan, ever (the owner, Dec 22). Say it for both plans, never as something you pay for.
 
 ## Your name or a studio's
 
