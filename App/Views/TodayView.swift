@@ -49,7 +49,6 @@ struct TodayView: View {
                                     CalendarAccessNote(model: model)
                                 }
                             }
-                            .modifier(LetsListPass())
                             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                         }
                         // What the block above already says isn't said again in the list.
@@ -57,8 +56,7 @@ struct TodayView: View {
                                 openDay: { Haptic.choice.play(); peek = PeekDay(day: day) })
                             .id(day)
                             .transition(.opacity)
-                            .zIndex(1)
-                        if isToday { more.zIndex(1) }
+                        if isToday { more }
                     }
                     .padding(.horizontal, Space.s)
                     .padding(.top, Space.s)
@@ -107,23 +105,6 @@ struct TodayView: View {
         StatusNotes(model: model)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)
-    }
-}
-
-/// As the page scrolls, the bold block lags behind and steps back, and the list slides
-/// over it: the one thing to do gives way once you've gone looking for something else.
-private struct LetsListPass: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        let still = reduceMotion
-        content.visualEffect { view, proxy in
-            let gone = still ? 0 : max(0, -proxy.frame(in: .scrollView(axis: .vertical)).minY)
-            return view
-                .scaleEffect(1 - min(gone / 1600, 0.07), anchor: .top)
-                .offset(y: gone * 0.45)
-                .opacity(1 - min(gone / 520, 0.5))
-        }
     }
 }
 

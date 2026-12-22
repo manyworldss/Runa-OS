@@ -13,6 +13,9 @@ struct RunaApp: App {
     @State private var model: RunaModel
 
     init() {
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        SpeedCheck.began = SpeedCheck.sinceLaunch()
+        #endif
         Typography.register()
         let (container, syncNote) = Self.makeContainer()
         let model = RunaModel(container: container, syncNote: syncNote)

@@ -51,11 +51,11 @@ extension RunaModel {
 
     /// Any day as a line, like the home screen's today: your day window, stretched to
     /// fit an early start or late finish, private events unnamed.
-    func line(for day: Date) -> (events: [DayLine.Event], start: Date, end: Date) {
+    func line(for day: Date) -> DayWindow {
         kept("line|\(day.timeIntervalSinceReferenceDate)") { makeLine(for: day) }
     }
 
-    private func makeLine(for day: Date) -> (events: [DayLine.Event], start: Date, end: Date) {
+    private func makeLine(for day: Date) -> DayWindow {
         let calendar = Calendar.current
         let midnight = calendar.startOfDay(for: day)
         var start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight) ?? midnight
@@ -70,7 +70,7 @@ extension RunaModel {
         }
         if let first = events.map(\.start).min(), first < start { start = max(first, midnight) }
         if let last = events.map(\.end).max(), last > end { end = min(last, midnight.addingTimeInterval(86_400)) }
-        return (DayLine.arrange(events, from: start, to: end), start, end)
+        return (DayLine.arrange(events, from: start, to: end), start, end, closedTimes(on: day))
     }
 
     /// Free stretches of half an hour or more on a day; today's start from the next
@@ -82,7 +82,20 @@ extension RunaModel {
         let start = max(line.start, soon)
         guard line.end > start else { return [] }
         let free = DayLine.freeStretches(line.events, from: start, to: line.end)
-        return WorkHours.outside((settings.workHours?.keptClear(on: day, calendar: .current) ?? []) + nightRest, free)
+        return WorkHours.outside(line.closed, free)
+    }
+
+    /// Time that can be empty and still isn't on offer: work, unless you fit things in
+    /// there; the hours after a night up; and before or after your day, which the line
+    /// stretches past for an early start ("5–6 AM, Plan…" was offered before a 6 AM
+    /// flight, Dec 22). The lists, the arc and the bars all leave out the same time.
+    func closedTimes(on day: Date) -> [DateInterval] {
+        let calendar = Calendar.current
+        let midnight = calendar.startOfDay(for: day)
+        let from = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight) ?? midnight
+        let to = calendar.date(byAdding: .hour, value: settings.dayEndHour, to: midnight) ?? midnight.addingTimeInterval(86_400)
+        return [DateInterval(start: midnight, end: max(from, midnight)), DateInterval(start: to, duration: 86_400)]
+            + (settings.workHours?.keptClear(on: day, calendar: calendar) ?? []) + nightRest
     }
 
     /// The hours after each night up, from last night's to next week's (`NightRest`).

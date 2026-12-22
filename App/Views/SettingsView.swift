@@ -200,7 +200,7 @@ struct SettingsView: View {
         .toolbar(.hidden, for: .navigationBar)
         #endif
         #if DEBUG && targetEnvironment(simulator)
-        .defaultScrollAnchor(DebugTour.argument("settings") == nil ? .top : .bottom)
+        .defaultScrollAnchor(DebugTour.argument("settings").map { $0 == "work" ? UnitPoint(x: 0.5, y: 0.22) : .bottom } ?? .top)
         #endif
         .sheet(isPresented: $showingHow) {
             VerticalPage {

@@ -339,7 +339,7 @@ private struct WeekLines: View {
 private struct DayRow: View {
     let model: RunaModel
     let day: DayForecast
-    let line: (events: [DayLine.Event], start: Date, end: Date)
+    let line: DayWindow
     let from: Date
     let to: Date
     let isToday: Bool

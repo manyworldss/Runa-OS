@@ -46,9 +46,9 @@ extension RunaModel {
 /// `-RunaOpen <screen>` opens a screen at launch, so a layout check can screenshot
 /// every screen from the terminal without tapping (Testing/SpacingCheck.md):
 ///
-///     bottom (Home scrolled to the end) · week · settings (settings:look for the look and app icon) · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
-///     runway (Week with a Runway draft open) · tick:all or tick:<to-do name> (ticks them off one by one after 3 s) · close:<to-do name> (ticks one off from its row after 3 s, with the motion) · editor:<to-do name> · compose:<text> (the add bar, typed) · voice (listening,
-///     with a fake voice), voice:close (then closed with ✕), voice:add (then everything heard is added), voice:plan (and planned). `-RunaPlan <name>` plans a to-do after 4 s on any screen; `-RunaSpeed YES` runs `SpeedCheck`. For setup, launch with `-onboarded NO`, plus `-RunaOpen setup:<step>` (0–5) or `setup:<look>` (the look step with that look picked).
+///     bottom (Home scrolled to the end) · week · settings (settings:look for the look and app icon, settings:work for Work hours) · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
+///     runway (Week with a Runway draft open) · tick:all or tick:<to-do name> (ticks them off one by one after 3 s) · close:<to-do name> (ticks one off from its row after 3 s, with the motion) · editor:<to-do name> · time:<to-do name> (its editor, then Another time) · compose:<text> (the add bar, typed) · voice (listening,
+///     with a fake voice), voice:close (then closed with ✕), voice:add (then everything heard is added), voice:plan (and planned). `-RunaPlan <name>` plans a to-do after 4 s on any screen; `-RunaSpeed YES` runs `SpeedCheck`, `-RunaSpeedPart switch` or `add` one part of it over and over, to record. For setup, launch with `-onboarded NO`, plus `-RunaOpen setup:<step>` (0–5) or `setup:<look>` (the look step with that look picked).
 ///
 /// Debug builds in the simulator only, like the seed.
 enum DebugTour {

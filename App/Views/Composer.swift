@@ -1564,11 +1564,14 @@ private struct PlaceRow: View {
     let undo: () -> Void
 
     var body: some View {
-        // On the calendar since before this card: say when, and leave it there.
-        let before = already && placement == nil ? model.plannedTodos[todo.name] : nil
+        // On the calendar since before this card, itself or one of the same name: say when,
+        // and leave it there. (A second Groceries said "Likely closed whenever you're free";
+        // the real reason was the Groceries already planned for 2 PM.)
+        let before = placement == nil ? model.plannedTodos[todo.name] : nil
         let open = placement == nil && before == nil && model.week != nil
-        let facts = [already ? "already on your list" : nil, before.map { PlanTap.when($0, now: model.now) },
-                     before == nil ? todo.due.map { "due " + TodoLoad.dayText($0, now: model.now, calendar: .current) } : nil]
+        let facts = [already ? "already on your list" : nil,
+                     before == nil || !already ? todo.due.map { "due " + TodoLoad.dayText($0, now: model.now, calendar: .current) } : nil,
+                     before.map { (already ? "" : "one is planned ") + PlanTap.when($0, now: model.now) }]
             .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 0) {

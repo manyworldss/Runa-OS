@@ -344,7 +344,7 @@ private struct PeekLine: View {
             switch Theme.graphic {
             case .arc:
                 let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                          now: now, finishedNames: done, calendar: calendar)
+                                          now: now, finishedNames: done, closed: line.closed, calendar: calendar)
                 VStack(spacing: Space.xs) {
                     Canvas { canvas, size in
                         DayDrawing.arc(arcData, in: &canvas, rect: CGRect(origin: .zero, size: size), ink: ink)

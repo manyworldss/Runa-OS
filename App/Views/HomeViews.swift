@@ -567,7 +567,7 @@ struct TodoCard: View {
         .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: renaming) }
         .accessibilityAction(named: "Edit") { renaming = false; editing = true }
         #if DEBUG && targetEnvironment(simulator)
-        .task { if DebugTour.argument("editor") == todo.name { editing = true } }
+        .task { if DebugTour.argument("editor") == todo.name || DebugTour.argument("time") == todo.name { editing = true } }
         // `-RunaOpen close:<name>`: ticks this one off after 3 s, to record the motion.
         .task {
             if DebugTour.argument("close") == todo.name {
@@ -1110,6 +1110,13 @@ struct TodoEditor: View {
         .runaSurface()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        #if DEBUG && targetEnvironment(simulator)
+        .task {
+            guard DebugTour.argument("time") == todo.name else { return }
+            try? await Task.sleep(for: .seconds(1))
+            choosing = true
+        }
+        #endif
         .sheet(isPresented: $choosing) {
             let planned = model.plannedTodos[todo.name]
             PickTimeSheet(model: model, choices: [todo], chosen: todo,

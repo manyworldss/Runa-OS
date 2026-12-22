@@ -104,7 +104,7 @@ struct LoopFieldView: View {
         let done = model.finishedNames
         let arcNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: arcNow, finishedNames: done, calendar: .current)
+                                  now: arcNow, finishedNames: done, closed: line.closed, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
@@ -174,7 +174,7 @@ struct LoopFieldView: View {
         let done = model.finishedNames
         let barNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: barNow, finishedNames: done, calendar: .current)
+                                  now: barNow, finishedNames: done, closed: line.closed, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
@@ -221,7 +221,7 @@ struct LoopFieldView: View {
         let done = model.finishedNames
         let ringNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: ringNow, finishedNames: done, calendar: .current)
+                                  now: ringNow, finishedNames: done, closed: line.closed, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }
@@ -256,7 +256,7 @@ struct LoopFieldView: View {
         let look = Theme.look
         let loopNow = finished ? line.end : now
         let arcData = DayArc.make(events: line.events, from: line.start, to: line.end,
-                                  now: loopNow, finishedNames: done, calendar: .current)
+                                  now: loopNow, finishedNames: done, closed: line.closed, calendar: .current)
         let scrubText = scrub.map {
             DayLine.describe(DayLine.stretch(at: $0, in: line.events, from: line.start, to: line.end), calendar: .current)
         }

@@ -14,8 +14,25 @@ import UIKit
 enum SpeedCheck {
     static let asked = UserDefaults.standard.bool(forKey: "RunaSpeed")
 
+    /// When Runa's own code started. Before it, the system is loading frameworks, which
+    /// takes the simulator seconds and a phone very little.
+    static var began: Double?
+
     static func run(week: @escaping (Bool) -> Void, type: @escaping (Bool) -> Void) async {
-        say("launch to first screen: \(Int(sinceLaunch() * 1000)) ms")
+        let shown = sinceLaunch(), loading = began ?? 0
+        say("launch to first screen: \(Int(shown * 1000)) ms, \(Int((shown - loading) * 1000)) of it Runa")
+        if let part = UserDefaults.standard.string(forKey: "RunaSpeedPart") {
+            try? await Task.sleep(for: .seconds(3))
+            for round in 1...8 {
+                let frames = Frames.start()
+                if part == "switch" { week(round % 2 == 1) } else { type(true) }
+                try? await Task.sleep(for: .seconds(1.2))
+                frames.report("\(part) \(round)")
+                if part != "switch" { type(false); try? await Task.sleep(for: .milliseconds(700)) }
+            }
+            say("done")
+            exit(0)
+        }
         let settle = Frames.start()
         try? await Task.sleep(for: .seconds(5))
         settle.report("first 5 s, settling")
@@ -73,7 +90,7 @@ enum SpeedCheck {
         (view as? UIScrollView).map { [$0] } ?? [] + view.subviews.flatMap(pages)
     }
 
-    private static func sinceLaunch() -> Double {
+    static func sinceLaunch() -> Double {
         var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
         var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
         sysctl(&name, 4, &info, &size, nil, 0)

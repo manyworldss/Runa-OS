@@ -467,7 +467,7 @@ extension RunaModel {
 
     /// Today for the header line: your day window and its events, each with the
     /// difficulty you've said (3 if you haven't). Private ones are just "Private".
-    func todayLine() -> (events: [DayLine.Event], start: Date, end: Date) {
+    func todayLine() -> DayWindow {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: now)
         var start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: day) ?? day
@@ -481,7 +481,7 @@ extension RunaModel {
         // Stretch the window to fit an early start or a late finish.
         if let first = events.map(\.start).min(), first < start { start = max(first, day) }
         if let last = events.map(\.end).max(), last > end { end = min(last, day.addingTimeInterval(86_400)) }
-        return (DayLine.arrange(events, from: start, to: end), start, end)
+        return (DayLine.arrange(events, from: start, to: end), start, end, closedTimes(on: day))
     }
 
     static func eventKey(_ kind: String, _ start: Date) -> String {

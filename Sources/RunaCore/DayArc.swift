@@ -65,6 +65,7 @@ public struct DayArc: Equatable, Sendable {
         to end: Date,
         now: Date?,
         finishedNames: Set<String> = [],
+        closed: [DateInterval] = [],
         calendar: Calendar
     ) -> DayArc {
         let span = max(end.timeIntervalSince(start), 30 * 60)
@@ -133,7 +134,7 @@ public struct DayArc: Equatable, Sendable {
             nowFraction = nil
         }
 
-        let stretches = openStretches(events, from: start, to: end, now: now, finishedNames: finishedNames)
+        let stretches = openStretches(events, from: start, to: end, now: now, finishedNames: finishedNames, closed: closed)
         let freeMinutes = Int((stretches.reduce(0.0) { $0 + $1.duration } / 60).rounded())
 
         let primaryFigure: String
@@ -149,6 +150,7 @@ public struct DayArc: Equatable, Sendable {
         let statusLine = Self.status(
             events: activeEvents,
             stretches: stretches,
+            closed: closed,
             now: now,
             finished: finished,
             calendar: calendar
@@ -179,12 +181,16 @@ public struct DayArc: Equatable, Sendable {
 
     /// Open time still ahead (see `openStretches`). Also used by the Bar and Ring,
     /// which draw from a `DayWindow`, so every form tints exactly the same time.
+    /// `closed` is time that's empty and still not on offer: work, the sleep after a night
+    /// up, outside your day. The arc said "Best gap 2–11 PM" over a list that began at
+    /// 5:30, because only the list knew about work (Dec 22).
     public static func openStretches(
         _ events: [DayLine.Event],
         from start: Date,
         to end: Date,
         now: Date?,
-        finishedNames: Set<String> = []
+        finishedNames: Set<String> = [],
+        closed: [DateInterval] = []
     ) -> [DateInterval] {
         if let now, now >= end { return [] }
         let active = events.filter { event in
@@ -199,12 +205,13 @@ public struct DayArc: Equatable, Sendable {
         } else {
             freeStart = start
         }
-        return DayLine.freeStretches(active, from: freeStart, to: end)
+        return WorkHours.outside(closed, DayLine.freeStretches(active, from: freeStart, to: end))
     }
 
     private static func status(
         events: [DayLine.Event],
         stretches: [DateInterval],
+        closed: [DateInterval],
         now: Date?,
         finished: Bool,
         calendar: Calendar
@@ -218,14 +225,16 @@ public struct DayArc: Equatable, Sendable {
                 let left = max(1, Int(current.end.timeIntervalSince(now) / 60))
                 return "\(cleanName(current.title)) · \(DayForecast.duration(left)) left"
             }
-            if let next = events.first(where: { $0.start > now }) {
+            let next = events.first { $0.start > now }
+            if let next, next.start.timeIntervalSince(now) < 120 * 60 {
                 let wait = Int(next.start.timeIntervalSince(now) / 60)
-                if wait < 120 {
-                    return "\(cleanName(next.title)) in \(DayForecast.duration(max(wait, 1)))"
-                }
-                return "Open until \(Formats.time(next.start, calendar: calendar))"
+                return "\(cleanName(next.title)) in \(DayForecast.duration(max(wait, 1)))"
             }
-            return "Open for the rest of the day"
+            if closed.contains(where: { $0.start <= now && now < $0.end }) {
+                return stretches.first.map { "Open from \(Formats.time($0.start, calendar: calendar))" } ?? "Booked through the day"
+            }
+            let until = ([next?.start].compactMap { $0 } + closed.map(\.start).filter { $0 > now }).min()
+            return until.map { "Open until \(Formats.time($0, calendar: calendar))" } ?? "Open for the rest of the day"
         }
         if let best = stretches.max(by: { $0.duration < $1.duration }) {
             return "Best gap \(Formats.range(best.start, best.end, calendar: calendar))"

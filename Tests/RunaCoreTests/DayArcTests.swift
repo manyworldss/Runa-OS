@@ -117,6 +117,16 @@ final class DayArcTests: XCTestCase {
         let otherDay = DayArc.make(events: events, from: start, to: end, now: nil, calendar: calendar)
         XCTAssertEqual(otherDay.openStretches.first?.start, start, "another day's open time counts from its start")
 
+        // Empty, and not on offer: at work until 5. The arc, its number and its line all
+        // leave it out, as the list of free time does.
+        let work = [DateInterval(start: date(9, 0), end: date(17, 0))]
+        let atWork = DayArc.make(events: [], from: start, to: end, now: date(10, 0), closed: work, calendar: calendar)
+        XCTAssertEqual(atWork.openStretches, [DateInterval(start: date(17, 0), end: end)])
+        XCTAssertEqual(atWork.statusLine, "Open from 5 PM")
+        XCTAssertEqual(DayArc.make(events: [], from: start, to: end, now: date(8, 10), closed: work, calendar: calendar).statusLine, "Open until 9 AM")
+        XCTAssertEqual(DayArc.make(events: [], from: start, to: end, now: nil, closed: work, calendar: calendar).statusLine,
+                       "Best gap \(Formats.range(date(17, 0), end, calendar: calendar))")
+
         let over = DayArc.make(events: events, from: start, to: end, now: date(23, 30), calendar: calendar)
         XCTAssertTrue(over.openStretches.isEmpty)
     }

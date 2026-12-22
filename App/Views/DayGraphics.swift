@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A day to draw: its events (already `DayLine.arrange`d) between your day start and
 /// your day end.
-typealias DayWindow = (events: [DayLine.Event], start: Date, end: Date)
+/// `closed`: empty time that isn't on offer (`RunaModel.closedTimes`).
+typealias DayWindow = (events: [DayLine.Event], start: Date, end: Date, closed: [DateInterval])
 
 /// How Runa draws your day, picked in setup and Settings. Arc, Bar and Ring draw the
 /// same marks (see `DayDrawing`): events at their real length, hard ones thicker, planned
@@ -403,7 +404,7 @@ enum DayDrawing {
         }
 
         if open {
-            for stretch in DayArc.openStretches(line.events, from: line.start, to: line.end, now: now, finishedNames: done) {
+            for stretch in DayArc.openStretches(line.events, from: line.start, to: line.end, now: now, finishedNames: done, closed: line.closed) {
                 // Centred in its gap, so a stretch shorter than the bar is thick (half an
                 // hour before the gym) stays between its neighbours.
                 let size = max(x(stretch.end) - x(stretch.start) - 4, track.height)
@@ -528,7 +529,7 @@ enum DayDrawing {
         let ring = Ring(in: rect, day: line.start, compact: compact)
         let dial = ring.dial
         let data = DayArc.make(events: line.events, from: line.start, to: line.end, now: now,
-                               finishedNames: done, calendar: .current)
+                               finishedNames: done, closed: line.closed, calendar: .current)
         let span = max(line.end.timeIntervalSince(line.start), 60)
         let nowInDay = data.nowFraction.map { line.start.addingTimeInterval($0 * span) }
 
@@ -615,7 +616,7 @@ struct SampleDay: View {
         ]
         if planned { items.insert(.init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"), at: 2) }
         let events = DayLine.arrange(items, from: at(8), to: at(23))
-        return (line: (events: events, start: at(8), end: at(23)), now: at(14))
+        return (line: (events: events, start: at(8), end: at(23), closed: []), now: at(14))
     }
 
     var body: some View {
