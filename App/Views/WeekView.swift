@@ -494,7 +494,7 @@ private struct WeekDayLine: View {
             }
             if graphic != .line {
                 let track = CGRect(x: 4, y: (size.height - 12) / 2 - 2, width: max(size.width - 8, 1), height: 12)
-                DayDrawing.bar((line.events, from, to), in: &canvas, track: track, now: now, marker: now != nil,
+                DayDrawing.bar((line.events, from, to, line.closed), in: &canvas, track: track, now: now, marker: now != nil,
                                done: done, ink: ink, compact: true)
                 return
             }
