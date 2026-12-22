@@ -517,6 +517,7 @@ struct TodoCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityValue("\(todo.difficulty.label), \(todo.size.label)")
                 if quiet { dayLine(calendar) }
+                if !todo.done { GroceryLine(model: model, name: todo.name) }
                 // The bars say how hard; the words only with More detail (testers found
                 // the list busy, Dec 15). VoiceOver always hears them.
                 HStack(spacing: Space.s) {

@@ -88,6 +88,8 @@ extension RunaModel {
         defer { Task { await answerIfAsked() } }
         let defaults = UserDefaults.standard
         if let kind = defaults.string(forKey: "RunaNeed") { calendarService.seedNeed(kind, now: Date()) }
+        // `-RunaReminders empty|some`: lists as if Reminders were on, the grocery one empty or not.
+        if let kind = defaults.string(forKey: "RunaReminders") { reminders.showSample(groceries: kind == "some" ? ["Milk", "Eggs", "Oat bars"] : []) }
         guard defaults.bool(forKey: "RunaSeed"), !defaults.bool(forKey: "RunaSeeded") else { return }
         await calendarService.requestAccess()
         guard calendarService.hasAccess else { return }

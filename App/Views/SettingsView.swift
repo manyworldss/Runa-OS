@@ -78,6 +78,10 @@ struct SettingsView: View {
                     }
                 }
 
+                SettingsGroup("Reminders", .list) {
+                    RemindersSetting(model: model, settings: settings)
+                }
+
                 if !settings.hiddenEvents.isEmpty {
                     SettingsGroup("Hidden events", .hidden) {
                         Text("Still in your calendar; Runa doesn't count them.")
@@ -175,7 +179,7 @@ struct SettingsView: View {
                 }
 
                 SettingsGroup("About", .info) {
-                    Text("Runa reads your calendar on this device and only writes to it when you tap a time or add a runway. Nothing leaves your devices except iCloud sync to your own account.")
+                    Text("Runa reads your calendar on this device and only writes to it when you tap a time or add a runway. It reads your reminders only if you turn that on. Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,

@@ -88,6 +88,7 @@ final class LooseEndsTests: XCTestCase {
         let names = sitting(todos, daysOld: [10, 10, 10, 10]).map { end -> String in
             switch end {
             case .need(let need): return need.name
+            case .groceries: return "Groceries"
             case .soon(let todo), .late(let todo), .sitting(let todo): return todo.name
             }
         }

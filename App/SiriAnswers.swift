@@ -18,7 +18,9 @@ struct ForgettingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let answer = try RunaModel.forSiri().spokenLooseEnds()
+        let model = try RunaModel.forSiri()
+        await model.reminders.ready()
+        let answer = model.spokenLooseEnds()
         return .result(dialog: "\(answer)")
     }
 }
@@ -123,9 +125,9 @@ extension RunaModel {
     }
 
     func spokenLooseEnds() -> String {
-        let ends = LooseEnds.find(needs: openNeeds.map(\.need), todos: todos, planned: plannedTodos, added: todosAdded(),
-                                  now: now, calendar: .current)
-        return LooseEnds.sentence(ends, hasCalendar: calendarService.hasAccess, now: now, calendar: .current)
+        let ends = LooseEnds.find(needs: openNeeds.map(\.need), todos: todos + remindersToMention, planned: plannedTodos, added: todosAdded(),
+                                  groceries: groceriesWithNoList, now: now, calendar: .current)
+        return LooseEnds.sentence(ends, hasCalendar: calendarService.hasAccess, hasReminders: reminders.isOn, now: now, calendar: .current)
     }
 
     func openTodos(matching text: String) -> [Todo] {

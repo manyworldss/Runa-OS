@@ -47,6 +47,12 @@ final class RunaSettings {
     /// you'd left on), so a new calendar, or one whose identifier changed after a full
     /// sync, silently stopped counting; see `adoptOldCalendarChoice`.
     var excludedCalendarIDs: Set<String> { didSet { defaults.set(Array(excludedCalendarIDs), forKey: "excludedCalendarIDs") } }
+    /// Reads Apple's Reminders. Off until you turn it on, and on this device only.
+    var readsReminders: Bool { didSet { defaults.set(readsReminders, forKey: "readsReminders") } }
+    /// Lists in Reminders you've turned off. A list you add later shows.
+    var hiddenReminderLists: Set<String> { didSet { defaults.set(Array(hiddenReminderLists), forKey: "hiddenReminderLists") } }
+    /// When you took the tick off a to-do, so an older tick in Reminders doesn't bring it back.
+    var untickedTodos: [String: Date] { didSet { defaults.set(untickedTodos, forKey: "untickedTodos") } }
     var eveningNudge: Bool { didSet { defaults.set(eveningNudge, forKey: "eveningNudge") } }
     /// A note at the start of the day, only on days something is due or planned.
     var morningNote: Bool { didSet { defaults.set(morningNote, forKey: "morningNote") } }
@@ -129,6 +135,11 @@ final class RunaSettings {
         workHours = WorkHours(saved: defaults.dictionary(forKey: "workHours") as? [String: [Int]])
         eveningHour = defaults.object(forKey: "eveningHour") as? Int ?? 19
         excludedCalendarIDs = Set(defaults.stringArray(forKey: "excludedCalendarIDs") ?? [])
+        readsReminders = defaults.bool(forKey: "readsReminders")
+        hiddenReminderLists = Set(defaults.stringArray(forKey: "hiddenReminderLists") ?? [])
+        // Reminders is only asked about the last two days.
+        untickedTodos = (defaults.dictionary(forKey: "untickedTodos") as? [String: Date] ?? [:])
+            .filter { $0.value > Date().addingTimeInterval(-3 * 86_400) }
         eveningNudge = defaults.bool(forKey: "eveningNudge")
         morningNote = defaults.bool(forKey: "morningNote")
         blockReminder = defaults.integer(forKey: "blockReminder")
@@ -302,6 +313,8 @@ struct DayInputs: Equatable {
     let now: Date
     let hasCalendar: Bool
     let calendarVersion: Int
+    let remindersVersion: Int
+    let hiddenLists: Set<String>
     let todos: [Todo]
     let planned: [String: Date]
     let slack: [UUID: Double]
@@ -348,6 +361,7 @@ extension RunaModel {
     /// Reading the inputs here is also what makes a view redraw when one of them changes.
     func kept<Value>(_ name: String, _ make: () -> Value) -> Value {
         let inputs = DayInputs(now: now, hasCalendar: calendarService.hasAccess, calendarVersion: calendarService.version,
+                               remindersVersion: reminders.version, hiddenLists: settings.hiddenReminderLists,
                                todos: todos, planned: plannedTodos, slack: todoSlack, times: todoTimes, records: records, profile: profile,
                                dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour,
                                work: settings.workHours, eveningHour: settings.eveningHour, excluded: settings.excludedCalendarIDs)

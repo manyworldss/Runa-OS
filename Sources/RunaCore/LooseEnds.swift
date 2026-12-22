@@ -13,6 +13,8 @@ public enum LooseEnds {
     public enum End: Equatable, Sendable {
         /// Something coming calls for something that isn't on the list (`EventNeeds`).
         case need(EventNeed)
+        /// Groceries are today or tomorrow, and the list in Reminders is empty.
+        case groceries(Date)
         /// By today or the next few days, with no time for it.
         case soon(Todo)
         /// Its day went by and it's still open.
@@ -35,8 +37,10 @@ public enum LooseEnds {
     /// people say that they want to meal prep, and then it kind of gets lost"). Nothing else
     /// in Runa brings those up. Only one is said, a different one each day: a long list of
     /// somedays read out loud is a telling-off, and always the oldest would bury the rest.
-    /// - Parameter added: when each to-do was added.
-    public static func find(needs: [EventNeed], todos: [Todo], planned: [String: Date], added: [UUID: Date] = [:],
+    /// - Parameters:
+    ///   - added: when each to-do was added.
+    ///   - groceries: when you're going, if your grocery list is empty.
+    public static func find(needs: [EventNeed], todos: [Todo], planned: [String: Date], added: [UUID: Date] = [:], groceries: Date? = nil,
                             now: Date, calendar: Calendar) -> [End] {
         let today = calendar.startOfDay(for: now)
         let limit = calendar.date(byAdding: .day, value: daysAhead + 1, to: today) ?? today
@@ -52,25 +56,32 @@ public enum LooseEnds {
         let sitting = waiting.filter { todo in todo.due == nil && added[todo.id].map { $0 <= old } ?? false }
             .sorted { (added[$0.id] ?? now) < (added[$1.id] ?? now) }
         let turn = sitting.isEmpty ? nil : sitting[(calendar.ordinality(of: .day, in: .era, for: now) ?? 0) % sitting.count]
-        return needs.sorted { $0.event < $1.event }.map(End.need) + pressing.map(End.soon)
+        // Today or tomorrow, so before a trip that's days away.
+        let shop = groceries.flatMap { day -> End? in
+            let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 9
+            return (0...1).contains(days) ? .groceries(day) : nil
+        }
+        return [shop].compactMap { $0 } + needs.sorted { $0.event < $1.event }.map(End.need) + pressing.map(End.soon)
             + [turn].compactMap { $0 }.map(End.sitting) + soon.dropFirst(pressing.count).map(End.soon)
             + late.sorted { ($0.due ?? now) > ($1.due ?? now) }.map(End.late)
     }
 
     /// The answer, to be heard rather than read.
-    /// - Parameter hasCalendar: without one, it says that's not somewhere it can look.
-    public static func sentence(_ ends: [End], hasCalendar: Bool, now: Date, calendar: Calendar) -> String {
+    /// - Parameters:
+    ///   - hasCalendar: without one, it says that's not somewhere it can look.
+    ///   - hasReminders: whether it looked in Apple's Reminders too.
+    public static func sentence(_ ends: [End], hasCalendar: Bool, hasReminders: Bool = false, now: Date, calendar: Calendar) -> String {
         guard !ends.isEmpty else {
             return hasCalendar
-                ? "Nothing that Runa can see, on your calendar or your list."
-                : "Nothing on your list. Runa can't see your calendar, so it can't check that."
+                ? "Nothing that Runa can see, on your calendar\(hasReminders ? ", your list or in Reminders" : " or your list")."
+                : "Nothing on your list\(hasReminders ? " or in Reminders" : ""). Runa can't see your calendar, so it can't check that."
         }
         // The number is a fact up to four. "Seven things" is a telling-off (the owner, Dec 22:
         // "Runa is a little bit abrupt").
         var parts = ends.count == 1 ? [] : ends.count > said + 1 ? ["A few things."] : ["\(count(ends.count).capitalizedFirst) things."]
         parts += lines(Array(ends.prefix(said)), now: now, calendar: calendar)
         if ends.count > said { parts.append(ends.count == said + 1 ? "And one more in Runa." : "The rest are in Runa.") }
-        if !hasCalendar { parts.append("Runa can't see your calendar, so that's only your list.") }
+        if !hasCalendar { parts.append("Runa can't see your calendar, so that's only your list\(hasReminders ? " and Reminders" : "").") }
         return parts.joined(separator: " ")
     }
 
@@ -91,6 +102,8 @@ public enum LooseEnds {
                     let what = need.about.map { $0.first?.isLowercase == true ? "Your \($0)" : $0 } ?? "Your interview"
                     coming.append("\(what) is \(when)\(EventNeeds.clock(need, calendar: calendar)). No time to prepare on your list yet.")
                 }
+            case .groceries(let day):
+                coming.append("Groceries \(EventNeeds.spokenDay(day, now: now, calendar: calendar)), and your grocery list is empty.")
             case .soon(let todo):
                 let day = calendar.isDate(todo.due ?? now, inSameDayAs: now) ? "today"
                     : "by \(EventNeeds.spokenDay(todo.due ?? now, now: now, calendar: calendar, bare: true))"

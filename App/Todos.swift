@@ -244,7 +244,11 @@ extension RunaModel {
         case .deleted(let todos):
             for todo in todos { context.insert(TodoEntry(todo)) }
         case .done(let id):
-            if let entry = todoEntry(id) { entry.done = false; entry.doneAt = nil }
+            if let entry = todoEntry(id) {
+                entry.done = false
+                entry.doneAt = nil
+                matchReminders(to: entry.todo, done: false)
+            }
         case .freed(let title, let interval):
             do { try calendarService.protect(interval, title: title) } catch {
                 noteError("Couldn't put it back: \(error.localizedDescription)")
@@ -311,7 +315,18 @@ extension RunaModel {
         entry.done.toggle()
         entry.doneAt = entry.done ? Date() : nil
         saveTodos()
+        matchReminders(to: todo, done: entry.done)
         if entry.done { showReceipt(RecentTodo(change: .done(todo.id), summary: "Done: “\(todo.name)”", freeUp: block)) }
+    }
+
+    /// Finished somewhere else (`remindersChanged`), so there's nothing to say back to it.
+    func markDone(_ finished: [Todo]) {
+        for todo in finished {
+            guard let entry = todoEntry(todo.id) else { continue }
+            entry.done = true
+            entry.doneAt = Date()
+        }
+        saveTodos()
     }
 
     /// Deletes without asking, then offers Undo for a few seconds: a confirm dialog

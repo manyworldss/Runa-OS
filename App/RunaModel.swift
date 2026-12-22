@@ -94,6 +94,8 @@ final class RunaModel {
     /// Today's answers, kept until something they're worked out from changes (see `kept`).
     @ObservationIgnored let dayMemo = DayMemo()
     let calendarService = CalendarService()
+    /// Apple's Reminders, off until you turn it on.
+    let reminders = RemindersService()
     let settings = RunaSettings()
 
     /// Kept so the database stays open: a context doesn't keep its container alive,
@@ -152,6 +154,8 @@ final class RunaModel {
         ticker = timer
         // Something was saved to the database: iCloud, from your other device, or Runa
         // itself. Read once things have been quiet for a moment.
+        reminders.onChange = { [weak self] in self?.remindersChanged() }
+        if settings.readsReminders { reminders.start() }
         remoteObserver = NotificationCenter.default.addObserver(
             forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main
         ) { [weak self] _ in
@@ -254,6 +258,7 @@ final class RunaModel {
     func refreshNow() {
         now = Date()
         calendarService.refreshAccess()
+        reminders.refresh()
         refresh()
         loadAnsweredCards()
         // Out-of-date notifications off the lock screen (see `EveningNudge.clearStale`).

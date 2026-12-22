@@ -25,6 +25,16 @@ struct DragBlockTip: Tip {
     var image: Image? { Glyph.grab.line }
 }
 
+/// How someone finds out Runa can look in Reminders. Setup doesn't ask: it asks for the
+/// calendar, and two permissions in a row get refused more. Two chances to notice it.
+struct RemindersTip: Tip {
+    var title: Text { Text("Use Apple's Reminders?") }
+    var message: Text? { Text("Runa can show today's here, and check your grocery list before you go.") }
+    var image: Image? { Glyph.list.line }
+    var actions: [Action] { Action(id: "on", title: "Turn it on") }
+    var options: [any TipOption] { Tips.MaxDisplayCount(2) }
+}
+
 /// Shown where it helps: you've passed on a weekday daytime, and Runa doesn't know when
 /// you work. Setup doesn't ask (owner, Dec 22: "let people decide how they want to use
 /// it"), so this is how someone finds out they can say.

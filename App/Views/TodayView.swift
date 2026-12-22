@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import TipKit
 
 /// Today on iPhone, rebuilt on Dec 21 around one question: what do I do now?
 ///
@@ -25,6 +26,14 @@ struct TodayView: View {
     /// The day in the list, from the strip; nil is today.
     @State private var picked: Date?
     @State private var peek: PeekDay?
+    private let remindersTip = RemindersTip()
+
+    /// Once you're using it: with a few to-dos on the list, or groceries.
+    private var offersReminders: Bool {
+        guard !model.settings.readsReminders, !model.reminders.wasDenied else { return false }
+        let open = model.todos.filter { !$0.done }
+        return open.count > 2 || open.contains { AppleReminders.isGroceryRun($0.name) }
+    }
 
     var body: some View {
         let calendar = Calendar.current
@@ -56,6 +65,13 @@ struct TodayView: View {
                                 openDay: { Haptic.choice.play(); peek = PeekDay(day: day) })
                             .id(day)
                             .transition(.opacity)
+                        if isToday, offersReminders {
+                            TipView(remindersTip).runaTip {
+                                remindersTip.invalidate(reason: .actionPerformed)
+                                Task { await model.turnOnReminders() }
+                            }
+                            .padding(.horizontal, Space.xs)
+                        }
                         if isToday { more }
                     }
                     .padding(.horizontal, Space.s)
@@ -345,6 +361,9 @@ private struct FocusCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.xs + 2)
             }
+            if let name = groceries(for: lead) {
+                GroceryLine(model: model, name: name, onBlock: true).padding(.top, Space.m)
+            }
             actions(for: lead)
         }
         .contentTransition(.opacity)
@@ -379,6 +398,12 @@ private struct FocusCard: View {
                 }
             }
         }
+    }
+
+    /// What the block is about, if that's getting groceries.
+    private func groceries(for lead: Agenda.Lead) -> String? {
+        let name = lead == .suggest ? model.suggestion?.plan.todo?.name : lead.row?.name
+        return name.flatMap { model.groceryLine(for: $0) == nil ? nil : $0 }
     }
 
     private func face(for lead: Agenda.Lead) -> Face {
@@ -578,10 +603,13 @@ private struct DayList: View {
     @State private var showDone = false
     /// To-dos without a time shown here. The rest are one tap away.
     private static let limit = 5
+    private static let remindersLimit = 3
+    @State private var showReminders = false
 
     var body: some View {
         let agenda = model.agenda(for: day)
         let done = isToday ? model.todos.filter(\.done) : []
+        let reminders = model.remindersShown(on: day)
         let pressing = isToday ? TodoLoad.mostPressing(agenda.todos, slack: model.todoSlack, now: model.now, calendar: .current) : nil
         // Two blocks, because they answer two questions: what happens when, and what else
         // there is to do. In one list, "Needs a time", "Tomorrow" and the name ran together
@@ -615,7 +643,7 @@ private struct DayList: View {
                 .modifier(ListBlock())
             }
 
-            if !agenda.todos.isEmpty || !done.isEmpty {
+            if !agenda.todos.isEmpty || !done.isEmpty || !reminders.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("To do")
                         .font(Theme.sans(.headline, .semibold))
@@ -628,6 +656,7 @@ private struct DayList: View {
                     if agenda.todos.count > Self.limit {
                         link("See all \(agenda.todos.count)", action: openTodos)
                     }
+                    if !reminders.isEmpty { fromReminders(reminders, alone: agenda.todos.isEmpty) }
                     if !done.isEmpty {
                         fold("\(done.count) done", open: $showDone)
                         if showDone {
@@ -640,6 +669,29 @@ private struct DayList: View {
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: agenda)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: done)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: reminders)
+    }
+
+    /// What's in Apple's Reminders for the day, said to be from there. Three, and the rest
+    /// folded: they're beside your list, not instead of it.
+    @ViewBuilder private func fromReminders(_ reminders: [AppleReminder], alone: Bool) -> some View {
+        Text("From Reminders")
+            .font(Theme.sans(.footnote, .medium))
+            .foregroundStyle(Theme.muted)
+            .padding(.top, alone ? 0 : Space.m)
+            .padding(.bottom, Space.xs)
+            .accessibilityAddTraits(.isHeader)
+        ForEach(reminders.prefix(Self.remindersLimit)) { reminder in
+            ReminderRow(model: model, reminder: reminder).transition(.opacity)
+        }
+        if reminders.count > Self.remindersLimit {
+            fold("\(reminders.count - Self.remindersLimit) more from Reminders", open: $showReminders)
+            if showReminders {
+                ForEach(reminders.dropFirst(Self.remindersLimit)) { reminder in
+                    ReminderRow(model: model, reminder: reminder).transition(.opacity)
+                }
+            }
+        }
     }
 
     /// Whether the first block has anything in it: without a calendar, a list of to-dos
@@ -724,6 +776,17 @@ private struct TimedRow: View {
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 74
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            line
+            if row.state != .past {
+                GroceryLine(model: model, name: row.name).padding(.leading, column + Space.s)
+            }
+        }
+        .opacity(row.state == .past ? 0.5 : 1)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var line: some View {
         HStack(alignment: .center, spacing: 0) {
             if let todo = row.todo {
                 Button { Haptic.choice.play(); editing = true } label: { words }
@@ -739,8 +802,6 @@ private struct TimedRow: View {
                 EventMark(model: model, item: row.item)
             }
         }
-        .opacity(row.state == .past ? 0.5 : 1)
-        .accessibilityElement(children: .contain)
     }
 
     private var words: some View {
@@ -770,7 +831,7 @@ private struct TimedRow: View {
 }
 
 /// The circle that ticks a planned to-do off, filling as it lands.
-private struct Tick: View {
+struct Tick: View {
     let name: String
     let act: () -> Void
     @State private var filled = false

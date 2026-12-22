@@ -104,6 +104,7 @@
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription": "Runa reads your calendar on this device to see what's coming, and adds something only when you tap to plan it.",
         "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Runa listens only while you're saying a list of to-dos, after you tap the mic.",
+        "INFOPLIST_KEY_NSRemindersFullAccessUsageDescription": "Runa reads your reminders on this device to show today's with your to-dos, ticks one off when you do, and adds to your grocery list what you type there.",
         "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "Runa turns what you say into to-dos on this device. Your voice isn't sent anywhere.",
         "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
