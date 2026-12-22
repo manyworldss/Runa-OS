@@ -51,7 +51,10 @@ final class RunaModel {
     /// When you last answered a suggestion, so another doesn't follow on its heels.
     var lastAnsweredAt: Date?
     /// When you last answered something an event calls for (`RunaModel+Needs`).
-    var lastNeedAt: Date?
+    /// Kept across launches: reopening the app isn't a reason to ask again.
+    var lastNeedAt = UserDefaults.standard.object(forKey: "lastNeedAt") as? Date {
+        didSet { UserDefaults.standard.set(lastNeedAt, forKey: "lastNeedAt") }
+    }
     /// To-dos with a focus block ahead (name → when).
     var plannedTodos: [String: Date] = [:]
     /// The one time Runa has for each open to-do (`Runway.times`). Today's card, Week's
