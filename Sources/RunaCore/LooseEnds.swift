@@ -24,17 +24,19 @@ public enum LooseEnds {
     /// How many are said out loud: more than three or four can't be held at once (Cowan, 2001).
     static let said = 3
 
-    /// What's coming first, soonest first; then what's left from before.
+    /// What nobody has written down first, since that's what the question is about; then
+    /// to-dos with no time, soonest first; then what's left from before.
     public static func find(needs: [EventNeed], todos: [Todo], planned: [String: Date], now: Date, calendar: Calendar) -> [End] {
         let today = calendar.startOfDay(for: now)
         let limit = calendar.date(byAdding: .day, value: daysAhead + 1, to: today) ?? today
+        // Two with one name share a block on the calendar, and said twice they sound like a mistake.
+        var names = Set<String>()
         let waiting = todos.filter { !$0.done && planned[$0.name] == nil }
-        let soon = waiting.compactMap { todo in todo.due.flatMap { $0 >= today && $0 < limit ? (when: $0, end: End.soon(todo)) : nil } }
-        let coming = needs.map { (when: $0.event, end: End.need($0)) } + soon
+            .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
+            .filter { names.insert($0.name.lowercased()).inserted }
+        let soon = waiting.filter { $0.due.map { $0 >= today && $0 < limit } ?? false }
         let late = waiting.filter { $0.due.map { $0 < today } ?? false }
-        return coming.enumerated()
-            .sorted { $0.element.when != $1.element.when ? $0.element.when < $1.element.when : $0.offset < $1.offset }
-            .map(\.element.end)
+        return needs.sorted { $0.event < $1.event }.map(End.need) + soon.map(End.soon)
             + late.sorted { ($0.due ?? now) > ($1.due ?? now) }.map(End.late)
     }
 
@@ -43,33 +45,45 @@ public enum LooseEnds {
     public static func sentence(_ ends: [End], hasCalendar: Bool, now: Date, calendar: Calendar) -> String {
         guard !ends.isEmpty else {
             return hasCalendar
-                ? "Nothing on your calendar or your list for the next few days."
+                ? "Nothing that Runa can see, on your calendar or your list."
                 : "Nothing on your list. Runa can't see your calendar, so it can't check that."
         }
         var parts = ends.count == 1 ? [] : ["\(count(ends.count).capitalizedFirst) things."]
-        parts += ends.prefix(said).map { line($0, now: now, calendar: calendar) }
+        parts += lines(Array(ends.prefix(said)), now: now, calendar: calendar)
         if ends.count > said { parts.append("And \(count(ends.count - said)) more in Runa.") }
         if !hasCalendar { parts.append("Runa can't see your calendar, so that's only your list.") }
         return parts.joined(separator: " ")
     }
 
-    static func line(_ end: End, now: Date, calendar: Calendar) -> String {
-        switch end {
-        case .need(let need):
-            let when = EventNeeds.spokenDay(need.event, now: now, calendar: calendar)
-            switch need.kind {
-            case .pack: return "\(need.about.map { "\($0) is" } ?? "You leave") \(when), and packing isn't on your list."
-            case .gift:
-                let who = need.about ?? "Someone"
-                return "\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when), and a gift isn't on your list."
+    /// What's coming gets a sentence each. To-dos share one, or every line ends the same way.
+    static func lines(_ ends: [End], now: Date, calendar: Calendar) -> [String] {
+        var coming: [String] = [], soon: [String] = [], late: [String] = []
+        for end in ends {
+            switch end {
+            case .need(let need):
+                let when = EventNeeds.spokenDay(need.event, now: now, calendar: calendar)
+                switch need.kind {
+                case .pack: coming.append("\(need.about.map { "\($0) is" } ?? "You leave") \(when), and packing isn't on your list.")
+                case .gift:
+                    let who = need.about ?? "Someone"
+                    coming.append("\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when), and a gift isn't on your list.")
+                }
+            case .soon(let todo):
+                let day = calendar.isDate(todo.due ?? now, inSameDayAs: now) ? "today"
+                    : "by \(EventNeeds.spokenDay(todo.due ?? now, now: now, calendar: calendar, bare: true))"
+                soon.append("\(todo.name) \(day)")
+            case .late(let todo):
+                late.append("\(todo.name) from \(EventNeeds.pastDay(todo.due ?? now, now: now, calendar: calendar))")
             }
-        case .soon(let todo):
-            let day = calendar.isDate(todo.due ?? now, inSameDayAs: now) ? "today"
-                : "by \(EventNeeds.spokenDay(todo.due ?? now, now: now, calendar: calendar, bare: true))"
-            return "\(todo.name) needs doing \(day) and has no time yet."
-        case .late(let todo):
-            return "\(todo.name) is still open from \(EventNeeds.pastDay(todo.due ?? now, now: now, calendar: calendar))."
         }
+        if !soon.isEmpty { coming.append(soon.count == 1 ? "\(soon[0]), and it has no time yet." : "\(list(soon)) have no time yet.") }
+        if !late.isEmpty { coming.append(late.count == 1 ? "\(late[0]) is still open." : "\(list(late)) are still open.") }
+        return coming
+    }
+
+    /// "a", "a and b", "a, b and c".
+    private static func list(_ items: [String]) -> String {
+        items.count < 2 ? items.joined() : items.dropLast().joined(separator: ", ") + " and " + items[items.count - 1]
     }
 
     private static func count(_ n: Int) -> String {

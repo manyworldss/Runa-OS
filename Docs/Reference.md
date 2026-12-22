@@ -68,6 +68,18 @@ The daily and weekly summaries. Runa drafts both from your calendar and to-dos; 
 
 Settings → Home → Choose sections can switch them off.
 
+### Asking Siri
+
+Runa answers without opening. One question, one answer: it isn't a chat, and Runa never starts it.
+
+- **"Ask Runa what I'm forgetting."** First what's coming that isn't on your list (a trip with no packing, a birthday with no gift), then to-dos for the next few days that have no time, then what's still open from before. Three at most out loud. It says "nothing that Runa can see", not "nothing", because it only knows your calendar and your list.
+- **"What's next in Runa?"** What you're in, until when, and what follows.
+- **"Find a time in Runa."** Runa's time for the to-do with the least time left. It goes on your calendar only if you say yes.
+- **"Talk to Runa."** Opens Runa, listening.
+- **To-dos in your own words (iOS 27).** Add, rename, move, tick off or delete. A time ("tomorrow at 3") puts it on your calendar. Runa's to-dos don't repeat and don't know about places, so it says no to those, and tells you when a note was left out. Siri doesn't ask how hard a to-do is, so it's marked medium until you change it.
+
+Anything that reads your day needs the phone unlocked, and a private appointment is "Something private". They're also in the Shortcuts app, and can go on the Action button.
+
 ### Notifications (optional)
 
 - **Evening summary:** tomorrow in a line, at your evening hour, with **Plan it** when Runa has a time for a to-do.
@@ -223,8 +235,9 @@ These are set by hand, not taken from research. Testing is what checks them.
 ## Your data
 
 - **Your calendar is read on each device** through Apple's EventKit and never uploaded. Any account the Calendar app has works: iCloud, Google, Outlook.
-- **Runa writes to your calendar only when you tap:** a "Focus · …" block when you plan a to-do (undoable), an event you save yourself in Apple's event sheet, or an event from a list you add (its time is shown before you add, and Undo takes it off).
+- **Runa writes to your calendar only when you tap:** a "Focus · …" block when you plan a to-do (undoable), a time you agree to or name to Siri, an event you save yourself in Apple's event sheet, or an event from a list you add (its time is shown before you add, and Undo takes it off).
 - **What Runa stores** (to-dos, ratings, your answers) lives in **your own iCloud** and syncs between your devices. Nobody else can read it, including the developer. Settings that are about you (your usual hours, hidden events, what Runa watches for, answered Worth knowing rows) sync the same way. Calendars you've turned off, notifications and looks stay on each device.
+- **Siri** is Apple's. What you say to it is handled under your phone's Siri settings, and Runa's answer is handed to it to speak. Runa doesn't add your to-dos to the phone's search.
 - **The Mac** can also export old timed tasks to a folder you choose, as `tasks.csv` and one Markdown file per day.
 
 **Adding a school Outlook calendar:** iPhone Settings → Apps → Calendar → Calendar Accounts → Add Account → Microsoft Exchange (on the Mac: System Settings → Internet Accounts). If your school blocks that, publish the calendar from Outlook on the web as an ICS link and add it as a subscribed calendar. Subscribed calendars refresh every few hours.
@@ -242,6 +255,8 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Apple. (n.d.). *Human Interface Guidelines: Privacy*. https://developer.apple.com/design/human-interface-guidelines/privacy
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
+- Cowan, N. (2001). The magical number 4 in short-term memory: A reconsideration of mental storage capacity. *Behavioral and Brain Sciences, 24*(1), 87–114.
+- Daminger, A. (2019). The cognitive dimension of household labor. *American Sociological Review, 84*(4), 609–633.
 - Deci, E. L., Koestner, R., & Ryan, R. M. (1999). A meta-analytic review of experiments examining the effects of extrinsic rewards on intrinsic motivation. *Psychological Bulletin, 125*(6), 627–668.
 - Dietvorst, B. J., Simmons, J. P., & Massey, C. (2015). Algorithm aversion: People erroneously avoid algorithms after seeing them err. *Journal of Experimental Psychology: General, 144*(1), 114–126.
 - Endsley, M. R. (1995). Toward a theory of situation awareness in dynamic systems. *Human Factors, 37*(1), 32–64.
@@ -265,6 +280,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Nielsen, J. (1994). Heuristic evaluation. In J. Nielsen & R. L. Mack (Eds.), *Usability Inspection Methods* (pp. 25–62). Wiley.
 - Norman, D. A. (2013). *The Design of Everyday Things* (Revised ed.). Basic Books.
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434.
+- Parasuraman, R., & Manzey, D. H. (2010). Complacency and bias in human use of automation: An attentional integration. *Human Factors, 52*(3), 381–410.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
 - Pilcher, J. J., Lambert, B. J., & Huffcutt, A. I. (2000). Differential effects of permanent and rotating shifts on self-report sleep length: A meta-analytic review. *Sleep, 23*(2), 155–163.
 - Pousman, Z., & Stasko, J. (2006). A taxonomy of ambient information systems: Four patterns of design. *Proceedings of AVI 2006*, 67–74.

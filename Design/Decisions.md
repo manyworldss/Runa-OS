@@ -6,6 +6,22 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### "What am I forgetting?" · Dec 22 · proposed as the center of Runa
+
+- **Built:** ask Siri and Runa says what's coming that nobody has written down, then what has no time. One answer, only when asked.
+- **Why:** the owner wants Runa to be "its own thing", "based in real research and a need", and not "a chat bot". Keeping a life running takes four kinds of thinking: seeing a need coming, finding options, deciding, and checking it got done (Daminger, 2019; about couples running a home, so applying it to one person's life is our step). To-do apps start once you've done the first. Runa already does a small part of it, with packing and gifts.
+- **Order:** what isn't written down comes before to-dos. The first version sorted by date and hid a birthday behind three to-dos already on the list.
+- **Honest about its limits:** "nothing that Runa can see", never "nothing". People stop checking for themselves when a helper sounds sure (Parasuraman & Manzey, 2010).
+- **Not decided yet (the owner's call):** whether this is what Runa is about, where it lives on screen, and what it should learn to notice after trips and birthdays.
+- **Would change our mind:** people asking once and never again, or being told things they already had in hand.
+
+### Siri first, and no chat · Dec 22
+
+- **Decided:** Siri before Apple's private cloud AI. Four short things to say, plus to-dos in your own words on iOS 27. Focus stays on calendar, time and day-to-day; email maybe later.
+- **Why:** the owner: "I just want something that can make your day easier." The quickest use of Runa is not opening it.
+- **What Runa can't keep, it says:** repeats and places are refused, and a left-out note is mentioned. Quietly dropping part of what someone said is worse than a no.
+- **Not switched on:** to-dos in the phone's own search. It would help Siri find them, but it's a privacy choice, so it's the owner's.
+
 ### Dusk is Runa's dark theme · Dec 22
 
 - **Decided:** at night the default look is deep purple, not black. The block at the top of Today is a sunset: purple down to amber, with a warm moon.

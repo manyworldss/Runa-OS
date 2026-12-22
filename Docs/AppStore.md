@@ -34,7 +34,9 @@ The owner wants it (Dec 22), off until someone turns it on. What Apple says:
 - "User data is never stored" and "the data is only used for requests". Outside researchers can check it.
 - Needs a phone with Apple Intelligence, a connection, and iOS 27 (from the tools in Xcode 27.3: `PrivateCloudComputeLanguageModel`). It reads about eight times as much at once as the on-device model.
 
-**Owner, before any of it can run:** join the Small Business Program, then ask for the Private Cloud Compute entitlement. Both need the developer account holder.
+**Applied to the Small Business Program on Dec 22; check for an answer around Dec 29.**
+
+**Owner, before any of it can run:** once accepted, ask for the Private Cloud Compute entitlement. It needs the developer account holder.
 
 **Runa's side:** without it everything works as now. With it: pasted lists and messy lines first, where the small model struggles. Private events and medicine are never sent. Settings and setup say what is sent, and the privacy label is checked again.
 

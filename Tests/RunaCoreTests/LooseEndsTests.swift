@@ -44,30 +44,34 @@ final class LooseEndsTests: XCTestCase {
 
     func testWrittenDownIsntForgotten() {
         let gift = todo("Gift for Maya", by: nil)
-        XCTAssertEqual(answer([birthday("Maya", 5)], [gift]), "Nothing on your calendar or your list for the next few days.")
+        XCTAssertEqual(answer([birthday("Maya", 5)], [gift]), "Nothing that Runa can see, on your calendar or your list.")
     }
 
-    func testTodosWithNoTimeSoonestFirst() {
+    func testWhatNobodyWroteDownComesBeforeTheTodos() {
         XCTAssertEqual(answer([birthday("Maya", 5)], [todo("Read chapter 4", by: 3), todo("Essay", by: 1), todo("Call the bank", by: 0)]),
-                       "Four things. Call the bank needs doing today and has no time yet. Essay needs doing by tomorrow and has no time yet. "
-                       + "Read chapter 4 needs doing by Thursday and has no time yet. And one more in Runa.")
+                       "Four things. Maya's birthday is on Saturday, and a gift isn't on your list. "
+                       + "Call the bank today and Essay by tomorrow have no time yet. And one more in Runa.")
+    }
+
+    func testOneNameIsSaidOnce() {
+        XCTAssertEqual(answer([birthday("Maya", 5)], [todo("Essay", by: 1), todo("essay", by: 3)]),
+                       "Two things. Maya's birthday is on Saturday, and a gift isn't on your list. Essay by tomorrow, and it has no time yet.")
     }
 
     func testAPlannedOneOrAFarOneOrADoneOneIsntSaid() {
         let todos = [todo("Essay", by: 1), todo("Taxes", by: 9), todo("Laundry", by: 0, done: true), todo("Someday", by: nil)]
-        XCTAssertEqual(answer([], todos, planned: ["Essay": at(0, 15)]), "Nothing on your calendar or your list for the next few days.")
+        XCTAssertEqual(answer([], todos, planned: ["Essay": at(0, 15)]), "Nothing that Runa can see, on your calendar or your list.")
     }
 
     func testWhatsLeftFromBeforeComesLast() {
         XCTAssertEqual(answer([], [todo("Library book", by: -6), todo("Email Sam", by: -1), todo("Essay", by: 1)]),
-                       "Three things. Essay needs doing by tomorrow and has no time yet. Email Sam is still open from yesterday. "
-                       + "Library book is still open from Tuesday.")
+                       "Three things. Essay by tomorrow, and it has no time yet. Email Sam from yesterday and Library book from Tuesday are still open.")
     }
 
     func testItSaysWhatItCouldntSee() {
         XCTAssertEqual(answer(hasCalendar: false), "Nothing on your list. Runa can't see your calendar, so it can't check that.")
         XCTAssertEqual(answer([], [todo("Essay", by: 1)], hasCalendar: false),
-                       "Essay needs doing by tomorrow and has no time yet. Runa can't see your calendar, so that's only your list.")
+                       "Essay by tomorrow, and it has no time yet. Runa can't see your calendar, so that's only your list.")
     }
 
     // MARK: What's next
