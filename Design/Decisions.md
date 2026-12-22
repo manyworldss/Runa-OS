@@ -257,6 +257,10 @@ Good ideas for later, with what we know so far. Not promises.
 - **The gap:** the bottom bar. Tapping Today or Week only changes the colour, over about a tenth of a second. Nothing moves, and it's the most-used control in the app.
 - **Proposed, the first one to try:** tap Today and the little sun in its icon comes up over the horizon; tap Week and the dots in its calendar fill in, left to right. Under a third of a second, once per tap, and the screen changes straight away without waiting for it. Off with Reduce Motion.
 - **The test for any other:** it has to show that something happened. If it only decorates, leave it out.
+- **Sounds go with vibration (the owner, Dec 22):** "Pair them with haptics." Runa already vibrates at all three moments, so the work is matching each vibration to its sound, not adding more.
+- **Proposed pairs:** adding, one soft tap on the note. Finishing, two light taps, the second a little firmer, on the two notes. Runway, a tiny tap as each piece lands, then one soft tap as it settles. Movement, sound and touch land at the same moment.
+- **Each has to work alone.** With the phone on silent, the vibration does the job. With vibration off, the movement does. The sound is never the only sign something happened.
+- **How to check:** only on a real iPhone. The simulator and a web page can't show how it feels.
 
 ### New theme names, and maybe colours · for Dec 23
 
