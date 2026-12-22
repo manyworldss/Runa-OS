@@ -58,9 +58,15 @@ struct RunaIcon: View {
         self.strength = strength
     }
 
+    @Environment(\.colorScheme) private var scheme
+
+    /// Moonlight on Dusk has to be nearly solid: at half strength over purple, amber turns
+    /// brown (Dec 22). By day the page is white and a light wash is enough.
+    private var moonlit: Bool { tint == nil && scheme == .dark && AccentStore.shared.accent == .iris }
+
     var body: some View {
         ZStack {
-            glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(strength)
+            glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(moonlit ? max(strength, 0.88) : strength)
             glyph.line.resizable()
         }
         .frame(width: size * scale, height: size * scale)
