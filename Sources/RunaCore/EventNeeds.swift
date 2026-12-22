@@ -5,8 +5,8 @@ import Foundation
 ///
 /// Until Dec 22 everything Runa noticed was about time (how full, how free, what fits).
 /// The owner: "I want something that sort of knows what you need." Remembering to do a
-/// thing later is what people are worst at when nothing around them brings it up
-/// (Einstein & McDaniel, 1990); the calendar already knows the trip is coming.
+/// thing later is easier when something brings it up at the right moment (McDaniel &
+/// Einstein, 2000); the calendar already knows the trip is coming.
 ///
 /// Word rules, not a language model, for the same reason as `Insights`: a wrong "Pack for
 /// Sam's flight" costs more trust than a missed trip. When in doubt it says nothing.
@@ -214,8 +214,11 @@ public enum EventNeeds {
             let day = calendar.startOfDay(for: item.start)
             guard day > today, let who = person(item.title), seen.insert(who.lowercased()).inserted else { return nil }
             func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
-            // As soon as there's a time for it, up to two days before; then the day before.
-            let days = stride(from: giftFrom, through: 1, by: -1).map(before).filter { $0 >= today }
+            // The first day with time for it from tomorrow, in hand two days before; then
+            // today, then the last day. Today first would mean "in half an hour?", and a
+            // time that moved on every time you looked.
+            let days = stride(from: giftFrom, through: giftBy, by: -1).map(before).filter { $0 > today }
+                + [today] + [before(1)].filter { $0 > today }
             return EventNeed(kind: .gift, about: who, name: "Get a gift for \(who)", event: day, nights: nil, minutes: giftMinutes,
                              from: before(giftFrom), days: days, latest: day)
         }

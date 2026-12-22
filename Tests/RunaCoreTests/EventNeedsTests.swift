@@ -157,7 +157,8 @@ final class EventNeedsTests: XCTestCase {
 
     func testAGiftIsBoughtWhileShopsAreOpenAndNotTheLastMinute() {
         let need = find([days("Maya's birthday", 4, 4)])[0]
-        XCTAssertEqual(slot(need, free: [0: [(20, 23)], 1: [(7, 9)], 2: [(8, 14)], 3: [(9, 22)]]), DateInterval(start: at(2, 10), duration: 3600))
+        XCTAssertEqual(slot(need, free: [0: [(9, 23)], 1: [(7, 9)], 2: [(8, 14)], 3: [(9, 22)]]), DateInterval(start: at(2, 10), duration: 3600))
+        XCTAssertEqual(slot(need, free: [0: [(9, 23)], 3: [(9, 22)]]), DateInterval(start: at(0, 10), duration: 3600), "today before the last day")
         XCTAssertNil(slot(need, free: [0: [(21, 23)]]))
     }
 

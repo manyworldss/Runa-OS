@@ -86,6 +86,20 @@ struct TodayView: View {
                 picked = model.stripDays[ahead]
             }
         }
+        // `-RunaOpen need:plan` (or skip, undo, skips): answers what's offered, as a tap would.
+        .task {
+            guard let answer = DebugTour.argument("need") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard let found = model.need else { return print("NEED none") }
+            print("NEED \(found.need.name) \(found.slot)")
+            if answer.hasPrefix("skip") { model.skip(found) } else { model.accept(found, at: found.slot) }
+            func has() -> String { "todo \(model.todos.contains { $0.name == found.need.name }) planned \(model.plannedTodos[found.need.name] != nil) offered \(model.need == found)" }
+            print("NEED after: \(has()) receipt \(model.receipt?.text ?? "none")")
+            guard answer.hasSuffix("undo") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            model.undoReceipt()
+            print("NEED undone: \(has())")
+        }
         #endif
     }
 

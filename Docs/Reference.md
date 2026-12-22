@@ -12,6 +12,7 @@ Everything Runa does, the rules it works by, and every source. The short version
 
 - **Seven days across the top.** Each fills up with how much of it is booked. Tap one to see that day below.
 - **One thing first.** The block under it shows the one thing that matters now: what you're in and how long is left, what's next, or a time Runa suggests for a to-do ("Put “Groceries” in 5–5:45 PM?"). A suggestion has **Plan it**, **Other time** and **Skip**. Deciding when you'll do something is what gets it done (Gollwitzer, 1999), and fewer choices take less time to decide between (Hick, 1952).
+- **What's coming, and what it needs.** A trip on your calendar brings up packing ("Miami on Friday. Pack tomorrow at 6 PM?"), with longer set aside the longer you're away, and a birthday brings up a gift while there's still time to get one. **Plan it** makes it a to-do with time on your calendar; **Skip** and it isn't asked again. Remembering to do something later is easier when something brings it up at the right moment (McDaniel & Einstein, 2000). One at a time, never from a private event, and each kind has a switch in Settings.
 - **Then the day, in order.** A sentence for its shape ("Busy morning, light evening."), then events and the to-dos you've given a time in one list. Under them, the to-dos that still **need a time**, and **Free time**. What's over folds away. Hold anything for what you can do with it.
 - **Every change says so once.** A short line above the bar tells you what happened, with **Undo**, and leaves after a few seconds. Flick it down to send it off sooner.
 
@@ -24,6 +25,7 @@ Everything Runa does, the rules it works by, and every source. The short version
 
 **Both.**
 
+- **No "due".** Runa says when you mean to have something done: "by Friday", and "from Tuesday" for one that's gone by. You can still type or say "due Friday".
 - **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **Widgets** for the Home Screen and Lock Screen, in your look and accent. Small: the day on a ring with the free time left. Medium: the day as a bar with its hours. Large: adds the week as seven bars. The widget gets no event names, only times, whether an event is hard, and whether it's a to-do you planned. On a tinted or clear Home Screen its marks draw stronger, and your planned to-dos and now take the tint colour. The app icon has a tinted version too.
 
@@ -38,7 +40,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 - **A time makes it an event.** "dentist thu 3pm" reads as an **Event**: **Add to calendar** opens Apple's own new-event sheet, filled in, to check and save there. A time on a deadline ("essay due fri 5pm") stays a to-do. (iPhone only for now.)
 - **A list in one line.** Pasted, or said into the keyboard's mic: "Laundry tonight. Call the bank tomorrow. Dentist Thursday at 3 PM." Runa offers to **Split** it, so each is its own to-do or event. An event from a list goes straight onto your calendar at the time shown in its row, and Undo takes it off.
 - **Then decide where it fits.** Right after you add to-dos, Runa offers one time for each, never the same time twice: tap a time to plan that one, **Plan all** for the lot, or **Another time** for your own. Calls and visits to offices (a bank, a dentist) are only offered on weekdays 9 to 5, and shops 8 AM to 9 PM; if that's always when you're busy, Runa says so and leaves the time to you. A hard to-do gets the roomiest free stretch that day; an easy one the shortest gap it fits in, saving long stretches for harder work. A planned to-do goes on your calendar as "Focus · Essay". **Later** closes the card and leaves them in your list. Say one that's already on your list and Runa keeps the one you have. If the day changes, tap the to-do → **Move it to a time I pick…**, or long-press → **Push to…** a later free time. Hold a to-do (or use **•••** in Week) to delete it, send it, or take its block off your calendar. A one-time hint points each of these out the first time it's useful, instead of a tour up front (Carroll, 1990).
-- **Tightest first.** To-dos are listed by how little free time is left before each is due, worked out from your calendar (least slack first). Each row reads date, name, a thin line, and the circle to tick it off at the right edge, within reach of your thumb (Hoober, 2013). Ticking one off runs the line from the name into the circle, and the circle fills as it arrives: the loop closes, which is what finishing does (Masicampo & Baumeister, 2011). With Reduce Motion it just fills. Only the most pressing date is outlined. A date that went by says **Was due Tue**, and **New date** gives Today, Tomorrow, In a week, Pick a day or No date. Runa doesn't label rows "Tight" or "Overdue": when every row is flagged, none of them stands out (Ancker et al., 2017), urgency labels pull people toward whatever is marked over what matters (Zhu, Yang & Hsee, 2018), and a list of verdicts is a reason to avoid opening the app (Sirois & Pychyl, 2013).
+- **Tightest first.** To-dos are listed by how little free time is left before each one's day, worked out from your calendar (least slack first). Each row reads date, name, a thin line, and the circle to tick it off at the right edge, within reach of your thumb (Hoober, 2013). Ticking one off runs the line from the name into the circle, and the circle fills as it arrives: the loop closes, which is what finishing does (Masicampo & Baumeister, 2011). With Reduce Motion it just fills. Only the most pressing date is outlined. A date that went by says **Was due Tue**, and **New date** gives Today, Tomorrow, In a week, Pick a day or No date. Runa doesn't label rows "Tight" or "Overdue": when every row is flagged, none of them stands out (Ancker et al., 2017), urgency labels pull people toward whatever is marked over what matters (Zhu, Yang & Hsee, 2018), and a list of verdicts is a reason to avoid opening the app (Sirois & Pychyl, 2013).
 - **Everything can be undone** for a few seconds: adding, deleting, ticking off, and placing on the calendar.
 - **Finishing one closes what was about it.** Tick off "econ essay" and a calendar deadline like "Econ essay due" stops being flagged, its focus block stops counting as a plan, and "what's next" stops counting down to it. If the block is still ahead, Runa offers **Free up Thu 14:00** to take it off your calendar, with Undo.
 
@@ -47,7 +49,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 Your next seven days, forecast first. On iPhone the title is the week as a sentence, as on Today: "Heavy days: today and Friday.", with the hours booked, the busiest day and, once there's history, how it compares with your usual week under it.
 
 - **Days.** Each day is a line on one clock, its events as bars, with the hours booked and the level at the end, so a packed Thursday and an open Saturday stand out before any detail: overview first, details on demand (Shneiderman, 1996), with every day on one scale so they compare by position (Cleveland & McGill, 1984). Tap a day to see it hour by hour, with a free time to tap for the to-do you picked. Drag your own focus blocks to a new time and Runa says what the new time runs into; your meetings stay where they are. The Mac shows the same seven lines.
-- **To-dos.** Grouped by when they're due (Today, This week, Later), in the same rows as Today. Each has one button with the time Runa has for it ("Plan Thu, 5:30 PM"); tap the row for another time. That time is the same everywhere it's shown: Today's card, Runway, the menus and the notifications all read one answer (`Runway.times`).
+- **To-dos.** Grouped by day (Today, This week, Later), in the same rows as Today. Each has one button with the time Runa has for it ("Plan Thu, 5:30 PM"); tap the row for another time. That time is the same everywhere it's shown: Today's card, Runway, the menus and the notifications all read one answer (`Runway.times`).
 - **Runway.** With two or more open to-dos, **Build my runway** lays them across the next 7 days as a draft: "5 to-dos over 4 days. The hard ones are on Thu and Sat, lighter days." The draft shows dashed on the days. Take any off with ×, and **Add all** puts the rest on your calendar, with Undo. It's a draft because Runa suggests and you decide (Parasuraman, Sheridan & Wickens, 2000).
   The rules: due soonest first, never on or after the due day, hard work on the lighter days, not two hard things on one day when there's another choice, heavy days last, more than 3 on a day only to make a due date, and to-dos with no date fill a day at most halfway. Rules place things, not the language model: placing several things under several constraints is where language models do worst (Xie et al., 2024).
 - **Coming up:** a heavy week one or two weeks out, while there's still time to start early, with one tap to plan each thing that's due.
@@ -68,7 +70,7 @@ Settings → Home → Choose sections can switch them off.
 ### Notifications (optional)
 
 - **Evening summary:** tomorrow in a line, at your evening hour, with **Plan it** when Runa has a time for a to-do.
-- **Morning note:** only on days something is due or planned. "Due today: Essay. “Essay” is planned for 2:00 PM."
+- **Morning note:** only on days you have something to do. "Today: Essay. “Essay” is planned for 2:00 PM."
 - **Before a planned block:** off, or 5 to 30 minutes before each focus block, with **Done** to tick it off from the notification.
 
 Each one is optional, none repeats or escalates, and Runa clears its own out-of-date ones, because every extra interruption costs attention (Adamczyk & Bailey, 2004). None names an event from your calendar.
@@ -205,6 +207,8 @@ These are set by hand, not taken from research. Testing is what checks them.
 | Packed / busy / light part of the day | 70% / 40% / 10% booked |
 | Not enough time before it's due | free time before it's due < 2× the time it needs |
 | Where a to-do goes in a day | hard: the roomiest free stretch; easy: the shortest gap it fits; medium: the first |
+| Packing | 30 min for up to 2 nights, 45 min to 5, 1 h to 9, 1½ h to 20, 2 h beyond; 1 h if Runa can't tell. The evening before, or two evenings before for 10 nights or more |
+| Gift for a birthday | 1 h between 10 AM and 8 PM, from 10 days before, in hand 2 days before if there's time |
 | "at 7" with no am/pm | 7–11 morning, 12–6 afternoon |
 | New event length | 1 hour, or the size you said (2 hours at most) |
 | Focus block length | the to-do's padded time, up to the next quarter hour (2 h at most at a time) |
@@ -249,6 +253,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.
+- McDaniel, M. A., & Einstein, G. O. (2000). Strategic and automatic processes in prospective memory retrieval: A multiprocess framework. *Applied Cognitive Psychology, 14*(7), S127–S144.
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683.
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press.
 - Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140.
