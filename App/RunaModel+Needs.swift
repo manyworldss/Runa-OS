@@ -72,7 +72,7 @@ extension RunaModel {
         settle(need)
         let recent = (settings.dismissals[group] ?? []).filter { $0 > now.addingTimeInterval(-14 * 86_400) } + [now]
         settings.dismissals[group] = recent
-        say("Skipped “\(need.name)”",
+        say("Won't bring that up again",
             extra: recent.count >= 3 ? Receipt.Extra(title: "Stop showing these") { [weak self] in self?.stopShowing(group) } : nil,
             undo: { [weak self] in
                 guard let self else { return }

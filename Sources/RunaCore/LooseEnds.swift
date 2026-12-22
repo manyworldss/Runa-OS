@@ -80,13 +80,13 @@ public enum LooseEnds {
             case .need(let need):
                 let when = EventNeeds.spokenDay(need.event, now: now, calendar: calendar)
                 switch need.kind {
-                case .pack: coming.append("\(need.about.map { "\($0) is" } ?? "You leave") \(when), and packing isn't on your list.")
+                case .pack: coming.append("\(need.about.map { "\($0) is" } ?? "You leave") \(when). Packing isn't on your list yet.")
                 case .gift:
                     let who = need.about ?? "Someone"
-                    coming.append("\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when), and a gift isn't on your list.")
+                    coming.append("\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when). No gift on your list yet.")
                 case .prepare:
                     let what = need.about.map { $0.first?.isLowercase == true ? "Your \($0)" : $0 } ?? "Your interview"
-                    coming.append("\(what) is \(when)\(EventNeeds.clock(need, calendar: calendar)), and preparing for it isn't on your list.")
+                    coming.append("\(what) is \(when)\(EventNeeds.clock(need, calendar: calendar)). No time to prepare on your list yet.")
                 }
             case .soon(let todo):
                 let day = calendar.isDate(todo.due ?? now, inSameDayAs: now) ? "today"
@@ -95,7 +95,7 @@ public enum LooseEnds {
             case .late(let todo):
                 late.append("\(todo.name) from \(EventNeeds.pastDay(todo.due ?? now, now: now, calendar: calendar))")
             case .sitting(let todo):
-                sitting.append("\(todo.name) has been on your list for over a week with no day.")
+                sitting.append("\(todo.name) is still on your list, whenever you're ready.")
             }
         }
         if !soon.isEmpty { coming.append(soon.count == 1 ? "\(soon[0]), and it has no time yet." : "\(list(soon)) have no time yet.") }

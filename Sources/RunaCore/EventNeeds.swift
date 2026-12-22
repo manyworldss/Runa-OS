@@ -342,28 +342,29 @@ public enum EventNeeds {
         case .gift:
             let who = need.about ?? "Someone"
             return "\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when)"
-        case .prepare: return "\((need.about ?? "Interview").capitalizedFirst) \(when)\(clock(need, calendar: calendar))"
+        case .prepare: return "\((need.about ?? "Interview").capitalizedFirst) \(when)"
         }
     }
 
-    /// The offer: "Pack tonight at 8 PM?", "Get a gift Friday at 5:30 PM?"
-    public static func offer(_ need: EventNeed, at start: Date, now: Date, calendar: Calendar) -> String {
+    /// The nudge: a question you can wave off, never an instruction. The owner, Dec 22: "like
+    /// a nudge, like, oh wait, I do have to do this… I don't want it to feel like you have to
+    /// pack for an hour." Being told what to do makes people push back (Brehm, 1966).
+    public static func nudge(_ need: EventNeed) -> String {
+        switch need.kind {
+        case .pack: return "Started packing?"
+        case .gift: return "Got a gift yet?"
+        case .prepare: return "Had a chance to prepare?"
+        }
+    }
+
+    /// What **Plan it** would do, as something you could use: "Tonight at 8 PM is free." An
+    /// interview's own time comes first, since it's the easy one to mix up.
+    public static func opening(_ need: EventNeed, at start: Date, now: Date, calendar: Calendar) -> String {
         let time = Formats.time(start, calendar: calendar)
         let word = dayWord(start, now: now, calendar: calendar)
-        let evening = calendar.component(.hour, from: start) >= 18
-        let when = word == "today" ? (evening ? "tonight at \(time)" : "today at \(time)") : "\(word) at \(time)"
-        let doing: String
-        switch need.kind {
-        case .pack: doing = "Pack"
-        case .gift: doing = "Get a gift"
-        case .prepare: doing = "Prepare"
-        }
-        return "\(doing) \(when)?"
-    }
-
-    /// "1h 30m · 14 nights away".
-    public static func detail(_ need: EventNeed) -> String {
-        [Agenda.span(need.minutes), need.nights.map { $0 == 1 ? "1 night away" : "\($0) nights away" }].compactMap { $0 }.joined(separator: " · ")
+        let day = word == "today" ? (calendar.component(.hour, from: start) >= 18 ? "Tonight" : "Today") : word.capitalizedFirst
+        let own = need.kind == .prepare ? clock(need, calendar: calendar) : ""
+        return (own.isEmpty ? "" : "It's\(own). ") + "\(day) at \(time) is free."
     }
 
     /// " at 10 AM", or nothing for one that's down as all day.

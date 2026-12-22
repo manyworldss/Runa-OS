@@ -394,8 +394,8 @@ private struct FocusCard: View {
             guard let found = model.need else { return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1) }
             return Face(glyph: found.need.kind.glyph,
                         eyebrow: EventNeeds.heading(found.need, now: now, calendar: calendar),
-                        title: EventNeeds.offer(found.need, at: found.slot.start, now: now, calendar: calendar),
-                        detail: EventNeeds.detail(found.need), moon: 0.42)
+                        title: EventNeeds.nudge(found.need),
+                        detail: EventNeeds.opening(found.need, at: found.slot.start, now: now, calendar: calendar), moon: 0.42)
         case .suggest:
             guard let plan = model.suggestion?.plan, let todo = plan.todo else {
                 return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1)
@@ -433,7 +433,8 @@ private struct FocusCard: View {
                 buttons("Plan it", { Haptic.success.play(); model.accept(found, at: found.slot) }) {
                     quiet("Other time") { sheet = .need(found) }
                         .accessibilityHint("Choose the day, the exact time and how long")
-                    quiet("Skip") { model.skip(found) }
+                    // Covers "already did" and "not doing that" alike; which one is your business.
+                    quiet("I'm good") { model.skip(found) }
                         .accessibilityHint("Runa won't bring this one up again")
                 }
             }

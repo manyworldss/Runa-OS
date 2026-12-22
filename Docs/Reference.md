@@ -12,7 +12,7 @@ Everything Runa does, the rules it works by, and every source. The short version
 
 - **Seven days across the top.** Each fills up with how much of it is booked. Tap one to see that day below.
 - **One thing first.** The block under it shows the one thing that matters now: what you're in and how long is left, what's next, or a time Runa suggests for a to-do ("Put “Groceries” in 5–5:45 PM?"). A suggestion has **Plan it**, **Other time** and **Skip**. Deciding when you'll do something is what gets it done (Gollwitzer, 1999), and fewer choices take less time to decide between (Hick, 1952).
-- **What's coming, and what it needs.** A trip on your calendar brings up packing ("Miami on Friday. Pack tomorrow at 6 PM?"), with longer set aside the longer you're away, a birthday brings up a gift while there's still time to get one, and an interview brings up an hour to prepare, usually the day before. **Plan it** makes it a to-do with time on your calendar; **Skip** and it isn't asked again. Remembering to do something later is easier when something brings it up at the right moment (McDaniel & Einstein, 2000). One at a time, never from a private event, and each kind has a switch in Settings.
+- **What's coming, and what it needs.** A trip on your calendar brings up packing ("Miami on Friday. Started packing?"), with longer set aside the longer you're away, a birthday brings up a gift while there's still time to get one, and an interview brings up an hour to prepare, usually the day before. **Plan it** makes it a to-do with time on your calendar; **I'm good** and it isn't asked again, whether you've done it or don't want to. It's a nudge: a question and a free time, never an instruction (Brehm, 1966). Remembering to do something later is easier when something brings it up at the right moment (McDaniel & Einstein, 2000). One at a time, never from a private event, and each kind has a switch in Settings.
 - **Then the day, in order.** A sentence for its shape ("Busy morning, light evening."), then events and the to-dos you've given a time in one list. **Free time** opens the open stretches. What's over folds away.
 - **Then what else there is to do.** The to-dos with no time yet are a block of their own, **To do**: the name, and under it the day you want it done by. On the left of the day's list is always when something happens, so a to-do's day never sits there. Hold anything for what you can do with it.
 - **Every change says so once.** A short line above the bar tells you what happened, with **Undo**, and leaves after a few seconds. Flick it down to send it off sooner.
@@ -251,6 +251,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Adamczyk, P. D., & Bailey, B. P. (2004). If not now, when? The effects of interruption at different moments within task execution. *CHI 2004*.
 - Amershi, S., et al. (2019). Guidelines for human-AI interaction. *CHI 2019*.
 - Ancker, J. S., et al. (2017). Effects of workload, work complexity, and repeated alerts on alert fatigue in a clinical decision support system. *BMC Medical Informatics and Decision Making, 17*, 36.
+- Brehm, J. W. (1966). *A Theory of Psychological Reactance*. Academic Press.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
 - Apple. (n.d.). *Human Interface Guidelines: Privacy*. https://developer.apple.com/design/human-interface-guidelines/privacy
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
@@ -262,6 +263,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Endsley, M. R. (1995). Toward a theory of situation awareness in dynamic systems. *Human Factors, 37*(1), 32–64.
 - Endsley, M. R., & Kiris, E. O. (1995). The out-of-the-loop performance problem and level of control in automation. *Human Factors, 37*(2), 381–394.
 - Findlater, L., & McGrenere, J. (2004). A comparison of static, adaptive, and adaptable menus. *CHI 2004*, 89–96.
+- Ghibellini, R., & Meier, B. (2025). Interruption, recall and resumption: A meta-analysis of the Zeigarnik and Ovsiankina effects. *Humanities and Social Sciences Communications, 12*. https://doi.org/10.1057/s41599-025-05000-w
 - Gollwitzer, P. M. (1999). Implementation intentions: Strong effects of simple plans. *American Psychologist, 54*(7), 493–503.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Hick, W. E. (1952). On the rate of gain of information. *Quarterly Journal of Experimental Psychology, 4*(1), 11–26.

@@ -38,8 +38,8 @@ final class LooseEndsTests: XCTestCase {
     }
 
     func testWhatNobodyWroteDown() {
-        XCTAssertEqual(answer([birthday("Maya", 5)]), "Maya's birthday is on Saturday, and a gift isn't on your list.")
-        XCTAssertEqual(answer([flight("Miami", 1)]), "Miami is tomorrow, and packing isn't on your list.")
+        XCTAssertEqual(answer([birthday("Maya", 5)]), "Maya's birthday is on Saturday. No gift on your list yet.")
+        XCTAssertEqual(answer([flight("Miami", 1)]), "Miami is tomorrow. Packing isn't on your list yet.")
     }
 
     func testWrittenDownIsntForgotten() {
@@ -49,15 +49,15 @@ final class LooseEndsTests: XCTestCase {
 
     func testWhatNobodyWroteDownComesBeforeTheTodos() {
         XCTAssertEqual(answer([birthday("Maya", 5)], [todo("Read chapter 4", by: 3), todo("Essay", by: 1), todo("Call the bank", by: 0)]),
-                       "Four things. Maya's birthday is on Saturday, and a gift isn't on your list. "
+                       "Four things. Maya's birthday is on Saturday. No gift on your list yet. "
                        + "Call the bank today and Essay by tomorrow have no time yet. And one more in Runa.")
     }
 
     func testAnInterviewIsSaidWithItsTime() {
         let nasa = CalendarItem(title: "NASA interview", start: at(3, 10), end: at(3, 11))
-        XCTAssertEqual(answer([nasa]), "NASA interview is on Thursday at 10 AM, and preparing for it isn't on your list.")
+        XCTAssertEqual(answer([nasa]), "NASA interview is on Thursday at 10 AM. No time to prepare on your list yet.")
         let bare = CalendarItem(title: "Interview with NASA", start: at(1, 10), end: at(1, 11))
-        XCTAssertEqual(answer([bare]), "Your interview with NASA is tomorrow at 10 AM, and preparing for it isn't on your list.")
+        XCTAssertEqual(answer([bare]), "Your interview with NASA is tomorrow at 10 AM. No time to prepare on your list yet.")
     }
 
     // MARK: To-dos that sit
@@ -73,7 +73,7 @@ final class LooseEndsTests: XCTestCase {
         XCTAssertEqual(sitting([prep], daysOld: [3]), [])
         let ends = sitting([prep], daysOld: [9])
         XCTAssertEqual(LooseEnds.sentence(ends, hasCalendar: true, now: now, calendar: calendar),
-                       "Meal prep has been on your list for over a week with no day.")
+                       "Meal prep is still on your list, whenever you're ready.")
     }
 
     func testOnlyOneOfThemADayAndADifferentOneTomorrow() {
@@ -96,7 +96,7 @@ final class LooseEndsTests: XCTestCase {
 
     func testOneNameIsSaidOnce() {
         XCTAssertEqual(answer([birthday("Maya", 5)], [todo("Essay", by: 1), todo("essay", by: 3)]),
-                       "Two things. Maya's birthday is on Saturday, and a gift isn't on your list. Essay by tomorrow, and it has no time yet.")
+                       "Two things. Maya's birthday is on Saturday. No gift on your list yet. Essay by tomorrow, and it has no time yet.")
     }
 
     func testAPlannedOneOrAFarOneOrADoneOneIsntSaid() {

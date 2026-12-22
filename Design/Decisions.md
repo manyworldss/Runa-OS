@@ -6,6 +6,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa is about unfinished things, and it nudges · Dec 22
+
+- **Decided:** the target is unfinished things. Runa brings them up as a light question you can wave off: "Maya's birthday is on Sunday. Got a gift yet?" No orders, and no "pack for 1h 30m".
+- **Why:** the owner: "Unfinished things. That is it… I want it to be like a nudge, like to feel like, oh wait, I do have to do this… a fun nudge to push you to potentially make your life easier."
+- **What the research adds:** people tend to go back to something unfinished on their own (Ghibellini & Meier, 2025, a review of the interruption studies). So a reminder can be light: the pull is already there. The same review did *not* find that people remember unfinished things better, which is the popular claim (the "Zeigarnik effect"). Don't use that one in marketing or a paper. Being told what to do makes people push back (Brehm, 1966), though in message studies the effect is small.
+- **What changed:** the card asks and shows a free time, without a length. "Skip" became "I'm good", which covers "already did" and "not doing that". An interview's own time is always shown; it was being cut off.
+- **Still to do:** the fun part. The words are lighter; the way a nudge arrives isn't special yet.
+- **Would change our mind:** people not realising that **Plan it** puts it on their calendar.
+
 ### What Runa notices next comes from what people really forget · Dec 22
 
 - **Decided:** two more things to notice. An interview on your calendar gets an hour to prepare, offered from five days before. A to-do with no day that has sat for over a week gets mentioned when you ask what you're forgetting.

@@ -33,8 +33,9 @@ final class EventNeedsTests: XCTestCase {
         let slot = EventNeeds.slot(for: need, free: { [DateInterval(start: $0.addingTimeInterval(8 * 3600), end: $0.addingTimeInterval(22 * 3600))] },
                                    now: at(0, 9), calendar: calendar)
         XCTAssertEqual(slot?.start, at(2, 10), "not first thing")
-        XCTAssertEqual(EventNeeds.heading(need, now: at(0, 9), calendar: calendar), "NASA interview on Thursday at 10 AM")
-        XCTAssertEqual(EventNeeds.offer(need, at: at(2, 10), now: at(0, 9), calendar: calendar), "Prepare Wednesday at 10 AM?")
+        XCTAssertEqual(EventNeeds.heading(need, now: at(0, 9), calendar: calendar), "NASA interview on Thursday")
+        XCTAssertEqual(EventNeeds.nudge(need), "Had a chance to prepare?")
+        XCTAssertEqual(EventNeeds.opening(need, at: at(2, 10), now: at(0, 9), calendar: calendar), "It's at 10 AM. Wednesday at 10 AM is free.")
     }
 
     func testAnInterviewThisAfternoonStillGetsTheMorning() throws {
@@ -209,9 +210,9 @@ final class EventNeedsTests: XCTestCase {
     func testWords() {
         let trip = find([event("Flight to Miami", 3, 18, 21), event("Flight home", 17, 11, 14)])[0]
         XCTAssertEqual(EventNeeds.heading(trip, now: at(1, 9), calendar: calendar), "Miami on Thursday")
-        XCTAssertEqual(EventNeeds.offer(trip, at: at(1, 20), now: at(1, 9), calendar: calendar), "Pack tonight at \(Formats.time(at(1, 20), calendar: calendar))?")
-        XCTAssertEqual(EventNeeds.offer(trip, at: at(1, 18), now: at(0, 9), calendar: calendar), "Pack tomorrow at \(Formats.time(at(1, 18), calendar: calendar))?")
-        XCTAssertEqual(EventNeeds.detail(trip), "\(Agenda.span(90)) · 14 nights away")
+        XCTAssertEqual(EventNeeds.opening(trip, at: at(1, 20), now: at(1, 9), calendar: calendar), "Tonight at \(Formats.time(at(1, 20), calendar: calendar)) is free.")
+        XCTAssertEqual(EventNeeds.opening(trip, at: at(1, 18), now: at(0, 9), calendar: calendar), "Tomorrow at \(Formats.time(at(1, 18), calendar: calendar)) is free.")
+        XCTAssertEqual(EventNeeds.nudge(trip), "Started packing?")
         let birthday = find([days("James' birthday", 4, 4)])[0]
         XCTAssertEqual(EventNeeds.heading(birthday, now: at(0, 9), calendar: calendar), "James' birthday is on Friday")
     }
