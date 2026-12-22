@@ -1,0 +1,89 @@
+# Design decisions
+
+Why Runa is the way it is. Newest first. Each one says what was decided, why, what else was on the table, and what would change our mind. Started Dec 22, 2026; the older ones are filled in from `Testing/Plan.md`, which has the build-by-build detail.
+
+**Adding one:** write it the day it's decided, in the same commit as the change. If a person's feedback caused it, put the feedback in the table at the bottom and link the two. No names, emails or anything else that says who someone is: this file is public.
+
+## Decisions
+
+### Dusk is Runa's dark theme · Dec 22
+
+- **Decided:** at night the default look is deep purple, not black. The block at the top of Today is a sunset: purple down to amber, with a warm moon.
+- **Why:** black with grey cards looks like many other apps. The evening sky is already the app icon, so the app and its icon are now one thing. The owner, choosing from four drawings: "something that is dark but pops and looks a little bit unique."
+- **Also considered:** black as it was; black with a warm moon; Dusk with the mic button lit amber. The last one was a close second, so it stays one tap away: pick Gold as the accent.
+- **Stays true:** Runa follows the phone's light or dark setting. Every colour is tested for readable contrast.
+- **Would change our mind:** people saying it's hard to read at night, or that purple looks like every AI app.
+
+### Moonlight is the second colour, and it means nothing · Dec 22
+
+- **Decided:** with Iris, icons and the moon have a warm light in them. Icons are two-tone, and in any other accent the second tone is that accent.
+- **Why:** purple alone is common. The warm light is what makes it Runa's. It stays inside icons and the moon, so one accent still marks "now" and what you picked.
+- **Also considered:** a colour for each kind of event. Dropped: people would have to learn a code.
+- **Would change our mind:** anyone reading the amber as a warning.
+
+### To-dos have their own block, with the day under the name · Dec 22
+
+- **Decided:** Today is two blocks. First what happens when, then **To do**. A to-do's day ("By tomorrow") sits under its name.
+- **Why:** "Needs a time", a small grey "Tomorrow" and the name read as one odd sentence. "Tomorrow" sat where events have their time, so it looked like when you'd do it. Now the left side always means when something happens.
+- **Would change our mind:** people scrolling past the to-dos, since they start lower on the screen.
+
+### Week names one day in its title · Dec 22
+
+- **Decided:** the busiest day by hours shows only when the title names no day.
+- **Why:** "One heavy day: today" sat above "most tomorrow (5h)". Both were true, since a day can be heavy for its shape and not its hours, but together they looked like a mistake.
+
+### iPhone only for the first release · Dec 22
+
+- **Decided:** iPad, Mac and Vision Pro come later.
+- **Why:** on an iPad, Runa runs as a stretched phone screen. Adding iPad later is easy; removing it after release isn't.
+
+### Apple's private cloud model, off until you turn it on · Dec 22
+
+- **Decided:** wanted, for reading long messy lists. Not built. Nothing leaves the phone unless the person turns it on, and Runa says what is sent.
+- **Why:** the model on the phone is small. Apple says requests to its private cloud aren't stored.
+- **Open:** what to use it for beyond lists, and how to word the privacy promise. See `Docs/AppStore.md`.
+
+### "By Friday", never "due" · Dec 22
+
+- **Why:** "due" sounds like school, and it was untrue half the time. Groceries tomorrow is a day you picked, not a deadline.
+
+### Runa brings up what an event needs · Dec 22
+
+- **Decided:** a trip brings up packing, with more time for longer trips. A birthday brings up a gift. One at a time, never from a private event.
+- **Why:** it's the point of Runa: knowing what you'll need before you do. Remembering to do something later is easier when something brings it up at the right moment (McDaniel & Einstein, 2000).
+
+### Setup doesn't ask your work hours · Dec 22
+
+- **Decided:** work hours are in Settings, and Runa hints at them when someone passes on a weekday daytime.
+- **The cost, known:** until they're set, 73% of the times offered to a 9-to-5 fall in work or the commute.
+- **Would change our mind:** testers getting times during work and not finding the setting.
+
+### Today says one thing first · Dec 21
+
+- **Decided:** one block at the top with what matters now, then the day.
+- **Why:** people should open Runa, know what's next, and leave. Fewer choices take less time to decide between (Hick, 1952).
+
+### No "Tight" or "Overdue" · Dec 18
+
+- **Decided:** only the most pressing to-do gets the accent colour.
+- **Why:** when every row is flagged, none stands out (Ancker et al., 2017), and a list of verdicts is a reason not to open the app (Sirois & Pychyl, 2013).
+
+### Slate with Iris is where Runa starts · Dec 18
+
+- **Why:** the brown default looked wrong on white, and Iris is the colour of the icon's sky.
+
+### Runa doesn't score your day or guess how hard things are · Dec 15
+
+- **Why:** a score is one more thing to live up to, and a wrong guess about your own work costs trust.
+
+### The AI runs on the phone · Dec 14
+
+- **Why:** a calendar says a lot about a person. Runa works the same without the AI, only plainer.
+
+## What people told us
+
+One row for each thing someone said or did. Their words, not a summary of them. "Seen" is for something you watched happen, which counts for more than an opinion (Nielsen, 2001).
+
+| Date | Build | Said or seen | What they said or did | What we did |
+|---|---|---|---|---|
+| | | | | |

@@ -48,7 +48,7 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 | `Tests/RunaCoreTests/` | Tests for RunaCore, palette contrast and the widget snapshot. |
 | `Testing/` | `Plan.md` (test plan, log of every build, planned builds), `Survey.md`, `SpacingCheck.md`, `TesterBrief.md`, `Audit.md` (what Runa says on realistic days, and the owner's open calls from it). |
 | `Tools/RunaAudit/` | Prints every sentence Runa would show on 28 realistic days. |
-| `Design/` | `Voice.md`, `Positioning.md`, icon sources. |
+| `Design/` | `Decisions.md` (why Runa is the way it is, and what people told us), `Voice.md`, `Positioning.md`, icon sources. |
 
 ## Building and testing
 
@@ -75,7 +75,8 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 If people will see a change, update in the same change:
 
 - `Docs/Reference.md` (every feature, rule and source). `README.md` stays short: what Runa does, why, the research, screenshots. Change it only when one of those changes;
-- the open row of the build table in `Testing/Plan.md`.
+- the open row of the build table in `Testing/Plan.md`;
+- `Design/Decisions.md`, when it was a design decision: what, why, what else was considered, what would change our mind. Feedback from people goes in its table, with nothing that says who they are.
 
 Planned builds live under "Next builds" in `Plan.md`; they're proposals until the owner decides.
 

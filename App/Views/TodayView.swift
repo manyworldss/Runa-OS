@@ -504,21 +504,25 @@ private struct Moonrise: View {
     let up: Double
 
     var body: some View {
-        let dusk = AccentStore.shared.accent.dusk
-        let top = Color(Shade(dusk.top, dusk.top)), horizon = Color(Shade(dusk.horizon, dusk.horizon))
+        let sky = AccentStore.shared.accent.sky
         ZStack(alignment: .top) {
-            LinearGradient(colors: [top, horizon], startPoint: .top, endPoint: .bottom).frame(height: 84)
+            LinearGradient(stops: [.init(color: color(sky.top), location: 0), .init(color: color(sky.middle), location: 0.52),
+                                   .init(color: color(sky.horizon), location: 0.86)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 84)
             Circle()
-                .fill(Color(Shade(0xF6F2FF, 0xF6F2FF)))
+                .fill(color(sky.moon))
                 .frame(width: 40, height: 40)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 34)
                 .offset(y: 16 + 34 * (1 - min(max(up, 0), 1)))
-            Land(rise: 22).fill(horizon).padding(.top, 46)
-            Land(rise: 18).fill(top).padding(.top, 56)
+            Land(rise: 22).fill(color(sky.hill)).padding(.top, 46)
+            Land(rise: 18).fill(color(sky.ground)).padding(.top, 56)
         }
         .accessibilityHidden(true)
     }
+
+    /// The same by day and at night.
+    private func color(_ rgb: RGB) -> Color { Color(Shade(rgb, rgb)) }
 }
 
 /// The ground: a low hill, highest under the moon.

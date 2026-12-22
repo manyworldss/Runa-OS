@@ -96,9 +96,11 @@ Seven looks, picked in setup by seeing them (the screen changes as you tap) and 
 - **Volt:** white or black, acid green (a deep olive by day, where acid green is too light to read).
 - **Carbon:** aluminium or gunmetal, red. Red here only marks now and what you picked, never a warning.
 - **Clay:** sand or dark clay, moss. Depth comes from lightness, not shadows.
-- **Slate:** light grey or near-black, iris (violet). Runa starts in Slate with Iris, by day and at night. The one look with Liquid Glass on its floating controls (the dock, switchers and round buttons), with solid ones under Reduce Transparency or Increase Contrast.
+- **Slate:** light grey by day and dusk at night, the deep purple of the app icon's sky, with iris (violet). Runa starts in Slate with Iris. The one look with Liquid Glass on its floating controls (the dock, switchers and round buttons), with solid ones under Reduce Transparency or Increase Contrast.
 
-In every look, one accent colour on a neutral screen marks only what's happening now and what you've picked, which is what lets it stand out at a glance (Treisman & Gelade, 1980). A look changes colour and weight, never the shape of your day: position is time in every look. Every look is tested against every accent, by day and by night, for readable contrast.
+With Iris, icons and the moon have a warm light in them. It never marks anything; in every other accent an icon's second tone is that accent. The block at the top of Today is a sunset with Iris and Gold, and the accent at dusk with the others.
+
+In every look, one accent colour on a quiet screen marks only what's happening now and what you've picked, which is what lets it stand out at a glance (Treisman & Gelade, 1980). A look changes colour and weight, never the shape of your day: position is time in every look. Every look is tested against every accent, by day and by night, for readable contrast.
 
 ### Setup
 

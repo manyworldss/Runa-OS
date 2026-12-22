@@ -39,11 +39,25 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// White words sit on both ends of the dusk block on Today.
-    func testWhiteWordsReadOnTheDuskBlock() {
+    /// White words on Today's sky block: the small line in the upper half of the sky, the
+    /// title and buttons on the ground. At the largest text sizes the small line reaches
+    /// further down, where large text needs 3:1.
+    func testWhiteWordsReadOnTheSky() {
         for accent in Accent.allCases {
-            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), accent.dusk.top), 7, "\(accent.name), overhead")
-            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), accent.dusk.horizon), 7, "\(accent.name), at the horizon")
+            let sky = accent.sky, t = 0.56
+            let lower = (sky.middle.0 + (sky.horizon.0 - sky.middle.0) * t, sky.middle.1 + (sky.horizon.1 - sky.middle.1) * t,
+                         sky.middle.2 + (sky.horizon.2 - sky.middle.2) * t)
+            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.top), 7, "\(accent.name), overhead")
+            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.middle), 4.5, "\(accent.name), halfway down")
+            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), lower), 3, "\(accent.name), large text lower down")
+            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.ground), 7, "\(accent.name), on the ground")
+        }
+    }
+
+    /// Moonlight belongs to Iris; every other accent's icons take its own colour.
+    func testOnlyIrisIconsAreLitByTheMoon() {
+        for accent in Accent.allCases {
+            XCTAssertEqual(accent.glow.dark == accent.fill.dark, accent != .iris, accent.name)
         }
     }
 
@@ -79,7 +93,7 @@ final class PaletteTests: XCTestCase {
     }
 
     /// Text and secondary text stay readable on every look's cards, not only its page.
-    /// Checks both `surface(card.fill)` and the explicit `cardSurface` (Slate's #FFFFFF / #16181C).
+    /// Checks both `surface(card.fill)` and the explicit `cardSurface` (Slate's #FFFFFF / #1E1735).
     func testTextReadsOnCards() {
         for look in Look.allCases {
             for card in [look.surface(look.card.fill), look.cardSurface] {
@@ -104,7 +118,7 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// At night too, on cards and rows (including Slate's #16181C graphite card).
+    /// At night too, on cards and rows (including Slate's #1E1735 dusk card).
     func testEveryAccentReadsOnCardsAtNight() {
         for look in Look.allCases where look != .carbon {
             for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.cardSurface] {
@@ -115,7 +129,7 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// Slate is the flagship glass-capable look with pure white / elevated graphite cards,
+    /// Slate is the flagship glass-capable look with pure white / dusk cards,
     /// and quiet matte looks stay matte. Monochrome Slate accent stays neutral with high contrast.
     func testSlateGlassAndMonochromeAccent() {
         XCTAssertTrue(Look.slate.usesGlass)
@@ -125,9 +139,9 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(Look.slate.cardSurface.light.0, 1, accuracy: 0.0001)
         XCTAssertEqual(Look.slate.cardSurface.light.1, 1, accuracy: 0.0001)
         XCTAssertEqual(Look.slate.cardSurface.light.2, 1, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.dark.0, 0x16 / 255.0, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.dark.1, 0x18 / 255.0, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.dark.2, 0x1C / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.dark.0, 0x1E / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.dark.1, 0x17 / 255.0, accuracy: 0.0001)
+        XCTAssertEqual(Look.slate.cardSurface.dark.2, 0x35 / 255.0, accuracy: 0.0001)
         XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.light, Look.slate.cardSurface.light), 14)
         XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.dark, Look.slate.cardSurface.dark), 12)
         XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.light, Look.slate.background.light), 15)

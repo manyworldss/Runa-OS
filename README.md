@@ -38,5 +38,6 @@ Runa puts the two together. It's also a research project in human factors, the s
 ## More
 
 - [Every feature, rule and source](Docs/Reference.md)
+- [Design decisions, and why](Design/Decisions.md)
 - [Building the app](Docs/Developing.md)
 - [Getting to the App Store](Docs/AppStore.md)

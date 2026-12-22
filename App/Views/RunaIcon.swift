@@ -60,7 +60,7 @@ struct RunaIcon: View {
 
     var body: some View {
         ZStack {
-            glyph.tint.resizable().foregroundStyle(tint ?? Theme.accentFill).opacity(strength)
+            glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(strength)
             glyph.line.resizable()
         }
         .frame(width: size * scale, height: size * scale)

@@ -77,7 +77,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
         case .clay: "Earthy brown and cream, moss"
-        case .slate: "Studio grey, glass chrome, iris"
+        case .slate: "Light grey by day, dusk at night"
         }
     }
 
@@ -97,9 +97,11 @@ enum Look: String, CaseIterable, Identifiable {
         // that caps the card at a luminance of about 0.0125. By day it can't be darker
         // than Soft's for the same reason with apricot.
         case .clay: Shade(0xF6EBDB, 0x1A0E07)
-        // Studio light grey by day so pure white #FFFFFF cards lift cleanly; true obsidian
-        // at night with elevated graphite #16181C cards. Flagship glass-capable chrome.
-        case .slate: Shade(0xF1F2F4, 0x0A0B0D)
+        // Studio light grey by day so pure white #FFFFFF cards lift cleanly. Dusk at night:
+        // the deep purple of the app icon's sky (owner, Dec 22: "something that is dark but
+        // pops and looks a little bit unique"). It was black with graphite cards, like many
+        // apps; Carbon and Volt still are.
+        case .slate: Shade(0xF1F2F4, 0x120D22)
         }
     }
 
@@ -111,7 +113,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: Shade(0x000000, 0xFFFFFF)
         case .carbon: Shade(0x111214, 0xECECEA)
         case .clay: Shade(0x2C2019, 0xF2E4D1)      // dark brown by day, cream (not white) at night
-        case .slate: Shade(0x0D0F12, 0xF5F6F8)     // near-black / near-white, ≥15:1
+        case .slate: Shade(0x0D0F12, 0xF6F2FF)     // near-black / near-white, ≥15:1
         }
     }
 
@@ -124,7 +126,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: Shade(0x5E5E5E, 0x8A8A8A)
         case .carbon: Shade(0x54575C, 0x8E9298)
         case .clay: Shade(0x766559, 0x9B8A7B)
-        case .slate: Shade(0x555961, 0x9498A0)
+        case .slate: Shade(0x555961, 0xABA1C9)
         }
     }
 
@@ -210,11 +212,11 @@ enum Look: String, CaseIterable, Identifiable {
     var usesGlass: Bool { self == .slate }
 
     /// The primary opaque card ground for this look. Slate lifts cleanly to pure white
-    /// (#FFFFFF) by day and elevated graphite (#16181C) at night; other looks derive
+    /// (#FFFFFF) by day and a lighter dusk (#1E1735) at night; other looks derive
     /// their cards from `surface(card.fill)`.
     var cardSurface: Shade {
         switch self {
-        case .slate: Shade(0xFFFFFF, 0x16181C)
+        case .slate: Shade(0xFFFFFF, 0x1E1735)
         default: surface(card.fill)
         }
     }
@@ -375,23 +377,40 @@ enum Accent: String, CaseIterable, Identifiable {
     /// because the only readable version of this colour is a different colour.
     var dayWordsInInk: Bool { self == .gold || self == .volt }
 
-    /// The sky on Today's one bold block (Dec 21): the accent at dusk, darker overhead and
-    /// lighter at the horizon, the way the app icon is drawn. The same by day and at night,
-    /// and always dark enough for white words (7:1, `PaletteTests`).
-    ///
-    /// Gold, volt and mono have no dusk of their own (a dark gold is brown, a dark volt is
-    /// olive), so they get graphite.
-    var dusk: (top: RGB, horizon: RGB) {
+    /// The second tone inside Runa's icons. Every accent uses itself, except Iris, which
+    /// is lit by the moon: a warm light in the icons and the moon, and nowhere else (owner,
+    /// Dec 22). It never marks anything, so it can't be read as a warning.
+    var glow: Shade { self == .iris ? Shade(0xF0A63A, 0xFFC46B) : fill }
+
+    /// The sky on Today's one bold block, drawn like the app icon. The same by day and at
+    /// night.
+    struct Sky {
+        /// Overhead, and halfway down. White words sit on these two.
+        let top: RGB, middle: RGB
+        /// Where the sky meets the land. No words here at ordinary text sizes.
+        let horizon: RGB
+        /// The far hill, and the ground the title and buttons sit on.
+        let hill: RGB, ground: RGB
+        let moon: RGB
+    }
+
+    /// Runa's own sky is a sunset, purple down to amber, for Iris and for the golds, whose
+    /// own dark shade would be brown (Dec 22). Other accents get their colour at dusk. Volt
+    /// and Mono have no dusk of their own (a dark volt is olive), so they get graphite.
+    var sky: Sky {
+        func rgb(_ hex: Int) -> RGB { Shade(hex, hex).light }
         func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB {
             (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
         }
-        let night: RGB = Shade(0x0D0B14, 0x0D0B14).light
-        let hue: RGB
         switch self {
-        case .gold, .ochre, .volt, .slate: hue = Shade(0x5A5D68, 0x5A5D68).light
-        default: hue = shade.light
+        case .iris, .gold, .ochre:
+            return Sky(top: rgb(0x2A1F55), middle: rgb(0x8A4E86), horizon: rgb(0xF0A070),
+                       hill: rgb(0x4A3576), ground: rgb(0x251A45), moon: rgb(0xFFD9A0))
+        default:
+            let hue = self == .volt || self == .slate ? rgb(0x5A5D68) : shade.light
+            let top = mix(hue, rgb(0x0D0B14), 0.74), horizon = mix(hue, rgb(0x0D0B14), 0.28)
+            return Sky(top: top, middle: mix(top, horizon, 0.55), horizon: horizon, hill: horizon, ground: top, moon: rgb(0xF6F2FF))
         }
-        return (mix(hue, night, 0.74), mix(hue, night, 0.28))
     }
 
     /// The colour words in the accent take on a look ("Due tomorrow", "Pick time").

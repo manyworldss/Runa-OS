@@ -11,6 +11,8 @@ Runa is the owner's research project and product. They set direction and make pr
 ## Where the thinking lives
 - Notion: "Runa | Product Thinking & Idea Lab" (Decision journal, "How Runa uses the model", "My call" boxes) and its child page "Runa | Decision Theory & Adaptive User Modeling".
 
+- Repo: `Design/Decisions.md`. Every design decision goes in the day it's made, with why (the owner, Dec 22), and so does feedback from people using Runa, with nothing that says who they are.
+
 ## Standing constraints
 - No screen monitoring, keystroke logging, browser history, or tracking of other apps. Calendar and email only as sources the user connects (scoped, revocable).
 - Cloud model API allowed; show what leaves the Mac; provider must not train on user data.
