@@ -141,7 +141,7 @@ public enum Runway {
                 if todo.difficulty == .hard && hasHard[index] { cost += secondHardCost }
                 if let learned {
                     let part = Scorecard.Part(hour: calendar.component(.hour, from: slot.start))
-                    cost += (1 - learned.rate(part)) * missedHoursCost
+                    cost += (1 - learned.expected(part)) * missedHoursCost
                 }
                 if best == nil || cost < best!.cost { best = (slot, index, cost) }
             }

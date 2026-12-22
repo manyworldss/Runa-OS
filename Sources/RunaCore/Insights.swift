@@ -421,8 +421,19 @@ public enum Insights {
     /// overdue); any day this week if it doesn't. Each is as long as the to-do needs, from
     /// 30 minutes up to 2 hours (a first session for anything bigger), starts after now,
     /// and doesn't overlap anything in `avoiding` (slots already picked).
+    ///
+    /// The early and late hours `PlanTime` keeps clear are offered only when nothing else
+    /// is left before it's due. Until Dec 22 they weren't, and Runa said "Not enough free
+    /// time before it's due" with Thursday evening free.
     public static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
                              avoiding: [DateInterval] = [], limit: Int = 3) -> [DateInterval] {
+        let good = slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, anyTime: false)
+        guard good.isEmpty, todo.due != nil else { return good }
+        return slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, anyTime: true)
+    }
+
+    private static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
+                              avoiding: [DateInterval], limit: Int, anyTime: Bool) -> [DateInterval] {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
         let wanted = max(30, min(todo.blockMinutes, 120)) * 60
@@ -436,7 +447,7 @@ public enum Insights {
                 return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
             }
             .flatMap { day -> [DateInterval] in
-                let fitting = worthOffering(day, for: todo, in: week, now: now, calendar: calendar, minimum: wanted).compactMap { block -> (slot: DateInterval, room: Double)? in
+                let fitting = worthOffering(day, for: todo, in: week, now: now, calendar: calendar, minimum: wanted, anyTime: anyTime).compactMap { block -> (slot: DateInterval, room: Double)? in
                     // After any time already offered for another to-do, instead of giving
                     // up on the whole stretch: a free day isn't used up by 45 minutes.
                     var start = block.start
@@ -491,12 +502,14 @@ public enum Insights {
     }
 
     /// The free stretches of a day worth offering for a to-do (`PlanTime`).
+    /// `anyTime`: the early and late hours too (see `slots`).
     static func worthOffering(_ day: DayForecast, for todo: Todo, in week: Week, now: Date, calendar: Calendar,
-                              minimum: TimeInterval) -> [DateInterval] {
+                              minimum: TimeInterval, anyTime: Bool = false) -> [DateInterval] {
         let start = calendar.date(byAdding: .hour, value: week.window?.dayStartHour ?? 0, to: day.day) ?? day.day
         let end = calendar.date(byAdding: .hour, value: week.window?.dayEndHour ?? 24, to: day.day) ?? day.day
-        return PlanTime.stretches(day.freeBlocks, dayStart: start, dayEnd: end, now: now, hard: todo.difficulty == .hard,
-                                  urgent: week.window == nil || PlanTime.isUrgent(todo, now: now, calendar: calendar),
+        let free = OpenHours.needed(for: todo.name)?.within(day.freeBlocks, on: day.day, calendar: calendar) ?? day.freeBlocks
+        return PlanTime.stretches(free, dayStart: start, dayEnd: end, now: now, hard: todo.difficulty == .hard,
+                                  urgent: anyTime || week.window == nil || PlanTime.isUrgent(todo, now: now, calendar: calendar),
                                   minimum: minimum)
     }
 

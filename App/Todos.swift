@@ -103,7 +103,7 @@ extension RunaModel {
         for draft in drafts {
             let trimmed = Todo.titled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines))
             guard !trimmed.isEmpty, let difficulty = draft.difficulty else { continue }
-            let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
+            let todo = Todo(name: trimmed, difficulty: difficulty, size: draft.size ?? .usual(for: trimmed), due: draft.due)
             context.insert(TodoEntry(todo))
             added.append(todo)
         }

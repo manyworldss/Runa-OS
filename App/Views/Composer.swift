@@ -355,7 +355,7 @@ struct Composer: View {
         Haptic.firm.play()
         var added: Todo?
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            added = model.addTodo(name: draft.name, difficulty: difficulty, size: draft.size ?? .medium, due: draft.due)
+            added = model.addTodo(name: draft.name, difficulty: difficulty, size: draft.size ?? .usual(for: draft.name), due: draft.due)
         }
         line = ""
         refined = nil
@@ -645,7 +645,7 @@ private struct Preview: View {
                 Spacer(minLength: Space.s)
                 if kind == .todo {
                     DueMenu(due: draft.due, set: setDue)
-                    SizeMenu(size: draft.size ?? .medium, set: setSize)
+                    SizeMenu(size: draft.size ?? .usual(for: draft.name), set: setSize)
                 }
             }
             HStack(spacing: Space.s) {
@@ -1550,7 +1550,7 @@ private struct PlaceRow: View {
     let undo: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.s) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 0) {
                 EditableName(name: todo.name, commit: rename)
                 HStack(spacing: Space.s) {

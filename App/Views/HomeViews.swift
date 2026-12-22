@@ -776,6 +776,7 @@ struct PlanTap: View {
     /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
     /// date), today (due today or past due), or the days before it's due.
     static func noRoom(for todo: Todo, now: Date) -> String {
+        if OpenHours.needed(for: todo.name) != nil { return "Likely closed whenever you're free." }
         guard let due = todo.due else { return "Not enough free time this week." }
         let calendar = Calendar.current
         return calendar.startOfDay(for: due) > calendar.startOfDay(for: now)
@@ -843,7 +844,7 @@ private struct QuickAddField: View {
                     if let confirmed, let difficulty = confirmed.difficulty {
                         Haptic.firm.play()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            model.addTodo(name: confirmed.name, difficulty: difficulty, size: confirmed.size ?? .medium, due: confirmed.due)
+                            model.addTodo(name: confirmed.name, difficulty: difficulty, size: confirmed.size ?? .usual(for: confirmed.name), due: confirmed.due)
                         }
                         line = ""
                     }
@@ -943,7 +944,7 @@ private struct ConfirmTodo<Trailing: View>: View {
                 VStack(alignment: .leading, spacing: Space.m) {
                     ChoiceRow(label: "How big") {
                         ForEach(Todo.Size.allCases, id: \.self) { option in
-                            Chip(title: option.label, selected: (draft.size ?? .medium) == option) { draft.size = option }
+                            Chip(title: option.label, selected: (draft.size ?? .usual(for: draft.name)) == option) { draft.size = option }
                         }
                     }
                     ChoiceRow(label: "Due") {
@@ -968,7 +969,7 @@ private struct ConfirmTodo<Trailing: View>: View {
                         .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.text)
                     Spacer()
-                    Text("\((draft.size ?? .medium).label) · \(dueSummary)")
+                    Text("\((draft.size ?? .usual(for: draft.name)).label) · \(dueSummary)")
                         .font(Theme.mono(.caption2))
                         .foregroundStyle(Theme.muted)
                 }

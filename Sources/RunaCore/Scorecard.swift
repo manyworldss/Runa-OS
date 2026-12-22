@@ -103,6 +103,15 @@ public enum Scorecard {
             (Double(kept[part] ?? 0) + 1) / (Double(total[part] ?? 0) + 2)
         }
 
+        /// What to expect of a part of the day when choosing a time: its own share once
+        /// there are enough blocks, else the lowest of the ones that have enough. No record
+        /// isn't a good record: until Dec 22 an untried night beat an evening with a mixed
+        /// one, so groceries went to 9 PM with 7 PM free.
+        func expected(_ part: Part) -> Double {
+            let known = Part.allCases.filter { (total[$0] ?? 0) >= Self.minimumInPart }
+            return known.contains(part) ? rate(part) : known.map(rate).min() ?? 0.5
+        }
+
         /// The part of the day with the best record, if it's clearly better than the
         /// rest: at least `minimumInPart` blocks and 15 points above the overall share.
         public var best: Part? {
