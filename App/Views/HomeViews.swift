@@ -471,6 +471,8 @@ struct TodoCard: View {
     /// Today's list: the date, the name and the tick. How hard it is and where it would fit
     /// are one tap away in the editor (Dec 21).
     var quiet = false
+    /// Week's to-dos: Runa's time for it under the name, one tap to put it on the calendar.
+    var planning = false
     /// The one most pressing to-do: its date outlined in the accent. Every other date is
     /// plain text (owner's call, Dec 18).
     var highlighted = false
@@ -514,8 +516,9 @@ struct TodoCard: View {
                             .font(Theme.mono(.caption2))
                             .foregroundStyle(.secondary)
                     }
-                    if !todo.done, !quiet || model.settings.moreDetail { PlanStatus(model: model, todo: todo) }
+                    if !todo.done, !planning, !quiet || model.settings.moreDetail { PlanStatus(model: model, todo: todo) }
                 }
+                if planning, !todo.done { PlanTap(model: model, todo: todo) }
             }
             .layoutPriority(1)
 
@@ -575,8 +578,10 @@ struct TodoCard: View {
         #endif
         #endif
         .contextMenu {
-            if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
-                Button("Plan it at the suggested time") { Haptic.success.play(); model.planTodo(todo) }
+            if !todo.done, model.plannedTodos[todo.name] == nil, let time = model.todoTimes[todo.id] {
+                Button("Plan it \(PlanTap.when(time.start, now: model.now))", systemImage: "calendar.badge.plus") {
+                    Haptic.success.play(); model.planTodo(todo)
+                }
             }
             if !todo.done, model.plannedTodos[todo.name] != nil {
                 let options = model.pushOptions(for: todo)
@@ -718,6 +723,64 @@ private struct WeightMark: View {
     }
 }
 
+/// Runa's time for a to-do as one button that says exactly what it does: "Plan Thu, 5:30 PM".
+/// Once it's on the calendar, when; with no time to offer, why.
+///
+/// It was a line of text ("fits Thu 5:30 PM"), a "Pick…" that looked cut off and a solid
+/// "Plan" on every row, so a list of four had nine things to press and none stood out
+/// (Dec 22). Another time is a tap on the row, like everything else about a to-do.
+struct PlanTap: View {
+    let model: RunaModel
+    let todo: Todo
+
+    /// "today, 7 PM", "Thu, 5:30 PM".
+    static func when(_ date: Date, now: Date) -> String {
+        let calendar = Calendar.current
+        return "\(TodoLoad.dayText(date, now: now, calendar: calendar)), \(Formats.time(date, calendar: calendar))"
+    }
+
+    var body: some View {
+        if let start = model.plannedTodos[todo.name] {
+            Label(Self.when(start, now: model.now).capitalizedFirst, systemImage: "calendar")
+                .font(Theme.sans(.footnote, .medium))
+                .foregroundStyle(Theme.accentText)
+                .accessibilityLabel("On your calendar \(Self.when(start, now: model.now))")
+        } else if let time = model.todoTimes[todo.id] {
+            Button {
+                Haptic.success.play()
+                withAnimation(.snappy) { model.planTodo(todo) }
+            } label: {
+                Text("Plan \(Self.when(time.start, now: model.now))")
+                    .font(Theme.sans(.footnote, .semibold))
+                    .foregroundStyle(Theme.accentText)
+                    .padding(.horizontal, Space.m)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(Theme.accentFill.opacity(0.12)))
+                    // A full 44 pt to press without making the row taller.
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.press)
+            .padding(.vertical, -4)
+            .accessibilityLabel("Plan \(todo.name) \(Self.when(time.start, now: model.now))")
+        } else if model.week != nil {
+            Text(Self.noRoom(for: todo, now: model.now))
+                .font(Theme.sans(.footnote))
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
+    /// date), today (due today or past due), or the days before it's due.
+    static func noRoom(for todo: Todo, now: Date) -> String {
+        guard let due = todo.due else { return "Not enough free time this week." }
+        let calendar = Calendar.current
+        return calendar.startOfDay(for: due) > calendar.startOfDay(for: now)
+            ? "Not enough free time before it's due."
+            : "Not enough free time left today."
+    }
+}
+
 /// "● Tue 14:00" when it's on the calendar; "fits Tue 14:00" when Runa found a time.
 private struct PlanStatus: View {
     let model: RunaModel
@@ -730,7 +793,7 @@ private struct PlanStatus: View {
                 .font(Theme.mono(.caption2))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityLabel("Planned \(TodoLoad.dayText(start, now: model.now, calendar: calendar)) at \(Formats.time(start, calendar: calendar))")
-        } else if let start = model.todoFits[todo.name] {
+        } else if let start = model.todoTimes[todo.id]?.start {
             Text("fits \(TodoLoad.dayText(start, now: model.now, calendar: calendar)) \(Formats.time(start, calendar: calendar))")
                 .font(Theme.mono(.caption2))
                 .foregroundStyle(Theme.muted)
@@ -998,8 +1061,10 @@ struct TodoEditor: View {
                         .foregroundStyle(Theme.accentText)
                         .frame(minHeight: 44)
                     }
-                    if !todo.done, model.todoFits[todo.name] != nil, model.plannedTodos[todo.name] == nil {
-                        Button("Plan it at the suggested time") {
+                    // The time itself, not "the suggested time": you were asked to say yes to
+                    // something you couldn't see (Dec 22).
+                    if !todo.done, model.plannedTodos[todo.name] == nil, let time = model.todoTimes[todo.id] {
+                        Button("Plan it \(PlanTap.when(time.start, now: model.now))") {
                             Haptic.success.play()
                             model.planTodo(todo)
                             dismiss()
@@ -1045,7 +1110,7 @@ struct TodoEditor: View {
         .sheet(isPresented: $choosing) {
             let planned = model.plannedTodos[todo.name]
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
-                          suggested: planned ?? model.todoFits[todo.name], day: planned ?? model.now,
+                          suggested: planned ?? model.todoTimes[todo.id]?.start, day: planned ?? model.now,
                           moving: planned == nil ? nil : Todo.blockTitle(for: todo.name),
                           confirmTitle: planned == nil ? "Put it on my calendar" : "Move it here") { _, interval in
                 if planned == nil {

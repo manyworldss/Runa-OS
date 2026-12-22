@@ -243,7 +243,8 @@ public enum Insights {
         limit: Int = 3,
         hidden: Set<String> = [],
         dismissed: Set<String> = [],
-        finished: [Todo] = []
+        finished: [Todo] = [],
+        times: [UUID: DateInterval] = [:]
     ) -> [Insight] {
         let forecasts = week.days
         let byDay = week.itemsByDay
@@ -398,7 +399,7 @@ public enum Insights {
         }
 
         // 8. To-dos: enough time before they're due, and when to do them.
-        found += todoInsights(week: week, now: now, calendar: calendar)
+        found += todoInsights(week: week, now: now, calendar: calendar, times: times)
 
         return Array(found
             .filter { !hidden.contains($0.kind.group) && !dismissed.contains($0.id) }
@@ -499,7 +500,7 @@ public enum Insights {
                                   minimum: minimum)
     }
 
-    static func todoInsights(week: Week, now: Date, calendar: Calendar) -> [Insight] {
+    static func todoInsights(week: Week, now: Date, calendar: Calendar, times: [UUID: DateInterval] = [:]) -> [Insight] {
         let days = week.days.map(\.day)
         guard let lastDay = days.last else { return [] }
         func name(_ day: Date) -> String { dayName(day, now: now, calendar: calendar) }
@@ -567,7 +568,8 @@ public enum Insights {
             if booked.contains(Todo.blockTitle(for: entry.todo.name)) { continue }
             guard found.filter({ $0.kind == .todoBestTime }).count < 2 else { break }
             let wanted = max(30, min(entry.todo.blockMinutes, 120)) * 60
-            let options = slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used)
+            let options = Runway.including(times[entry.todo.id], in: slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used),
+                                           limit: 3, calendar: calendar)
             guard let block = options.first else { continue }
             used.append(block)
             let slotDay = calendar.startOfDay(for: block.start)

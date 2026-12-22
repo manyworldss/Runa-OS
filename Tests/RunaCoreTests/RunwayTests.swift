@@ -50,6 +50,60 @@ final class RunwayTests: XCTestCase {
          event("Lab report due", day: 0, 17, 18), event("Lab report due", day: 1, 17, 18)]
     }
 
+    // MARK: One time per to-do
+
+    /// Every screen reads `times`, so it has to be Runway's own answer, to-do by to-do.
+    func testEachToDosTimeIsTheOneRunwayWouldUse() {
+        let todos = [todo("Essay", .hard, due: 5), todo("Read chapter 4", .medium, due: 3), todo("Groceries", .easy, .small, due: 1)]
+        let items = busyStart
+        let times = Runway.times(week: week(items, todos: todos), todos: todos, planned: [], now: now, calendar: calendar)
+        let legs = draft(items, todos).legs
+        XCTAssertFalse(legs.isEmpty)
+        for leg in legs { XCTAssertEqual(times[leg.id], leg.slot, leg.todo.name) }
+    }
+
+    /// Runway holds back undated to-dos when days fill up. They still get a time of their
+    /// own, and never one that's already spoken for.
+    func testTimesNeverOverlapEvenForWhatRunwayLeavesOut() {
+        let todos = (1...20).map { todo("Someday \($0)", .easy, .small, due: nil) }
+        let times = Runway.times(week: week([], todos: todos), todos: todos, planned: [], now: now, calendar: calendar)
+        let sorted = times.values.sorted { $0.start < $1.start }
+        XCTAssertGreaterThan(times.count, draft([], todos).legs.count)
+        for (a, b) in zip(sorted, sorted.dropFirst()) { XCTAssertLessThanOrEqual(a.end, b.start) }
+    }
+
+    func testPlannedAndFinishedToDosHaveNoSuggestedTime() {
+        let planned = todo("Essay", .hard, due: 5), done = todo("Groceries", .easy, due: 2, done: true)
+        let times = Runway.times(week: week([], todos: [planned, done]), todos: [planned, done], planned: ["Essay"], now: now, calendar: calendar)
+        XCTAssertTrue(times.isEmpty)
+    }
+
+    /// Today's card offers a to-do only when its time is today, at that time.
+    func testTheDaysPlanIsTheSameTimeOrNothing() {
+        let essay = todo("Essay", .hard, due: 5), chapter = todo("Read chapter 4", .medium, due: 1)
+        let todos = [essay, chapter]
+        let week = week(busyStart, todos: todos)
+        let times = Runway.times(week: week, todos: todos, planned: [], now: now, calendar: calendar)
+        func plan(_ index: Int, _ todos: [Todo]) -> DayBrief.Plan? {
+            DayBrief.make(forecast: week.days[index], items: week.itemsByDay[index], todos: todos, times: times,
+                          now: now, dayStartHour: 8, dayEndHour: 22, calendar: calendar).plan
+        }
+        XCTAssertEqual(plan(0, todos)?.todo?.name, "Read chapter 4")
+        XCTAssertEqual(plan(0, todos)?.slot, times[chapter.id])
+        XCTAssertNil(plan(0, [essay])?.todo, "Runway has the essay on Wednesday, so Monday doesn't offer it")
+        XCTAssertEqual(plan(2, todos)?.slot, times[essay.id])
+    }
+
+    func testTheChoicesAlwaysIncludeRunasOwnTime() {
+        func hour(_ day: Int, _ hour: Int) -> DateInterval { DateInterval(start: at(day, hour), duration: 3600) }
+        let options = [hour(0, 9), hour(1, 9), hour(3, 9)]
+        XCTAssertEqual(Runway.including(hour(1, 9), in: options, limit: 3, calendar: calendar), options)
+        XCTAssertEqual(Runway.including(hour(1, 17), in: options, limit: 3, calendar: calendar), [hour(0, 9), hour(1, 17), hour(3, 9)])
+        XCTAssertEqual(Runway.including(hour(2, 9), in: options, limit: 3, calendar: calendar), [hour(0, 9), hour(1, 9), hour(2, 9)])
+        XCTAssertEqual(Runway.including(hour(2, 9), in: options, limit: 4, calendar: calendar), [hour(0, 9), hour(1, 9), hour(2, 9), hour(3, 9)])
+        XCTAssertEqual(Runway.including(nil, in: options, limit: 3, calendar: calendar), options)
+    }
+
     // MARK: Where things go
 
     func testHardWorkGoesOnALighterDayNotAHeavyOne() {

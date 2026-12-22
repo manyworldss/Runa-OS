@@ -402,7 +402,7 @@ private struct ExampleCard: View {
                     .lineLimit(1)
                 Spacer(minLength: Space.s)
                 Text("Today 4 PM")
-                    .font(Theme.mono(.footnote, .medium))
+                    .font(Theme.instrument(.footnote, .medium))
                     .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, Space.s + 2)
                     .padding(.vertical, Space.xs + 1)
@@ -471,7 +471,7 @@ private struct BeatRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text("\(number)")
-                .font(Theme.mono(.callout, .medium))
+                .font(Theme.instrument(.callout, .medium))
                 .foregroundStyle(active ? Theme.accentText : Theme.muted)
                 .frame(width: 18, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {

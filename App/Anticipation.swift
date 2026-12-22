@@ -305,6 +305,7 @@ struct DayInputs: Equatable {
     let todos: [Todo]
     let planned: [String: Date]
     let slack: [UUID: Double]
+    let times: [UUID: DateInterval]
     let records: [TaskRecord]
     let profile: LoadProfile
     let dayStartHour: Int
@@ -347,7 +348,7 @@ extension RunaModel {
     /// Reading the inputs here is also what makes a view redraw when one of them changes.
     func kept<Value>(_ name: String, _ make: () -> Value) -> Value {
         let inputs = DayInputs(now: now, hasCalendar: calendarService.hasAccess, calendarVersion: calendarService.version,
-                               todos: todos, planned: plannedTodos, slack: todoSlack, records: records, profile: profile,
+                               todos: todos, planned: plannedTodos, slack: todoSlack, times: todoTimes, records: records, profile: profile,
                                dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour,
                                work: settings.workHours, eveningHour: settings.eveningHour, excluded: settings.excludedCalendarIDs)
         if dayMemo.inputs != inputs {
@@ -550,6 +551,7 @@ extension RunaModel {
             items: calendarService.items(on: card.forecast.day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour),
             todos: todos,
             planned: Set(plannedTodos.keys),
+            times: todoTimes,
             profile: profile,
             now: now,
             dayStartHour: settings.dayStartHour,
@@ -578,7 +580,7 @@ extension RunaModel {
             freeStretches: freeStretches(on: card.forecast.day),
             todos: todos,
             plannedTodos: plannedTodos,
-            todoFits: todoFits,
+            todoFits: Dictionary(todos.compactMap { todo in todoTimes[todo.id].map { (todo.name, $0.start) } }, uniquingKeysWith: { first, _ in first }),
             todoSlack: todoSlack,
             profile: profile,
             week: week,
@@ -691,10 +693,7 @@ extension RunaModel {
         finishedTodos = finished
         let finishedNames = Set(finished.map(\.name)).subtracting(todos.filter { !$0.done }.map(\.name))
         if finishedNames != self.finishedNames { self.finishedNames = finishedNames }
-        let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
-                                  hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished)
-        if found != insights { insights = found }
-        // To-dos that already have a focus block ahead, and where the others would fit.
+        // To-dos that already have a focus block ahead.
         // A finished to-do's block isn't a plan any more, even while it's still on the calendar.
         var planned: [String: Date] = [:]
         for item in upcoming.sorted(by: { $0.start < $1.start }) where item.title.hasPrefix("Focus · ") {
@@ -710,12 +709,13 @@ extension RunaModel {
                 .filter { $0.end <= now && $0.title.hasPrefix("Focus · ") }
         let stillOpen = Runway.stillOpen(todos: todos, earlier: earlier, planned: Set(planned.keys), now: now, calendar: calendar)
         if stillOpen != stillOpenTodos { stillOpenTodos = stillOpen }
-        var fits: [String: Date] = [:]
-        for insight in Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 30)
-        where insight.kind == .todoBestTime {
-            if let name = insight.blockTitle, let start = insight.block?.start { fits[name] = start }
-        }
-        if fits != todoFits { todoFits = fits }
+        // Before anything that names a time, so they all name this one.
+        let times = Runway.times(week: newWeek, todos: todos, planned: Set(planned.keys), stillOpen: stillOpen,
+                                 hours: learnedHours(), now: now, calendar: calendar)
+        if times != todoTimes { todoTimes = times }
+        let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
+                                  hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished, times: times)
+        if found != insights { insights = found }
         var slack: [UUID: Double] = [:]
         for todo in todos where !todo.done {
             slack[todo.id] = Insights.slack(for: todo, in: newWeek, now: now, calendar: calendar)
@@ -783,13 +783,13 @@ extension RunaModel {
                   evening > now, offset + 1 < week.days.count else { continue }
             let tomorrow = week.days[offset + 1]
             let tomorrowInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
-                                                 hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finishedTodos)
+                                                 hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finishedTodos, times: todoTimes)
                 .filter { $0.day.map { calendar.isDate($0, inSameDayAs: tomorrow.day) } ?? false }
             // The same brief as the card: its shape as the title, then the one thing worth
             // knowing (or when it starts and where the free time is), then the plan.
             let brief = DayBrief.make(
                 forecast: tomorrow, items: week.itemsByDay[offset + 1], todos: todos,
-                planned: Set(plannedTodos.keys), profile: profile, now: evening,
+                planned: Set(plannedTodos.keys), times: todoTimes, profile: profile, now: evening,
                 dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, calendar: calendar
             )
             // The first sentence of the headline as the title ("1.5h" has a dot in it, so

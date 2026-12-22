@@ -6,7 +6,7 @@ import TipKit
 /// WeekView), so the shape of the week reads first. Tapping a day opens `DayDetail`: that
 /// day on an hour grid with a 7-day strip to move between days, events in lanes where they
 /// overlap, so you can tap the time you want for a picked to-do. **To-dos** groups the
-/// to-dos by when they're due, each with its time to take or pick.
+/// to-dos by when they're due, each with the time Runa has for it.
 ///
 /// Inside a day, one day at full width, not seven narrow columns: a phone can't hold seven
 /// readable days, and one day can, with names and room to tap (Apple's iPhone Calendar makes
@@ -46,7 +46,7 @@ struct WeekPlanner: View {
                     }
                     .id(Mode.time)
                 } else {
-                    TaskGroups(model: model, week: week, open: open, commit: commit)
+                    TaskGroups(model: model)
                         .id(Mode.task)
                 }
             }
@@ -658,12 +658,9 @@ private struct EventBlock: View {
 // MARK: - To-dos
 
 /// The open to-dos grouped by when they're due: Today (and overdue), This week, Later.
-/// Each takes Runa's time in one tap, or a time you pick.
+/// Each takes Runa's time in one tap; a tap on the row is where you pick another.
 private struct TaskGroups: View {
     let model: RunaModel
-    let week: Insights.Week
-    let open: (Date) -> Void
-    let commit: (Todo, DateInterval) -> Void
 
     private func gap(_ todo: Todo, today: Date, calendar: Calendar) -> Int {
         todo.due.map { calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: $0)).day ?? 0 } ?? 99
@@ -674,162 +671,35 @@ private struct TaskGroups: View {
         let today = calendar.startOfDay(for: model.now)
         let open = model.todos.filter { !$0.done }
         let sortedOpen = open.sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
-        // Assign distinct preview slots across open to-dos so consecutive rows don't all
-        // claim the exact same opening ("fits Today 7:45 PM").
-        let suggestedByID: [UUID: DateInterval] = {
-            var map: [UUID: DateInterval] = [:]
-            var used: [DateInterval] = []
-            for todo in sortedOpen where model.plannedTodos[todo.name] == nil {
-                if let slot = model.slots(for: todo, avoiding: used).first {
-                    map[todo.id] = slot
-                    used.append(model.block(for: todo, in: slot))
-                }
-            }
-            return map
-        }()
         let groups: [(title: String, todos: [Todo])] = [
             ("Today", sortedOpen.filter { gap($0, today: today, calendar: calendar) <= 0 }),
             ("This week", sortedOpen.filter { (1...6).contains(gap($0, today: today, calendar: calendar)) }),
             ("Later", sortedOpen.filter { gap($0, today: today, calendar: calendar) >= 7 }),
         ].filter { !$0.todos.isEmpty }
-        VStack(alignment: .leading, spacing: Space.l) {
+        // The same block and the same rows as Today: when it's due, the name, the tick.
+        VStack(alignment: .leading, spacing: Space.s) {
             if groups.isEmpty {
-                Text("Nothing to plan. Tap the mic to add a to-do.")
-                    .font(Theme.sans(.subheadline)).foregroundStyle(.secondary)
+                Text("Nothing to plan. Tap the mic and say what you need to do.")
+                    .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
+                    .padding(Space.l + Space.xs)
+                    .dayBlock()
             }
             ForEach(groups, id: \.title) { group in
-                VStack(alignment: .leading, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: 0) {
                     SectionHeader(title: group.title, send: SharedList.text(group.todos, calendar: calendar))
+                        .padding(.bottom, Space.xs)
                     ForEach(group.todos) { todo in
-                        TaskRow(model: model, todo: todo, suggestedSlot: suggestedByID[todo.id], commit: commit)
+                        TodoCard(model: model, todo: todo, quiet: true, planning: true)
+                            .transition(.opacity)
                     }
                 }
+                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.top, Space.l + 2)
+                .padding(.bottom, Space.s)
+                .dayBlock()
             }
         }
-    }
-}
-
-/// One to-do in the task list: its name and due, then its time to take or pick.
-private struct TaskRow: View {
-    let model: RunaModel
-    let todo: Todo
-    var suggestedSlot: DateInterval? = nil
-    let commit: (Todo, DateInterval) -> Void
-    @State private var picking = false
-    @State private var editing = false
-
-    var body: some View {
-        let calendar = Calendar.current
-        let planned = model.plannedTodos[todo.name]
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(todo.name).font(Theme.sans(.body, .medium))
-                Spacer(minLength: Space.s)
-                if let due = todo.due {
-                    Text(TodoLoad.isPastDue(due, now: model.now, calendar: calendar)
-                         ? TodoLoad.dueLabel(due, now: model.now, calendar: calendar)
-                         : "Due " + TodoLoad.dayText(due, now: model.now, calendar: calendar))
-                        .font(Theme.sans(.caption, .medium)).foregroundStyle(.secondary)
-                }
-                // In sight, not only behind a hold (owner, Dec 18: delete in all areas).
-                Menu {
-                    actions(planned: planned)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 36, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .menuIndicator(.hidden)
-                .accessibilityLabel("More for \(todo.name)")
-            }
-            if let planned {
-                HStack(spacing: Space.s) {
-                    Text("● \(TodoLoad.dayText(planned, now: model.now, calendar: calendar).capitalizedFirst) \(Formats.time(planned, calendar: calendar))")
-                        .font(Theme.mono(.caption)).foregroundStyle(Theme.accentText)
-                    Spacer(minLength: Space.s)
-                    Button("Move…") { picking = true }
-                        .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(.secondary)
-                }
-            } else if let slot = suggestedSlot ?? model.slots(for: todo, avoiding: []).first {
-                HStack(spacing: Space.s) {
-                    Text("fits \(TodoLoad.dayText(slot.start, now: model.now, calendar: calendar).capitalizedFirst) \(Formats.time(slot.start, calendar: calendar))")
-                        .font(Theme.mono(.caption)).foregroundStyle(.secondary)
-                    Spacer(minLength: Space.s)
-                    Button("Pick…") { picking = true }
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(Theme.muted)
-                        .frame(minHeight: Metrics.target)
-                    Button { commit(todo, model.block(for: todo, in: slot)) } label: {
-                        Text("Plan")
-                            .font(Theme.sans(.subheadline, .semibold))
-                            .foregroundStyle(Theme.onAccent)
-                            .padding(.horizontal, Space.l)
-                            .frame(minHeight: 36)
-                            .accentGlass(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Plan \(todo.name)")
-                }
-            } else {
-                HStack {
-                    // A to-do that was due Wed is looked for today, so "before it's due"
-                    // made no sense on it; and with 1h 45m free tonight, "no free
-                    // stretch" read as false when the stretch was only too short (owner's
-                    // recording, Dec 18).
-                    Text(noRoomText(calendar: calendar)).font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                    Spacer(minLength: Space.s)
-                    Button("Pick…") { picking = true }
-                        .buttonStyle(.plain).font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.accentText)
-                        .frame(minHeight: Metrics.target)
-                }
-            }
-        }
-        .padding(Space.l)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
-            .fill(Theme.look.usesGlass ? Theme.cardBackground : Theme.wash(0.04)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous)
-            .strokeBorder(Theme.text.opacity(0.08), lineWidth: 1))
-        .contextMenu { actions(planned: planned) }
-        .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: false) }
-        .sheet(isPresented: $picking) {
-            PickTimeSheet(model: model, choices: [todo], chosen: todo,
-                          suggested: planned ?? model.slots(for: todo, avoiding: []).first?.start,
-                          day: planned ?? model.now,
-                          moving: planned == nil ? nil : Todo.blockTitle(for: todo.name),
-                          confirmTitle: planned == nil ? "Put it on my calendar" : "Move it here") { _, interval in
-                if planned == nil { commit(todo, interval) } else { model.push(todo, to: interval) }
-            }
-        }
-    }
-
-    /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
-    /// date), today (due today or past due), or the days before it's due.
-    private func noRoomText(calendar: Calendar) -> String {
-        guard let due = todo.due else { return "Not enough free time this week." }
-        return calendar.startOfDay(for: due) > calendar.startOfDay(for: model.now)
-            ? "Not enough free time before it's due."
-            : "Not enough free time left today."
-    }
-
-    /// The same actions in the ••• menu and on a hold.
-    @ViewBuilder
-    private func actions(planned: Date?) -> some View {
-        Button("Edit", systemImage: "pencil") { editing = true }
-        Button("Done", systemImage: "checkmark") { Haptic.success.play(); model.toggleDone(todo) }
-        ShareLink(item: SharedList.line(todo, calendar: .current), preview: SharePreview(todo.name)) {
-            Label("Send…", systemImage: "square.and.arrow.up")
-        }
-        if let planned {
-            Button("Take off calendar", systemImage: "calendar.badge.minus") {
-                Haptic.soft.play()
-                model.freeUp(FreeUp(title: Todo.blockTitle(for: todo.name), start: planned))
-            }
-        }
-        Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) { model.deleteTodo(todo) }
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: sortedOpen)
     }
 }
 #endif

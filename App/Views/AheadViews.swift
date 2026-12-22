@@ -72,7 +72,7 @@ private struct DueRow: View {
             if let planned = placedAt ?? model.plannedTodos[todo.name] {
                 Text("Planned \(Formats.time(planned, calendar: calendar)) \(planned.formatted(.dateTime.weekday(.abbreviated)))")
                     .font(Theme.mono(.caption)).foregroundStyle(.secondary)
-            } else if let slot = model.slots(for: todo, avoiding: []).first {
+            } else if let slot = model.todoTimes[todo.id] {
                 Button("Plan \(slot.start.formatted(.dateTime.weekday(.abbreviated))) \(Formats.time(slot.start, calendar: calendar))") {
                     if model.place(todo, at: slot) != nil {
                         Haptic.success.play()

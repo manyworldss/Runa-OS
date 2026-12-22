@@ -83,7 +83,19 @@ extension Theme {
 
     /// Martian Mono, for readings. It runs wide, so it's set a little smaller than
     /// the sans at the same text style to sit evenly beside it.
+    ///
+    /// On iPhone it's the sans: one typeface on every screen (Dec 22). Times and small
+    /// notes in typewriter letters next to names in Inter read as two apps.
     static func mono(_ style: Font.TextStyle = .body, _ weight: Font.Weight = .regular) -> Font {
+        #if os(iOS)
+        return sans(style, weight)
+        #else
+        return instrument(style, weight)
+        #endif
+    }
+
+    /// Martian Mono itself, for the few places that keep it on iPhone (setup).
+    static func instrument(_ style: Font.TextStyle = .body, _ weight: Font.Weight = .regular) -> Font {
         let name: String
         switch weight {
         case .light, .thin, .ultraLight: name = "MartianMono-Light"

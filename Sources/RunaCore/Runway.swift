@@ -160,6 +160,44 @@ public enum Runway {
         return Draft(legs: legs.sorted { $0.slot.start < $1.slot.start }, noRoom: noRoom)
     }
 
+    /// The one time Runa has for each open to-do: where Runway would put it, or, for one
+    /// Runway leaves for another week, the first free time that isn't taken. No entry when
+    /// nothing fits.
+    ///
+    /// Every screen reads this (Dec 22). Before, Today, Week's to-dos and Runway each
+    /// worked a time out on their own, so the same to-do was "Thu 7:30 PM" in one place and
+    /// "Sat 9 AM" in the next: two answers to one question, and no reason to believe either
+    /// (consistency; Nielsen, 1994).
+    public static func times(week: Insights.Week, todos: [Todo], planned: Set<String>,
+                             stillOpen: [String: Date] = [:], hours: Scorecard.Hours? = nil,
+                             now: Date, calendar: Calendar) -> [UUID: DateInterval] {
+        let draft = draft(week: week, todos: todos, planned: planned, stillOpen: stillOpen, hours: hours,
+                          now: now, calendar: calendar)
+        var times = Dictionary(draft.legs.map { ($0.todo.id, $0.slot) }, uniquingKeysWith: { first, _ in first })
+        var taken = draft.legs.map(\.slot)
+        for todo in todos where !todo.done && !planned.contains(todo.name) && times[todo.id] == nil {
+            guard let slot = Insights.slots(for: todo, in: week, now: now, calendar: calendar, avoiding: taken).first else { continue }
+            times[todo.id] = slot
+            taken.append(slot)
+        }
+        return times
+    }
+
+    /// A list of times to choose from with Runa's own time in it: in place of the other one
+    /// that day, or of the last, so the time on the row is always one of the choices.
+    public static func including(_ time: DateInterval?, in options: [DateInterval], limit: Int, calendar: Calendar) -> [DateInterval] {
+        guard let time, !options.contains(where: { $0.start == time.start }) else { return options }
+        var result = options
+        if let sameDay = result.firstIndex(where: { calendar.isDate($0.start, inSameDayAs: time.start) }) {
+            result[sameDay] = time
+            return result
+        }
+        if result.count >= limit { result.removeLast() }
+        let place = result.firstIndex { $0.start > time.start } ?? result.count
+        result.insert(time, at: place)
+        return result
+    }
+
     /// Blocks starting at noon, 5 PM and 9 PM (the parts of the day after the morning)
     /// wherever one fits in a free stretch before the to-do is due, not before now and
     /// not on anything already taken. The same length and due-day rule as `Insights.slots`.

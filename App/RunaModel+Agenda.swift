@@ -40,7 +40,7 @@ extension RunaModel {
         guard let forecast = week?.days.first(where: { calendar.isDate($0.day, inSameDayAs: day) }) else { return nil }
         return kept("gist|\(Formats.day(day, calendar: calendar))") {
             DayBrief.make(forecast: forecast, items: everything(on: day).filter { !$0.isMedicine }, todos: todos,
-                          planned: Set(plannedTodos.keys), profile: profile, now: now,
+                          planned: Set(plannedTodos.keys), times: todoTimes, profile: profile, now: now,
                           dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, calendar: calendar).gist
         }
     }

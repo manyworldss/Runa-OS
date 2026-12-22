@@ -1435,7 +1435,7 @@ private struct PlacePanel: View {
         }
         .sheet(item: $choosing) { todo in
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
-                          suggested: model.slots(for: todo, avoiding: avoiding(todo)).first?.start,
+                          suggested: model.todoTimes[todo.id]?.start,
                           day: model.now) { _, interval in
                 pick(todo, interval)
             }

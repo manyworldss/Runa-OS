@@ -50,9 +50,12 @@ final class RunaModel {
     var cardAnswers: [String: String] = [:]
     /// When you last answered a suggestion, so another doesn't follow on its heels.
     var lastAnsweredAt: Date?
-    /// To-dos with a focus block ahead (name → when), and where open ones would fit.
+    /// To-dos with a focus block ahead (name → when).
     var plannedTodos: [String: Date] = [:]
-    var todoFits: [String: Date] = [:]
+    /// The one time Runa has for each open to-do (`Runway.times`). Today's card, Week's
+    /// to-dos, Runway, the menus and the notifications all read this, so a to-do has the
+    /// same time everywhere (Dec 22).
+    var todoTimes: [UUID: DateInterval] = [:]
     /// Hours of slack for each open to-do due this week (see `Insights.slack`).
     var todoSlack: [UUID: Double] = [:]
     /// Names of to-dos you finished in the last two weeks: their focus blocks aren't

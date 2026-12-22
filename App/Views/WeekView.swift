@@ -253,7 +253,7 @@ private struct ToPlace: View {
                         .accessibilityHint(picked == todo.id ? "Picked. Choose a time below, or tap again to let go." : "Pick it, then choose a time below.")
                     }
                 }
-                if let todo = open.first(where: { $0.id == picked }), let slot = model.slots(for: todo, avoiding: []).first {
+                if let todo = open.first(where: { $0.id == picked }), let slot = model.todoTimes[todo.id] {
                     Suggestion(todo: todo, slot: slot, model: model) { plan(todo, slot) }
                 }
             }

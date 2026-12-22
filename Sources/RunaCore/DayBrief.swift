@@ -78,11 +78,15 @@ public struct DayBrief: Equatable, Sendable {
     ///   - forecast: the day's forecast (for today, the rest of the day).
     ///   - items: the whole day's events.
     ///   - planned: names of to-dos that already have a focus block somewhere.
+    ///   - times: the time Runa has for each to-do (`Runway.times`). With it, the plan is
+    ///     the first of those that falls on this day, and there's none when there isn't one:
+    ///     Runa has it down for another day.
     public static func make(
         forecast: DayForecast,
         items: [CalendarItem],
         todos: [Todo],
         planned: Set<String> = [],
+        times: [UUID: DateInterval]? = nil,
         profile: LoadProfile = .general,
         now: Date,
         dayStartHour: Int,
@@ -239,7 +243,15 @@ public struct DayBrief: Equatable, Sendable {
                 // at 9 PM, after the 9 AM exam.
                 return by >= block.end ? (todo, block) : nil
             }
-            if let (todo, block) = options.first {
+            var chosen = options.first
+            if let times {
+                chosen = pressing.compactMap { todo -> (todo: Todo, block: DateInterval)? in
+                    guard let time = times[todo.id], calendar.isDate(time.start, inSameDayAs: midnight),
+                          !isToday || time.end > now else { return nil }
+                    return (todo, time)
+                }.min { $0.block.start < $1.block.start }
+            }
+            if let (todo, block) = chosen {
                 // Said from where you are, like the DUE row: on tomorrow's card a to-do due
                 // tomorrow is "due tomorrow" (it said "due today" beside DUE "tomorrow").
                 // "It was due Tue.", not "It's overdue." (owner's call, Dec 18).
@@ -248,7 +260,7 @@ public struct DayBrief: Equatable, Sendable {
                         ? " It \(TodoLoad.duePhrase(due, now: now, calendar: calendar))."
                         : " It's due \(TodoLoad.dayText(due, now: now, calendar: calendar))."
                 } ?? ""
-                plan = Plan(slot: block, todo: todo, alternatives: Array(options.dropFirst().prefix(4)).map(\.todo),
+                plan = Plan(slot: block, todo: todo, alternatives: Array(options.map(\.todo).filter { $0.id != todo.id }.prefix(4)),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")
                 // Already free: the time offered moves on every half hour, so leave it out
                 // here (these facts are also the key the model's sentence is saved under).

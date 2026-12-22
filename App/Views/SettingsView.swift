@@ -730,7 +730,7 @@ struct AccentChoice: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Theme.label("Accent")
             AccentPicker(selection: $settings.accent)
-            Text("Marks what's happening now and what you've picked. Switching Looks resets to its default; override freely anytime.")
+            Text("Marks what's happening now and what you've picked. A new look brings its own accent; you can change it any time.")
                 .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

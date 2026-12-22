@@ -126,7 +126,12 @@ extension RunaModel {
     /// `limit`: 3 for a suggestion, more where you're choosing a time (`moreTimes`).
     func slots(for todo: Todo, avoiding: [DateInterval], limit: Int = 3) -> [DateInterval] {
         guard let week else { return [] }
-        return Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding, limit: limit)
+        let free = Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding, limit: limit)
+        // Runa's own time for it is always one of them, unless it's gone.
+        let own = todoTimes[todo.id].flatMap { time in
+            time.start < Date().addingTimeInterval(-5 * 60) || avoiding.contains { $0.start < time.end && $0.end > time.start } ? nil : time
+        }
+        return Runway.including(own, in: free, limit: limit, calendar: .current)
     }
 
     /// Puts a to-do on your calendar at a slot you picked, as "Focus · name" (no to-do:
@@ -334,8 +339,8 @@ extension RunaModel {
     /// Plans a to-do at Runa's best time for it, or at `start` (from a notification's
     /// Plan it), with Undo for a few seconds.
     func planTodo(_ todo: Todo, at chosen: Date? = nil) {
-        guard let start = chosen ?? todoFits[todo.name] else { return }
-        let slot = DateInterval(start: start, duration: max(30, min(todo.plannedMinutes, 120)) * 60)
+        guard let slot = chosen.map({ DateInterval(start: $0, duration: max(30, min(todo.blockMinutes, 120)) * 60) })
+                ?? todoTimes[todo.id] else { return }
         do {
             let title = Todo.blockTitle(for: todo.name)
             let eventID = try calendarService.protect(slot, title: title)
