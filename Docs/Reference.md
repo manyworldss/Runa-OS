@@ -77,7 +77,9 @@ Each one is optional, none repeats or escalates, and Runa clears its own out-of-
 
 The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, your usual hours, notifications, what Runa watches for, on-device intelligence, and how it looks: the look, the accent colour, Day or Night and, on iPhone, the app icon in purple, blue, gold or graphite.
 
-**Work hours** (off until you set them) are for a job that isn't on your calendar: the days, and from when to when, with the trip there and back. Runa offers nothing in them. They aren't an event and don't count as load, or every weekday would read heavy; the day's sentence is about the time around them ("Work until 5 PM, then free."). For shifts that change, use a calendar.
+**Work hours** (off until you set them) are for a job that isn't on your calendar: the days, and from when to when, with the trip there and back. Runa offers nothing in them, unless you switch on **I can fit things in at work**: then it offers times there too, between your meetings, for a day at home or a job with room in it. Setup doesn't ask. Some people keep work and the rest apart and some mix them, and which suits you is a preference (Kreiner, 2006), so Runa waits: pass on a weekday daytime and pick your own, and a short hint says you can set them. They aren't an event and don't count as load, or every weekday would read heavy; the day's sentence is about the time around them ("Work until 5 PM, then free."). For shifts that change, use a calendar.
+
+**After a night up**, Runa offers nothing for eight hours: about one to get home, and the seven or more adults are advised to sleep (Watson et al., 2015), which night work already cuts short (Pilcher et al., 2000). A night is four hours or more of 10 PM to 6 AM, from your calendar or your work hours, up to 14 hours long. "Sleep", "On call", "Hotel" and the same thing every single night don't count. It works by itself and says nothing about you sleeping; any time you pick yourself is still yours.
 
 **Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus your day drawn, difficulty in words, and how the levels are tuned). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
@@ -243,6 +245,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
 - Howard, R. A. (1966). Information value theory. *IEEE Transactions on Systems Science and Cybernetics, 2*(1), 22–26.
 - Kahneman, D., & Tversky, A. (1979). Intuitive prediction: Biases and corrective procedures. *TIMS Studies in Management Science, 12*, 313–327.
+- Kreiner, G. E. (2006). Consequences of work-home segmentation or integration: A person-environment fit perspective. *Journal of Organizational Behavior, 27*(4), 485–507.
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.
@@ -253,10 +256,12 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Norman, D. A. (2013). *The Design of Everyday Things* (Revised ed.). Basic Books.
 - Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
+- Pilcher, J. J., Lambert, B. J., & Huffcutt, A. I. (2000). Differential effects of permanent and rotating shifts on self-report sleep length: A meta-analytic review. *Sleep, 23*(2), 155–163.
 - Pousman, Z., & Stasko, J. (2006). A taxonomy of ambient information systems: Four patterns of design. *Proceedings of AVI 2006*, 67–74.
 - Shneiderman, B. (1996). The eyes have it: A task by data type taxonomy for information visualizations. *Proceedings of the 1996 IEEE Symposium on Visual Languages*, 336–343.
 - Sirois, F., & Pychyl, T. (2013). Procrastination and the priority of short-term mood regulation: Consequences for future self. *Social and Personality Psychology Compass, 7*(2), 115–127.
 - Treisman, A. M., & Gelade, G. (1980). A feature-integration theory of attention. *Cognitive Psychology, 12*(1), 97–136.
+- Watson, N. F., et al. (2015). Recommended amount of sleep for a healthy adult: A joint consensus statement of the American Academy of Sleep Medicine and Sleep Research Society. *Sleep, 38*(6), 843–844.
 - Weiser, M., & Brown, J. S. (1996). Designing calm technology. *PowerGrid Journal, 1*(1).
 - Xie, J., Zhang, K., Chen, J., Zhu, T., Lou, R., Tian, Y., Xiao, Y., & Su, Y. (2024). TravelPlanner: A benchmark for real-world planning with language agents. *ICML 2024*.
 - Zhu, M., Yang, Y., & Hsee, C. K. (2018). The mere urgency effect. *Journal of Consumer Research, 45*(3), 673–690.

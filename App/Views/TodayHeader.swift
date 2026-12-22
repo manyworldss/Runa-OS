@@ -38,7 +38,7 @@ private struct Sentence: View {
         let level = card.forecast.level
         let date = card.forecast.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
         let eyebrow = card.kind == .tomorrow ? "Tomorrow · \(date)" : date
-        let figures = HeroCardData.dayBasis(card.forecast, todosInHeadline: brief.namesTodos)
+        let figures = HeroCardData.dayBasis(card.forecast)
         let modelSentence = model.intelligence.sentence(for: brief)
 
         VStack(alignment: .leading, spacing: Space.xs + 2) {
@@ -60,7 +60,7 @@ private struct Sentence: View {
                 .accessibilityAddTraits(.isHeader)
                 .contentTransition(.opacity)
 
-            // The level, then what it counts, inline: "●●○ Steady · 4h 30m booked + 2h to-dos".
+            // The level, then what it counts, inline: "●●○ Steady · 4h 30m booked, plus to-dos".
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 LoadDots(level: level)
                     .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
@@ -107,7 +107,7 @@ private struct Sentence: View {
 
 #endif
 
-/// A line of words and figures where the figures stand out (heavier, in the text colour): "4h 30m booked + 2h to-dos". Built from plain Text pieces, like `TightFigure`.
+/// A line of words and figures where the figures stand out (heavier, in the text colour): "4h 30m booked, plus to-dos". Built from plain Text pieces, like `TightFigure`.
 struct FigureLine: View {
     let text: String
     var style: Font.TextStyle = .subheadline

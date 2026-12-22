@@ -82,7 +82,20 @@ extension RunaModel {
         let start = max(line.start, soon)
         guard line.end > start else { return [] }
         let free = DayLine.freeStretches(line.events, from: start, to: line.end)
-        return WorkHours.outside(settings.workHours?.times(on: day, calendar: .current) ?? [], free)
+        return WorkHours.outside((settings.workHours?.keptClear(on: day, calendar: .current) ?? []) + nightRest, free)
+    }
+
+    /// The hours after each night up, from last night's to next week's (`NightRest`).
+    /// Asked from yesterday, so a shift that began before midnight, or is over, counts.
+    var nightRest: [DateInterval] {
+        kept("nightRest") {
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: now)
+            let days = (-1...7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+            guard let from = days.first, let to = days.last else { return [] }
+            return NightRest.times(after: calendarService.items(from: from, to: to, excluding: settings.excludedCalendarIDs),
+                                   work: settings.workHours, days: days, calendar: calendar)
+        }
     }
 
     /// The block for a to-do at the start of a free stretch: its padded size, at least

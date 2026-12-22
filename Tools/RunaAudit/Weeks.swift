@@ -28,6 +28,10 @@ enum WeekAudit {
              calendar: [([0, 1], 7, 15, "Shift"), ([3, 4], 15, 23, "Shift"), ([5], 23, 31, "Night shift")],
              unseen: [([6], 7.5, 14, "asleep after the night shift")],
              todos: [("Renew passport", .medium, .small, 4), ("Study for licence", .hard, .medium, 6), ("Laundry", .easy, .small, nil)]),
+        Life(name: "Nurse, 12-hour nights on the calendar", dayStart: 8, dayEnd: 24,
+             calendar: [([0, 1, 4], 19, 31, "Night shift"), ([3], 13, 14, "Dentist")],
+             unseen: [([1, 2, 5], 8, 14, "asleep after the night shift")],
+             todos: [("Renew passport", .medium, .small, 4), ("Course module", .hard, .medium, 6), ("Laundry", .easy, .small, nil)]),
         Life(name: "Student with a weekend job", dayStart: 8, dayEnd: 24,
              calendar: [([0, 2, 4], 9, 10.25, "Statistics"), ([1, 3], 13, 15, "Lab"), ([0], 18, 20, "Climbing")],
              unseen: [([5, 6], 10, 18, "WORK"), ([2], 17, 21, "WORK")],
@@ -53,7 +57,8 @@ enum WeekAudit {
             let items = life.calendar.flatMap { row in row.days.map { CalendarItem(title: row.title, start: at($0, row.from), end: at($0, row.to)) } }
             let unseen = life.unseen.flatMap { row in row.days.map { (row.title, DateInterval(start: at($0, row.from), end: at($0, row.to))) } }
             let todos = life.todos.map { Todo(name: $0.0, difficulty: $0.1, size: $0.2, due: $0.3.map { at($0, 0) }) }
-            let window = Insights.Window(dayStartHour: life.dayStart, dayEndHour: life.dayEnd, work: work)
+            let window = Insights.Window(dayStartHour: life.dayStart, dayEndHour: life.dayEnd, work: work,
+                                         rest: NightRest.times(after: items, work: work, days: (-1..<7).map { at($0, 0) }, calendar: calendar))
             var offered = 0, wrong = 0
             for morning in 0..<7 {
                 let now = at(morning, Double(life.dayStart) + 0.5)

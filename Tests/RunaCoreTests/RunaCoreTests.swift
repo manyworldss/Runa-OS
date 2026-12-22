@@ -181,16 +181,25 @@ final class ForecastTests: XCTestCase {
         XCTAssertEqual(due([today], now: eveningBefore), "Groceries · tomorrow")
     }
 
-    func testTheHeadlineSaysWhenToDosMakeALightCalendarHeavy() {
-        // A light calendar (one hour of class) but 8 hours of to-dos: the level is not
-        // light, so the headline must not just say the day is light or open.
+    /// The owner, Dec 22, of "plus 8h of to-dos": "It just makes the person have to think
+    /// even more". The line beside the level says it counts to-dos, with no sum.
+    func testTheHeadlineNeverAddsUpToDos() {
+        // A light calendar (one hour of class) but 8 hours of to-dos: the level isn't light.
         let items = [item("Class", 9, 10)]
         let forecast = DayForecast.make(day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22,
                                         todoMinutes: 480, calendar: calendar)
         XCTAssertNotEqual(forecast.level, .light)
         let brief = DayBrief.make(forecast: forecast, items: items, todos: [], now: at(7),
                                   dayStartHour: 8, dayEndHour: 22, calendar: calendar)
-        XCTAssertTrue(brief.headline.hasSuffix("plus 8h of to-dos."), brief.headline)
+        XCTAssertFalse(brief.headline.contains("to-dos"), brief.headline)
+        XCTAssertEqual(HeroCardData.dayBasis(forecast), "1h booked, plus to-dos")
+
+        // Nothing booked and a pile due: "a free day" isn't true of it.
+        let piled = DayForecast.make(day: at(0), items: [], records: [], dayStartHour: 8, dayEndHour: 22,
+                                     todoMinutes: 480, calendar: calendar)
+        let tomorrow = DayBrief.make(forecast: piled, items: [], todos: [], now: at(20).addingTimeInterval(-86_400),
+                                     dayStartHour: 8, dayEndHour: 22, calendar: calendar)
+        XCTAssertEqual(tomorrow.gist, "Nothing booked.")
 
         // Without the to-dos it's simply light, and says nothing about them.
         let calm = DayForecast.make(day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 22, calendar: calendar)

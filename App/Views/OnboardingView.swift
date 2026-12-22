@@ -443,8 +443,8 @@ private struct ExampleCard: View {
 }
 
 private extension ExampleCard {
-    /// "●●○ Steady · 4h 30m booked", and the to-do's time added once it's planned. The
-    /// figures roll to the new value, as on Today.
+    /// "●●○ Steady · 4h 30m booked", and the to-do once it's planned. The line changes as
+    /// it does on Today.
     func figures(planned: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             LoadDots(level: .steady)
@@ -454,7 +454,7 @@ private extension ExampleCard {
             Text("·")
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.muted)
-            FigureLine(text: planned ? "4h 30m booked + 1h 30m to-dos" : "4h 30m booked")
+            FigureLine(text: planned ? "4h 30m booked, plus to-dos" : "4h 30m booked")
                 .contentTransition(.numericText())
         }
     }
@@ -591,7 +591,7 @@ private struct YourDayPreview: View {
                     Text("·")
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(Theme.muted)
-                    FigureLine(text: HeroCardData.dayBasis(card.forecast, todosInHeadline: brief.namesTodos))
+                    FigureLine(text: HeroCardData.dayBasis(card.forecast))
                 }
                 .accessibilityElement(children: .combine)
                 Text("Today opens with this.")

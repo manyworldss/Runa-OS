@@ -435,9 +435,10 @@ struct DayHours: View {
     }
 }
 
-/// When you work, for a job that isn't on your calendar. Runa plans around it. Off until
-/// you switch it on; for shifts that change, a calendar is the better place.
-private struct WorkHoursSetting: View {
+/// When you work, for a job that isn't on your calendar. Runa plans around it, or, if you
+/// say you can fit things in, offers times there too. Off until you switch it on; for
+/// shifts that change, a calendar is the better place.
+struct WorkHoursSetting: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
@@ -447,7 +448,7 @@ private struct WorkHoursSetting: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Work hours")
                         .font(Theme.sans(.body))
-                    Text("Runa won't suggest anything in these hours. Include the trip there and back. If your shifts change, put them on your calendar instead.")
+                    Text("Runa plans around them. Include the trip there and back. If your shifts change, put them on your calendar instead.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -458,8 +459,19 @@ private struct WorkHoursSetting: View {
                 HStack(spacing: Space.xs) {
                     ForEach(weekdays(calendar), id: \.self) { day in dayButton(day, work: work, calendar: calendar) }
                 }
-                row("From", work.start, in: 0...1410) { settings.workHours = WorkHours(days: work.days, start: $0, end: max(work.end, $0 + 60)) }
-                row("To", work.end, in: (work.start + 60)...(work.start + 960)) { settings.workHours = WorkHours(days: work.days, start: work.start, end: $0) }
+                row("From", work.start, in: 0...1410) { change(work, start: $0, end: max(work.end, $0 + 60)) }
+                row("To", work.end, in: (work.start + 60)...(work.start + 960)) { change(work, end: $0) }
+                Toggle(isOn: Binding(get: { work.fitsThingsIn }, set: { change(work, fitsThingsIn: $0) })) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("I can fit things in at work")
+                            .font(Theme.sans(.body))
+                        Text("Runa offers times during work too, between your meetings. Good if you work from home.")
+                            .font(Theme.sans(.caption))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Theme.accent)
             }
         }
         .padding(.vertical, Space.xs)
@@ -468,6 +480,12 @@ private struct WorkHoursSetting: View {
 
     private var on: Binding<Bool> {
         Binding(get: { settings.workHours != nil }, set: { settings.workHours = $0 ? WorkHours() : nil })
+    }
+
+    /// The same hours with one thing different.
+    private func change(_ work: WorkHours, days: Set<Int>? = nil, start: Int? = nil, end: Int? = nil, fitsThingsIn: Bool? = nil) {
+        settings.workHours = WorkHours(days: days ?? work.days, start: start ?? work.start, end: end ?? work.end,
+                                       fitsThingsIn: fitsThingsIn ?? work.fitsThingsIn)
     }
 
     /// The week as this calendar starts it (Monday in most places, Sunday in the US).
@@ -481,7 +499,7 @@ private struct WorkHoursSetting: View {
             Haptic.choice.play()
             var days = work.days
             if picked { days.remove(day) } else { days.insert(day) }
-            settings.workHours = WorkHours(days: days, start: work.start, end: work.end)
+            change(work, days: days)
         } label: {
             Text(calendar.veryShortStandaloneWeekdaySymbols[day - 1])
                 .font(Theme.sans(.subheadline, .medium))

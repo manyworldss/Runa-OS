@@ -351,7 +351,7 @@ private struct DayStripCell: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(day.todoMinutes >= 15 ? ", about \(Insights.hours(Double(day.todoMinutes) / 60)) of to-dos" : "")\(drafted > 0 ? ", \(drafted) in the runway draft" : "")\(isToday ? ", today" : "")")
+        .accessibilityLabel("\(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))), \(Insights.hours(Double(day.bookedMinutes) / 60)) booked\(day.todoMinutes >= 15 ? ", plus to-dos" : "")\(drafted > 0 ? ", \(drafted) in the runway draft" : "")\(isToday ? ", today" : "")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

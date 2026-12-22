@@ -86,12 +86,16 @@ public enum Insights {
     public struct Window: Equatable, Sendable {
         public var dayStartHour: Int
         public var dayEndHour: Int
-        /// Your work hours, if you've set them: Runa offers nothing in them.
+        /// Your work hours, if you've set them: Runa offers nothing in them, unless you
+        /// fit things in there.
         public var work: WorkHours?
-        public init(dayStartHour: Int, dayEndHour: Int, work: WorkHours? = nil) {
+        /// The hours after each night up (`NightRest`), which it never offers.
+        public var rest: [DateInterval]
+        public init(dayStartHour: Int, dayEndHour: Int, work: WorkHours? = nil, rest: [DateInterval] = []) {
             self.dayStartHour = dayStartHour
             self.dayEndHour = dayEndHour
             self.work = work
+            self.rest = rest
         }
     }
 
@@ -201,6 +205,8 @@ public enum Insights {
                 profile: profile,
                 todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: planned, now: now, calendar: calendar),
                 work: window.work?.times(on: day, calendar: calendar) ?? [],
+                fitsAtWork: window.work?.fitsThingsIn ?? false,
+                rest: window.rest,
                 calendar: calendar
             )
         }

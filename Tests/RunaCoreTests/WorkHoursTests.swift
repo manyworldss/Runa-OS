@@ -65,6 +65,22 @@ final class WorkHoursTests: XCTestCase {
         }
     }
 
+    /// Working from home, or a job with room in it: the hours are known, and still offered.
+    func testYouCanFitThingsInAtWork() {
+        var home = office
+        home.fitsThingsIn = true
+        let now = at(0, 9, 30)
+        let standup = [CalendarItem(title: "Standup", start: at(0, 10), end: at(0, 11))]
+        let day = week(home, now: now, items: standup, todos: todos).days[0]
+        XCTAssertEqual(day.freeBlocks, [DateInterval(start: at(0, 9, 30), end: at(0, 10)), DateInterval(start: at(0, 11), end: at(0, 23))],
+                       "around the meeting, not over it")
+        XCTAssertEqual(gist(home, now: now, items: standup), "Work until 5 PM, then free.", "still a work day")
+        XCTAssertTrue(home.keptClear(on: now, calendar: calendar).isEmpty)
+        XCTAssertEqual(office.keptClear(on: now, calendar: calendar), office.times(on: now, calendar: calendar))
+        XCTAssertEqual(WorkHours(saved: home.saved), home)
+        XCTAssertEqual(WorkHours(saved: ["days": [2], "hours": [540, 1020]])?.fitsThingsIn, false, "saved before this existed")
+    }
+
     /// Every weekday would read heavy, and the word would mean nothing.
     func testWorkIsNotLoad() {
         let meeting = [CalendarItem(title: "Standup", start: at(0, 10), end: at(0, 11))]

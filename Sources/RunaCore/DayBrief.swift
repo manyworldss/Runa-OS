@@ -67,9 +67,6 @@ public struct DayBrief: Equatable, Sendable {
     /// Plain statements about the day, for the language model to reword. Nothing else
     /// is given to it, and anything it writes must be backed by these.
     public let modelFacts: [String]
-    /// The headline already says how much to-do time the day carries ("…, plus 9.5h of
-    /// to-dos."), so the line beside the level doesn't say it again.
-    public var namesTodos = false
 
     /// Free stretches shorter than this aren't worth planning.
     public static let minimumPlan: TimeInterval = 45 * 60
@@ -119,24 +116,20 @@ public struct DayBrief: Equatable, Sendable {
         segments += free.map { Segment(kind: .free, from: fraction(max($0.start, from)), to: fraction($0.end)) }
 
         // The headline: the shape of the day, part by part, and the way through.
-        var (gist, relief, bookedUntil) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd,
+        var (gist, relief, bookedUntil) = Self.headline(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, rest: forecast.rest,
                                                         isToday: isToday, bookedEarlier: !timed.isEmpty, calendar: calendar)
         // On a work day the sentence is about the time around work, which is the part
         // Runa plans; the meetings are in the list.
         if let line = Self.aroundWork(forecast.work, ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar) {
             (gist, relief, bookedUntil) = (line, nil, nil)
         }
-        // The level counts to-dos as well as events. When the calendar alone reads
-        // light or open but the level doesn't, say why, so the two never disagree
-        // ("heavy" beside "Light from here on").
-        let lower = gist.lowercased()
-        var namesTodos = false
-        if forecast.level != .light, forecast.todoMinutes >= 60, !lower.contains("busy"), !lower.contains("packed"),
-           gist.hasSuffix(".") {
-            gist = String(gist.dropLast()) + ", plus \(Insights.hours(Double(forecast.todoMinutes) / 60)) of to-dos."
-            namesTodos = true
-            relief = nil
-            bookedUntil = nil
+        // The sentence is about the calendar. It used to add the to-dos up ("…, plus 9.5h
+        // of to-dos"), to explain a level they made heavy; the owner, Dec 22: "please get
+        // rid of that… It just makes the person have to think even more". The line under it
+        // says the level counts to-dos, and what to do about them is the card below. Only
+        // "a free day" has to go: not beside a day the to-dos make heavy, nor after a night up.
+        if forecast.level != .light || !forecast.rest.isEmpty {
+            gist = gist.replacingOccurrences(of: "Nothing booked. A free day.", with: "Nothing booked.")
         }
         let headline = relief.map { gist + " " + $0 } ?? gist
         // When the headline already says "Booked until 10:52 PM", a NO BREAK row, an
@@ -287,7 +280,6 @@ public struct DayBrief: Equatable, Sendable {
             windowEnd: dayEnd,
             plan: plan,
             modelFacts: modelFacts,
-            namesTodos: namesTodos
         )
     }
 
@@ -303,11 +295,11 @@ public struct DayBrief: Equatable, Sendable {
     ///
     /// Returns the first sentence and, when there is one, the second; and, when the
     /// second is "Booked until…", that time, so the facts don't repeat it.
-    static func headline(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool,
+    static func headline(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, rest: [DateInterval] = [], isToday: Bool,
                          bookedEarlier: Bool = true, calendar: Calendar) -> (gist: String, relief: String?, until: Date?) {
-        let gist = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, isToday: isToday,
+        let gist = shape(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, rest: rest, isToday: isToday,
                          bookedEarlier: bookedEarlier, calendar: calendar)
-        let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
+        let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, rest: rest, calendar: calendar)
         guard let heavy = words.first(where: { $0.word == "packed" || $0.word == "busy" }) else { return (gist, nil, nil) }
         let busy = Self.booked(ahead, from: from, until: dayEnd).filter { $0.end > heavy.start }
         guard var end = busy.first?.end else { return (gist, nil, nil) }
@@ -323,14 +315,15 @@ public struct DayBrief: Equatable, Sendable {
             end = max(end, next.end)
         }
         // Nothing booked after `end`.
-        let rest = dayEnd.timeIntervalSince(end)
-        if rest >= minimumPlan {
-            if Set(words.map(\.word)).count == 1 { return ("\(words[0].word.capitalizedFirst) until \(time(end)), then free.", nil, nil) }
+        let left = dayEnd.timeIntervalSince(end)
+        if left >= minimumPlan {
+            // "Busy until 9 PM" starts now; after a night up, the evening is still hours off.
+            if Set(words.map(\.word)).count == 1, rest.isEmpty || words[0].start <= from { return ("\(words[0].word.capitalizedFirst) until \(time(end)), then free.", nil, nil) }
             var kept = words
             while kept.last?.word == "open" { kept.removeLast() }
             return (phrase(kept).capitalizedFirst + ", then free from \(time(end)).", nil, nil)
         }
-        if rest >= shortest { return (gist, "First break \(time(end)), \(Int(rest / 60)) min.", nil) }
+        if left >= shortest { return (gist, "First break \(time(end)), \(Int(left / 60)) min.", nil) }
         // Booked to (nearly) the end of the day. "No break before 10:52 PM" read as if a
         // break came at 10:52, eight minutes before the day ended. Said to when the last
         // thing really ends, past the day's end too: a 6 PM–2 AM shift said "Booked
@@ -342,11 +335,11 @@ public struct DayBrief: Equatable, Sendable {
     /// "Packed morning, open afternoon." Each part of the day that's still ahead gets a
     /// word for how much of it is booked: packed (70%+), busy (40%+), light (10%+),
     /// open. The cut-offs are our choice.
-    static func shape(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, isToday: Bool,
+    static func shape(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, rest: [DateInterval] = [], isToday: Bool,
                       bookedEarlier: Bool = true, calendar: Calendar) -> String {
         // "else" only if something was booked earlier today.
         if ahead.isEmpty { return isToday ? (bookedEarlier ? "Nothing else booked today." : "Nothing booked today.") : "Nothing booked. A free day." }
-        let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, calendar: calendar)
+        let words = partWords(ahead: ahead, from: from, dayStart: dayStart, dayEnd: dayEnd, rest: rest, calendar: calendar)
         guard !words.isEmpty else { return isToday ? "Almost done for today." : "Nothing booked. A free day." }
         if Set(words.map(\.word)).count == 1, words.count > 1 {
             let word = words[0].word
@@ -359,8 +352,9 @@ public struct DayBrief: Equatable, Sendable {
     }
 
     /// Morning, afternoon and evening, the part of each still ahead (an hour or more),
-    /// with a word for how booked it is.
-    static func partWords(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date,
+    /// with a word for how booked it is. A part you'd mostly sleep through after a night
+    /// up is left out, unless something starts in it: "open morning" isn't true of it.
+    static func partWords(ahead: [CalendarItem], from: Date, dayStart: Date, dayEnd: Date, rest: [DateInterval] = [],
                           calendar: Calendar) -> [(part: String, word: String, start: Date)] {
         let midnight = calendar.startOfDay(for: dayStart)
         func at(_ hour: Int) -> Date { calendar.date(byAdding: .hour, value: hour, to: midnight) ?? midnight }
@@ -374,10 +368,15 @@ public struct DayBrief: Equatable, Sendable {
         for part in parts {
             let start = max(part.start, from)
             guard part.end.timeIntervalSince(start) >= 3600 else { continue }
-            let taken = busy.reduce(0.0) { sum, interval in
-                let s = max(interval.start, start), e = min(interval.end, part.end)
-                return e > s ? sum + e.timeIntervalSince(s) : sum
+            func time(in intervals: [DateInterval]) -> TimeInterval {
+                intervals.reduce(0.0) { sum, interval in
+                    let s = max(interval.start, start), e = min(interval.end, part.end)
+                    return e > s ? sum + e.timeIntervalSince(s) : sum
+                }
             }
+            if time(in: rest) >= part.end.timeIntervalSince(start) / 2,
+               !ahead.contains(where: { $0.start >= start && $0.start < part.end }) { continue }
+            let taken = time(in: busy)
             let share = taken / part.end.timeIntervalSince(start)
             let word = share >= 0.7 ? "packed" : share >= 0.4 ? "busy" : share >= 0.1 ? "light" : "open"
             words.append((part.name, word, start))

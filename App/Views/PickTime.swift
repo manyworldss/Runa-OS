@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import TipKit
 
 /// Planning it yourself: the exact day, time and length you want, what it runs into,
 /// then onto your calendar. Runa's suggestion is where it starts, never where it has
@@ -26,6 +27,9 @@ struct PickTimeSheet: View {
     @State private var todo: Todo?
     @State private var start: Date
     @State private var minutes: Int
+    @State private var settingWork = false
+    private let suggested: Date?
+    private let workTip = WorkHoursTip()
 
     /// - Parameters:
     ///   - chosen: the to-do it starts with (nil: plain focus time, if allowed).
@@ -40,6 +44,7 @@ struct PickTimeSheet: View {
         self.moving = moving
         self.confirmTitle = confirmTitle
         self.confirm = confirm
+        self.suggested = moving == nil ? suggested : nil
         let first = chosen ?? (allowsFocus ? nil : choices.first)
         _todo = State(initialValue: first)
         _start = State(initialValue: OwnTime.startingTime(suggested: suggested, day: day, now: Date(),
@@ -125,6 +130,15 @@ struct PickTimeSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                if model.settings.workHours == nil, WorkHoursTip.fits(suggested, calendar: calendar) {
+                    TipView(workTip) { _ in
+                        workTip.invalidate(reason: .actionPerformed)
+                        model.settings.workHours = WorkHours()
+                        settingWork = true
+                    }
+                    .runaTip()
+                }
+
                 HStack {
                     Spacer()
                     PillButton(title: confirmTitle) {
@@ -139,6 +153,12 @@ struct PickTimeSheet: View {
         .runaSurface()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // With your work hours in, the time Runa has now is a better place to start.
+        .sheet(isPresented: $settingWork, onDismiss: {
+            if let todo, let time = model.todoTimes[todo.id]?.start { withAnimation(.snappy(duration: 0.25)) { start = time } }
+        }) {
+            WorkHoursSheet(model: model)
+        }
     }
 
     private var name: String { todo?.name ?? "Focus time" }
@@ -147,6 +167,32 @@ struct PickTimeSheet: View {
         Haptic.choice.play()
         todo = option
         minutes = OwnTime.startingLength(for: option)
+    }
+}
+
+/// Work hours on their own, from the hint in `PickTimeSheet`. The same as in Settings.
+private struct WorkHoursSheet: View {
+    let model: RunaModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VerticalPage {
+            VStack(alignment: .leading, spacing: Space.l) {
+                WorkHoursSetting(settings: model.settings)
+                HStack {
+                    Text("Change these any time in Settings.")
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(Theme.muted)
+                    Spacer()
+                    PillButton(title: "Done") { dismiss() }
+                }
+            }
+            .padding(Space.l + Space.xs)
+        }
+        .runaSurface()
+        .onChange(of: model.settings.workHours, initial: true) { _, _ in model.updateInsights() }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 #endif

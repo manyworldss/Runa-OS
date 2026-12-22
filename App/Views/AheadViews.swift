@@ -44,11 +44,8 @@ struct CrunchCard: View {
         return "\(crunch.due.count) things are due the week of \(week)."
     }
 
-    private var detail: String {
-        let booked = Insights.hours(crunch.bookedHours)
-        let todo = crunch.todoHours > 0 ? " plus \(Insights.hours(crunch.todoHours)) of to-dos" : ""
-        return "\(booked) booked\(todo). Doing some of it this week keeps that week from piling up."
-    }
+    /// What to do about it, not the sum (owner, Dec 22).
+    private var detail: String { "Doing some of it this week keeps that week from piling up." }
 }
 
 /// One to-do from the crunch: planned (and when), or the first free time with a tap

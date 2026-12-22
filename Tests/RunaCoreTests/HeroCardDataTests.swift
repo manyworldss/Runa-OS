@@ -141,15 +141,10 @@ final class HeroCardDataTests: XCTestCase {
                                             notBefore: now, todoMinutes: todoMinutes, calendar: calendar)
             return HeroCardData.dayBasis(forecast)
         }
-        XCTAssertEqual(basis(items, todoMinutes: 240), "1h 49m booked + 4h to-dos")
-        XCTAssertEqual(basis(items, todoMinutes: 566), "1h 49m booked + 9.5h to-dos", "Rounded like the headline's")
+        XCTAssertEqual(basis(items, todoMinutes: 240), "1h 49m booked, plus to-dos")
         XCTAssertEqual(basis(items, todoMinutes: 10), "1h 49m booked", "A few minutes of to-dos isn't worth a word")
-        XCTAssertEqual(basis([], todoMinutes: 90), "1.5h to-dos, nothing booked")
+        XCTAssertEqual(basis([], todoMinutes: 90), "Just to-dos")
         XCTAssertEqual(basis([], todoMinutes: 0), "Nothing booked")
-        let forecast = DayForecast.make(day: now, items: items, records: [], dayStartHour: 8, dayEndHour: 23,
-                                        notBefore: now, todoMinutes: 566, calendar: calendar)
-        XCTAssertEqual(HeroCardData.dayBasis(forecast, todosInHeadline: true), "1h 49m booked",
-                       "Said once: the headline already has \"plus 9.5h of to-dos\"")
     }
 
     /// Labels arrive in capitals from here and are shown in sentence case.

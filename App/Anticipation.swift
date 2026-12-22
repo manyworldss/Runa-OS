@@ -380,6 +380,8 @@ extension RunaModel {
             profile: profile,
             todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys), now: now, calendar: calendar),
             work: settings.workHours?.times(on: day, calendar: calendar) ?? [],
+            fitsAtWork: settings.workHours?.fitsThingsIn ?? false,
+            rest: nightRest,
             calendar: calendar
         )
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
@@ -684,7 +686,8 @@ extension RunaModel {
         // starting at now was a new question every tick.
         let upcoming = upcomingWeek()
         let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
-        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours)
+        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours,
+                                     rest: nightRest)
         let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
         if newWeek != week { week = newWeek }
         // What you've finished and what you've answered: deadlines you've done, blocks
@@ -735,7 +738,8 @@ extension RunaModel {
     private func finishInsights() {
         guard let week, calendarService.hasAccess else { return }
         let calendar = Calendar.current
-        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours)
+        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours,
+                                     rest: nightRest)
         let upcoming = upcomingWeek()
         // The one question worth asking, if any answer would change how a day reads.
         let asking = askedToday ? nil : WorthAsking.eventQuestion(

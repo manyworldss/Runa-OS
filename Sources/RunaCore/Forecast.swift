@@ -249,8 +249,11 @@ public struct DayForecast: Equatable, Sendable {
     public let longestFree: DateInterval?
     /// Every free stretch of 30 minutes or more, in order.
     public let freeBlocks: [DateInterval]
-    /// Your work hours that day, if you've set them: never free, and never counted.
+    /// Your work hours that day, if you've set them: never counted, and not free unless
+    /// you fit things in there.
     public let work: [DateInterval]
+    /// The hours after a night up (`NightRest`): never free, never counted, never mentioned.
+    public let rest: [DateInterval]
     public let suggestedBlock: DateInterval?
     public let multiplier: TimeMultiplier
 
@@ -266,6 +269,8 @@ public struct DayForecast: Equatable, Sendable {
         profile: LoadProfile = .general,
         todoMinutes: Double = 0,
         work: [DateInterval] = [],
+        fitsAtWork: Bool = false,
+        rest: [DateInterval] = [],
         calendar: Calendar
     ) -> DayForecast {
         let midnight = calendar.startOfDay(for: day)
@@ -310,11 +315,14 @@ public struct DayForecast: Equatable, Sendable {
         var longest: DateInterval?
         var freeBlocks: [DateInterval] = []
         var cursor = windowStart
-        let atWork = work.compactMap { shift -> DateInterval? in
-            let start = max(shift.start, windowStart), end = min(shift.end, windowEnd)
-            return end > start ? DateInterval(start: start, end: end) : nil
+        func inside(_ times: [DateInterval]) -> [DateInterval] {
+            times.compactMap { time in
+                let start = max(time.start, windowStart), end = min(time.end, windowEnd)
+                return end > start ? DateInterval(start: start, end: end) : nil
+            }
         }
-        for interval in merged(busy + atWork) + [DateInterval(start: windowEnd, duration: 0)] {
+        let atWork = inside(work), resting = inside(rest)
+        for interval in merged(busy + (fitsAtWork ? [] : atWork) + resting) + [DateInterval(start: windowEnd, duration: 0)] {
             if interval.start > cursor {
                 let gap = DateInterval(start: cursor, end: interval.start)
                 if gap.duration > (longest?.duration ?? 0) { longest = gap }
@@ -349,6 +357,7 @@ public struct DayForecast: Equatable, Sendable {
             longestFree: longest,
             freeBlocks: freeBlocks,
             work: atWork,
+            rest: resting,
             suggestedBlock: block,
             multiplier: TimeMultiplier.estimate(from: records)
         )

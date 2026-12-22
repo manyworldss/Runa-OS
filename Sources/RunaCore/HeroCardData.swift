@@ -91,7 +91,7 @@ public struct HeroCardData: Equatable, Sendable {
         let dayLens = Lens(
             kind: .day,
             figure: forecast.level.rawValue.capitalized,
-            unit: Self.dayBasis(forecast, todosInHeadline: brief.namesTodos),
+            unit: Self.dayBasis(forecast),
             headline: brief.headline,
             facts: dayFacts,
             footnote: baseline
@@ -270,21 +270,18 @@ public struct HeroCardData: Equatable, Sendable {
         return HeroCardData(lenses: lenses, metrics: metrics, baselineNote: baseline)
     }
 
-    /// What the day's level is made of, shown beside it: booked time, plus the to-dos'
-    /// share once it counts (the same 15-minute floor as `DayForecast.detail`). Before
-    /// Dec 17 it showed booked time only, so a day made heavy by an essay read
-    /// "Heavy · 1h 49m booked", which looks like a mistake. Not when the headline under
-    /// it already says "plus 9.5h of to-dos": then it said it twice, in two formats.
-    /// To-do time is rounded to the half hour like the headline's: it's an estimate.
-    static func dayBasis(_ forecast: DayForecast, todosInHeadline: Bool = false) -> String {
+    /// What the day's level is made of, shown beside it: booked time, and that to-dos
+    /// count once they do (the same 15-minute floor as `DayForecast.detail`). With booked
+    /// time only, a day made heavy by an essay read "Heavy · 1h 49m booked", which looks
+    /// like a mistake (Dec 17). How many hours of to-dos isn't said: it's an estimate, it
+    /// can't be acted on, and it's a sum to work out (owner, Dec 22: "please get rid of that").
+    static func dayBasis(_ forecast: DayForecast) -> String {
         let booked = DayForecast.duration(forecast.bookedMinutes)
-        let todos = forecast.todoMinutes >= 15 && !todosInHeadline
-            ? "\(Insights.hours(Double(forecast.todoMinutes) / 60)) to-dos" : nil
-        switch (forecast.bookedMinutes > 0, todos) {
-        case (true, let todos?): return "\(booked) booked + \(todos)"
-        case (false, let todos?): return "\(todos), nothing booked"
-        case (true, nil): return "\(booked) booked"
-        case (false, nil): return "Nothing booked"
+        switch (forecast.bookedMinutes > 0, forecast.todoMinutes >= 15) {
+        case (true, true): return "\(booked) booked, plus to-dos"
+        case (false, true): return "Just to-dos"
+        case (true, false): return "\(booked) booked"
+        case (false, false): return "Nothing booked"
         }
     }
 
