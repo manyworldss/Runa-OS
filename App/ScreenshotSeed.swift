@@ -37,9 +37,34 @@ extension RunaModel {
             case "todos":
                 guard #available(iOS 27.0, *) else { return say("needs iOS 27") }
                 try await tryReminders(say)
+            case "reminders": tryBothPlaces(say)
             default: say("doesn't know “\(ask)”")
             }
         } catch { say("failed: \(error)") }
+    }
+
+    /// Ticks one thing that's in both places off, back on, off from Reminders, and back on
+    /// again here, with `-RunaReminders empty`.
+    private func tryBothPlaces(_ say: (String) -> Void) {
+        func state() -> String {
+            let todo = todos.first { $0.name == "Call the bank" }
+            return "here \(todo.map { $0.done ? "done" : "open" } ?? "gone"), there \(reminders.open.contains { $0.name == "Call the bank" } ? "open" : "done"), "
+                + "on Today \(remindersShown(on: now).map(\.name)), said \(receipt?.text ?? "nothing")"
+        }
+        guard let bank = todos.first(where: { $0.name == "Call the bank" }), let line = reminders.open.first(where: { $0.name == "Call the bank" }) else { return say("not there") }
+        say("start: \(state())")
+        toggleDone(bank)
+        say("ticked here: \(state())")
+        undoReceipt()
+        say("undone: \(state())")
+        try? reminders.set([line], done: true)
+        say("ticked there: \(state())")
+        if let done = todos.first(where: { $0.id == bank.id }) { toggleDone(done) }
+        say("tick taken back here: \(state())")
+        if let trash = remindersShown(on: now).first(where: { $0.repeats }) { finish(trash) }
+        say("finished a repeating one: \(state()), undo \(receipt?.undo != nil)")
+        addGroceries("milk, eggs, and bread")
+        say("groceries: \(groceries), \(groceryLine(for: "Groceries") ?? "no line"), said \(receipt?.text ?? "nothing")")
     }
 
     /// Adds, finds, renames, moves, ticks off and deletes a to-do through the iOS 27 actions.
@@ -88,8 +113,19 @@ extension RunaModel {
         defer { Task { await answerIfAsked() } }
         let defaults = UserDefaults.standard
         if let kind = defaults.string(forKey: "RunaNeed") { calendarService.seedNeed(kind, now: Date()) }
-        // `-RunaReminders empty|some`: lists as if Reminders were on, the grocery one empty or not.
-        if let kind = defaults.string(forKey: "RunaReminders") { reminders.showSample(groceries: kind == "some" ? ["Milk", "Eggs", "Oat bars"] : []) }
+        // `-RunaReminders empty|some|next`: lists as if Reminders were on, the grocery one
+        // empty or not, and Groceries to do (`next`: in a quarter of an hour).
+        if let kind = defaults.string(forKey: "RunaReminders") {
+            reminders.showSample(groceries: kind == "some" ? ["Milk", "Eggs", "Oat bars"] : [])
+            for name in ["Groceries", "Call the bank"] where !todos.contains(where: { $0.name == name && !$0.done }) {
+                addTodo(name: name, difficulty: .easy, size: .small, due: name == "Groceries" ? Calendar.current.startOfDay(for: Date()) : nil)
+            }
+            if kind == "next", plannedTodos["Groceries"] == nil, let trip = todos.first(where: { $0.name == "Groceries" && !$0.done }) {
+                _ = place(trip, at: DateInterval(start: Date().addingTimeInterval(15 * 60), duration: 45 * 60))
+            }
+            recentTodo = nil
+            clearReceipt()
+        }
         guard defaults.bool(forKey: "RunaSeed"), !defaults.bool(forKey: "RunaSeeded") else { return }
         await calendarService.requestAccess()
         guard calendarService.hasAccess else { return }

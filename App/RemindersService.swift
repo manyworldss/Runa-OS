@@ -224,7 +224,7 @@ final class RemindersService {
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    /// `-RunaReminders YES|groceries`: a few lists in memory, for screenshots.
+    /// `-RunaReminders empty|some|next`: a few lists in memory, for screenshots.
     func showSample(groceries: [String]) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
@@ -238,6 +238,8 @@ final class RemindersService {
             AppleReminder(id: "2", name: "Take out the trash", due: day(0), repeats: true, list: "h"),
             AppleReminder(id: "3", name: "Send back the shoes", due: day(-2), list: "r"),
             AppleReminder(id: "4", name: "Water the plants", due: day(1), list: "h"),
+            // On the Runa list too, so Today shows it once.
+            AppleReminder(id: "5", name: "Call the bank", list: "r"),
         ] + groceries.map { AppleReminder(id: "g|\($0)", name: $0, list: "g") }
         next.lists = counted(next)
         show(next)
