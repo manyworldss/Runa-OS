@@ -246,7 +246,13 @@ Good ideas for later, with what we know so far. Not promises.
 - **If we build it:** three sounds at most (something added, something finished, Runway landing), made for Runa, one family. Only for things you just did, never to get attention. Silent when the phone is, with a switch in Settings. And nothing ships that drops frames on a real iPhone.
 - **What the research says:** polish comes second. In a lab study with 80 people, a better-looking shop didn't seem easier to use, but a frustrating one was rated uglier afterwards (Tuch et al., 2012). An older study of ATM screens found looks did sway how easy they seemed before anyone used them (Kurosu & Kashimura, 1995). So: fast and clear first, then sound.
 - **For themes:** what makes theirs easy is a small picture of the real screen that changes as you tap. Ours changes the whole app, but you're looking at Settings when it happens. A small Today at the top would fix that.
-- **Names to change:** Sunflower already has skies called Dusk and Ember. Ours were placeholders anyway.
+- **Three samples made Dec 22** (not in the app): one quick touch and a note for adding, two rising notes for finishing, a note for each piece of Runway and then a soft chord. Made from scratch, one family, in a different key from Sunflower's. The script is `Design/Sounds/make.py`.
+
+### New theme names, and maybe colours · for Dec 23
+
+- **The owner, Dec 22:** "let's plan to change our colors tomorrow and names as well. Well mainly names."
+- **Why:** Sunflower already has skies called Dusk and Ember. Ours were placeholders anyway.
+- **What doesn't have to change:** the names are only labels, so a rename loses nobody's saved theme. Colours need the contrast tests to pass again in all five, day and night.
 
 ### Runa's name
 
