@@ -4,7 +4,66 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 **Adding one:** write it the day it's decided, in the same commit as the change. If a person's feedback caused it, put the feedback in the table at the bottom and link the two. No names, emails or anything else that says who someone is: this file is public.
 
+**Say what each one rests on** (the owner, Dec 22: "I want it to be based in research that I can defend when I'm interviewing"): a study, feedback, the owner's own life, or a guess of ours. All four are allowed. Passing one off as another isn't.
+
+**Ideas aren't orders.** "Just because I say something does not mean we need to do it." New ones go under *Parked* until there's a reason to build them.
+
 ## Decisions
+
+### No new features until people have tried it · Dec 22
+
+- **Decided:** finish what's started, then a TestFlight test with about 100 people. New ideas are parked, not built.
+- **Why:** the owner: "It doesn't need to be perfect right now. We can build and add stuff later. I think we have enough now."
+- **How (proposed):** 10 to 15 people for a week, then the rest. If something is broken, a hundred people would all meet it on their first day, and a first try only happens once.
+
+### The owner's own life is part of the research · Dec 22
+
+- **Decided:** what the owner runs into while working, studying and interviewing counts as evidence, and gets written down as it happens.
+- **Why it's defensible:** designing something you truly need, and using it for a long time yourself, is a known method in HCI: autobiographical design (Neustaedter & Sengers, 2012). It shows you details a short test never would.
+- **Its limit:** one person. It says what to build first, not whether it works for others. The testers are for that.
+
+### Runa notices the small things · Dec 22
+
+- **Decided:** this is Runa's personality. The owner: "I'm very detail oriented emotionally… I want it to feel like it pays attention to those little tiny details that some people might not pay attention to."
+- **Rests on:** the owner's own way of looking at people. It's a choice about character, not a finding.
+- **What it means when building:** before a screen or a sentence is done, ask how it lands on someone having a bad day.
+- **Already like this:** a private appointment is never named. "I'm good" covers "already did it" and "not doing it", so nobody has to explain. Groceries aren't offered when shops are closed. An interview is always said with its day and time.
+- **The line not to cross:** noticing helps until it feels like being watched. Runa only uses what's on your calendar and your list, and can always say why it brought something up.
+
+### A bad day gets options, not a no · Dec 22
+
+- **Decided:** **Not now** opens a short list: just 30 minutes, another time, ask me tomorrow, order the groceries instead, or drop it. A reminder has **Just 30 min** and **Another day**.
+- **Why:** the owner: "What do we do when somebody can't study for an hour? What do we do when somebody can't get groceries on Tuesday?" They also found Runa "a little bit abrupt… maybe I can't do that right now".
+- **Rests on:** the owner's own life, and studies of heart patients trying to keep exercising. Deciding ahead what you'll do when something gets in the way helped, on top of deciding when and where (Sniehotta and others, 2005, 2006). Exercise after heart trouble isn't groceries, so that's a step we're taking.
+- **Our guess:** half an hour is enough to start on something.
+- **Would change our mind:** people always picking the same one. Then it should be a button, not a menu.
+
+### Runway plans a real week · Dec 22
+
+- **Decided:** a big to-do gets several shorter sittings on different days. Getting ready for an interview, packing and gifts are in the plan too. A day at work counts as load, and its evening isn't filled past about two and a half hours.
+- **Why:** the owner gave a real week: full-time work, six assignments, two interviews, groceries, a postcard, a trip. The old Runway gave the research paper two of its five hours and forgot both interviews. That week is now one of the automatic tests.
+- **Rests on:** spreading study over days helps people remember it (Cepeda and others, 2006, a review of 317 experiments). That's strongest for facts and words. For a paper or a problem set it's mainly a way to make things fit.
+- **How it looks:** the plan lands on your week one piece at a time, in under a second. The owner: "you just do it, and it goes quick."
+- **Our guesses:** two hours a sitting, two and a half hours an evening, a work day counting for a quarter of its length.
+- **Not decided:** the name. The owner isn't in love with it. Ask testers what they think "Runway" does before they tap it.
+
+### Runa doesn't say how long something will take you · Dec 22
+
+- **Decided:** "2h to start with", never "this takes 5 hours".
+- **Why:** the owner: "We don't really know how long it's going to take somebody." People guess their own work too short, mostly because they don't think about how long the last one took (Buehler, Griffin & Ross, 1994). So the best source is your own past, not an AI's idea of an average person.
+- **Where it goes next (not built):** learn from how long your own to-dos took, on the phone, and show what it learned.
+
+### A party with presents brings up the present · Dec 22
+
+- **Decided:** a white elephant, Secret Santa, baby or wedding shower, or housewarming on your calendar brings up a gift, with the budget if the title has one ("Around $20").
+- **Why:** the owner's example. It replaces the idea of asking about Christmas: what's on your calendar says what you celebrate, so Runa doesn't have to.
+
+### Apple's private cloud AI, as soon as Apple says yes · Dec 22
+
+- **Decided:** once the Small Business Program accepts Runa, use it. The owner: "I'm not going to limit myself to just local AI." Privacy stays the headline: "I just want everything to be safe."
+- **Why Apple's and not another:** no cost per use, and Apple says requests are never stored. Others keep them for a while, even when they don't train on them.
+- **Still true:** off until you turn it on, and Runa says what's sent. It needs a newer phone and iOS 27 and has a daily limit, so Runa has to be good without it.
+- **Not doing:** a test version with a different company's AI. It would be work to throw away.
 
 ### Runa is about unfinished things, and it nudges · Dec 22
 
@@ -22,7 +81,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **One a day, taking turns:** reading out every someday would be a telling-off, and always the oldest would bury the rest.
 - **Small fixes from the same list:** the mail and a package take half an hour, not two, and aren't offered late at night.
 - **What Runa can't notice:** a package or the mail, unless you add it. That lives in email, which is for later. It also can't repeat a to-do yet, and meal prep and the mail are both things people do again and again.
-- **Not decided:** Christmas and other holidays. Runa shouldn't assume who celebrates what, or that someone still has a mother to buy for on Mother's Day. Proposal: ask once ("Do you buy gifts for Christmas?") and never again after a no.
+- **Christmas and other holidays:** nothing. Runa shouldn't assume who celebrates what, or that someone still has a mother to buy for on Mother's Day. It was only the owner's example; what's on your calendar is enough (see *A party with presents*).
 - **Our numbers, not a study's:** an hour, five days, a week. Check them with testers.
 - **Would change our mind:** people finding the reminder about an old to-do nagging.
 
@@ -145,6 +204,23 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ### The AI runs on the phone · Dec 14
 
 - **Why:** a calendar says a lot about a person. Runa works the same without the AI, only plainer.
+
+## Parked
+
+Good ideas for later, with what we know so far. Not promises.
+
+### A short run of small things
+
+- **The idea (the owner, Dec 22):** several small to-dos pile up, and Runa offers to knock them out in one go: "boom, boom, boom… or is that too pushy?"
+- **What the research says:** be careful. People already drift to small things that feel urgent over big ones that matter more (Zhu, Yang & Hsee, 2018, five experiments). Emergency doctors picked easier patients when it got busy; it felt faster and turned out slower (KC and others, 2020).
+- **So if we build it:** only a few at a time, only things that take minutes, only when nothing bigger is waiting for that time, and as a question. That keeps it from being pushy, and from being a way to avoid the paper.
+- **Might be what "Runway" is really for:** short, quick, and then you're off.
+- **For interviews:** use the 2018 study. One author of the 2020 one, Francesca Gino, had other papers retracted over data problems. We haven't checked whether this one is affected.
+
+### Runa's name
+
+- **What we know:** Runna is a big running app, one letter away. Several apps are already called Runa (HR, money, game tools). None we found is a planner. Apple advises against names too close to existing ones.
+- **Proposed:** keep Runa for the test, see if people can say it, spell it and find it, and decide before the App Store.
 
 ## What people told us
 

@@ -38,7 +38,23 @@ The owner wants it (Dec 22), off until someone turns it on. What Apple says:
 
 **Owner, before any of it can run:** once accepted, ask for the Private Cloud Compute entitlement. It needs the developer account holder.
 
+**Decided Dec 22:** use it as soon as Apple says yes.
+
 **Runa's side:** without it everything works as now. With it: pasted lists and messy lines first, where the small model struggles. Private events and medicine are never sent. Settings and setup say what is sent, and the privacy label is checked again.
+
+## Your name or a studio's
+
+As an individual, the App Store shows the owner's legal name as the seller. To show a studio's name, the account has to belong to a legal entity such as an LLC, with a free D-U-N-S number; Apple doesn't accept a trade name. An existing account can be switched. Not needed for TestFlight. Best done before the public release, and after Apple has answered the Small Business application, which was made on the current account.
+
+## Before 100 testers
+
+| What | Who |
+|---|---|
+| Use this version on your own phone for a few days | Owner |
+| Apple's review of the first build for outside testers, with a feedback email and a line on what to test | Owner sends, Claude drafts |
+| Bring `Testing/TesterBrief.md` up to date: it still describes old screens and the TIGHT tag | Claude drafts, owner approves |
+| Check that sync works in a TestFlight build | Claude checks, owner deploys if needed |
+| 10 to 15 people first, the rest a week later | Owner |
 
 ## Rules to keep while building
 
@@ -49,6 +65,8 @@ The owner wants it (Dec 22), off until someone turns it on. What Apple says:
 
 ## Sources
 
+- Individual or organization: https://developer.apple.com/help/account/membership/program-enrollment/ and https://developer.apple.com/help/account/membership/updating-your-account-information/
+- Outside testers: https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/
 - App privacy and the policy link: https://developer.apple.com/help/app-store-connect/reference/app-information/app-privacy/
 - Support link and version details: https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/
 - Screenshots: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/

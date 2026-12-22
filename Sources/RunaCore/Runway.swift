@@ -351,8 +351,9 @@ public enum Runway {
         }
         if !draft.noRoom.isEmpty {
             let names = draft.noRoom.prefix(2).map { "“\($0.name)”" }
-            let more = draft.noRoom.count > 2 ? " and \(draft.noRoom.count - 2) more" : ""
-            let list = names.joined(separator: " and ") + more
+            let list = draft.noRoom.count > 2
+                ? names.joined(separator: ", ") + " and \(draft.noRoom.count - 2) more"
+                : names.joined(separator: " and ")
             if draft.noRoom.count == 1, let due = draft.noRoom[0].due {
                 parts.append(calendar.startOfDay(for: due) <= calendar.startOfDay(for: now)
                     ? "No time left today for \(list)."

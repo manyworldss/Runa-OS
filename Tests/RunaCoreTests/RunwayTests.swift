@@ -261,6 +261,14 @@ final class RunwayTests: XCTestCase {
         }
     }
 
+    func testSeveralWithNoRoomReadAsOneList() {
+        let full = (0..<3).map { event("Conference", day: $0, 8, 22) }
+        let todos = ["Slides", "Essay", "Quiz", "Lab"].map { todo($0, .medium, due: 2) }
+        XCTAssertTrue(sentence(full, todos).hasPrefix("No room for “"), sentence(full, todos))
+        XCTAssertTrue(sentence(full, todos).hasSuffix("” and 2 more in time."), sentence(full, todos))
+        XCTAssertEqual(sentence(full, todos).components(separatedBy: " and ").count, 2, "one “and”")
+    }
+
     // MARK: Still open after a block
 
     func testStillOpenAfterABlockThatPassed() {
