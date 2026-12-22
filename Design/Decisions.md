@@ -17,6 +17,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **What it doesn't say:** nothing here is about Gen Z. Ask testers instead of assuming.
 - **What it means for the order:** function first ("Let's focus on functionality"), then the micro interactions. The owner leads the creative side; Claude builds it and keeps it fast.
 
+### Worth opening, not worth hanging out in · Dec 22
+
+- **The owner:** "I don't necessarily want people to hang out in Runa, but I want people to feel like they can get a lot out of using it." They named Pinterest: hard to put down, calming, good for sorting ideas, "but a lot of it is just kind of like you're just kind of wasting your time." So: "how do you capture enough attention for something to be valuable, but also not waste people's time?"
+- **What the research says:** it's less about minutes and more about whether you meant to. In a study that followed 45 people's phones for two weeks, habitual use felt less meaningful than use with a purpose, and left people feeling less in control. Getting things done, looking something up and talking to someone felt the most meaningful. A short escape could be worth it too (Lukoff et al., 2018).
+- **Even Pinterest says so:** with UC Berkeley and the Integrity Institute, it published a guide on asking people what they think instead of only counting what they tap.
+- **Proposed rule:** short visits, and you leave lighter than you came. The fun goes into the moments that already happen (adding, finishing, Runway landing), never into reasons to stay.
+- **So Runa won't have:** streaks, a feed to scroll, red badges, or a notification whose only job is to bring you back.
+- **How we'd know:** ask, don't count minutes. The survey already asks for one time it helped, and how they'd feel without it.
+
 ### Connecting your calendar never dead-ends · Dec 22
 
 - **What went wrong:** the owner deleted Runa and set it up again. "The calendar wasn't popping up, and then all of my stuff randomly showed up."
@@ -240,6 +249,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ## Parked
 
 Good ideas for later, with what we know so far. Not promises.
+
+### Runa makes your phone smarter
+
+- **The idea (the owner, Dec 22):** "having Runa just make your phone smarter is good." Apple's Reminders is already there, so use it "to pull information and offer nudges."
+- **What it means:** Runa sits on top of what people already use and notices what's missing, instead of asking them to move everything in. That's also a clear answer to "why not just use Reminders?"
+- **What the iPhone allows:** with permission, an app can read the lists in Reminders and add to them. It's a separate question from the calendar one. Reminders covers what someone put there on purpose, so it isn't watching other apps.
+- **What it would do for groceries:** see that Groceries is on today and that your grocery list is empty, and ask. The list itself stays in Reminders, which already sorts it into aisles.
+- **Needs the owner's yes first:** the working agreement allows calendar and email as sources. Reminders would be a third: off until turned on, and easy to turn off.
+- **Watch for:** doubles. If a to-do is in both places, ticking it off in one has to tick it off in the other.
 
 ### A list you can take into the store
 
