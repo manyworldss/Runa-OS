@@ -411,6 +411,13 @@ struct ConnectCalendar: View {
             }
             .disabled(service.connecting)
             .opacity(service.connecting ? 0.6 : 1)
+            if service.connecting, !slow {
+                // iOS can take several seconds to show its question (10 on a new test
+                // phone, Dec 22), and until then nothing else on the screen changes.
+                Text("Your \(PrivacyPromises.device) will ask in a moment.")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, Space.xs)
+            }
             if service.wasNotAsked || slow {
                 Text("Nothing popped up? Turn on Calendars for Runa in Settings, then come back.")
                     .foregroundStyle(.secondary)
@@ -429,7 +436,7 @@ struct ConnectCalendar: View {
         .task(id: service.connecting) {
             slow = false
             guard service.connecting else { return }
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(12))
             if !Task.isCancelled { slow = true }
         }
     }

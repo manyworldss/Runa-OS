@@ -125,7 +125,7 @@ About a minute, in six steps. Everything in it can be changed later in Settings.
 - **How it works.** A short example plays by itself: a sample day draws in, Runa says it in one sentence, and a to-do gets a time in the gap the sentence named. The three lines underneath light up as each part happens. People learn an app faster from a worked example than from a description of it (Carroll, 1990). The same example is in Settings → How Runa works.
 - **Your theme,** picked by seeing it.
 - **Privacy.** Four promises arrive one at a time: your calendar is read on the device and sent nowhere; your to-dos and answers sync only through your own iCloud; the only AI is Apple's on-device model; and Runa never looks at email, your screen or other apps, with no account, ads or tracking. This step comes right before the calendar permission, so the reason comes before the system asks (Apple's Human Interface Guidelines on privacy). Each promise is true of the code.
-- **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it.
+- **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it. The button says Connecting… while iOS gets its question ready, which can take several seconds, and offers Settings if it never comes. If your calendar was already connected, it says so. After a reinstall or on a new iPhone, your to-dos come back from your iCloud, and Runa says that once.
 - **Your waking hours** and **notifications.**
 
 Every animation in setup has a Reduce Motion version that simply fades.
