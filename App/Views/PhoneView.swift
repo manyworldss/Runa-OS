@@ -21,6 +21,7 @@ struct PhoneView: View {
     let model: RunaModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab: AppTab = .today
+    @State private var weekOpened = false
     @State private var weekMode: WeekPlanner.Mode = .time
     @State private var showingSettings = false
     @State private var showingQuickAdd = false
@@ -62,7 +63,9 @@ struct PhoneView: View {
         NavigationStack {
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
-                    TabView(selection: $tab) {
+                    // Not a TabView: its own bar was hidden, but showed as an empty glass
+                    // pill over the page while Settings opened (seen Dec 22).
+                    ZStack {
                         TodayView(
                             model: model,
                             home: todayAgain,
@@ -71,12 +74,15 @@ struct PhoneView: View {
                             openTodos: { show(.week, planner: .task) },
                             openVoice: openListening
                         )
-                        .tag(AppTab.today)
-                        .toolbar(.hidden, for: .tabBar)
-                        WeekView(model: model, embedded: true, plannerMode: $weekMode, openSettings: { showingSettings = true })
-                            .tag(AppTab.week)
-                            .toolbar(.hidden, for: .tabBar)
+                        .shown(tab == .today)
+                        // Built the first time it's opened, then kept, so it keeps its place.
+                        if weekOpened || tab == .week {
+                            WeekView(model: model, embedded: true, isShown: tab == .week, plannerMode: $weekMode,
+                                     openSettings: { showingSettings = true })
+                                .shown(tab == .week)
+                        }
                     }
+                    .onChange(of: tab) { _, new in if new == .week { weekOpened = true } }
                     .overlay(alignment: .bottom) {
                         if !showingQuickAdd {
                             ReceiptBar(model: model)
@@ -118,7 +124,8 @@ struct PhoneView: View {
             .task {
                 guard SpeedCheck.asked else { return }
                 await SpeedCheck.run(week: { tab = $0 ? .week : .today },
-                                     type: { quickAddSeed = ""; quickAddVoice = false; showingQuickAdd = $0 })
+                                     type: { quickAddSeed = ""; quickAddVoice = false; showingQuickAdd = $0 },
+                                     settings: { showingSettings = $0 })
             }
             // `-RunaPlan <name>`: plans it at Runa's time after 4 s, on whatever screen is open.
             .task {
@@ -152,6 +159,18 @@ struct PhoneView: View {
             }
             #endif
         }
+    }
+}
+
+private extension View {
+    /// The screen you're on, or the other one, kept as it was. The other one also moves off
+    /// to the side, so a tap on the status bar scrolls the page you can see.
+    func shown(_ on: Bool) -> some View {
+        opacity(on ? 1 : 0)
+            .offset(x: on ? 0 : 3000)
+            .allowsHitTesting(on)
+            .accessibilityHidden(!on)
+            .transaction(value: on) { $0.animation = nil }
     }
 }
 

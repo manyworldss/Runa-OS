@@ -15,6 +15,8 @@ import SwiftUI
 struct WeekView: View {
     let model: RunaModel
     var embedded = false
+    /// The phone keeps Week alive behind Today; this says which one you're looking at.
+    var isShown = true
     #if os(iOS)
     /// By time or To-dos. The phone holds it, so Today can open Week on your to-dos.
     @Binding var plannerMode: WeekPlanner.Mode
@@ -158,6 +160,7 @@ struct WeekView: View {
         .onAppear {
             lookAround()
         }
+        .onChange(of: isShown) { _, shown in if shown { lookAround() } }
         #if DEBUG && targetEnvironment(simulator)
         .task {
             if DebugTour.open == "peek", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {

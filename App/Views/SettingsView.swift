@@ -21,7 +21,9 @@ struct SettingsView: View {
 
     var body: some View {
         VerticalPage {
-            VStack(alignment: .leading, spacing: Space.xl) {
+            // Lazy: building every look, colour and icon up front held the screen still for
+            // over a second the first time Settings opened (simulator, Dec 22).
+            LazyVStack(alignment: .leading, spacing: Space.xl) {
                 #if os(iOS)
                 HStack(alignment: .center, spacing: Space.m) {
                     Button {
@@ -339,6 +341,8 @@ private struct SettingsGroup<Content: View>: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 content
             }
+            // Switches in the accent itself. Tinted like words, they were black in Gold and Volt.
+            .tint(Theme.accentFill)
             .cardFrame()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
