@@ -42,6 +42,14 @@ The owner wants it (Dec 22), off until someone turns it on. What Apple says:
 
 **Runa's side:** without it everything works as now. With it: pasted lists and messy lines first, where the small model struggles. Private events and medicine are never sent. Settings and setup say what is sent, and the privacy label is checked again.
 
+## Free and Pro
+
+Decided Dec 22: free, with a paid Pro (`Design/Decisions.md`). Before the public release, not before the test:
+
+- Choose what's in Pro and what it costs. Owner.
+- An upgrade page that shows both plans side by side, says the price and how to cancel, and has a clear way to stay free, a restore button, and links to the terms and privacy policy. Claude.
+- Never on Today, and never in the middle of doing something.
+
 ## Your name or a studio's
 
 As an individual, the App Store shows the owner's legal name as the seller. To show a studio's name, the account has to belong to a legal entity such as an LLC, with a free D-U-N-S number; Apple doesn't accept a trade name. An existing account can be switched. Not needed for TestFlight. Best done before the public release, and after Apple has answered the Small Business application, which was made on the current account.
@@ -53,7 +61,7 @@ As an individual, the App Store shows the owner's legal name as the seller. To s
 | Use this version on your own phone for a few days | Owner |
 | Apple's review of the first build for outside testers, with a feedback email and a line on what to test | Owner sends, Claude drafts |
 | Approve `Testing/TesterBrief.md` (redrafted Dec 22) | Owner |
-| Approve `Testing/Survey.md` (redrafted Dec 22), and pick the numbers in `Testing/Plan.md` that would count as working | Owner |
+| Approve `Testing/Survey.md` (redrafted Dec 22). 6 in 10 is agreed; check the other numbers in `Testing/Plan.md` | Owner |
 | Check that sync works in a TestFlight build | Claude checks, owner deploys if needed |
 | 10 to 15 people first, the rest a week later | Owner |
 

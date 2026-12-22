@@ -123,9 +123,9 @@ Build 20 became the UX pass above (Dec 14), so the planned builds below moved up
 - **Day 3:** the two-question message in `Survey.md`. Fix any blocker the same week.
 - **Day 14:** send the survey (`Survey.md`). Call anyone who said "never" to Q4 or stopped using Runa.
 
-## What would count as working (proposed Dec 22; the owner picks the numbers before any invite goes out)
+## What would count as working
 
-Decide these first. Once the answers are in, it's easy to call whatever came back a success. The numbers below are our guesses, not from research.
+Decided before anyone is invited. Once the answers are in, it's easy to call whatever came back a success. The numbers are our guesses, not from research. The owner agreed to the first one on Dec 22; the rest are proposed.
 
 - At least 6 in 10 say Runa brought up something they'd forgotten, once or more (Q4).
 - At least half opened it in the last week of the test (Q1).

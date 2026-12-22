@@ -10,6 +10,16 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa is free, with a paid Pro · Dec 22
+
+- **Decided (the owner):** "We are definitely going freemium." What's in Pro, the price and the date are still open.
+- **Proposed line between them:** free Runa makes sure nothing gets forgotten. Pro plans the whole week for you. So to-dos, voice, nudges, reminders and "What am I forgetting?" stay free, and Runway is the first candidate for Pro.
+- **Proposed, never for sale:** privacy, undo, accessibility, and a reminder about something that matters. No ads, ever: they'd undo the promise about data.
+- **During the test:** everything is unlocked and there's no upgrade page. Testers are told some of it may be paid later, so nobody feels tricked.
+- **What it rests on:** the owner's call, plus two apps. Structured is free with no ads and sells Pro. Sunflower has four things in both plans and four only in Pro, at $9.99 a month. Its icons and skies weren't locked on the free plan (seen in the owner's recording).
+- **What to expect:** about 2 in 100 downloads pay within 35 days in a typical freemium app (RevenueCat, 2026). A hundred testers can't tell us about price. They can tell us what they'd miss.
+- **What would change our mind:** testers who love Runa and never touch Runway. Then the line is in the wrong place.
+
 ### Runa's words are written by a person · Dec 22
 
 - **What:** the owner writes the 30 lines people see most: the welcome, the nudges, the ways out, the empty screens, the short confirmations. They're in Notion, on "Runa | The 30 lines I write myself". Claude works out the habits in them and brings the rest in line, and the owner checks those.
@@ -224,6 +234,16 @@ Good ideas for later, with what we know so far. Not promises.
 - **So if we build it:** only a few at a time, only things that take minutes, only when nothing bigger is waiting for that time, and as a question. That keeps it from being pushy, and from being a way to avoid the paper.
 - **Might be what "Runway" is really for:** short, quick, and then you're off.
 - **For interviews:** use the 2018 study. One author of the 2020 one, Francesca Gino, had other papers retracted over data problems. We haven't checked whether this one is affected.
+
+### What Runa sounds and feels like
+
+- **The idea (the owner, Dec 22):** Sunflower's "micro animations, sounds, overall feel" are nice. "No need to copy but it's good inspiration."
+- **What Sunflower does, measured from the owner's recording:** about seven sounds in 100 seconds. Opening the assistant plays rising notes (0.9 seconds); closing it, one short note. The day's summary arrives on a low, soft chord. Settings get one note. Moving between tabs and picking a theme are silent. New things fade in where they'll stay, one just after another.
+- **What Runa has now:** no sounds. Taps you can feel, only for things you just did. Motion of its own: the moon rises as the next thing gets close, and Runway lands one piece at a time.
+- **If we build it:** three sounds at most (something added, something finished, Runway landing), made for Runa, one family. Only for things you just did, never to get attention. Silent when the phone is, with a switch in Settings.
+- **What the research says:** polish comes second. In a lab study with 80 people, a better-looking shop didn't seem easier to use, but a frustrating one was rated uglier afterwards (Tuch et al., 2012). An older study of ATM screens found looks did sway how easy they seemed before anyone used them (Kurosu & Kashimura, 1995). So: fast and clear first, then sound.
+- **For themes:** what makes theirs easy is a small picture of the real screen that changes as you tap. Ours changes the whole app, but you're looking at Settings when it happens. A small Today at the top would fix that.
+- **Names to change:** Sunflower already has skies called Dusk and Ember. Ours were placeholders anyway.
 
 ### Runa's name
 

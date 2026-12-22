@@ -17,6 +17,8 @@ Runa is for the things you mean to do that get lost in a busy week. It reads you
 
 Runa suggests. You decide. Nothing goes on your calendar until you tap.
 
+Everything is free during the test. When Runa comes out it will have a free version, and some parts may be paid.
+
 ## What it reads, and what it never reads
 
 - **Reads:** the calendars you choose, on your iPhone. Runa doesn't send your calendar anywhere.
