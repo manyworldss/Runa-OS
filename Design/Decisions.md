@@ -253,6 +253,10 @@ Good ideas for later, with what we know so far. Not promises.
 ### Runa makes your phone smarter
 
 - **The idea (the owner, Dec 22):** "having Runa just make your phone smarter is good." Apple's Reminders is already there, so use it "to pull information and offer nudges."
+- **Why it matters to them:** "our phones are an extension of us... how do we make that augmentation more valuable to the person that's using it in a non-intrusive way, where they just feel like their phone has just gotten smarter?" And: "when you have crunch, you forget things."
+- **The research behind it:** philosophers have argued a notebook you always carry works as part of your memory (Clark & Chalmers, 1998). Letting something outside your head do some of the work is called cognitive offloading; it has large benefits, and possible costs (Risko & Gilbert, 2016). And in a lab study, a demanding second task made people forget what they'd meant to do, unless the reminder was easy to notice; then the difference went away (Harrison et al., 2014). That's Runa's case: when you're swamped, the right nudge has to be easy to see.
+- **What not to claim:** that Runa makes *you* smarter. The research says you forget less, not that you think better. "Your phone gets smarter, so you forget less" is one we can defend.
+- **If Apple builds it (the owner):** "maybe this app will be meaningless at that point, but I still want to try."
 - **What it means:** Runa sits on top of what people already use and notices what's missing, instead of asking them to move everything in. That's also a clear answer to "why not just use Reminders?"
 - **What the iPhone allows:** with permission, an app can read the lists in Reminders and add to them. It's a separate question from the calendar one. Reminders covers what someone put there on purpose, so it isn't watching other apps.
 - **What it would do for groceries:** see that Groceries is on today and that your grocery list is empty, and ask. The list itself stays in Reminders, which already sorts it into aisles.
