@@ -14,6 +14,13 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **Stays true:** Runa follows the phone's light or dark setting. Every colour is tested for readable contrast.
 - **Would change our mind:** people saying it's hard to read at night, or that purple looks like every AI app.
 
+### When you talk, each to-do becomes a star · Dec 22
+
+- **Decided:** the voice panel is your theme's sky. The moon comes up when Runa can hear you, swells with your voice, and the hills ripple. Each to-do it understands flies up and stays as a star.
+- **Why:** the owner asked whether the voice animation matched the new themes. It didn't. It was a shaded ball, which every voice assistant has, and nothing else in Runa is shaded. Each movement now means one thing: I can hear you, you're talking, I understood that (visibility of system status; Nielsen, 1994).
+- **Also considered:** recolouring the ball. Dropped: it would match the colours and still not be Runa's.
+- **Would change our mind:** someone not realising the stars are their to-dos.
+
 ### Five whole themes, not looks and colours to mix · Dec 22
 
 - **Decided:** Dusk, Tide, Grove, Ember and Midnight. Each sets everything together: page, cards, the colour you tap, a second light and a sky.

@@ -39,6 +39,17 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// The voice panel stands its words on the ground: what you're still saying is in the
+    /// muted colour, and the numbers in the colour you tap.
+    func testWhatRunaHeardReadsOnTheGround() {
+        for look in Look.themes {
+            let ground = look.accent.sky.ground
+            XCTAssertGreaterThanOrEqual(ratio(look.text.dark, ground), 7, look.name)
+            XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, ground), 4.5, look.name)
+            XCTAssertGreaterThanOrEqual(ratio(look.accent.words(on: look).dark, ground), 4.5, look.name)
+        }
+    }
+
     /// White words on Today's sky block: the small line in the upper half of the sky, the
     /// title and buttons on the ground. At the largest text sizes the small line reaches
     /// further down, where large text needs 3:1.
