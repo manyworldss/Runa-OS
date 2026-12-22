@@ -19,7 +19,7 @@ final class SharedListTests: XCTestCase {
 
     func testOneToDoReadsPlainly() {
         XCTAssertEqual(SharedList.line(todo("call the bank"), calendar: calendar), "Call the bank")
-        XCTAssertEqual(SharedList.line(todo("essay", due: day(18)), calendar: calendar), "Essay (due Fri, Dec 18)")
+        XCTAssertEqual(SharedList.line(todo("essay", due: day(18)), calendar: calendar), "Essay (by Fri, Dec 18)")
     }
 
     func testListIsSoonestFirstThenUndated() {
@@ -27,9 +27,9 @@ final class SharedListTests: XCTestCase {
                     todo("pay library fine", due: day(18))]
         XCTAssertEqual(SharedList.text(list, calendar: calendar), """
         To-dos
-        • Essay (due Fri, Dec 18)
-        • Pay library fine (due Fri, Dec 18)
-        • Rent (due Wed, Dec 30)
+        • Essay (by Fri, Dec 18)
+        • Pay library fine (by Fri, Dec 18)
+        • Rent (by Wed, Dec 30)
         • Laundry
         • Call mom
         """)
@@ -52,6 +52,6 @@ final class SharedListTests: XCTestCase {
         british.locale = Locale(identifier: "en_GB")
         // Day before month; the comma varies between versions of the date data.
         let line = SharedList.line(todo("essay", due: day(18)), calendar: british)
-        XCTAssertTrue(line.hasPrefix("Essay (due Fri") && line.hasSuffix("18 Dec)"), line)
+        XCTAssertTrue(line.hasPrefix("Essay (by Fri") && line.hasSuffix("18 Dec)"), line)
     }
 }

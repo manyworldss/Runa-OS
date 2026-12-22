@@ -160,7 +160,7 @@ public struct HeroCardData: Equatable, Sendable {
 
             let todoHeadline: String
             if let tightest = tightOnes.first {
-                let duePhrase = tightest.due.map { TodoLoad.duePhrase($0, now: now, calendar: calendar) } ?? "due soon"
+                let duePhrase = tightest.due.map { TodoLoad.duePhrase($0, now: now, calendar: calendar) } ?? "soon"
                 todoHeadline = tightOnes.count == 1
                     ? "Tightest: “\(tightest.name)” (\(duePhrase)). Needs about \(DayForecast.duration(Int(tightest.plannedMinutes.rounded())))."
                     : "\(tightOnes.count) to-dos are tight for time, starting with “\(tightest.name)” (\(duePhrase))."
@@ -191,7 +191,7 @@ public struct HeroCardData: Equatable, Sendable {
                 unit: openTodos.count == 1 ? "open · \(totalHours)" : "open · \(totalHours)",
                 headline: todoHeadline,
                 facts: todoFacts,
-                footnote: "Ordered by least free time before each due date."
+                footnote: "Least time to spare first."
             ))
         }
 

@@ -672,8 +672,8 @@ private struct TaskGroups: View {
         let open = model.todos.filter { !$0.done }
         let sortedOpen = open.sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         let groups: [(title: String, todos: [Todo])] = [
-            ("Due today", sortedOpen.filter { gap($0, today: today, calendar: calendar) <= 0 }),
-            ("Due this week", sortedOpen.filter { (1...6).contains(gap($0, today: today, calendar: calendar)) }),
+            ("Today", sortedOpen.filter { gap($0, today: today, calendar: calendar) <= 0 }),
+            ("This week", sortedOpen.filter { (1...6).contains(gap($0, today: today, calendar: calendar)) }),
             ("Later", sortedOpen.filter { gap($0, today: today, calendar: calendar) >= 7 }),
         ].filter { !$0.todos.isEmpty }
         // The same block and the same rows as Today: when it's due, the name, the tick.

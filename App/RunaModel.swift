@@ -50,6 +50,8 @@ final class RunaModel {
     var cardAnswers: [String: String] = [:]
     /// When you last answered a suggestion, so another doesn't follow on its heels.
     var lastAnsweredAt: Date?
+    /// When you last answered something an event calls for (`RunaModel+Needs`).
+    var lastNeedAt: Date?
     /// To-dos with a focus block ahead (name → when).
     var plannedTodos: [String: Date] = [:]
     /// The one time Runa has for each open to-do (`Runway.times`). Today's card, Week's

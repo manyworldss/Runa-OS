@@ -25,10 +25,10 @@ final class ReadbackTests: XCTestCase {
     }
 
     func testDueDaysAreWordsForSpeech() {
-        XCTAssertEqual(say([.init(name: "laundry", due: at(17, 23))]), "Heard: laundry due today.")
-        XCTAssertEqual(say([.init(name: "essay", due: at(18, 23))]), "Heard: essay due tomorrow.")
-        XCTAssertEqual(say([.init(name: "essay", due: at(19, 23))]), "Heard: essay due Saturday.")
-        XCTAssertEqual(say([.init(name: "rent", due: at(30, 9))]), "Heard: rent due December 30.")
+        XCTAssertEqual(say([.init(name: "laundry", due: at(17, 23))]), "Heard: laundry today.")
+        XCTAssertEqual(say([.init(name: "essay", due: at(18, 23))]), "Heard: essay by tomorrow.")
+        XCTAssertEqual(say([.init(name: "essay", due: at(19, 23))]), "Heard: essay by Saturday.")
+        XCTAssertEqual(say([.init(name: "rent", due: at(30, 9))]), "Heard: rent by December 30.")
     }
 
     func testEventsSayTheDayAndTime() {
@@ -51,7 +51,7 @@ final class ReadbackTests: XCTestCase {
     func testListsJoinWithoutAnOxfordComma() {
         let essay = Readback.Item(name: "essay", due: at(19, 23))
         let dentist = Readback.Item(name: "dentist", isEvent: true, start: at(21, 15))
-        XCTAssertEqual(say([essay, dentist]), "Heard: essay due Saturday and dentist Monday at 3 PM.")
+        XCTAssertEqual(say([essay, dentist]), "Heard: essay by Saturday and dentist Monday at 3 PM.")
         XCTAssertEqual(say([.init(name: "a"), .init(name: "b"), .init(name: "c")]), "Heard: a, b and c.")
     }
 

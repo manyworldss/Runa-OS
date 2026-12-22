@@ -1,0 +1,363 @@
+import Foundation
+
+/// What something on your calendar calls for, besides being there: a bag packed before a
+/// trip, a present before a birthday.
+///
+/// Until Dec 22 everything Runa noticed was about time (how full, how free, what fits).
+/// The owner: "I want something that sort of knows what you need." Remembering to do a
+/// thing later is what people are worst at when nothing around them brings it up
+/// (Einstein & McDaniel, 1990); the calendar already knows the trip is coming.
+///
+/// Word rules, not a language model, for the same reason as `Insights`: a wrong "Pack for
+/// Sam's flight" costs more trust than a missed trip. When in doubt it says nothing.
+public struct EventNeed: Equatable, Sendable, Identifiable {
+    public enum Kind: String, Sendable, CaseIterable {
+        case pack, gift
+        /// The switch in Settings (`Insight.groups`).
+        public var group: String { rawValue }
+    }
+
+    public let kind: Kind
+    /// What it's about: "Miami", "Maya", or nil when the calendar doesn't say.
+    public let about: String?
+    /// The to-do it becomes: "Pack for Miami", "Get a gift for Maya".
+    public let name: String
+    /// When the trip leaves, or the birthday.
+    public let event: Date
+    /// Nights away, if the calendar says.
+    public let nights: Int?
+    public let minutes: Int
+    /// Not offered before this day.
+    public let from: Date
+    /// The days to do it on, the best first.
+    public let days: [Date]
+    /// The latest it can end.
+    public let latest: Date
+
+    public var id: String { "need|\(kind.rawValue)|\(name.lowercased())|\(Int(event.timeIntervalSince1970))" }
+}
+
+public enum EventNeeds {
+    // MARK: What a trip or a birthday takes. Our numbers, to be checked with testers.
+
+    /// How long to pack for: longer away, longer to pack (owner, Dec 22).
+    static func packingMinutes(nights: Int?) -> Int {
+        switch nights {
+        case nil: return 60
+        case .some(...2): return 30
+        case .some(3...5): return 45
+        case .some(6...9): return 60
+        case .some(10...20): return 90
+        default: return 120
+        }
+    }
+
+    /// A long trip is packed two days ahead, so there's a day left for what turns out to
+    /// be missing or in the wash. A short one the day before.
+    static func daysAhead(nights: Int?) -> Int { (nights ?? 0) >= 10 ? 2 : 1 }
+
+    /// A gift: from ten days before, and in hand two days before if there's time.
+    static let giftFrom = 10, giftBy = 2, giftMinutes = 60
+
+    // MARK: Finding them
+
+    /// What the coming days call for, soonest first.
+    /// - Parameters:
+    ///   - items: from a few weeks back (so a flight home is known as one) to a few ahead.
+    ///   - todos: so nothing you've already written down is offered.
+    ///   - isPlace: whether a name is a place, for an all-day "Miami". The app asks Apple's
+    ///     on-device language tools; without it such an event is left alone.
+    public static func find(in items: [CalendarItem], todos: [Todo], now: Date, calendar: Calendar,
+                            isPlace: (String) -> Bool = { _ in false }) -> [EventNeed] {
+        // Private stays unread, and Runa's own blocks aren't events.
+        let known = items.filter { !$0.isPrivate && !$0.isMedicine && !$0.title.hasPrefix(Agenda.planPrefix) }
+        let found = trips(in: known, now: now, calendar: calendar, isPlace: isPlace) + birthdays(in: known, now: now, calendar: calendar)
+        return found
+            .filter { $0.from <= now && !isCovered($0, todos: todos, items: items, now: now) }
+            .sorted { $0.event < $1.event }
+    }
+
+    /// Whether you've already got it in hand: a to-do or an event that says so.
+    static func isCovered(_ need: EventNeed, todos: [Todo], items: [CalendarItem], now: Date) -> Bool {
+        let titles = todos.map(\.name) + items.filter { $0.end > now && $0.start < need.event }.map(\.title)
+        return titles.contains { title in
+            let words = Set(plain(title).split { !$0.isLetter }.map(String.init))
+            let doing: Set<String> = need.kind == .pack ? ["pack", "packing"] : ["gift", "gifts", "present", "presents"]
+            guard !words.isDisjoint(with: doing) else { return false }
+            // "Gift for Dad" says nothing about Maya's, nor "Pack for Boston" about Miami.
+            let about = Set(plain(need.about ?? "").split { !$0.isLetter }.map(String.init))
+            return about.isEmpty || !words.contains("for") || !words.isDisjoint(with: about)
+        }
+    }
+
+    // MARK: Trips
+
+    /// One way of getting there, or getting back.
+    struct Leg {
+        let item: CalendarItem
+        let to: String?
+        let from: String?
+        let isHome: Bool
+        /// A train or a bus is as often a commute as a trip: it takes a night away to count.
+        let isFlight: Bool
+    }
+
+    private static let notATrip = #"\b(lessons?|training|school|sim|simulator|lab|club|class|line|ops|status|deck|fishing|instructor|review|practice|track|check[- ]?in|refund|pick ?up|drop ?off|arrives?|arrival|arriving|lands?|landing|meet|call|book|buy|cancel(?:led|ed)?|watch)\b|\S's (?:flight|train|bus|trip|vacation|holiday)\b"#
+    private static let travelWords = #"\b(flights?|fly|flying|train|bus|ferry|eurostar|amtrak)\b"#
+    private static let stayWords = #"\b(trip|vacation|vacay|getaway|honeymoon|cruise|camping|travel|traveling|travelling|hotel|airbnb|hostel|resort)\b"#
+    /// "Ski trip" isn't a trip to a place called Ski.
+    private static let kindsOfTrip: Set<String> = [
+        "family", "business", "work", "road", "school", "field", "ski", "weekend", "camping", "our", "my", "the", "a",
+        "summer", "spring", "winter", "fall", "autumn", "girls", "boys", "team", "class", "big", "day", "beach", "group", "study",
+        "hotel", "airbnb", "hostel", "resort", "vacation", "trip", "travel", "cruise", "company", "annual", "club",
+    ]
+
+    static func leg(_ item: CalendarItem, calendar: Calendar) -> Leg? {
+        guard nights(of: item, calendar: calendar) == 0 else { return nil }
+        let title = spaced(item.title), low = title.lowercased()
+        guard matches(travelWords, low), !matches(notATrip, low) else { return nil }
+        let isFlight = matches(#"\b(flights?|fly|flying)\b"#, low)
+        let arrow = #"(?:\bto\b|→|->|–)"#
+        let to = capture(#"(?i)"# + travelWords + #".*?"# + arrow + #"\s*(.+)$"#, in: title, group: 2).flatMap(place)
+        let from = capture(#"(?i)\bfrom\s+(.+?)(?:\s+to\b.*)?$"#, in: title, group: 1).flatMap(place)
+            ?? capture(#"(?i)"# + travelWords + #"[:\s]+(.+?)\s*"# + arrow, in: title, group: 2).flatMap(place)
+        let isHome = matches(#"\b(home|back|return)\b"#, low) || (from != nil && to == nil)
+        // "Flight to Miami", "Flight home", "Flight DL 1234", or just "Flight". Anything
+        // else with the word in it is left alone.
+        let bare = isFlight && (matches(#"^(?:my )?flight$"#, low) || matches(#"\b(?:[a-z]{2}|[a-z]\d|\d[a-z]) ?\d{2,4}\b"#, low))
+        guard to != nil || isHome || bare else { return nil }
+        return Leg(item: item, to: isHome ? nil : to, from: from, isHome: isHome, isFlight: isFlight)
+    }
+
+    static func trips(in items: [CalendarItem], now: Date, calendar: Calendar, isPlace: (String) -> Bool) -> [EventNeed] {
+        // The same thing three times over is a routine (a flying lesson, a commute).
+        let times = Dictionary(grouping: items, by: { plain($0.title) }).mapValues(\.count)
+        let once = items.filter { times[plain($0.title), default: 0] < 3 }.sorted { $0.start < $1.start }
+        let legs = once.compactMap { leg($0, calendar: calendar) }
+        var stays = once.compactMap { stay($0, calendar: calendar, isPlace: isPlace) }
+        var found: [EventNeed] = []
+
+        var i = 0
+        while i < legs.count {
+            let first = legs[i]
+            guard !first.isHome else { i += 1; continue }
+            // A change of planes: the next leaves within 18 hours of landing.
+            var last = first
+            var j = i + 1
+            while j < legs.count, !legs[j].isHome, legs[j].item.start.timeIntervalSince(last.item.end) < 18 * 3600 {
+                last = legs[j]
+                j += 1
+            }
+            // The way back: said, or from where you went, or failing that the next one.
+            func isBack(_ leg: Leg) -> Bool { leg.isHome || (leg.from != nil && same(leg.from, last.to)) }
+            let near = legs[j...].prefix { $0.item.start.timeIntervalSince(last.item.end) < 45 * 86_400 }
+            let back = near.firstIndex(where: isBack) ?? near.indices.first
+            var away = back.map { nights(from: first.item.start, to: legs[$0].item.start, calendar: calendar) }
+            var about = last.to
+            // The stay on the calendar beside it ("Miami", 12 to 26 December).
+            if let k = stays.firstIndex(where: { abs(nights(from: first.item.start, to: $0.item.start, calendar: calendar)) <= 1 }) {
+                away = away ?? stays[k].nights
+                about = about ?? stays[k].about
+                stays.remove(at: k)
+            }
+            if first.item.start > now, away != 0, first.isFlight || away != nil {
+                found.append(pack(for: about, called: nil, leaving: first.item.start, allDay: first.item.isAllDay, nights: away, calendar: calendar))
+            }
+            i = (back ?? (j - 1)) + 1
+        }
+        for stay in stays where stay.item.start > now {
+            found.append(pack(for: stay.about, called: stay.called, leaving: stay.item.start, allDay: true, nights: stay.nights, calendar: calendar))
+        }
+        return found
+    }
+
+    /// Days in a row on the calendar that are a trip.
+    static func stay(_ item: CalendarItem, calendar: Calendar, isPlace: (String) -> Bool)
+        -> (item: CalendarItem, about: String?, called: String?, nights: Int)? {
+        let nights = nights(of: item, calendar: calendar)
+        guard nights >= 1, item.isAllDay || nights >= 2 else { return nil }
+        let title = spaced(item.title), low = title.lowercased()
+        guard !matches(notATrip, low), !matches(#"\S's\b"#, low) else { return nil }
+        if matches(stayWords, low) {
+            let to = capture(#"(?i)"# + stayWords + #"\s+(?:to|in)\s+(.+)$"#, in: title, group: 2).flatMap(place)
+                ?? capture(#"(?i)^(.+?)\s+"# + stayWords, in: title, group: 1).flatMap(place).flatMap { name in
+                    plain(name).split(separator: " ").contains { kindsOfTrip.contains(String($0)) } ? nil : name
+                }
+            // "Ski trip" keeps its own name.
+            let called = to == nil && matches(#"\b(trip|vacation|getaway|honeymoon|cruise)$"#, low) && title.split(separator: " ").count > 1
+                ? title.prefix(1).lowercased() + title.dropFirst() : nil
+            return (item, to, called, nights)
+        }
+        let bare = capture(#"(?i)^(?:in|visit(?:ing)?)\s+(.+)$"#, in: title, group: 1) ?? title
+        return bare.split(separator: " ").count <= 3 && isPlace(bare) ? (item, bare, nil, nights) : nil
+    }
+
+    private static func pack(for about: String?, called: String?, leaving: Date, allDay: Bool, nights: Int?, calendar: Calendar) -> EventNeed {
+        let day = calendar.startOfDay(for: leaving)
+        func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
+        let ahead = daysAhead(nights: nights)
+        // The best day, then closer to leaving, then earlier.
+        let order = Array(stride(from: ahead, through: allDay ? 1 : 0, by: -1)) + [ahead + 1, ahead + 2]
+        let name = about.map { "Pack for \($0)" } ?? called.map { "Pack for \($0)" } ?? "Pack for your trip"
+        return EventNeed(kind: .pack, about: about, name: name, event: leaving, nights: nights, minutes: packingMinutes(nights: nights),
+                         from: before(ahead + 2), days: order.map(before),
+                         // Two hours to get out of the door and to the airport.
+                         latest: allDay ? day : leaving.addingTimeInterval(-2 * 3600))
+    }
+
+    // MARK: Birthdays
+
+    static func birthdays(in items: [CalendarItem], now: Date, calendar: Calendar) -> [EventNeed] {
+        let today = calendar.startOfDay(for: now)
+        var seen = Set<String>()
+        return items.sorted { $0.start < $1.start }.compactMap { item in
+            let day = calendar.startOfDay(for: item.start)
+            guard day > today, let who = person(item.title), seen.insert(who.lowercased()).inserted else { return nil }
+            func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
+            // As soon as there's a time for it, up to two days before; then the day before.
+            let days = stride(from: giftFrom, through: 1, by: -1).map(before).filter { $0 >= today }
+            return EventNeed(kind: .gift, about: who, name: "Get a gift for \(who)", event: day, nights: nil, minutes: giftMinutes,
+                             from: before(giftFrom), days: days, latest: day)
+        }
+    }
+
+    /// Whose birthday it is: "Maya's birthday", "Dinner for Maya's 30th birthday". Nil for
+    /// your own, and for one with no name in it.
+    static func person(_ title: String) -> String? {
+        guard var who = capture(#"(?i)^(.+?)(?:'s|')?\s+(?:\d+(?:st|nd|rd|th)\s+)?(?:birthday|bday|b-day)\b"#, in: spaced(title), group: 1) else { return nil }
+        for mark in [" for ", ": ", " - "] { if let cut = who.range(of: mark, options: [.caseInsensitive, .backwards]) { who = String(who[cut.upperBound...]) } }
+        // "🎂 James".
+        who = String(who.drop { !$0.isLetter }).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let words = plain(who).split(separator: " ").map(String.init)
+        guard (1...3).contains(words.count), let first = words.first,
+              !["my", "happy", "the", "a", "an", "our", "work", "office", "company", "no", "not"].contains(first),
+              !words.contains("and") else { return nil }
+        return who.capitalizedFirst
+    }
+
+    // MARK: When
+
+    /// The time to offer, or nil if there isn't one. Packing goes in the evening, when
+    /// what you're packing is at home with you; a gift while shops are likely open.
+    /// - Parameter free: the free stretches on a day, as everywhere in Runa.
+    public static func slot(for need: EventNeed, free: (Date) -> [DateInterval], now: Date, calendar: Calendar) -> DateInterval? {
+        let today = calendar.startOfDay(for: now), length = Double(need.minutes) * 60
+        // Not the very next minute.
+        let soonest = now.addingTimeInterval(30 * 60)
+        for day in need.days where day >= today {
+            let room = free(day).compactMap { stretch -> DateInterval? in
+                let start = max(stretch.start, rounded(soonest)), end = min(stretch.end, need.latest)
+                return end.timeIntervalSince(start) >= length ? DateInterval(start: start, end: end) : nil
+            }
+            switch need.kind {
+            case .pack:
+                let evening = calendar.date(byAdding: .hour, value: 18, to: day) ?? day
+                let late = room.compactMap { stretch -> Date? in
+                    let start = max(stretch.start, evening)
+                    return stretch.end.timeIntervalSince(start) >= length ? start : nil
+                }.first
+                if let start = late ?? room.last?.start { return DateInterval(start: start, duration: length) }
+            case .gift:
+                guard let open = OpenHours.shop.open(on: day, calendar: calendar) else { continue }
+                // Shops that sell presents open later than a supermarket, and close sooner.
+                let doors = max(open.start, calendar.date(byAdding: .hour, value: 10, to: day) ?? open.start)
+                let close = min(open.end, calendar.date(byAdding: .hour, value: 20, to: day) ?? open.end)
+                for stretch in room {
+                    let start = max(stretch.start, doors)
+                    if min(stretch.end, close).timeIntervalSince(start) >= length { return DateInterval(start: start, duration: length) }
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Up to the quarter hour.
+    private static func rounded(_ date: Date) -> Date {
+        Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 900).rounded(.up) * 900)
+    }
+
+    // MARK: Words
+
+    /// What's coming, said first: "Miami on Thursday", "Maya's birthday is tomorrow".
+    public static func heading(_ need: EventNeed, now: Date, calendar: Calendar) -> String {
+        let word = dayWord(need.event, now: now, calendar: calendar)
+        let when = ["today", "tomorrow"].contains(word) ? word : "on \(word)"
+        switch need.kind {
+        case .pack: return need.about.map { "\($0) \(when)" } ?? "You leave \(when)"
+        case .gift:
+            let who = need.about ?? "Someone"
+            return "\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when)"
+        }
+    }
+
+    /// The offer: "Pack tonight at 8 PM?", "Get a gift Friday at 5:30 PM?"
+    public static func offer(_ need: EventNeed, at start: Date, now: Date, calendar: Calendar) -> String {
+        let time = Formats.time(start, calendar: calendar)
+        let word = dayWord(start, now: now, calendar: calendar)
+        let evening = calendar.component(.hour, from: start) >= 18
+        let when = word == "today" ? (evening ? "tonight at \(time)" : "today at \(time)") : "\(word) at \(time)"
+        return (need.kind == .pack ? "Pack " : "Get a gift ") + when + "?"
+    }
+
+    /// "1h 30m · 14 nights away".
+    public static func detail(_ need: EventNeed) -> String {
+        [Agenda.span(need.minutes), need.nights.map { $0 == 1 ? "1 night away" : "\($0) nights away" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private static func dayWord(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let gap = nights(from: now, to: date, calendar: calendar)
+        switch gap {
+        case 0: return "today"
+        case 1: return "tomorrow"
+        case 2...6: return calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1]
+        default: return TodoLoad.dayText(date, now: now, calendar: calendar)
+        }
+    }
+
+    // MARK: Helpers
+
+    static func nights(from start: Date, to end: Date, calendar: Calendar) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: end)).day ?? 0
+    }
+
+    /// An all-day event ends at midnight or a second before it, depending on where it came from.
+    static func nights(of item: CalendarItem, calendar: Calendar) -> Int {
+        guard item.end > item.start else { return 0 }
+        // A red-eye is one leg, not a night away.
+        if !item.isAllDay, item.end.timeIntervalSince(item.start) < 24 * 3600 { return 0 }
+        return nights(from: item.start, to: item.end.addingTimeInterval(-1), calendar: calendar)
+    }
+
+    private static func spaced(_ text: String) -> String {
+        text.replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func plain(_ text: String) -> String { spaced(text).lowercased() }
+
+    private static func same(_ a: String?, _ b: String?) -> Bool {
+        guard let a, let b else { return false }
+        return a.lowercased() == b.lowercased()
+    }
+
+    /// A place's name out of the end of a title: "Miami (AA 1234)", "miami with Sam at 9".
+    private static func place(_ text: String) -> String? {
+        var name = text
+        for pattern in [#"[(,;|@].*$"#, #"(?i)\s+(?:with|at|on|via|for|from|and back)\s.*$"#, #"\s+[-–]\s.*$"#, #"\s+[A-Z0-9]{2} ?\d{2,4}$"#, #"(?i)\s+(?:and back|flight|trip)$"#] {
+            name = name.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        name = name.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols))
+        guard !name.isEmpty, name.split(separator: " ").count <= 4, name.contains(where: \.isLetter),
+              !["be", "see", "do", "work", "campus", "home"].contains(name.split(separator: " ")[0].lowercased()) else { return nil }
+        return name.first!.isLowercase ? name.capitalized : name
+    }
+
+    private static func matches(_ pattern: String, _ text: String) -> Bool {
+        Patterns.regex(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    private static func capture(_ pattern: String, in text: String, group: Int) -> String? {
+        guard let match = Patterns.regex(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              group < match.numberOfRanges, let range = Range(match.range(at: group), in: text) else { return nil }
+        return String(text[range])
+    }
+}

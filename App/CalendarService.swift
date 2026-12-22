@@ -290,6 +290,35 @@ final class CalendarService {
     }
     #endif
 
+    #if DEBUG && targetEnvironment(simulator)
+    /// `-RunaNeed trip|weekend|gift`: something on the calendar that calls for something.
+    func seedNeed(_ kind: String, now: Date) {
+        guard hasAccess, let target = store.defaultCalendarForNewEvents else { return }
+        let today = Calendar.current.startOfDay(for: now)
+        func add(_ title: String, day: Int, from: Double, hours: Double, allDay: Bool = false) {
+            guard let on = Calendar.current.date(byAdding: .day, value: day, to: today) else { return }
+            let event = EKEvent(eventStore: store)
+            event.title = title
+            event.isAllDay = allDay
+            event.startDate = on.addingTimeInterval(from * 3600)
+            event.endDate = event.startDate.addingTimeInterval(hours * 3600)
+            event.calendar = target
+            try? store.save(event, span: .thisEvent, commit: false)
+        }
+        switch kind {
+        case "trip":
+            add("Flight to Miami", day: 3, from: 18, hours: 3)
+            add("Flight home", day: 17, from: 11, hours: 3)
+        case "weekend": add("Ski trip", day: 1, from: 0, hours: 47, allDay: true)
+        case "gift": add("Maya's birthday", day: 5, from: 0, hours: 23, allDay: true)
+        default: return
+        }
+        try? store.commit()
+        loaded = nil
+        version += 1
+    }
+    #endif
+
     /// Moves the event with this title that starts at `start` (a focus block Runa
     /// added) to a new time. Returns false if it's no longer there.
     func moveEvent(titled title: String, startingAt start: Date, to interval: DateInterval) throws -> Bool {

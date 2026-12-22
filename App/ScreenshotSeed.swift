@@ -24,6 +24,7 @@ extension RunaModel {
     func seedIfAsked() async {
         applyDebugOverrides()
         let defaults = UserDefaults.standard
+        if let kind = defaults.string(forKey: "RunaNeed") { calendarService.seedNeed(kind, now: Date()) }
         guard defaults.bool(forKey: "RunaSeed"), !defaults.bool(forKey: "RunaSeeded") else { return }
         await calendarService.requestAccess()
         guard calendarService.hasAccess else { return }

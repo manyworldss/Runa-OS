@@ -5,13 +5,13 @@ import Foundation
 /// person: no account, no Runa. You see exactly what goes before it goes, and nothing
 /// leaves unless you pick where it goes.
 ///
-/// Only names and due dates are sent. How hard something is for you and when you
+/// Only names and dates are sent. How hard something is for you and when you
 /// planned to do it are yours, not the reader's.
 ///
 /// Dates are written out ("Fri, Dec 18"), never "tomorrow": the other person may read
 /// it on a different day.
 public enum SharedList {
-    /// "To-dos\n• Essay (due Fri, Dec 18)\n• Call the bank". Open to-dos only, soonest
+    /// "To-dos\n• Essay (by Fri, Dec 18)\n• Call the bank". Open to-dos only, soonest
     /// due first, then those without a date, each in the order given. Empty if there's
     /// nothing open.
     public static func text(_ todos: [Todo], title: String? = "To-dos", calendar: Calendar) -> String {
@@ -28,11 +28,11 @@ public enum SharedList {
         return ([title].compactMap { $0 } + lines).joined(separator: "\n")
     }
 
-    /// One to-do: "Essay (due Fri, Dec 18)", or just "Call the bank".
+    /// One to-do: "Essay (by Fri, Dec 18)", or just "Call the bank".
     public static func line(_ todo: Todo, calendar: Calendar) -> String {
         let name = todo.name.trimmingCharacters(in: .whitespacesAndNewlines).capitalizedFirst
         guard let due = todo.due else { return name }
-        return "\(name) (due \(day(due, calendar: calendar)))"
+        return "\(name) (by \(day(due, calendar: calendar)))"
     }
 
     /// "Fri, Dec 18" in English; the reader's own order and words in other languages.

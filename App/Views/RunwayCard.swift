@@ -80,7 +80,7 @@ struct RunwayCard: View {
         let open = model.runwayOpen
         return VStack(alignment: .leading, spacing: Space.m) {
             SectionHeader(title: "Runway", trailing: open.count == 1 ? "1 open to-do" : "\(open.count) open to-dos")
-            Text("Runa lays out your open to-dos across the next 7 days: hard ones on lighter days, each before it's due. You see it all before anything goes on your calendar.")
+            Text("Runa lays out your open to-dos across the next 7 days: hard ones on lighter days, each in time. You see it all before anything goes on your calendar.")
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -264,13 +264,11 @@ private struct LegRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// "2:00 – 3:45 PM · hard · due Fri · still open after yesterday's block"
+    /// "2:00 – 3:45 PM · hard · by Fri · still open after yesterday's block"
     private func detail(calendar: Calendar) -> String {
         var parts = [Formats.range(leg.slot.start, leg.slot.end, calendar: calendar), leg.todo.difficulty.label]
         if let due = leg.todo.due {
-            parts.append(TodoLoad.isPastDue(due, now: now, calendar: calendar)
-                         ? TodoLoad.dueLabel(due, now: now, calendar: calendar).lowercased()
-                         : "due " + TodoLoad.dayText(due, now: now, calendar: calendar))
+            parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar))
         }
         if let since = leg.stillOpenSince {
             parts.append("still open after \(RunwayCard.pastDay(since))'s block")

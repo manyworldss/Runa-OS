@@ -411,7 +411,7 @@ private struct DayRow: View {
                     .padding(.leading, 36 + Space.m)
             }
             if !due.isEmpty {
-                Text("Due: " + due.map(\.name).joined(separator: ", "))
+                Text("To do: " + due.map(\.name).joined(separator: ", "))
                     .font(Theme.sans(.caption))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -419,7 +419,7 @@ private struct DayRow: View {
             }
             if todo != nil {
                 if fitting.isEmpty {
-                    Text(stretches.isEmpty ? "No free half hour." : "It's due before this day.")
+                    Text(stretches.isEmpty ? "No free half hour." : "After the day you set for it.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
                         .padding(.leading, 36 + Space.m)
@@ -454,7 +454,7 @@ private struct DayRow: View {
                      Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
         if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
         parts.append(day.level.rawValue)
-        if !due.isEmpty { parts.append("due: " + due.map(\.name).joined(separator: ", ")) }
+        if !due.isEmpty { parts.append("to do: " + due.map(\.name).joined(separator: ", ")) }
         return parts.joined(separator: ", ")
     }
 }

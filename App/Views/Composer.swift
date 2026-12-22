@@ -241,7 +241,7 @@ struct Composer: View {
                 .onSubmit(submit)
                 .padding(.leading, Space.m + 2)
                 .padding(.vertical, Space.m)
-                .accessibilityHint("Type a to-do, like essay due friday, hard. Then choose how hard it is to add it.")
+                .accessibilityHint("Type a to-do, like taxes by friday, hard. Then choose how hard it is to add it.")
             if focused && trimmed.isEmpty && !dictation.isActive {
                 RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { focused = false }
             }
@@ -821,7 +821,7 @@ private struct DueMenu: View {
             MenuChip(text: due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? "No date",
                      symbol: "calendar")
         }
-        .accessibilityLabel(due == nil ? "No due date. Change" : "Due \(due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar) } ?? ""). Change")
+        .accessibilityLabel("\(due.map { TodoLoad.duePhrase($0, now: Date(), calendar: calendar).capitalizedFirst } ?? "No date"). Change")
     }
 }
 
@@ -988,7 +988,7 @@ private struct Listening: View {
         if dictation.state == .finishing { return "Checking what you said" }
         return heardAnything
             ? "Pause when you're done, or tap Done."
-            : "Say your list, like “essay due Friday, it's hard. Groceries tomorrow, easy.”"
+            : "Say your list, like “Taxes by Friday, hard. Groceries tomorrow, easy.”"
     }
 }
 
@@ -1573,7 +1573,7 @@ private struct PlaceRow: View {
         let before = placement == nil ? model.plannedTodos[todo.name] : nil
         let open = placement == nil && before == nil && model.week != nil
         let facts = [already ? "already on your list" : nil,
-                     before == nil || !already ? todo.due.map { "due " + TodoLoad.dayText($0, now: model.now, calendar: .current) } : nil,
+                     before == nil || !already ? todo.due.map { TodoLoad.duePhrase($0, now: model.now, calendar: .current) } : nil,
                      before.map { (already ? "" : "one is planned ") + PlanTap.when($0, now: model.now) }]
             .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {

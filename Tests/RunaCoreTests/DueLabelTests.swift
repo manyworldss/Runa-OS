@@ -25,9 +25,9 @@ final class DueLabelTests: XCTestCase {
     }
 
     func testPastDatesSayWhenNotOverdue() {
-        XCTAssertEqual(TodoLoad.dueLabel(day(-1), now: now, calendar: calendar), "Was due yesterday")
-        XCTAssertEqual(TodoLoad.dueLabel(day(-3), now: now, calendar: calendar), "Was due Tue")
-        XCTAssertEqual(TodoLoad.dueLabel(day(-9), now: now, calendar: calendar), "Was due 9 Dec")
+        XCTAssertEqual(TodoLoad.dueLabel(day(-1), now: now, calendar: calendar), "From yesterday")
+        XCTAssertEqual(TodoLoad.dueLabel(day(-3), now: now, calendar: calendar), "From Tue")
+        XCTAssertEqual(TodoLoad.dueLabel(day(-9), now: now, calendar: calendar), "From 9 Dec")
         XCTAssertTrue(TodoLoad.isPastDue(day(-1), now: now, calendar: calendar))
         XCTAssertFalse(TodoLoad.isPastDue(day(0, hour: 9), now: now, calendar: calendar))
     }

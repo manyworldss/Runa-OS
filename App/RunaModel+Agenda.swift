@@ -49,14 +49,14 @@ extension RunaModel {
     /// a to-do, only one at a time: after you've planned one it leaves you alone for an
     /// hour, and after a Skip for the day (Dec 21: "let's not just spam times").
     var suggestion: (card: DayCard, plan: DayBrief.Plan)? {
-        guard let card = currentCard, answer(for: card) != "notNow",
+        guard !needsQuiet, let card = currentCard, answer(for: card) != "notNow",
               let plan = brief(for: card).plan, plan.todo != nil else { return nil }
         if isAnswered(card), let last = lastAnsweredAt, now.timeIntervalSince(last) < 3600 { return nil }
         return (card, plan)
     }
 
     var lead: Agenda.Lead {
-        Agenda.lead(agenda(for: now), suggestion: suggestion?.plan.slot.start, now: now, calendar: .current)
+        Agenda.lead(agenda(for: now), need: need != nil, suggestion: suggestion?.plan.slot.start, now: now, calendar: .current)
     }
 
     /// "Tomorrow starts at 9 AM.", once today has nothing left.

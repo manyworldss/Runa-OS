@@ -111,7 +111,7 @@ final class WrapTests: XCTestCase {
         ]
         let wrap = Wrap.weekAhead(finished: [], outcomes: [], days: [], upcomingHours: 0,
                              usualHours: nil, change: nil, todos: todos, now: at(0, 9), calendar: calendar)
-        XCTAssertEqual(wrap.due, "First up: “Groceries” (was due Wed), then 1 more in the next 7 days.")
+        XCTAssertEqual(wrap.due, "First up: “Groceries” (from Wed), then 1 more in the next 7 days.")
         XCTAssertEqual(wrap.openTodos, 3)
     }
 

@@ -39,7 +39,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         switch self {
         case .wrap: return "Tonight, from your evening hour: what's still open from today, with one tap to move it. Your week, on the day your week starts: the 7 days ahead."
         case .graphic: return "Your day drawn as a bar, ring, arc or line."
-        case .card: return "Today or tomorrow in a sentence, with its events and what's due."
+        case .card: return "Today or tomorrow in a sentence, with its events and to-dos."
         case .todos: return "Your next few to-dos."
         case .worth: return "What Runa noticed in the week ahead, with what you can do about it."
         case .schedule: return "What's next on your calendar."

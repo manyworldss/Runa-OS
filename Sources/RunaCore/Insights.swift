@@ -52,12 +52,14 @@ public struct Insight: Equatable, Sendable, Identifiable {
     /// What people can switch off in Setup, in plain words.
     public static let groups: [(id: String, title: String, detail: String)] = [
         ("week", "Your week vs. your usual", "When the next 7 days are much heavier or lighter than your past month"),
-        ("todos", "Your to-dos", "Whether there's time before each is due, and when to do it"),
-        ("deadlines", "Deadlines", "Whether there's open time before something's due"),
+        ("todos", "Your to-dos", "Whether there's time for each, and when to do it"),
+        ("deadlines", "Deadlines", "Whether there's open time before one"),
         ("streaks", "Heavy stretches", "Several heavy days in a row, and when you can recover"),
         ("breaks", "No breaks", "Hours booked straight through, or no free hour for focus"),
         ("nights", "Short nights", "A late finish followed by an early start"),
         ("busiest", "Busiest day", "Which day has the most going on"),
+        ("pack", "Packing for trips", "A time to pack before you travel, longer for a longer trip"),
+        ("gift", "Gifts for birthdays", "A time to get a gift before a birthday on your calendar"),
     ]
 
     /// Stable across refreshes (the wording can change, "tomorrow" becomes "today"),
@@ -307,9 +309,9 @@ public enum Insights {
                 }.max { $0.duration < $1.duration }
             }
             let dayText = name(calendar.startOfDay(for: deadline.start))
-            // "“Lab report” due Thursday", not "“Lab report due” Thursday"; an exam keeps its name.
+            // "“Lab report” by Thursday", not "“Lab report due” Thursday"; an exam keeps its name.
             let named = deadlineName(deadline.title)
-            let heading = named == deadline.title ? "“\(named)” \(dayText)" : "“\(named)” due \(dayText)"
+            let heading = named == deadline.title || dayText == "today" ? "“\(named)” \(dayText)" : "“\(named)” by \(dayText)"
             if let best = blocks.max(by: { $0.duration < $1.duration }) {
                 // Up to three times to work on it, longest first, two hours at most each.
                 let options = blocks.sorted { $0.duration > $1.duration }.prefix(3)
@@ -555,12 +557,14 @@ public enum Insights {
             guard need > free else { continue }
             let count = dueBy.count
             let what = count == 1 ? "“\(dueBy[0].todo.name)” needs" : "\(count) to-dos need"
-            // Overdue isn't "due Friday" when Friday was yesterday.
+            // Friday isn't "by Friday" when Friday was yesterday.
             let overdue = dueDay < calendar.startOfDay(for: now)
+            let isToday = calendar.isDate(dueDay, inSameDayAs: now)
             let left = free < 15 ? "There's no free time" : "You have \(hours(free / 60)) free"
             found.append(Insight(
                 kind: .todoCrunch, day: dueDay,
-                title: overdue ? "Not enough free time today for what was due already" : "Not enough free time for what's due \(name(dueDay))",
+                title: overdue ? "Not enough free time today for what's left from before"
+                    : isToday ? "Not enough free time for today's to-dos" : "Not enough free time to finish by \(name(dueDay))",
                 detail: "\(what) about \(hours(need / 60)) of work. \(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "before then"). "
                     + (overdue ? "Worth moving something, or giving it a new date." : "Worth starting early or moving something."),
                 priority: 0.85
@@ -574,12 +578,13 @@ public enum Insights {
         var used: [DateInterval] = []
         let booked = Set(week.itemsByDay.joined().map(\.title))
         func fits(_ dueDay: Date, choices: Int) -> String {
-            let day = TodoLoad.dayText(dueDay, now: now, calendar: calendar)
-            switch (day == "overdue", choices > 1) {
+            let isToday = calendar.isDate(dueDay, inSameDayAs: now)
+            let day = isToday ? "today" : "before \(TodoLoad.dayText(dueDay, now: now, calendar: calendar))"
+            switch (TodoLoad.isPastDue(dueDay, now: now, calendar: calendar), choices > 1) {
             case (true, false): return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + "."
             case (true, true): return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + ". Pick a time today and Runa adds it to your calendar."
-            case (false, false): return "It fits before it's due \(day)."
-            case (false, true): return "Free times before it's due \(day). Pick one and Runa adds it to your calendar."
+            case (false, false): return "It fits \(day)."
+            case (false, true): return "Free times \(day). Pick one and Runa adds it to your calendar."
             }
         }
         for entry in dated where !crunched.contains(entry.todo.id) {
@@ -599,7 +604,7 @@ public enum Insights {
                     ? "Time for “\(entry.todo.name)”: \(name(slotDay)) \(Formats.range(block.start, block.end, calendar: calendar))"
                     : "When to do “\(entry.todo.name)”",
                 // Not "your only free stretch": one option often means one long free
-                // stretch, or the rest offered for another to-do. And not "due overdue".
+                // stretch, or the rest offered for another to-do.
                 detail: "\(fits(entry.dueDay, choices: options.count)) \(part)",
                 priority: entry.todo.difficulty == .hard ? 0.66 : 0.6,
                 options: options,

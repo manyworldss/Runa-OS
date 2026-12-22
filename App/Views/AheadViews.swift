@@ -41,7 +41,7 @@ struct CrunchCard: View {
         if crunch.change >= 1.3 {
             return "The week of \(week) looks \(String(format: "%.1f", crunch.change))× your usual."
         }
-        return "\(crunch.due.count) things are due the week of \(week)."
+        return "The week of \(week) has \(crunch.due.count) things to finish."
     }
 
     /// What to do about it, not the sum (owner, Dec 22).
@@ -61,7 +61,7 @@ private struct DueRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(todo.name).font(Theme.sans(.subheadline, .medium))
                 if let due = todo.due {
-                    Text("due \(due.formatted(.dateTime.weekday(.abbreviated).day()))")
+                    Text("by \(due.formatted(.dateTime.weekday(.abbreviated).day()))")
                         .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
                 }
             }

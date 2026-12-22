@@ -42,7 +42,7 @@ public enum Readback {
         return "Heard \(phrases.count) things: \(joined(Array(phrases.prefix(named)) + ["\(rest) more"]))."
     }
 
-    /// "essay", "essay due Friday", "dentist Thursday at 3 PM". Nil without a name.
+    /// "essay", "essay by Friday", "dentist Thursday at 3 PM". Nil without a name.
     public static func phrase(_ item: Item, now: Date, calendar: Calendar) -> String? {
         let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
@@ -50,7 +50,8 @@ public enum Readback {
             return "\(name) \(day(start, now: now, calendar: calendar)) at \(Formats.time(start, calendar: calendar))"
         }
         if let due = item.due {
-            return "\(name) due \(bareDay(due, now: now, calendar: calendar))"
+            let day = bareDay(due, now: now, calendar: calendar)
+            return day == "today" ? "\(name) today" : "\(name) by \(day)"
         }
         return name
     }

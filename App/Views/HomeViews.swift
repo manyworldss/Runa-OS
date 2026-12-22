@@ -37,7 +37,7 @@ struct SectionHeader: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Send this list")
-                .accessibilityHint("Opens the share sheet with the list as text: names and due dates only.")
+                .accessibilityHint("Opens the share sheet with the list as text: names and dates only.")
             }
         }
         .padding(.bottom, Space.s)
@@ -263,7 +263,7 @@ struct EventActions: View {
     }
 }
 
-/// ✦ where the model made the call about an event (with a way to correct it), or "DUE" on
+/// ✦ where the model made the call about an event (with a way to correct it), or a flag on
 /// a deadline.
 struct EventMark: View {
     let model: RunaModel
@@ -278,9 +278,11 @@ struct EventMark: View {
             ModelMark(explanation: ModelMark.deadline(item.title),
                       correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
         } else if item.looksLikeDeadline {
-            Text("DUE")
-                .font(Theme.mono(.caption2, .medium))
+            // The same flag as in its menu. It said DUE, on an exam too.
+            Image(systemName: "flag")
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(Theme.accentText)
+                .accessibilityLabel("Deadline")
         }
     }
 }
@@ -670,7 +672,7 @@ extension TodoCard {
                 .accessibilityLabel("\(label). Pick a new date")
             } else {
                 DueBadge(text: label, highlighted: highlighted, quiet: quiet)
-                    .accessibilityLabel("Due \(label)")
+                    .accessibilityLabel(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar))
             }
         } else {
             DueBadge(text: todo.done ? "Done" : quiet ? "Any day" : "–", highlighted: false, quiet: quiet)
@@ -780,7 +782,7 @@ struct PlanTap: View {
         guard let due = todo.due else { return "Not enough free time this week." }
         let calendar = Calendar.current
         return calendar.startOfDay(for: due) > calendar.startOfDay(for: now)
-            ? "Not enough free time before it's due."
+            ? "Not enough free time before then."
             : "Not enough free time left today."
     }
 }
@@ -819,7 +821,7 @@ private struct QuickAddField: View {
         VStack(alignment: .leading, spacing: Space.m) {
             HStack(spacing: Space.s) {
                 Text("+").font(Theme.mono(.body)).foregroundStyle(Theme.accentText)
-                TextField("Add a to-do: essay due fri, hard", text: $line)
+                TextField("Add a to-do: fix the bike by fri, hard", text: $line)
                     .textFieldStyle(.plain)
                     .font(Theme.sans(.body))
                     .focused($focused)
@@ -947,7 +949,7 @@ private struct ConfirmTodo<Trailing: View>: View {
                             Chip(title: option.label, selected: (draft.size ?? .usual(for: draft.name)) == option) { draft.size = option }
                         }
                     }
-                    ChoiceRow(label: "Due") {
+                    ChoiceRow(label: "By") {
                         Chip(title: "no date", selected: draft.due == nil && !picking) { draft.due = nil; picking = false }
                         Chip(title: "today", selected: isDay(0)) { draft.due = day(0); picking = false }
                         Chip(title: "tomorrow", selected: isDay(1)) { draft.due = day(1); picking = false }
@@ -957,7 +959,7 @@ private struct ConfirmTodo<Trailing: View>: View {
                         }
                     }
                     if picking {
-                        DatePicker("Due", selection: Binding(get: { draft.due ?? day(2) }, set: { draft.due = Calendar.current.startOfDay(for: $0) }),
+                        DatePicker("By", selection: Binding(get: { draft.due ?? day(2) }, set: { draft.due = Calendar.current.startOfDay(for: $0) }),
                                    in: Date()..., displayedComponents: .date)
                             .font(Theme.sans(.callout))
                     }
@@ -965,7 +967,7 @@ private struct ConfirmTodo<Trailing: View>: View {
                 .padding(.top, Space.s)
             } label: {
                 HStack(spacing: Space.s) {
-                    Text("Size & due date")
+                    Text("Size & day")
                         .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.text)
                     Spacer()
@@ -1042,7 +1044,7 @@ struct TodoEditor: View {
                         let options = model.pushOptions(for: todo)
                         ChoiceRow(label: "Planned \(PushTimes.label(start, now: model.now)) · push to") {
                             if options.isEmpty {
-                                Text("No other free time before it's due")
+                                Text("No other free time before then")
                                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                             }
                             ForEach(Array(options), id: \.start) { slot in

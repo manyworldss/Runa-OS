@@ -113,7 +113,7 @@ struct SettingsView: View {
                     Toggle(isOn: $settings.morningNote) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Morning note, at \(Formats.hour(settings.dayStartHour, calendar: .current))")
-                            Text("Only on days something is due or planned: what, and when you'll do it.")
+                            Text("Only on days you have something to do: what, and when you'll do it.")
                                 .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

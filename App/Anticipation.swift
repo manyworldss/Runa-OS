@@ -806,8 +806,8 @@ extension RunaModel {
             if let insight = tomorrowInsights.first {
                 // A deadline is named in the app, not on the lock screen (see below).
                 switch insight.kind {
-                case .deadlineNoTime: parts.append("Something's due tomorrow, with no free hour before it.")
-                case .deadlineBestTime: parts.append("Something's due tomorrow. Runa has times to work on it.")
+                case .deadlineNoTime: parts.append("There's something to finish by tomorrow, with no free hour before it.")
+                case .deadlineBestTime: parts.append("There's something to finish by tomorrow. Runa has times for it.")
                 default: parts.append(insight.title.replacingOccurrences(of: "Tomorrow: ", with: "").capitalizedFirst + ".")
                 }
             } else {
@@ -892,8 +892,8 @@ struct Nudge: Equatable {
 }
 
 extension RunaModel {
-    /// "Due today: Essay" at your day-start hour, with when it's planned or where the
-    /// longest free stretch is. Only for days with something due or planned.
+    /// "Today: Essay" at your day-start hour, with when it's planned or where the
+    /// longest free stretch is. Only for days with something to do.
     func morningNotes(week: Insights.Week, calendar: Calendar) -> [Nudge] {
         var notes: [Nudge] = []
         for (offset, forecast) in week.days.enumerated().prefix(6) {
@@ -908,7 +908,7 @@ extension RunaModel {
             }
             let title = due.isEmpty
                 ? "Planned today: " + names(planned.map { Todo.shownName($0.key) })
-                : "Due today: " + names(due.map(\.name))
+                : "Today: " + names(due.map(\.name))
             var parts: [String] = []
             for (name, start) in planned.prefix(2) {
                 let shown = name == Todo.plainFocus ? "Focus time" : "“\(name)”"

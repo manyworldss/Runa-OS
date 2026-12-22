@@ -286,12 +286,11 @@ public enum Runway {
             let more = draft.noRoom.count > 2 ? " and \(draft.noRoom.count - 2) more" : ""
             let list = names.joined(separator: " and ") + more
             if draft.noRoom.count == 1, let due = draft.noRoom[0].due {
-                let dueDay = day(due)
-                parts.append(dueDay == "today" || dueDay == "overdue"
+                parts.append(calendar.startOfDay(for: due) <= calendar.startOfDay(for: now)
                     ? "No time left today for \(list)."
-                    : "No room for \(list) before it's due \(dueDay).")
+                    : "No room for \(list) by \(day(due)).")
             } else {
-                parts.append("No room for \(list) before \(draft.noRoom.count == 1 ? "it's" : "they're") due.")
+                parts.append("No room for \(list) in time.")
             }
         }
         return parts.joined(separator: " ")

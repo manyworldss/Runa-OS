@@ -181,20 +181,18 @@ public struct DayBrief: Equatable, Sendable {
         let deadlines = ahead.filter(\.looksLikeDeadline)
         if let todo = dueSoon.first {
             // "+3 more" didn't say more of what.
-            let more = dueSoon.count + deadlines.count > 1 ? " · \(dueSoon.count + deadlines.count - 1) more due" : ""
+            let more = dueSoon.count + deadlines.count > 1 ? " · \(dueSoon.count + deadlines.count - 1) more to do" : ""
             // Said from where you are, not from the card's day: on tomorrow's card a to-do
             // due the day after reads "Sun", not "tomorrow", and today's reads "today".
             let dueDate = todo.due ?? midnight
-            let when = TodoLoad.isPastDue(dueDate, now: now, calendar: calendar)
-                ? TodoLoad.duePhrase(dueDate, now: now, calendar: calendar)
-                : TodoLoad.dayText(dueDate, now: now, calendar: calendar)
-            facts.append(Fact(label: "DUE", text: "\(todo.name) · \(when)\(more)"))
+            let when = TodoLoad.duePhrase(dueDate, now: now, calendar: calendar)
+            facts.append(Fact(label: "TO DO", text: "\(todo.name) · \(when)\(more)"))
             let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: todo.due ?? midnight)).day ?? 0
-            let status = gap < 0 ? TodoLoad.duePhrase(dueDate, now: now, calendar: calendar) : gap == 0 ? "is due that day" : "is due the day after"
+            let status = gap < 0 ? TodoLoad.duePhrase(dueDate, now: now, calendar: calendar) : gap == 0 ? "is for that day" : "is to finish by the day after"
             modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) \(status).")
         } else if let deadline = deadlines.first {
-            // "Problem set 4 · 5 PM" beside DUE, not "Problem set 4 due · 5 PM".
-            facts.append(Fact(label: "DUE", text: "\(Insights.deadlineName(deadline.title)) · \(time(deadline.start))"))
+            // "Problem set 4 · by 5 PM", not "Problem set 4 due · 5 PM".
+            facts.append(Fact(label: "TO DO", text: "\(Insights.deadlineName(deadline.title)) · by \(time(deadline.start))"))
             modelFacts.append("Calendar deadline: “\(deadline.title)” at \(time(deadline.start)).")
         }
         // When the last thing ends. Not a deadline (a 5 PM "Problem set due" doesn't end
@@ -245,13 +243,12 @@ public struct DayBrief: Equatable, Sendable {
                 }.min { $0.block.start < $1.block.start }
             }
             if let (todo, block) = chosen {
-                // Said from where you are, like the DUE row: on tomorrow's card a to-do due
-                // tomorrow is "due tomorrow" (it said "due today" beside DUE "tomorrow").
-                // "It was due Tue.", not "It's overdue." (owner's call, Dec 18).
+                // Said from where you are, like the row above: on tomorrow's card a to-do for
+                // tomorrow is "by tomorrow". "From Tue.", not "It's overdue." (Dec 18).
                 let due = todo.due.map { due -> String in
                     TodoLoad.isPastDue(due, now: now, calendar: calendar)
-                        ? " It \(TodoLoad.duePhrase(due, now: now, calendar: calendar))."
-                        : " It's due \(TodoLoad.dayText(due, now: now, calendar: calendar))."
+                        ? " \(TodoLoad.dueLabel(due, now: now, calendar: calendar))."
+                        : " To finish \(TodoLoad.duePhrase(due, now: now, calendar: calendar))."
                 } ?? ""
                 plan = Plan(slot: block, todo: todo, alternatives: Array(options.map(\.todo).filter { $0.id != todo.id }.prefix(4)),
                             question: "Put “\(todo.name)” in \(Formats.range(block.start, block.end, calendar: calendar))?\(due)")

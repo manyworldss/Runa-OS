@@ -233,7 +233,7 @@ final class RunwayTests: XCTestCase {
 
     func testSentenceSaysWhenThereIsNoRoom() {
         let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
-        XCTAssertEqual(sentence(full, [todo("Slides", .medium, due: 2)]), "No room for “Slides” before it's due Wed.")
+        XCTAssertEqual(sentence(full, [todo("Slides", .medium, due: 2)]), "No room for “Slides” by Wed.")
         XCTAssertEqual(sentence([event("Conference", day: 0, 8, 22)], [todo("Slides", .medium, due: 0)]),
                        "No time left today for “Slides”.")
     }

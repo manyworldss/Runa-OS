@@ -35,8 +35,9 @@ struct PickTimeSheet: View {
     ///   - chosen: the to-do it starts with (nil: plain focus time, if allowed).
     ///   - suggested: Runa's time, if it found one; otherwise the next quarter hour.
     ///   - day: the day it's for.
+    ///   - minutes: how long, if Runa has a better idea than the to-do's size.
     init(model: RunaModel, choices: [Todo], allowsFocus: Bool = false, chosen: Todo?, suggested: Date?, day: Date,
-         moving: String? = nil, confirmTitle: String = "Put it on my calendar",
+         minutes: Int? = nil, moving: String? = nil, confirmTitle: String = "Put it on my calendar",
          confirm: @escaping (Todo?, DateInterval) -> Void) {
         self.model = model
         self.choices = choices
@@ -49,7 +50,7 @@ struct PickTimeSheet: View {
         _todo = State(initialValue: first)
         _start = State(initialValue: OwnTime.startingTime(suggested: suggested, day: day, now: Date(),
                                                           dayStartHour: model.settings.dayStartHour, calendar: .current))
-        _minutes = State(initialValue: OwnTime.startingLength(for: first))
+        _minutes = State(initialValue: minutes ?? OwnTime.startingLength(for: first))
     }
 
     /// Someone passed on a weekday daytime, and Runa doesn't know their work hours.

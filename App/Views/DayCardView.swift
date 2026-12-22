@@ -410,9 +410,7 @@ private struct PlanRow: View {
                 Spacer(minLength: Space.s)
                 if let due = plan.todo?.due {
                     let calendar = Calendar.current
-                    Text(TodoLoad.isPastDue(due, now: model.now, calendar: calendar)
-                         ? TodoLoad.dueLabel(due, now: model.now, calendar: calendar)
-                         : "Due \(TodoLoad.dayText(due, now: model.now, calendar: calendar))")
+                    Text(TodoLoad.duePhrase(due, now: model.now, calendar: calendar).capitalizedFirst)
                         .font(Theme.sans(.footnote, .medium))
                         .foregroundStyle(Theme.accentText)
                 }

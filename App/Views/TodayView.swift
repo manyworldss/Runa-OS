@@ -279,9 +279,11 @@ private struct FocusCard: View {
     private enum Sheet: Identifiable {
         case plan(DayCard, DayBrief.Plan)
         case move(Todo)
+        case need(RunaModel.FoundNeed)
 
         var id: String {
             switch self {
+            case .need(let found): found.need.id
             case .plan(let card, _): "plan|\(card.key)"
             case .move(let todo): "move|\(todo.id)"
             }
@@ -350,6 +352,12 @@ private struct FocusCard: View {
                               day: model.now, moving: Todo.blockTitle(for: todo.name), confirmTitle: "Move it") { _, interval in
                     model.push(todo, to: interval)
                 }
+            case .need(let found):
+                let draft = Todo(name: found.need.name, difficulty: .easy, size: .small, due: nil)
+                PickTimeSheet(model: model, choices: [draft], chosen: draft, suggested: found.slot.start, day: found.slot.start,
+                              minutes: found.need.minutes) { _, interval in
+                    model.accept(found, at: interval)
+                }
             }
         }
     }
@@ -364,6 +372,11 @@ private struct FocusCard: View {
             return Face(eyebrow: "Now · \(Agenda.left(until: row.end, now: now))", title: row.name,
                         detail: then.map { "Then \($0.name) at \(time($0.start))" } ?? "Nothing booked after this",
                         moon: now.timeIntervalSince(row.start) / length)
+        case .need:
+            guard let found = model.need else { return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1) }
+            return Face(eyebrow: EventNeeds.heading(found.need, now: now, calendar: calendar),
+                        title: EventNeeds.offer(found.need, at: found.slot.start, now: now, calendar: calendar),
+                        detail: EventNeeds.detail(found.need), moon: 0.42)
         case .suggest:
             guard let plan = model.suggestion?.plan, let todo = plan.todo else {
                 return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1)
@@ -385,9 +398,7 @@ private struct FocusCard: View {
     }
 
     private func dueText(_ due: Date) -> String {
-        TodoLoad.isPastDue(due, now: model.now, calendar: .current)
-            ? TodoLoad.dueLabel(due, now: model.now, calendar: .current)
-            : "due \(TodoLoad.dayText(due, now: model.now, calendar: .current))"
+        TodoLoad.duePhrase(due, now: model.now, calendar: .current)
     }
 
     @ViewBuilder private func actions(for lead: Agenda.Lead) -> some View {
@@ -396,6 +407,15 @@ private struct FocusCard: View {
             if let todo = row.todo {
                 buttons("Done", { Haptic.success.play(); model.toggleDone(todo) }) {
                     quiet("Move") { sheet = .move(todo) }
+                }
+            }
+        case .need:
+            if let found = model.need {
+                buttons("Plan it", { Haptic.success.play(); model.accept(found, at: found.slot) }) {
+                    quiet("Other time") { sheet = .need(found) }
+                        .accessibilityHint("Choose the day, the exact time and how long")
+                    quiet("Skip") { model.skip(found) }
+                        .accessibilityHint("Runa won't bring this one up again")
                 }
             }
         case .suggest:
@@ -534,7 +554,7 @@ private struct DayList: View {
             }
 
             if !agenda.todos.isEmpty {
-                Theme.label(isToday ? "Needs a time" : "Due")
+                Theme.label(isToday ? "Needs a time" : "To do")
                     .padding(.top, agenda.rows.isEmpty && agenda.earlier.isEmpty ? 0 : Space.l)
                     .padding(.bottom, Space.xs)
                 ForEach(agenda.todos.prefix(Self.limit)) { todo in

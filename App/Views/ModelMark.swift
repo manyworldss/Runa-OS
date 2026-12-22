@@ -67,6 +67,6 @@ extension ModelMark {
     }
 
     static func deadline(_ title: String) -> String {
-        "Read the title “\(title)” as something being due, so Runa treats it as a deadline."
+        "Read the title “\(title)” as something to finish by then, so Runa treats it as a deadline."
     }
 }

@@ -170,28 +170,31 @@ public enum TodoLoad {
     }
 
     /// The words beside a to-do (owner's call, Dec 18): "Today", "Tomorrow", "Fri",
-    /// "12 Dec", and for a date that's gone by, the fact rather than a verdict: "Was due
-    /// yesterday", "Was due Tue", "Was due 3 Dec". "Overdue" judged without saying when,
-    /// and a list of verdicts is a reason not to open the app: putting a task off is
-    /// partly repairing a bad mood now (Sirois & Pychyl, 2013).
+    /// "12 Dec", and for a date that's gone by, the fact rather than a verdict: "From
+    /// yesterday", "From Tue", "From 3 Dec". "Overdue" judged without saying when, and a
+    /// list of verdicts is a reason not to open the app: putting a task off is partly
+    /// repairing a bad mood now (Sirois & Pychyl, 2013).
+    ///
+    /// Runa doesn't say "due" (owner, Dec 22: "too declarative… only used by a student").
+    /// It was also untrue half the time: "groceries tomorrow" is a day you picked, not a
+    /// deadline. "By tomorrow" is true of both.
     public static func dueLabel(_ due: Date, now: Date, calendar: Calendar) -> String {
         let gap = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: due)).day ?? 0
         switch gap {
         case 0...: return dayText(due, now: now, calendar: calendar).capitalizedFirst
-        case -1: return "Was due yesterday"
+        case -1: return "From yesterday"
         case -6 ... -2:
-            return "Was due " + calendar.shortWeekdaySymbols[calendar.component(.weekday, from: due) - 1]
+            return "From " + calendar.shortWeekdaySymbols[calendar.component(.weekday, from: due) - 1]
         default:
             let parts = calendar.dateComponents([.day, .month], from: due)
-            return "Was due \(parts.day ?? 0) \(calendar.shortMonthSymbols[(parts.month ?? 1) - 1])"
+            return "From \(parts.day ?? 0) \(calendar.shortMonthSymbols[(parts.month ?? 1) - 1])"
         }
     }
 
-    /// For inside a sentence: "due Fri", "due today", "was due Tue".
+    /// For inside a line: "by Fri", "today", "from Tue".
     public static func duePhrase(_ due: Date, now: Date, calendar: Calendar) -> String {
-        guard isPastDue(due, now: now, calendar: calendar) else { return "due " + dayText(due, now: now, calendar: calendar) }
-        let label = dueLabel(due, now: now, calendar: calendar)
-        return label.prefix(1).lowercased() + label.dropFirst()
+        let day = dayText(due, now: now, calendar: calendar)
+        return day == "today" || isPastDue(due, now: now, calendar: calendar) ? day : "by " + day
     }
 
     /// Due on a day that's already gone.
@@ -223,13 +226,15 @@ public enum TodoLoad {
             .id
     }
 
-    /// "today", "tomorrow", "Fri", or "12 Dec" beyond a week.
+    /// "today", "tomorrow", "Fri", "12 Dec" beyond a week, or "from Tue" for one gone by.
     public static func dayText(_ day: Date, now: Date, calendar: Calendar) -> String {
         let today = calendar.startOfDay(for: now)
         let target = calendar.startOfDay(for: day)
         let gap = calendar.dateComponents([.day], from: today, to: target).day ?? 0
         switch gap {
-        case ..<0: return "overdue"
+        case ..<0:
+            let label = dueLabel(day, now: now, calendar: calendar)
+            return label.prefix(1).lowercased() + label.dropFirst()
         case 0: return "today"
         case 1: return "tomorrow"
         case 2..<7: return calendar.shortWeekdaySymbols[calendar.component(.weekday, from: target) - 1]

@@ -101,6 +101,8 @@ public enum Agenda {
     public enum Lead: Equatable, Sendable {
         /// You're in it: until when, and what follows.
         case during(Row, then: Row?)
+        /// Something coming up calls for something (`EventNeeds`), and there's a time for it.
+        case need
         /// Runa has a time to suggest for a to-do.
         case suggest
         /// Nothing now; this is next.
@@ -112,7 +114,7 @@ public enum Agenda {
         public var row: Row? {
             switch self {
             case .during(let row, _), .next(let row): row
-            case .suggest, .clear: nil
+            case .need, .suggest, .clear: nil
             }
         }
     }
@@ -120,8 +122,11 @@ public enum Agenda {
     /// Something this close needs you more than planning does.
     static let soon: TimeInterval = 30 * 60
 
-    /// - Parameter suggestion: when the time Runa suggests starts, if it has one.
-    public static func lead(_ today: Day, suggestion: Date?, now: Date, calendar: Calendar) -> Lead {
+    /// - Parameters:
+    ///   - need: whether something coming up calls for something. It goes before a to-do:
+    ///     you wrote the to-do down, and nobody has thought of this yet.
+    ///   - suggestion: when the time Runa suggests starts, if it has one.
+    public static func lead(_ today: Day, need: Bool = false, suggestion: Date?, now: Date, calendar: Calendar) -> Lead {
         // Reminders to take medicine take no time, and Runa never pushes them.
         let rows = today.rows.filter { !$0.item.isMedicine }
         let ahead = rows.first { $0.state == .ahead }
@@ -130,6 +135,7 @@ public enum Agenda {
             .max { a, b in a.isPlan != b.isPlan ? !a.isPlan : a.start < b.start }
         if let current { return .during(current, then: ahead) }
         if let ahead, ahead.start.timeIntervalSince(now) <= soon { return .next(ahead) }
+        if need { return .need }
         if let suggestion {
             // Tomorrow's suggestion waits until today is done.
             if calendar.isDate(suggestion, inSameDayAs: now) || ahead == nil { return .suggest }

@@ -397,7 +397,7 @@ private struct ExampleCard: View {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.muted)
-                Text("“essay due friday”")
+                Text("“essay by friday”")
                     .font(Theme.sans(.subheadline, .medium))
                     .lineLimit(1)
                 Spacer(minLength: Space.s)
@@ -415,7 +415,7 @@ private struct ExampleCard: View {
             .offset(y: beat >= 3 ? 0 : 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example: a day with a lecture, a hard lab after lunch and a call at 7 PM. Runa says: \(sentence) Steady, 4 hours 30 minutes booked. You say “essay due friday”, and Runa finds 4 PM today.")
+        .accessibilityLabel("Example: a day with a lecture, a hard lab after lunch and a call at 7 PM. Runa says: \(sentence) Steady, 4 hours 30 minutes booked. You say “essay by friday”, and Runa finds 4 PM today.")
         .cardFrame()
         .overlay(alignment: .topTrailing) {
             if let replay, beat >= 4 {
@@ -716,7 +716,7 @@ private struct NudgeStep: View {
             Toggle(isOn: $settings.morningNote) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Morning note")
-                    Text("Only on days something is due or planned.")
+                    Text("Only on days you have something to do.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                 }
             }
