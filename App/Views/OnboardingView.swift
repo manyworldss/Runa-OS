@@ -199,8 +199,7 @@ private struct WelcomeStep: View {
                     .buttonStyle(.plain)
 
                     HStack(spacing: Space.xs + 2) {
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 11, weight: .semibold))
+                        RunaIcon(.lock, size: 16)
                             .foregroundStyle(Theme.accentText)
                         Text("No account. Your calendar stays on your \(PrivacyPromises.device).")
                             .font(Theme.sans(.footnote))
@@ -394,8 +393,7 @@ private struct ExampleCard: View {
             Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
 
             HStack(spacing: Space.s) {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 12, weight: .medium))
+                RunaIcon(.mic, size: 17)
                     .foregroundStyle(Theme.muted)
                 Text("“essay by friday”")
                     .font(Theme.sans(.subheadline, .medium))

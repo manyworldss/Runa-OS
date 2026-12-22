@@ -530,7 +530,7 @@ private struct LookingBackButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                Image(systemName: "clock.arrow.circlepath")
+                RunaIcon(.history, size: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Looking back").font(Theme.sans(.body, .semibold))
                     Text("How planned to-dos went, and what makes days heavy")

@@ -8,12 +8,7 @@ private enum AppTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var title: String { self == .today ? "Today" : "Week" }
-    func symbol(chosen: Bool) -> String {
-        switch self {
-        case .today: return chosen ? "sun.max.fill" : "sun.max"
-        case .week: return "calendar"
-        }
-    }
+    var glyph: Glyph { self == .today ? .today : .week }
 }
 
 /// The iPhone's frame: Today or Week, the bar under them, and onboarding before setup's done.
@@ -258,8 +253,7 @@ private struct BottomBar: View {
                 Haptic.firm.play()
                 openVoice()
             } label: {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 20, weight: .semibold))
+                RunaIcon(.mic, size: 27, tint: Theme.onAccent)
                     .foregroundStyle(Theme.onAccent)
                     .frame(width: 54, height: 54)
                     .background(Circle().fill(Theme.accentFill))
@@ -284,9 +278,7 @@ private struct BottomBar: View {
         let chosen = selection == tab
         return Button { choose(tab) } label: {
             VStack(spacing: 3) {
-                Image(systemName: tab.symbol(chosen: chosen))
-                    .font(.system(size: 20, weight: chosen ? .semibold : .regular))
-                    .frame(height: 24)
+                RunaIcon(tab.glyph, size: 26, tint: chosen ? nil : Theme.muted, strength: chosen ? 0.42 : 0.18)
                 Text(tab.title).font(Theme.sans(.caption2, chosen ? .semibold : .medium))
             }
             .foregroundStyle(chosen ? Theme.accentText : Theme.muted)

@@ -306,6 +306,7 @@ private struct FocusCard: View {
 
     /// What the block says.
     private struct Face {
+        var glyph: Glyph? = nil
         let eyebrow: String
         let title: String
         var detail: String? = nil
@@ -317,14 +318,17 @@ private struct FocusCard: View {
         let lead = model.lead
         let face = face(for: lead)
         VStack(alignment: .leading, spacing: 0) {
-            Text(face.eyebrow)
-                .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(.white.opacity(0.86))
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                // Clear of the moon.
-                .padding(.trailing, 92)
-                .frame(minHeight: 56, alignment: .top)
+            HStack(spacing: Space.s) {
+                if let glyph = face.glyph { RunaIcon(glyph, size: 22, tint: .white, strength: 0.28) }
+                Text(face.eyebrow)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white.opacity(0.86))
+            // Clear of the moon.
+            .padding(.trailing, 92)
+            .frame(minHeight: 56, alignment: .top)
             Text(face.title)
                 .font(Theme.daySentence)
                 .tracking(-0.6)
@@ -388,7 +392,8 @@ private struct FocusCard: View {
                         moon: now.timeIntervalSince(row.start) / length)
         case .need:
             guard let found = model.need else { return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1) }
-            return Face(eyebrow: EventNeeds.heading(found.need, now: now, calendar: calendar),
+            return Face(glyph: found.need.kind == .pack ? .pack : .gift,
+                        eyebrow: EventNeeds.heading(found.need, now: now, calendar: calendar),
                         title: EventNeeds.offer(found.need, at: found.slot.start, now: now, calendar: calendar),
                         detail: EventNeeds.detail(found.need), moon: 0.42)
         case .suggest:

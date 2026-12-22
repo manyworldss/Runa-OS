@@ -278,10 +278,10 @@ struct EventMark: View {
             ModelMark(explanation: ModelMark.deadline(item.title),
                       correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
         } else if item.looksLikeDeadline {
-            // The same flag as in its menu. It said DUE, on an exam too.
-            Image(systemName: "flag")
-                .font(.caption2.weight(.medium))
+            // It said DUE, on an exam too.
+            RunaIcon(.deadline, size: 15)
                 .foregroundStyle(Theme.accentText)
+                .accessibilityElement()
                 .accessibilityLabel("Deadline")
         }
     }
@@ -743,7 +743,7 @@ struct PlanTap: View {
 
     var body: some View {
         if let start = model.plannedTodos[todo.name] {
-            Label(Self.when(start, now: model.now).capitalizedFirst, systemImage: "calendar")
+            Label { Text(Self.when(start, now: model.now).capitalizedFirst) } icon: { RunaIcon(.calendar, size: 17) }
                 .font(Theme.sans(.footnote, .medium))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityLabel("On your calendar \(Self.when(start, now: model.now))")

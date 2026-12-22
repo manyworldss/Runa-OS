@@ -136,8 +136,7 @@ struct SettingsButton: View {
             Haptic.choice.play()
             action()
         } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 17, weight: .medium))
+            RunaIcon(.settings, size: 23)
                 .foregroundStyle(Theme.text)
                 .frame(width: Metrics.target, height: Metrics.target)
                 .background(Circle().fill(Theme.text.opacity(0.055)))

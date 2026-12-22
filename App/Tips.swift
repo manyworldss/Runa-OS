@@ -16,13 +16,13 @@ struct HoldTodoTip: Tip {
         Text("Hold one to rename, send, push or delete it. Tap it to edit.")
         #endif
     }
-    var image: Image? { Image(systemName: "hand.tap") }
+    var image: Image? { Glyph.tap.line }
 }
 
 struct DragBlockTip: Tip {
     var title: Text { Text("Drag a planned block to move it") }
     var message: Text? { Text("Hold one to mark it done or take it off your calendar. Tap empty time to see that day.") }
-    var image: Image? { Image(systemName: "hand.draw") }
+    var image: Image? { Glyph.grab.line }
 }
 
 /// Shown where it helps: you've passed on a weekday daytime, and Runa doesn't know when
@@ -31,7 +31,7 @@ struct DragBlockTip: Tip {
 struct WorkHoursTip: Tip {
     var title: Text { Text("At work then?") }
     var message: Text? { Text("Tell Runa your work hours and it plans around them, or fits things in if you can.") }
-    var image: Image? { Image(systemName: "briefcase") }
+    var image: Image? { Glyph.work.line }
     var actions: [Action] { Action(id: "set", title: "Set work hours") }
     /// It answers what you just did, so it doesn't wait for tomorrow behind another hint.
     /// Three chances to notice it, then it stops.

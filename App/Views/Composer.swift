@@ -246,7 +246,7 @@ struct Composer: View {
                 RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { focused = false }
             }
             if trimmed.isEmpty || dictation.isActive {
-                RoundButton(symbol: dictation.isActive ? "stop.fill" : "mic", label: dictation.isActive ? "Stop listening" : "Say a list",
+                RoundButton(symbol: "stop.fill", glyph: dictation.isActive ? nil : .mic, label: dictation.isActive ? "Stop listening" : "Say a list",
                             filled: dictation.isActive) {
                     Haptic.firm.play()
                     typing = false
@@ -705,7 +705,7 @@ private struct SplitButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                Image(systemName: "list.bullet")
+                RunaIcon(.list, size: 20)
                 Text("\(count) things in one line")
                     .font(Theme.sans(.subheadline, .semibold))
                 Spacer(minLength: Space.s)
@@ -734,7 +734,7 @@ private struct EventButton: View {
         let time = start.formatted(date: .omitted, time: .shortened)
         Button(action: action) {
             HStack(spacing: Space.s) {
-                Image(systemName: "calendar.badge.plus")
+                RunaIcon(.plan, size: 20)
                 Text("Add to calendar")
                     .font(Theme.sans(.subheadline, .semibold))
                 Spacer(minLength: Space.s)
@@ -819,7 +819,7 @@ private struct DueMenu: View {
             }
         } label: {
             MenuChip(text: due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? "No date",
-                     symbol: "calendar")
+                     glyph: .calendar)
         }
         .accessibilityLabel("\(due.map { TodoLoad.duePhrase($0, now: Date(), calendar: calendar).capitalizedFirst } ?? "No date"). Change")
     }
@@ -835,7 +835,7 @@ private struct SizeMenu: View {
                 Button(option.label) { set(option) }
             }
         } label: {
-            MenuChip(text: size.label, symbol: "clock")
+            MenuChip(text: size.label, glyph: .clock)
         }
         .accessibilityLabel("Takes \(size.label). Change")
     }
@@ -843,11 +843,11 @@ private struct SizeMenu: View {
 
 private struct MenuChip: View {
     let text: String
-    let symbol: String
+    let glyph: Glyph
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol).font(.caption2)
+            RunaIcon(glyph, size: 15)
             Text(text).font(Theme.mono(.caption))
         }
         .foregroundStyle(Theme.text.opacity(0.85))
@@ -909,7 +909,7 @@ private struct Listening: View {
             }
 
             HStack(alignment: .top) {
-                VoiceControl(symbol: "keyboard", label: "Type", size: 52, filled: false) {
+                VoiceControl(symbol: "keyboard", glyph: .keyboard, label: "Type", size: 52, filled: false) {
                     Haptic.soft.play()
                     type(dictation.transcript)
                 }
@@ -997,6 +997,8 @@ private struct Listening: View {
 private struct VoiceControl: View {
     static let slot: CGFloat = 72
     let symbol: String
+    /// One of Runa's own icons in its place.
+    var glyph: Glyph? = nil
     let label: String
     let size: CGFloat
     let filled: Bool
@@ -1005,8 +1007,13 @@ private struct VoiceControl: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: Space.xs) {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.34, weight: .semibold))
+                Group {
+                    if let glyph {
+                        RunaIcon(glyph, size: size * 0.48)
+                    } else {
+                        Image(systemName: symbol).font(.system(size: size * 0.34, weight: .semibold))
+                    }
+                }
                     .foregroundStyle(filled ? Theme.onAccent : Theme.text)
                     .frame(width: size, height: size)
                     .background(Circle().fill(filled ? Theme.accentFill : Theme.wash(0.08)))
@@ -1683,14 +1690,21 @@ private struct Note: View {
 /// A 44 pt circle: mic, stop, add, hide keyboard.
 private struct RoundButton: View {
     let symbol: String
+    /// One of Runa's own icons in its place.
+    var glyph: Glyph? = nil
     let label: String
     let filled: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+            Group {
+                if let glyph {
+                    RunaIcon(glyph, size: 22, tint: filled ? Theme.onAccent : nil)
+                } else {
+                    Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                }
+            }
                 // Filled like every other filled control (Plan it, Continue): the
                 // accent's true colour (gold stays gold by day, with dark words).
                 .foregroundStyle(filled ? Theme.onAccent : Theme.text)

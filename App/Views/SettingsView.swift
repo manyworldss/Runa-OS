@@ -51,7 +51,7 @@ struct SettingsView: View {
                     .tracking(-0.8)
                 #endif
 
-                SettingsGroup("Calendars") {
+                SettingsGroup("Calendars", .calendar) {
                     let service = model.calendarService
                     if service.hasAccess {
                         Text("Which calendars count toward your load.")
@@ -79,7 +79,7 @@ struct SettingsView: View {
                 }
 
                 if !settings.hiddenEvents.isEmpty {
-                    SettingsGroup("Hidden events") {
+                    SettingsGroup("Hidden events", .hidden) {
                         Text("Still in your calendar; Runa doesn't count them.")
                             .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         ForEach(settings.hiddenEvents.sorted { $0.value < $1.value }, id: \.key) { kind, title in
@@ -95,13 +95,13 @@ struct SettingsView: View {
                     }
                 }
 
-                SettingsGroup("Your day") {
+                SettingsGroup("Your day", .clock) {
                     DayHours(settings: settings)
                     Rectangle().fill(Theme.muted.opacity(0.18)).frame(height: 1)
                     WorkHoursSetting(settings: settings)
                 }
 
-                SettingsGroup("Notifications") {
+                SettingsGroup("Notifications", .bell) {
                     Toggle(isOn: $settings.eveningNudge) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Tomorrow, at \(Formats.hour(settings.eveningHour, calendar: .current))")
@@ -145,21 +145,21 @@ struct SettingsView: View {
                     }
                 }
 
-                SettingsGroup("What Runa watches for") {
+                SettingsGroup("What Runa watches for", .watch) {
                     InsightToggles(settings: settings)
                 }
 
-                SettingsGroup("Intelligence") {
+                SettingsGroup("Intelligence", .chip) {
                     IntelligenceToggle(model: model, settings: settings)
                 }
 
                 // How much Home shows, then looks last (Dec 17 UX pass): Settings opened on
                 // 7 looks and 15 colours, with the calendars and your day a long scroll below.
-                SettingsGroup("Home") {
+                SettingsGroup("Home", .home) {
                     HomeChoice(settings: settings)
                 }
 
-                SettingsGroup("Look") {
+                SettingsGroup("Look", .palette) {
                     LookPicker(selection: settings.look, labeled: false) { settings.choose($0) }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
                     AccentChoice(settings: settings)
@@ -173,7 +173,7 @@ struct SettingsView: View {
                     #endif
                 }
 
-                SettingsGroup("About") {
+                SettingsGroup("About", .info) {
                     Text("Runa reads your calendar on this device and only writes to it when you tap a time or add a runway. Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -182,6 +182,8 @@ struct SettingsView: View {
                         Text("Version \(version) (\(build))")
                             .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
                     }
+                    Text("Icons from Phosphor. Type set in Inter and Martian Mono.")
+                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                     // A page to read, not a replay of setup: everything setup asked is
                     // already on this screen, and re-running it felt like a demo.
                     Button("How Runa works") { showingHow = true }
@@ -318,17 +320,22 @@ struct HomeChoice: View {
 /// An architectural section eyebrow above an elevated card container.
 private struct SettingsGroup<Content: View>: View {
     let title: String
+    let glyph: Glyph
     @ViewBuilder let content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, _ glyph: Glyph, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.glyph = glyph
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Theme.label(title)
-                .padding(.horizontal, Space.xs)
+            HStack(spacing: Space.s) {
+                RunaIcon(glyph, size: 20).foregroundStyle(Theme.text)
+                Theme.label(title)
+            }
+            .padding(.horizontal, Space.xs)
             VStack(alignment: .leading, spacing: Space.m) {
                 content
             }

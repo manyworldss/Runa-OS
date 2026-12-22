@@ -277,3 +277,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - **Martian Mono** by Evil Martians, for times and numbers.
 
 Both use the SIL Open Font License 1.1 and are bundled unchanged (converted to TTF) in `Runa/Runa/Fonts` with their licences.
+
+### Icons
+
+- **Phosphor** by Helena Zhang and Tobias Fried, the two-tone set, under the MIT licence (`Runa/Runa/Icons/Phosphor-MIT.txt`). The line takes the text colour and the soft fill takes your accent, so they fit every look. Back, Close, Share and the hold menus use Apple's symbols, which people already know (`App/Views/RunaIcon.swift`).

@@ -184,15 +184,15 @@ struct PrivacyPromises: View {
         #endif
     }
 
-    private var promises: [(icon: String, title: String, text: String)] {
+    private var promises: [(icon: Glyph, title: String, text: String)] {
         [
-            (Self.device == "iPhone" ? "iphone" : "laptopcomputer", "Read here, sent nowhere",
+            (Self.device == "iPhone" ? .phone : .laptop, "Read here, sent nowhere",
              "Runa reads your calendar on this \(Self.device) to see how full each day is. It doesn't send it anywhere."),
-            ("icloud", "Synced only through your iCloud",
+            (.cloud, "Synced only through your iCloud",
              "Your to-dos and answers sync through your own iCloud account. Runa's developer can't see them."),
-            ("cpu", "Thinks on the device",
+            (.chip, "Thinks on the device",
              "Where your \(Self.device) has Apple Intelligence, Runa uses Apple's on-device model. No cloud AI."),
-            ("eye.slash", "Looks nowhere else",
+            (.hidden, "Looks nowhere else",
              "No email, no screen, no other apps. No account, no ads, no tracking."),
         ]
     }
@@ -202,11 +202,9 @@ struct PrivacyPromises: View {
             ForEach(Array(promises.enumerated()), id: \.offset) { index, promise in
                 let visible = !staged || index < shown
                 HStack(alignment: .top, spacing: Space.m) {
-                    Image(systemName: promise.icon)
-                        .font(.system(size: 17, weight: .regular))
+                    RunaIcon(promise.icon, size: 26)
                         .foregroundStyle(Theme.accentText)
-                        .frame(width: 26, height: 22)
-                        .symbolEffect(.bounce, value: visible)
+                        .scaleEffect(visible || reduceMotion ? 1 : 0.5)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(promise.title).font(Theme.sans(.body, .medium))
                         Text(promise.text)
