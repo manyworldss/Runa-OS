@@ -142,6 +142,7 @@ struct WeekView: View {
             .padding(.bottom, Space.xl)
             #endif
         }
+        .slidesUnderPanel()
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }

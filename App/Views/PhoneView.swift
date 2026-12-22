@@ -120,6 +120,11 @@ struct PhoneView: View {
                 SettingsView(model: model)
             }
             #if DEBUG && targetEnvironment(simulator)
+            .task {
+                guard SpeedCheck.asked else { return }
+                await SpeedCheck.run(week: { tab = $0 ? .week : .today },
+                                     type: { quickAddSeed = ""; quickAddVoice = false; showingQuickAdd = $0 })
+            }
             // `-RunaPlan <name>`: plans it at Runa's time after 4 s, on whatever screen is open.
             .task {
                 guard let name = UserDefaults.standard.string(forKey: "RunaPlan") else { return }

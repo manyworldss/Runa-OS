@@ -65,6 +65,7 @@ struct TodayView: View {
                     .padding(.bottom, Space.xl)
                     .id("top")
                 }
+                .slidesUnderPanel()
                 .refreshable { model.refreshNow() }
                 .onChange(of: day) { proxy.scrollTo("top", anchor: .top) }
                 .onChange(of: home) {
@@ -209,6 +210,7 @@ extension View {
         .overlay(alignment: .bottom) {
             if Theme.look.card.fill == 0 { Rectangle().fill(Theme.text.opacity(0.35)).frame(height: 1) }
         }
+        .zIndex(1)
     }
 }
 

@@ -406,6 +406,18 @@ struct VerticalPage<Content: View>: View {
     }
 }
 
+extension View {
+    /// The page under a `topPanel()`: it carries on behind the panel's round corners. Cut at
+    /// the panel's edge, it showed as a flat line across them (seen Dec 22).
+    func slidesUnderPanel() -> some View {
+        #if os(iOS)
+        scrollClipDisabled()
+        #else
+        self
+        #endif
+    }
+}
+
 /// Chips that wrap onto a new line instead of scrolling sideways. On a phone only the
 /// page should move under your thumb: a row of chips that slid sideways when a scroll
 /// went a little diagonal read as the page moving, and with its clipping off (for the
