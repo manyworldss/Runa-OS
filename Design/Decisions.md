@@ -246,15 +246,16 @@ Good ideas for later, with what we know so far. Not promises.
 - **If we build it:** three sounds at most (something added, something finished, Runway landing), made for Runa, one family. Only for things you just did, never to get attention. Silent when the phone is, with a switch in Settings. And nothing ships that drops frames on a real iPhone.
 - **What the research says:** polish comes second. In a lab study with 80 people, a better-looking shop didn't seem easier to use, but a frustrating one was rated uglier afterwards (Tuch et al., 2012). An older study of ATM screens found looks did sway how easy they seemed before anyone used them (Kurosu & Kashimura, 1995). So: fast and clear first, then sound.
 - **For themes:** what makes theirs easy is a small picture of the real screen that changes as you tap. Ours changes the whole app, but you're looking at Settings when it happens. A small Today at the top would fix that.
-- **Three samples made Dec 22** (not in the app): one quick touch and a note for adding, two rising notes for finishing, a note for each piece of Runway and then a soft chord. Made from scratch, one family, in a different key from Sunflower's. The script is `Design/Sounds/make.py`.
+- **Three samples made Dec 22** (not in the app): one for adding, one for finishing, one for Runway landing. Made from scratch, one family. The owner on the first set: "They are okay, I'd like them a bit more subtle." The second set is about 7 decibels quieter and a third shorter, starts softer, and has fewer notes. The script and sounds are in `Design/Sounds`.
 
-### Runa's own micro animations
+### Runa's own micro interactions · future development
 
+- **When (the owner, Dec 22):** "Just add that to future development." After the test, not before.
 - **The idea (the owner, Dec 22):** "We also need our own micro animations... those tiny animations that are subtle but impactful." They noticed them on another app's bottom menu.
 - **The design term:** microinteractions (Dan Saffer's book): something sets it off, a rule decides what happens, and feedback shows you it worked. The feedback is the animation, the sound or the tap you feel.
 - **What Runa has now:** buttons dip when pressed, the circle fills when you finish something, Runway lands one piece at a time, the moon rises as the next thing gets close.
 - **The gap:** the bottom bar. Tapping Today or Week only changes the colour, over about a tenth of a second. Nothing moves, and it's the most-used control in the app.
-- **Proposed, first and only one for now:** tap Today and the little sun in its icon comes up over the horizon; tap Week and the dots in its calendar fill in, left to right. Under a third of a second, once per tap, and the screen changes straight away without waiting for it. Off with Reduce Motion.
+- **Proposed, the first one to try:** tap Today and the little sun in its icon comes up over the horizon; tap Week and the dots in its calendar fill in, left to right. Under a third of a second, once per tap, and the screen changes straight away without waiting for it. Off with Reduce Motion.
 - **The test for any other:** it has to show that something happened. If it only decorates, leave it out.
 
 ### New theme names, and maybe colours · for Dec 23
