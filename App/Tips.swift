@@ -65,10 +65,61 @@ enum RunaTips {
 }
 
 extension View {
-    /// A tip in Runa's colours, on its card surface.
-    func runaTip() -> some View {
+    /// A tip in Runa's colours, on its card surface. `act` is what its text button does.
+    func runaTip(act: (() -> Void)? = nil) -> some View {
         self
+            .tipViewStyle(RunaTipStyle(act: act))
             .tipBackground(Theme.cardBackground)
-            .tint(Theme.accentText)
+    }
+}
+
+/// Apple's tip draws its button as a full-width block in the accent, with the page's dark
+/// text on it: hard to read, and louder than the screen's own main button (seen Dec 22).
+/// Here it's words in the accent, and the hint stays the quietest thing on the page.
+private struct RunaTipStyle: TipViewStyle {
+    var act: (() -> Void)?
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .top, spacing: Space.m) {
+            configuration.image?
+                .font(.title3)
+                .foregroundStyle(Theme.accentText)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                configuration.title?
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.text)
+                configuration.message?
+                    .font(Theme.sans(.footnote))
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(configuration.actions) { action in
+                    Button {
+                        Haptic.choice.play()
+                        (act ?? action.handler)()
+                    } label: {
+                        action.label()
+                            .font(Theme.sans(.subheadline, .medium))
+                            .foregroundStyle(Theme.accentText)
+                            .frame(minHeight: Metrics.target)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                configuration.tip.invalidate(reason: .tipClosed)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: Metrics.target, height: Metrics.target, alignment: .topTrailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close hint")
+        }
+        .padding(Space.m)
     }
 }

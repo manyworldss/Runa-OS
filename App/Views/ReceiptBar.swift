@@ -91,6 +91,7 @@ struct PressStyle: ButtonStyle {
                 .opacity(down ? 0.82 : 1)
                 // Down at once, back with a little spring.
                 .animation(down ? .easeOut(duration: 0.06) : .spring(response: 0.3, dampingFraction: 0.55), value: down)
+                .onChange(of: down) { _, down in if down { Haptic.ready() } }
         }
     }
 }

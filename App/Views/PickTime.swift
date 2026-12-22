@@ -139,15 +139,6 @@ struct PickTimeSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if hintsAtWork {
-                    TipView(workTip) { _ in
-                        workTip.invalidate(reason: .actionPerformed)
-                        model.settings.workHours = WorkHours()
-                        settingWork = true
-                    }
-                    .runaTip()
-                }
-
                 HStack {
                     Spacer()
                     PillButton(title: confirmTitle) {
@@ -155,6 +146,16 @@ struct PickTimeSheet: View {
                         confirm(todo, interval)
                         dismiss()
                     }
+                }
+
+                // Under the main button, never pushing it off the sheet.
+                if hintsAtWork {
+                    TipView(workTip)
+                        .runaTip {
+                            workTip.invalidate(reason: .actionPerformed)
+                            model.settings.workHours = WorkHours()
+                            settingWork = true
+                        }
                 }
             }
             .padding(Space.l + Space.xs)
