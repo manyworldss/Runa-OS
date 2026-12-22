@@ -31,7 +31,7 @@ Codes keep names and emails out of the feedback and survey. Only this table link
 | T02 | | | | | | |
 | T03 | | | | | | |
 
-"Apple Intelligence?" matters because the ✦ features only run on phones that have it; everyone else gets the plain rules. Compare the two groups' answers to Q1 and Q3.
+"Apple Intelligence?" matters because the ✦ features only run on phones that have it; everyone else gets the plain rules. Compare the two groups' answers to Q4 and Q5.
 
 ## Builds during the test
 
@@ -120,17 +120,20 @@ Build 20 became the UX pass above (Dec 14), so the planned builds below moved up
 ## Timeline
 
 - **Day 0:** send the brief (with their code) and the invite. Check that each person has finished setup and is signed into iCloud.
-- **Day 3:** one message: "Anything confusing so far?" Fix any blocker the same week.
-- **Day 14:** send the survey (Survey.md). Call anyone who said Runa told them nothing new.
+- **Day 3:** the two-question message in `Survey.md`. Fix any blocker the same week.
+- **Day 14:** send the survey (`Survey.md`). Call anyone who said "never" to Q4 or stopped using Runa.
 
-## Success criteria (decided now, before the results come in)
+## What would count as working (proposed Dec 22; the owner picks the numbers before any invite goes out)
 
-- 6 of 10 say Runa told them something new at least once or twice (Q1).
-- Nobody turns the evening summary off because it was annoying (Q4).
-- No more than one person reports Runa being "often" wrong (Q2).
+Decide these first. Once the answers are in, it's easy to call whatever came back a success. The numbers below are our guesses, not from research.
+
+- At least 6 in 10 say Runa brought up something they'd forgotten, once or more (Q4).
+- At least half opened it in the last week of the test (Q1).
+- No more than 1 in 10 found the nudges "way too pushy" (Q6).
+- Every "uncomfortable" gets a conversation (Q7).
 - No crash that stops someone using the app.
 
-If Q1 misses, the next step is better analysis, not more features. If Q2 misses, the thresholds are off: look at which insight was wrong and for which kind of calendar.
+If Q4 misses, the next step is better noticing, not more features. If Q6 misses, fewer nudges before softer ones. These replace the first set, which asked about new insights, heavy days and the evening summary.
 
 ## Not in this round
 

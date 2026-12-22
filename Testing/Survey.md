@@ -1,56 +1,83 @@
 # Runa: end-of-test survey
 
-Send this on day 14, by form or by text. It has seven questions, plus your tester code, look and how your day was drawn, and takes about three minutes. Keep the wording the same for everyone so the answers can be compared. (5b is about something new in build 17: if the first build sent out is older, leave 5b out.)
+> **Draft, Dec 22. Not sent to anyone yet.** The owner approves it first.
 
-0. **Your tester code** (from your invite, like T04): ______
-   *Optional, for us:* note the build they were on at the end (TestFlight shows it), and whether they were signed into iCloud.
+Send it on day 14, as a form, not in person. Keep the wording the same for everyone so the answers can be compared. In Google Forms, set "Collect email addresses" to "Do not collect", and don't make any question required except the code.
 
-0b. **Which look did you use most?** (Settings → Look)
-   Soft / Graphite / Steel / Volt / Carbon / Clay (Clay from build 17)
+## What testers see
 
-0c. **How was your day drawn at the end of the two weeks?** (Settings → Look)
-   Bar / Ring / Line / Not sure
-   *Why that one? If you changed it, what made you change?*
+Thanks for trying Runa. Eight questions, and short answers are fine. Please answer even if you stopped using it, those answers help me the most. You won't hurt my feelings.
 
-1. **Over the two weeks, did Runa tell you something about your schedule you didn't already know?**
-   Never / Once or twice / Several times / Most days
-   *If it did, what was it?*
+**Your tester code** (from your invite, like T04): ______
 
-2. **Was Runa ever wrong about how heavy a day was?**
-   Never / Once or twice / Often
-   *If it was, which day, and what was it really like?*
+1. **When did you last open Runa?**
+   In the last day or two / Earlier this week / Last week or before / I only used it once or twice
+   *If you stopped, what was going on when you did?*
 
-3. **Was any insight or notification annoying, confusing or worded strangely?**
-   *Free text. Quote it if you can.*
+2. **How would you describe Runa to a friend, in one sentence?**
 
-4. **The evening summary: what did you usually do with it?**
-   Read it and it helped / Read it, didn't change anything / Swiped it away / Turned it off / Never turned it on
+3. **Tell me about one time Runa helped, even a little. What was going on, and what did you do?**
+   *If it never did, just write "never".*
 
-5. **Did you ever put something on your calendar from Runa (a suggested time for a to-do, or a focus block), or say how hard a day or event was?**
-   Put something on my calendar / Said how hard something was / Both / Neither
-   *If neither, why not?*
+4. **How often did Runa bring up something you'd forgotten, or were about to forget?**
+   Never / Once / A few times / Most days / Not sure
 
-5b. **Did Runa ever ask you how hard an event was, in Worth knowing?**
-   No, it never asked / Yes, and I answered / Yes, and I said Not now / Not sure
-   *If it asked: was it worth answering, and did the reason it gave (which day your answer would change) make sense?*
+5. **Tell me about one time Runa got something wrong, or annoyed you. What happened?**
 
-6. **If Runa disappeared from your phone tomorrow, how would you feel?**
+6. **How did Runa's nudges and notifications feel?**
+   Way too pushy / A little pushy / About right / Easy to miss / I didn't see any
+
+7. **How did you feel about what Runa knew about you?**
+   Comfortable / Mostly fine, but I wondered about something / Uncomfortable at least once / Didn't think about it
+   *If you wondered or felt uncomfortable, what was it?*
+
+8. **How would you feel if you couldn't use Runa anymore?**
    Very disappointed / Somewhat disappointed / Not disappointed
-   *What's the one thing that would make it worth keeping?*
+   *What would you use instead?*
+
+**Can I quote you, without your name?** Yes / No
 
 ---
 
+## The day-3 message
+
+Two questions, by text, while first impressions are fresh:
+
+> What's one thing that confused you, or that you couldn't find? "Nothing" is fine.
+> Without opening Runa: what do you think Runway does?
+
+The second one tests the name. Ask it here, since after two weeks people know the answer from using it.
+
 ## Why these questions (notes for us, not for testers)
 
-- **Q0** links answers to the roster in Plan.md (build, calendar kind, iCloud) without collecting names or emails. Keep the roster off anything you share.
-- **Q0b** records the look, because how something looks changes how usable people rate it (Tractinsky, Katz & Ikar, 2000). Testers pick their own look, so it differs between them: compare answers with it in mind rather than letting it hide in the results. Runa sends nothing back, so asking is the only way to know.
-- **Q0c** records which form each tester kept (Bar, Ring or Line) and why. Runa sends nothing back, so, as with the look, asking is the only way to know. Read it with two cautions. Bar is the default and most people never change a default (Johnson & Goldstein, 2003), so a tester on Bar may simply never have looked; anyone who switched made a real choice, and their "why" is the useful part. And what people prefer isn't always what they read best (Nielsen & Levy, 1994): a tester who loves the ring may still misjudge their free time on it. Don't conclude a form is better because the people who kept it liked Runa more.
-- **Q1** tests the main claim: the insights tell people something new. A tool that only tells people what they already know has nothing to offer them.
-- **Q2** checks calibration. People trust and rely on automation when it's accurate, and stop using it after it's visibly wrong (Lee & See, 2004). One example of a wrong day helps more than a score.
-- **Q3** collects the exact words people quote back. That's how we fix the voice.
-- **Q4** tells us whether the evening summary was read or just tolerated.
-- **Q5** tells us whether the optional actions get used at all. If nobody rates anything, the tuning to each person never happens, and that's worth knowing early.
-- **Q5b** checks Runa's one question of its own, which it asks only when an answer would change how a day reads (`Docs/Reference.md`, "When Runa asks"). Read three things. Whether it came up at all: "never asked" from everyone means testers' days rarely sit near a cut-off, or the rule is too strict. Answered against Not now: mostly Not now means the question costs more than it gives, the trade-off Horvitz (1999) describes. And whether the reason made sense: saying why is what lets someone check the question (Amershi et al., 2019, guideline 11). "Not sure" is a real answer: a question people don't remember being asked didn't cost them much, but didn't register either.
-- **Q6** is Sean Ellis's "very disappointed" question, a common product-market-fit check. With 10 people it isn't a statistic. Read it as a conversation starter.
+**The big risk: these are people who like you.** In 450 interviews in Bangalore, people were about 2.5 times more likely to prefer a piece of technology if they thought the interviewer had made it, even when the other one was identical. They still did when it was clearly worse (Dell et al., 2012). So this survey asks what happened, not whether Runa is good, and it goes out as a form.
 
-With 10 testers, treat every answer as a story to follow up on, not a percentage. A two-minute call with anyone who answers "Never" to Q1 is worth more than the whole form.
+- **Q1** is about what they did, which is harder to be polite about. It also lets people who quit answer. If only the people who stayed reply, everything looks better than it is.
+- **Q2** comes early, before our own words get into their heads. If they say "a calendar" or "a to-do list", Runa isn't coming across as being about unfinished things.
+- **Q3 and Q5** ask for one real moment each. This is the critical incident technique: Flanagan (1954) came to it through pilot training, where examiners gave vague reasons for why someone failed. What happened on one flight tells you more. Its weak spot is that people remember the dramatic moments and forget the ordinary ones.
+- **Q5** assumes something went wrong. That's on purpose: it makes it easier for a friend to tell you.
+- **Q4** tests the main claim, "What am I forgetting?" It's a "how often" question because people can lean toward yes when a question only needs a yes or no.
+- **Q6** can go wrong both ways, too pushy or too easy to miss, so it offers both. Pushy nudges make people push back (Brehm, 1966).
+- **Q7** checks the line Runa must not cross: noticing is good, feeling watched isn't. Any "uncomfortable" gets a conversation, even if it's only one person.
+- **Q8** is Sean Ellis's product-market-fit question. The usual bar is 40% "very disappointed". Don't use that bar here, since friends will be kinder than strangers. "What would you use instead?" is the more useful half: it names the real competition.
+- **The quote question** is there because the answers may end up in a post or a portfolio. No yes, no quote.
+
+### What we took out
+
+The questions about looks, how the day was drawn, how heavy a day was and how hard an event was. Some of that is gone from Runa, and none of it tests what Runa is for now. If the themes turn out to matter, people will bring them up in Q2 or Q3.
+
+### How to read the answers
+
+- **With 10 to 15 people, count nothing.** Read every answer and follow up on the good ones.
+- **With 100, percentages are still rough.** Even a perfect random sample of 100 can be off by about 10 points either way, and people you invited aren't a random sample. Say "61 of the 100 people who tried it", never "61% of people".
+- **Read Q3 and Q5 first.** Group the stories that sound alike. That's the finding. The multiple-choice answers only tell you how common it is.
+- **Call people** who said "never" to Q4, or who stopped using it.
+- **For school:** testing your own product is one thing. If any of this could go into a thesis or a paper, ask your school's research ethics board (IRB) before the test starts, because it's hard to fix afterwards.
+
+### Sources
+
+- Dell, Vaidyanathan, Medhi, Cutrell and Thies (2012), "Yours is better!" Participant Response Bias in HCI, CHI: https://www.microsoft.com/en-us/research/?p=162695 (we've read the abstract, not the whole paper)
+- Flanagan (1954), The critical incident technique, Psychological Bulletin 51(4), 327–358: https://pubmed.ncbi.nlm.nih.gov/13177800. A plain introduction: https://www.nngroup.com/articles/critical-incident-technique/
+- On people tending to agree: https://en.wikipedia.org/wiki/Acquiescence_bias
+- Sean Ellis's question and the 40% bar: https://review.firstround.com/how-superhuman-built-an-engine-to-find-product-market-fit/
+- Brehm (1966), A Theory of Psychological Reactance

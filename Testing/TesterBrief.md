@@ -51,6 +51,7 @@ Use your calendar the way you normally do. Don't change anything for Runa.
 
 - **In the moment:** take a screenshot in Runa, tap the preview, and choose Share Beta Feedback. Start with your tester code, then say what you expected. This helps the most. Check the screenshot first, since it can show your calendar.
 - **If it crashes:** TestFlight asks whether to send a report. Please say yes, and add a line about what you were doing.
-- **At the end:** I'll send you a short survey, about three minutes.
+- **After three days:** I'll text you two quick questions.
+- **At the end:** I'll send you a short survey, eight questions.
 
 The test runs for two weeks. Honest feedback helps more than kind feedback. If Runa is pointless for you, I need to know that.

@@ -53,7 +53,7 @@ As an individual, the App Store shows the owner's legal name as the seller. To s
 | Use this version on your own phone for a few days | Owner |
 | Apple's review of the first build for outside testers, with a feedback email and a line on what to test | Owner sends, Claude drafts |
 | Approve `Testing/TesterBrief.md` (redrafted Dec 22) | Owner |
-| Bring `Testing/Survey.md` up to date: it still lists the old looks and asks about hard and heavy days | Claude drafts, owner approves |
+| Approve `Testing/Survey.md` (redrafted Dec 22), and pick the numbers in `Testing/Plan.md` that would count as working | Owner |
 | Check that sync works in a TestFlight build | Claude checks, owner deploys if needed |
 | 10 to 15 people first, the rest a week later | Owner |
 
