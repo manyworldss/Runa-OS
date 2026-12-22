@@ -113,13 +113,9 @@ extension RunaModel {
         return added
     }
 
-    /// How many free times to offer where you're scheduling or moving something (the
-    /// times after adding, Push to…, the editor's push row). Three felt like too few
-    /// to choose from (owner, Dec 17).
-    ///
-    /// Eight, until Dec 21, was a wall of times nobody picks from ("let's not just spam
-    /// times and dates that don't make sense"): four good ones, and "Pick a time" for any
-    /// other.
+    /// How many free times to offer where you're moving something ("Push to…", the editor's
+    /// push row). Three felt like too few to choose from (owner, Dec 17); eight was a wall of
+    /// times nobody picks from (Dec 21). The card after adding offers one each (Dec 22).
     static let moreTimes = 4
 
     /// Free stretches for a to-do, right now (see `Insights.slots`). Empty without a calendar.

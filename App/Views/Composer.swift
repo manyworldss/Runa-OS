@@ -189,7 +189,7 @@ struct Composer: View {
                         try? await Task.sleep(for: .seconds(4))
                         dictation.cancel()
                         onDismiss?()
-                    } else if DebugTour.argument("voice") == "add" {
+                    } else if DebugTour.argument("voice") != nil {
                         while heard.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                         try? await Task.sleep(for: .seconds(1))
                         for index in heard.indices where heard[index].add.difficulty == nil { heard[index].add.difficulty = .medium }
@@ -1374,12 +1374,16 @@ private struct HeardRow: View {
     }
 }
 
-/// Where it fits, right after adding: each to-do offers up to three free stretches
-/// before it's due (`Insights.slots`) and "Pick a time" for one of your own, to the
-/// minute (`PickTimeSheet`). One tap puts it on your calendar as "Focus · name"; Undo
-/// takes it off. Nothing is placed unless you choose: Runa suggests and you decide
-/// (Parasuraman, Sheridan & Wickens, 2000). A slot picked for one to-do isn't offered
-/// to the next. Events from a list are listed first: they're already on your calendar.
+/// Right after adding: Runa's one time for each to-do, and one tap to take them all.
+/// Nothing is placed unless you choose: Runa suggests and you decide (Parasuraman,
+/// Sheridan & Wickens, 2000). Events from a list come first; they're already on your
+/// calendar.
+///
+/// Dec 22: every to-do offered up to four free times, worked out on their own, so three
+/// to-dos made a wall of nine buttons, three of them the same "Today 7 PM" ("let's not just
+/// spam times and dates that don't make sense"). More choices make choosing slower and
+/// leave people less sure of it (Hick, 1952; Iyengar & Lepper, 2000). Now one each, never
+/// the same time twice (`Runway.times`), with "Another time" for your own, to the minute.
 private struct PlacePanel: View {
     let model: RunaModel
     let todos: [Todo]
@@ -1391,37 +1395,33 @@ private struct PlacePanel: View {
     let rename: (Todo, String) -> Void
     /// The to-do you're picking your own time for.
     @State private var choosing: Todo?
-    /// "Tap a name to change it" shows the first few times only: once it's known, a
-    /// standing hint is just more to read on every add.
-    @AppStorage("renameHintsShown") private var renameHintsShown = 0
-    @State private var showsRenameHint = false
+    /// The times offered when the card opened, so planning one doesn't move the others
+    /// under your finger.
+    @State private var offered: [UUID: DateInterval] = [:]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                Theme.label(title)
-                if !todos.isEmpty {
-                    Text(model.week == nil
-                         ? "Connect your calendar in Settings and Runa will find times for these."
-                         : "Tap a free time, or pick your own. Or leave it for later.")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
+        let waiting = todos.filter { placed[$0.id] == nil && time(for: $0) != nil }
+        VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(Theme.sans(.title3, .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                if let note = note(waiting: waiting.count) {
+                    Text(note)
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    if showsRenameHint {
-                        Label(todos.count == 1 ? "Tap the name to change it." : "Tap a name to change it.", systemImage: "pencil")
-                            .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(Theme.accentText)
-                    }
                 }
             }
             ScrollView {
-                VStack(spacing: Space.s) {
+                VStack(spacing: 0) {
                     ForEach(events) { event in
                         EventAddedRow(event: event)
                     }
                     ForEach(todos) { todo in
-                        PlaceRow(model: model, todo: todo, placement: placed[todo.id],
-                                 avoiding: avoiding(todo),
+                        PlaceRow(model: model, todo: todo, placement: placed[todo.id], time: time(for: todo),
+                                 // One to-do: its time is the big button.
+                                 offers: todos.count > 1,
                                  rename: { rename(todo, $0) },
                                  pick: { slot in pick(todo, slot) },
                                  choose: { choosing = todo },
@@ -1430,58 +1430,98 @@ private struct PlacePanel: View {
                 }
             }
             .scrollIndicators(.hidden)
-            .frame(maxHeight: 320)
+            .frame(maxHeight: 360)
+            .fixedSize(horizontal: false, vertical: true)
             .scrollBounceBehavior(.basedOnSize)
-            HStack {
-                Button(todos.count + events.count == 1 ? "Undo" : "Undo all", action: undoAll)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                PillButton(title: "Done", action: done)
+            HStack(spacing: Space.l) {
+                quiet(todos.count + events.count == 1 ? "Undo" : "Undo all", action: undoAll)
+                Spacer(minLength: 0)
+                if waiting.isEmpty || (waiting.count == 1 && todos.count > 1) {
+                    PillButton(title: "Done", action: done)
+                } else {
+                    quiet("Later", action: done)
+                    if waiting.count == 1, let time = time(for: waiting[0]) {
+                        PillButton(title: "Plan \(PlanTap.when(time.start, now: model.now))") { pick(waiting[0], time) }
+                    } else {
+                        PillButton(title: "Plan all \(waiting.count)") { planAll(waiting) }
+                    }
+                }
             }
         }
-        .padding(Space.l)
-        .panelGlass(cornerRadius: 22)
-        .onAppear {
-            if !todos.isEmpty && renameHintsShown < 5 {
-                showsRenameHint = true
-                renameHintsShown += 1
-            }
+        .padding(.horizontal, Space.l + Space.xs)
+        .padding(.top, Space.l + Space.xs)
+        .padding(.bottom, Space.m)
+        .panelGlass(cornerRadius: 28)
+        .onAppear { offered = model.todoTimes }
+        #if DEBUG && targetEnvironment(simulator)
+        // `voice:plan`: then taps "Plan all".
+        .task {
+            guard DebugTour.argument("voice") == "plan" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            planAll(todos.filter { time(for: $0) != nil })
         }
+        #endif
         .sheet(item: $choosing) { todo in
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
-                          suggested: model.todoTimes[todo.id]?.start,
+                          suggested: time(for: todo)?.start,
                           day: model.now) { _, interval in
                 pick(todo, interval)
             }
         }
     }
 
+    private func quiet(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(Theme.muted)
+                .frame(minHeight: Metrics.target)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+    }
+
     private var title: String {
         switch (todos.count, events.count) {
         case (0, 1): return "Added to your calendar"
         case (0, let n): return "Added \(n) to your calendar"
-        case (1, 0): return "Added · where does it fit?"
-        case (let n, 0): return "Added \(n) · where do they fit?"
+        case (1, 0): return "Added"
+        case (let n, 0): return "Added \(n)"
         case (let n, let m): return "Added \(n) to-do\(n == 1 ? "" : "s") and \(m) event\(m == 1 ? "" : "s")"
         }
     }
 
-    /// Times already picked for the others in the list.
-    private func avoiding(_ todo: Todo) -> [DateInterval] {
-        placed.filter { $0.key != todo.id }.map { $0.value.slot }
+    private func note(waiting: Int) -> String? {
+        if todos.isEmpty { return nil }
+        if model.week == nil { return "Connect your calendar in Settings and Runa will find times for these." }
+        if waiting == 0 { return nil }
+        return todos.count == 1 ? "Runa found a time for it." : "Runa found a time for \(waiting == todos.count ? "each" : "\(waiting) of them")."
     }
 
-    private func pick(_ todo: Todo, _ slot: DateInterval) {
-        guard let eventID = model.place(todo, at: slot) else { return }
+    /// The time offered for it, unless something you've just placed is on it.
+    private func time(for todo: Todo) -> DateInterval? {
+        let others = placed.filter { $0.key != todo.id }.map(\.value.slot)
+        return [offered[todo.id], model.todoTimes[todo.id]].compactMap { $0 }
+            .first { time in !others.contains { $0.start < time.end && $0.end > time.start } }
+    }
+
+    private func planAll(_ waiting: [Todo]) {
+        // Read before the first one is placed: placing it works the rest out again.
+        let times = waiting.compactMap { todo in time(for: todo).map { (todo, $0) } }
+        for (todo, time) in times { pick(todo, time, haptic: false) }
         Haptic.success.play()
+    }
+
+    private func pick(_ todo: Todo, _ slot: DateInterval, haptic: Bool = true) {
+        guard let eventID = model.place(todo, at: slot) else { return }
+        if haptic { Haptic.success.play() }
         withAnimation(.snappy) { placed[todo.id] = Placement(slot: slot, eventID: eventID) }
         // Every to-do has a time: nothing left to decide, so the panel closes itself
         // after a moment (long enough to see it worked, or to tap Undo).
         if todos.allSatisfy({ placed[$0.id] != nil }) {
             let all = placed.mapValues(\.eventID)
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.5))
+                try? await Task.sleep(for: .seconds(1.6))
                 if placed.mapValues(\.eventID) == all { done() }
             }
         }
@@ -1495,11 +1535,14 @@ private struct PlacePanel: View {
     }
 }
 
+/// One to-do just added: its name and due day, and Runa's time for it.
 private struct PlaceRow: View {
     let model: RunaModel
     let todo: Todo
     let placement: Placement?
-    let avoiding: [DateInterval]
+    let time: DateInterval?
+    /// Its time shows as a button here (not when it's the card's one big button).
+    let offers: Bool
     let rename: (String) -> Void
     let pick: (DateInterval) -> Void
     /// Pick your own time instead.
@@ -1507,50 +1550,61 @@ private struct PlaceRow: View {
     let undo: () -> Void
 
     var body: some View {
-        let calendar = Calendar.current
-        let due = todo.due.map { "due " + TodoLoad.dayText($0, now: Date(), calendar: calendar) }
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 0) {
                 EditableName(name: todo.name, commit: rename)
-                Spacer()
-                Text([due, todo.size.label].compactMap { $0 }.joined(separator: " · "))
-                    .font(Theme.mono(.caption2))
-                    .foregroundStyle(.secondary)
-            }
-            if let placement {
-                HStack {
-                    Text("● \(label(placement.slot.start)) · \(Formats.range(placement.slot.start, placement.slot.end, calendar: calendar))")
-                        .font(Theme.mono(.caption))
-                        .foregroundStyle(Theme.accentText)
-                    Spacer()
-                    Button("Undo", action: undo)
-                        .buttonStyle(.plain)
-                        .font(Theme.sans(.subheadline, .medium))
-                        .foregroundStyle(.secondary)
-                }
-            } else if model.week != nil {
-                let slots = model.slots(for: todo, avoiding: avoiding, limit: RunaModel.moreTimes)
-                if slots.isEmpty {
-                    Text(todo.due == nil ? "No free stretch long enough this week." : "No free stretch long enough before it's due.")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
-                }
-                WrapRow {
-                    ForEach(slots, id: \.start) { slot in
-                        Chip(title: "\(label(slot.start)) \(Formats.time(slot.start, calendar: calendar))", selected: false) { pick(slot) }
-                            .accessibilityLabel("Put it on \(label(slot.start)), \(Formats.range(slot.start, slot.end, calendar: calendar))")
+                HStack(spacing: Space.s) {
+                    if let due = todo.due {
+                        Text("due " + TodoLoad.dayText(due, now: model.now, calendar: .current))
+                            .font(Theme.sans(.footnote))
+                            .foregroundStyle(Theme.muted)
                     }
-                    Chip(title: "Pick a time…", selected: false, action: choose)
+                    if placement == nil, model.week != nil {
+                        Button(action: choose) {
+                            Text(time == nil ? "Pick a time" : "Another time")
+                                .font(Theme.sans(.footnote, .medium))
+                                .foregroundStyle(Theme.accentText)
+                                .frame(minHeight: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.press)
                         .accessibilityLabel("Pick your own time for \(todo.name)")
+                    }
                 }
+                if placement == nil, time == nil, model.week != nil {
+                    Text(PlanTap.noRoom(for: todo, now: model.now))
+                        .font(Theme.sans(.footnote))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .layoutPriority(1)
+            Spacer(minLength: Space.s)
+            if let placement {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Label(PlanTap.when(placement.slot.start, now: model.now).capitalizedFirst, systemImage: "checkmark")
+                        .font(Theme.sans(.footnote, .semibold))
+                        .foregroundStyle(Theme.accentText)
+                    Button(action: undo) {
+                        Text("Undo")
+                            .font(Theme.sans(.footnote, .medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(minHeight: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.press)
+                }
+                .fixedSize()
+                .transition(.opacity)
+            } else if offers, let time {
+                Button { pick(time) } label: { PlanTap.face(PlanTap.when(time.start, now: model.now).capitalizedFirst) }
+                    .buttonStyle(.press)
+                    .fixedSize()
+                    .accessibilityLabel("Plan \(todo.name) \(PlanTap.when(time.start, now: model.now))")
+                    .transition(.opacity)
             }
         }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
-    }
-
-    private func label(_ date: Date) -> String {
-        TodoLoad.dayText(date, now: Date(), calendar: .current).capitalizedFirst
+        .padding(.vertical, Space.m)
+        .hairlineAbove()
     }
 }
 
@@ -1560,15 +1614,16 @@ private struct EventAddedRow: View {
 
     var body: some View {
         let calendar = Calendar.current
-        HStack(alignment: .firstTextBaseline) {
-            Text(event.title).font(Theme.sans(.body, .medium)).lineLimit(1)
-            Spacer()
-            Text("● \(TodoLoad.dayText(event.start, now: Date(), calendar: calendar).capitalizedFirst) \(Formats.time(event.start, calendar: calendar))")
-                .font(Theme.mono(.caption))
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(event.title).font(Theme.sans(.body, .medium)).lineLimit(2)
+            Spacer(minLength: Space.s)
+            Label("\(TodoLoad.dayText(event.start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(event.start, calendar: calendar))", systemImage: "checkmark")
+                .font(Theme.sans(.footnote, .semibold))
                 .foregroundStyle(Theme.accentText)
+                .fixedSize()
         }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(14), style: .continuous).fill(Theme.wash(0.04)))
+        .padding(.vertical, Space.m)
+        .hairlineAbove()
         .accessibilityElement(children: .combine)
     }
 }
