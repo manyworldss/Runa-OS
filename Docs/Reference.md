@@ -253,8 +253,8 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.
-- McDaniel, M. A., & Einstein, G. O. (2000). Strategic and automatic processes in prospective memory retrieval: A multiprocess framework. *Applied Cognitive Psychology, 14*(7), S127–S144.
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683.
+- McDaniel, M. A., & Einstein, G. O. (2000). Strategic and automatic processes in prospective memory retrieval: A multiprocess framework. *Applied Cognitive Psychology, 14*(7), S127–S144.
 - Meijman, T. F., & Mulder, G. (1998). Psychological aspects of workload. In P. J. D. Drenth, H. Thierry & C. J. de Wolff (Eds.), *Handbook of Work and Organizational Psychology, Vol. 2* (pp. 5–33). Psychology Press.
 - Monsell, S. (2003). Task switching. *Trends in Cognitive Sciences, 7*(3), 134–140.
 - Nielsen, J. (1994). Heuristic evaluation. In J. Nielsen & R. L. Mack (Eds.), *Usability Inspection Methods* (pp. 25–62). Wiley.
