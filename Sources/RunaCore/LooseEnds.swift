@@ -17,16 +17,27 @@ public enum LooseEnds {
         case soon(Todo)
         /// Its day went by and it's still open.
         case late(Todo)
+        /// No day, no time, and it's been there over a week.
+        case sitting(Todo)
     }
 
     /// How close a day has to be for a to-do with no time to be worth saying. Ours.
     static let daysAhead = 3
+    /// How long a to-do can have no day before it's worth bringing up. Ours.
+    static let sittingDays = 7
     /// How many are said out loud: more than three or four can't be held at once (Cowan, 2001).
     static let said = 3
 
     /// What nobody has written down first, since that's what the question is about; then
     /// to-dos with no time, soonest first; then what's left from before.
-    public static func find(needs: [EventNeed], todos: [Todo], planned: [String: Date], now: Date, calendar: Calendar) -> [End] {
+    ///
+    /// One that has sat with no day comes after today's and tomorrow's (the owner: "tons of
+    /// people say that they want to meal prep, and then it kind of gets lost"). Nothing else
+    /// in Runa brings those up. Only one is said, a different one each day: a long list of
+    /// somedays read out loud is a telling-off, and always the oldest would bury the rest.
+    /// - Parameter added: when each to-do was added.
+    public static func find(needs: [EventNeed], todos: [Todo], planned: [String: Date], added: [UUID: Date] = [:],
+                            now: Date, calendar: Calendar) -> [End] {
         let today = calendar.startOfDay(for: now)
         let limit = calendar.date(byAdding: .day, value: daysAhead + 1, to: today) ?? today
         // Two with one name share a block on the calendar, and said twice they sound like a mistake.
@@ -36,7 +47,13 @@ public enum LooseEnds {
             .filter { names.insert($0.name.lowercased()).inserted }
         let soon = waiting.filter { $0.due.map { $0 >= today && $0 < limit } ?? false }
         let late = waiting.filter { $0.due.map { $0 < today } ?? false }
-        return needs.sorted { $0.event < $1.event }.map(End.need) + soon.map(End.soon)
+        let pressing = soon.prefix { ($0.due ?? limit) < calendar.date(byAdding: .day, value: 2, to: today) ?? limit }
+        let old = calendar.date(byAdding: .day, value: -sittingDays, to: now) ?? now
+        let sitting = waiting.filter { todo in todo.due == nil && added[todo.id].map { $0 <= old } ?? false }
+            .sorted { (added[$0.id] ?? now) < (added[$1.id] ?? now) }
+        let turn = sitting.isEmpty ? nil : sitting[(calendar.ordinality(of: .day, in: .era, for: now) ?? 0) % sitting.count]
+        return needs.sorted { $0.event < $1.event }.map(End.need) + pressing.map(End.soon)
+            + [turn].compactMap { $0 }.map(End.sitting) + soon.dropFirst(pressing.count).map(End.soon)
             + late.sorted { ($0.due ?? now) > ($1.due ?? now) }.map(End.late)
     }
 
@@ -57,7 +74,7 @@ public enum LooseEnds {
 
     /// What's coming gets a sentence each. To-dos share one, or every line ends the same way.
     static func lines(_ ends: [End], now: Date, calendar: Calendar) -> [String] {
-        var coming: [String] = [], soon: [String] = [], late: [String] = []
+        var coming: [String] = [], soon: [String] = [], late: [String] = [], sitting: [String] = []
         for end in ends {
             switch end {
             case .need(let need):
@@ -67,6 +84,9 @@ public enum LooseEnds {
                 case .gift:
                     let who = need.about ?? "Someone"
                     coming.append("\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when), and a gift isn't on your list.")
+                case .prepare:
+                    let what = need.about.map { $0.first?.isLowercase == true ? "Your \($0)" : $0 } ?? "Your interview"
+                    coming.append("\(what) is \(when)\(EventNeeds.clock(need, calendar: calendar)), and preparing for it isn't on your list.")
                 }
             case .soon(let todo):
                 let day = calendar.isDate(todo.due ?? now, inSameDayAs: now) ? "today"
@@ -74,11 +94,13 @@ public enum LooseEnds {
                 soon.append("\(todo.name) \(day)")
             case .late(let todo):
                 late.append("\(todo.name) from \(EventNeeds.pastDay(todo.due ?? now, now: now, calendar: calendar))")
+            case .sitting(let todo):
+                sitting.append("\(todo.name) has been on your list for over a week with no day.")
             }
         }
         if !soon.isEmpty { coming.append(soon.count == 1 ? "\(soon[0]), and it has no time yet." : "\(list(soon)) have no time yet.") }
         if !late.isEmpty { coming.append(late.count == 1 ? "\(late[0]) is still open." : "\(list(late)) are still open.") }
-        return coming
+        return coming + sitting
     }
 
     /// "a", "a and b", "a, b and c".

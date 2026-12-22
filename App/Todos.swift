@@ -56,6 +56,12 @@ extension RunaModel {
         if list != todos { todos = list }
     }
 
+    /// When each open to-do was added, for "What am I forgetting?".
+    func todosAdded() -> [UUID: Date] {
+        let entries = (try? context.fetch(FetchDescriptor<TodoEntry>(predicate: #Predicate { !$0.done }))) ?? []
+        return Dictionary(entries.map { ($0.uuid, $0.createdAt) }, uniquingKeysWith: min)
+    }
+
     /// Adds a to-do. Undoable for a few seconds (`undoRecentTodo`): adding is one tap,
     /// so undoing should be too. Cheaper than a confirm step on every add.
     /// Returns what was added, so the composer can offer times for it.

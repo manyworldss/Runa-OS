@@ -392,7 +392,7 @@ private struct FocusCard: View {
                         moon: now.timeIntervalSince(row.start) / length)
         case .need:
             guard let found = model.need else { return Face(eyebrow: "Today", title: "Nothing else booked", moon: 1) }
-            return Face(glyph: found.need.kind == .pack ? .pack : .gift,
+            return Face(glyph: found.need.kind.glyph,
                         eyebrow: EventNeeds.heading(found.need, now: now, calendar: calendar),
                         title: EventNeeds.offer(found.need, at: found.slot.start, now: now, calendar: calendar),
                         detail: EventNeeds.detail(found.need), moon: 0.42)
@@ -733,3 +733,13 @@ private struct Tick: View {
     }
 }
 #endif
+
+private extension EventNeed.Kind {
+    var glyph: Glyph {
+        switch self {
+        case .pack: .pack
+        case .gift: .gift
+        case .prepare: .work
+        }
+    }
+}

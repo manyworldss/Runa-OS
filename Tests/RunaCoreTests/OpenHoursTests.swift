@@ -27,7 +27,7 @@ final class OpenHoursTests: XCTestCase {
         for name in ["Call the bank", "Book dentist", "Go to the post office", "Dentist", "Call the doctor’s office", "Schedule vet appointment"] {
             XCTAssertEqual(OpenHours.needed(for: name), .office, name)
         }
-        for name in ["Groceries", "Get groceries", "Haircut"] { XCTAssertEqual(OpenHours.needed(for: name), .shop, name) }
+        for name in ["Groceries", "Get groceries", "Haircut", "Pick up the package", "Return parcel"] { XCTAssertEqual(OpenHours.needed(for: name), .shop, name) }
         for name in ["Econ essay", "Call grandma", "Study for the bank exam", "Book report", "Renew passport", "Bank reconciliation",
                      "Email the dentist", "Read about banks", "Order groceries online", "Go through bank statements"] {
             XCTAssertNil(OpenHours.needed(for: name), name)
@@ -96,7 +96,7 @@ final class OpenHoursTests: XCTestCase {
     }
 
     func testUsualSizes() {
-        for name in ["Call the bank", "Email Sam", "Reply to the landlord", "Pay rent"] { XCTAssertEqual(Todo.Size.usual(for: name), .small, name) }
-        for name in ["Essay", "Groceries", "Callback design", ""] { XCTAssertEqual(Todo.Size.usual(for: name), .medium, name) }
+        for name in ["Call the bank", "Email Sam", "Reply to the landlord", "Pay rent", "Pick up the mail", "Pick up package", "Drop off laundry"] { XCTAssertEqual(Todo.Size.usual(for: name), .small, name) }
+        for name in ["Essay", "Groceries", "Callback design", "Pick up where I left off", ""] { XCTAssertEqual(Todo.Size.usual(for: name), .medium, name) }
     }
 }

@@ -123,7 +123,8 @@ extension RunaModel {
     }
 
     func spokenLooseEnds() -> String {
-        let ends = LooseEnds.find(needs: openNeeds.map(\.need), todos: todos, planned: plannedTodos, now: now, calendar: .current)
+        let ends = LooseEnds.find(needs: openNeeds.map(\.need), todos: todos, planned: plannedTodos, added: todosAdded(),
+                                  now: now, calendar: .current)
         return LooseEnds.sentence(ends, hasCalendar: calendarService.hasAccess, now: now, calendar: .current)
     }
 

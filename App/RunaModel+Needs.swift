@@ -50,7 +50,7 @@ extension RunaModel {
         var made: Todo?
         var eventID: String?
         together {
-            made = addTodo(name: need.name, difficulty: .easy, size: need.minutes >= 60 ? .medium : .small, due: last)
+            made = addTodo(name: need.name, difficulty: need.kind == .prepare ? .medium : .easy, size: need.minutes >= 60 ? .medium : .small, due: last)
             eventID = place(made, at: slot)
             settle(need)
         }

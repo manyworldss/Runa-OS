@@ -44,10 +44,14 @@ public struct Todo: Equatable, Sendable, Identifiable {
         }
 
         /// The size for a to-do you didn't give one: under an hour for a call, an email, a
-        /// reply or a payment ("Call the bank" was down for 1–2h), 1–2h for the rest.
+        /// reply, a payment or a quick errand ("Call the bank" and "Pick up the mail" were
+        /// down for 1–2h), 1–2h for the rest.
         public static func usual(for name: String) -> Size {
-            let first = name.lowercased().split { !$0.isLetter }.first.map(String.init) ?? ""
-            return ["call", "phone", "email", "reply", "pay"].contains(first) ? .small : .medium
+            let words = name.lowercased().split { !$0.isLetter }.map(String.init)
+            if ["call", "phone", "email", "reply", "pay", "mail", "collect"].contains(words.first ?? "") { return .small }
+            return ["pick up", "drop off", "get the", "check the"].contains(words.prefix(2).joined(separator: " "))
+                && !Set(words).isDisjoint(with: ["mail", "package", "packages", "parcel", "post", "prescription", "keys", "laundry", "letter"])
+                ? .small : .medium
         }
 
         /// The nearest bucket for a stored number of minutes.

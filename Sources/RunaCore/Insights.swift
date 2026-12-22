@@ -60,6 +60,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
         ("busiest", "Busiest day", "Which day has the most going on"),
         ("pack", "Packing for trips", "A time to pack before you travel, longer for a longer trip"),
         ("gift", "Gifts for birthdays", "A time to get a gift before a birthday on your calendar"),
+        ("prepare", "Getting ready for interviews", "A time to prepare in the days before an interview"),
     ]
 
     /// Stable across refreshes (the wording can change, "tomorrow" becomes "today"),

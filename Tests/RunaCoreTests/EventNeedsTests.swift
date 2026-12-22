@@ -24,6 +24,50 @@ final class EventNeedsTests: XCTestCase {
                         now: now ?? at(0, 9), calendar: calendar, isPlace: places.contains)
     }
 
+    // MARK: Interviews
+
+    func testAnInterviewGetsAnHourTheDayBefore() throws {
+        let need = try XCTUnwrap(find([event("NASA interview", 3, 10, 11)]).first)
+        XCTAssertEqual(need.name, "Prepare for NASA interview")
+        XCTAssertEqual(need.days.first, at(2))
+        let slot = EventNeeds.slot(for: need, free: { [DateInterval(start: $0.addingTimeInterval(8 * 3600), end: $0.addingTimeInterval(22 * 3600))] },
+                                   now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(slot?.start, at(2, 10), "not first thing")
+        XCTAssertEqual(EventNeeds.heading(need, now: at(0, 9), calendar: calendar), "NASA interview on Thursday at 10 AM")
+        XCTAssertEqual(EventNeeds.offer(need, at: at(2, 10), now: at(0, 9), calendar: calendar), "Prepare Wednesday at 10 AM?")
+    }
+
+    func testAnInterviewThisAfternoonStillGetsTheMorning() throws {
+        let need = try XCTUnwrap(find([event("Interview", 0, 15, 16)]).first)
+        let slot = EventNeeds.slot(for: need, free: { [DateInterval(start: $0.addingTimeInterval(8 * 3600), end: $0.addingTimeInterval(22 * 3600))] },
+                                   now: at(0, 9), calendar: calendar)
+        XCTAssertEqual(slot?.start, at(0, 10))
+        XCTAssertNil(EventNeeds.slot(for: need, free: { [DateInterval(start: $0.addingTimeInterval(8 * 3600), end: $0.addingTimeInterval(22 * 3600))] },
+                                     now: at(0, 13, 45), calendar: calendar), "too late to be any use")
+    }
+
+    func testWhatAnInterviewIsCalled() {
+        let names = ["Interview", "Interview with NASA", "Phone interview: Delta", "My internship interview"].map { find([event($0, 3, 10, 11)]).first?.name }
+        XCTAssertEqual(names, ["Prepare for your interview", "Prepare for interview with NASA", "Prepare for phone interview: Delta", "Prepare for internship interview"])
+    }
+
+    func testOnlyInterviewsYoureGoingTo() {
+        for title in ["User interview", "Interview candidate", "Mock interview", "Interview prep", "Watch interview", "Sam's interview",
+                      "Interviews", "Interview notes", "Participant interview 3", "Schedule interview", "Interview workshop"] {
+            XCTAssertEqual(find([event(title, 3, 10, 11)]).map(\.name), [], title)
+        }
+        XCTAssertEqual(find([1, 2, 3].map { event("Interview", $0, 10, 11) }).map(\.name), [], "someone who gives them")
+        XCTAssertEqual(find([event("NASA interview", 9, 10, 11)]).map(\.name), [], "too early to ask")
+    }
+
+    func testPreparingAlreadyInHand() {
+        let nasa = event("NASA interview", 3, 10, 11)
+        XCTAssertTrue(find([nasa], todos: ["Prep for NASA"]).isEmpty)
+        XCTAssertTrue(find([nasa], todos: ["interview prep"]).isEmpty)
+        XCTAssertEqual(find([nasa], todos: ["Meal prep"]).count, 1, "that's dinner")
+        XCTAssertEqual(find([nasa], todos: ["Practice for recital"]).count, 1)
+    }
+
     // MARK: Trips
 
     func testTwoWeeksAwayTakesLongerToPackThanAWeekend() {

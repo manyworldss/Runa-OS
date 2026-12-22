@@ -291,7 +291,7 @@ final class CalendarService {
     #endif
 
     #if DEBUG && targetEnvironment(simulator)
-    /// `-RunaNeed trip|weekend|gift`: something on the calendar that calls for something.
+    /// `-RunaNeed trip|weekend|gift|interview`: something on the calendar that calls for something.
     func seedNeed(_ kind: String, now: Date) {
         guard hasAccess, let target = store.defaultCalendarForNewEvents else { return }
         let today = Calendar.current.startOfDay(for: now)
@@ -310,6 +310,7 @@ final class CalendarService {
             add("Flight to Miami", day: 3, from: 18, hours: 3)
             add("Flight home", day: 17, from: 11, hours: 3)
         case "weekend": add("Ski trip", day: 1, from: 0, hours: 47, allDay: true)
+        case "interview": add("NASA interview", day: 3, from: 10, hours: 1)
         case "gift": add("Maya's birthday", day: 5, from: 0, hours: 23, allDay: true)
         default: return
         }
