@@ -52,6 +52,15 @@ struct PickTimeSheet: View {
         _minutes = State(initialValue: OwnTime.startingLength(for: first))
     }
 
+    /// Someone passed on a weekday daytime, and Runa doesn't know their work hours.
+    private var hintsAtWork: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaOpen time:<name> -RunaTips YES` shows it whatever the hours, for screenshots.
+        if DebugTour.argument("time") != nil, UserDefaults.standard.bool(forKey: "RunaTips") { return true }
+        #endif
+        return model.settings.workHours == nil && WorkHoursTip.fits(suggested, calendar: calendar)
+    }
+
     var body: some View {
         let calendar = Calendar.current
         let interval = DateInterval(start: start, duration: Double(minutes) * 60)
@@ -130,7 +139,7 @@ struct PickTimeSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if model.settings.workHours == nil, WorkHoursTip.fits(suggested, calendar: calendar) {
+                if hintsAtWork {
                     TipView(workTip) { _ in
                         workTip.invalidate(reason: .actionPerformed)
                         model.settings.workHours = WorkHours()

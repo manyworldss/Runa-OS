@@ -207,8 +207,11 @@ struct Composer: View {
             }
             if autoFocus {
                 typing = true
+                // Bringing up Apple's keyboard holds the screen for about 0.1 s (measured
+                // Dec 22). At 120 ms that landed halfway through the card's 0.24 s slide;
+                // now the slide ends first and nothing is moving when it happens.
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(120))
+                    try? await Task.sleep(for: .milliseconds(260))
                     focused = true
                 }
             }
