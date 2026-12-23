@@ -16,9 +16,11 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     /// What this device has. The iPhone's Today is its one bold block and the day's list
     /// (`TodayView`), so the day card, to-dos and coming up aren't separate sections there.
+    /// The day graphic came off the iPhone on Dec 22: it said again what the strip and the
+    /// list say, and a scroll that began on it went nowhere (Design/Decisions.md).
     static var offered: [HomeSection] {
         #if os(iOS)
-        return [.wrap, .worth, .graphic]
+        return [.wrap, .worth]
         #else
         return allCases
         #endif
@@ -65,7 +67,7 @@ enum HomeStyle: String, CaseIterable, Identifiable {
         switch self {
         case .simple: return "What to do now, your day as one list, and what's still open tonight. Nothing else."
         case .standard: return "Simple, plus Worth knowing: what Runa noticed in the week ahead."
-        case .full: return "Everything, plus your day drawn, each to-do's difficulty and size, and how hard each event is."
+        case .full: return "Standard, plus each to-do's difficulty and size, and how hard each event is."
         }
         #else
         switch self {

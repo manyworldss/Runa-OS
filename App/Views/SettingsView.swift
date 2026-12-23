@@ -169,8 +169,10 @@ struct SettingsView: View {
                     LookPicker(selection: settings.accent == settings.look.accent ? settings.look : nil,
                                keeping: settings.look, labeled: false) { settings.choose($0) }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    #if os(macOS)
                     DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)
+                    #endif
                     AppearancePicker(settings: settings)
                     #if os(iOS)
                     Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1).padding(.vertical, Space.xs)

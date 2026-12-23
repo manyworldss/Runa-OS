@@ -359,7 +359,11 @@ private struct ExampleCard: View {
     private let sentence = "Hard lab after lunch, open late afternoon."
 
     var body: some View {
+        #if os(iOS)
+        let graphic = DayGraphic.arc
+        #else
         let graphic = Theme.graphic
+        #endif
         VStack(alignment: .leading, spacing: Space.m) {
             Theme.label("Example · today")
 
@@ -668,10 +672,16 @@ private struct LookStep: View {
     @Bindable var settings: RunaSettings
     @Binding var picked: Look?
 
+    #if os(iOS)
+    private static let hint = "Pick a theme. Runa changes as you tap, so you can see it before you go on."
+    #else
+    private static let hint = "Pick a theme, then how your day is drawn. Runa changes as you tap, so you can see it before you go on."
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             StepTitle(text: "Make it yours")
-            Text("Pick a theme, then how your day is drawn. Runa changes as you tap, so you can see it before you go on.")
+            Text(Self.hint)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             LookPicker(selection: picked) { look in
@@ -682,8 +692,10 @@ private struct LookStep: View {
                 Text("Pick one to continue.")
                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
             } else {
+                #if os(macOS)
                 DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
                     .transition(.opacity)
+                #endif
                 AppearancePicker(settings: settings)
                     .transition(.opacity)
                 VStack(alignment: .leading, spacing: Space.xs) {

@@ -483,7 +483,11 @@ private struct WeekDayLine: View {
 
     var body: some View {
         let ink = DayInk.current
+        #if os(iOS)
+        let graphic = DayGraphic.bar
+        #else
         let graphic = Theme.graphic
+        #endif
         let look = Theme.look
         Canvas { canvas, size in
             func x(_ time: Date) -> Double {
@@ -515,7 +519,7 @@ private struct WeekDayLine: View {
             }
             canvas.stroke(path(points), with: .color(ink.text.opacity(now == nil ? 0.7 : 0.9)),
                           style: StrokeStyle(lineWidth: 1.5 * ink.lineScale, lineCap: .round, lineJoin: look.lineJoin))
-            for (index, event) in line.events.enumerated() where LoopFieldView.isPlan(event.title, done: done) {
+            for (index, event) in line.events.enumerated() where DayDrawing.isPlan(event.title, done: done) {
                 canvas.stroke(path(points.filter { $0.event == index }), with: .color(ink.accent),
                               style: StrokeStyle(lineWidth: 2 * ink.lineScale, lineCap: .round, lineJoin: look.lineJoin))
             }

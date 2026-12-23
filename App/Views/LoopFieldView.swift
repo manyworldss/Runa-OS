@@ -1,5 +1,9 @@
+#if os(macOS)
 import SwiftUI
 
+/// Mac only since Dec 22. On the iPhone a scroll that began on this went nowhere: a hold
+/// joined to a drag keeps the touch, whatever the page under it wants (Design/Decisions.md).
+///
 /// Today at the top of the screen, in a card, in the form you picked (`DayGraphic`):
 ///
 /// - **Arc** (default): the waking day over an arc, open time left inside.
@@ -313,7 +317,7 @@ struct LoopFieldView: View {
             canvas.stroke(path(points.filter { $0.event == live && $0.time <= now }), with: .color(Theme.text),
                           style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: join))
         }
-        for (index, event) in line.events.enumerated() where Self.isPlan(event.title, done: done) {
+        for (index, event) in line.events.enumerated() where DayDrawing.isPlan(event.title, done: done) {
             canvas.stroke(path(points.filter { $0.event == index }), with: .color(accent),
                           style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: join))
         }
@@ -381,16 +385,6 @@ struct LoopFieldView: View {
         .accessibilityHidden(true)
     }
 
-    /// A focus block for a to-do that's still open: drawn in the accent.
-    static func isPlan(_ title: String, done: Set<String>) -> Bool {
-        title.hasPrefix("Focus · ") && !isFinishedBlock(title, done: done)
-    }
-
-    /// A focus block whose to-do you've ticked off.
-    static func isFinishedBlock(_ title: String, done: Set<String>) -> Bool {
-        title.hasPrefix("Focus · ") && done.contains(String(title.dropFirst("Focus · ".count)))
-    }
-
     // MARK: Reading it with a finger
 
     private func scrubbing(_ line: DayWindow, graphic: DayGraphic, fallbackNow: Date) -> some Gesture {
@@ -429,3 +423,4 @@ struct LoopFieldView: View {
             }
     }
 }
+#endif

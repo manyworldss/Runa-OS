@@ -97,6 +97,16 @@ extension DayInk {
 ///   can hold and slide (a signifier, Norman 2013). While you inspect, it follows your
 ///   finger and a small accent dot stays at now.
 enum DayDrawing {
+    /// A focus block for a to-do that's still open: drawn in the accent.
+    static func isPlan(_ title: String, done: Set<String>) -> Bool {
+        title.hasPrefix("Focus · ") && !isFinishedBlock(title, done: done)
+    }
+
+    /// A focus block whose to-do you've ticked off.
+    static func isFinishedBlock(_ title: String, done: Set<String>) -> Bool {
+        title.hasPrefix("Focus · ") && done.contains(String(title.dropFirst("Focus · ".count)))
+    }
+
     /// Events you've said are hard stand out: thicker and darker.
     static func isHard(_ event: DayLine.Event) -> Bool { event.difficulty >= 4 }
 
@@ -407,7 +417,7 @@ enum DayDrawing {
 
         let gap: CGFloat = compact ? 0.75 : 1.5
         let kinds = line.events.map { event -> DayArc.SlotKind in
-            LoopFieldView.isPlan(event.title, done: done) ? .focus : isHard(event) ? .hard : .busy
+            DayDrawing.isPlan(event.title, done: done) ? .focus : isHard(event) ? .hard : .busy
         }
         let ordered = zip(line.events, kinds).sorted { layer($0.1) < layer($1.1) }
         split { context, past in
@@ -575,7 +585,7 @@ enum DayDrawing {
             canvas.stroke(path(points.filter { $0.event == live && $0.time <= now }), with: .color(ink.text),
                           style: StrokeStyle(lineWidth: 2.8 * scale, lineCap: .round, lineJoin: .round))
         }
-        for (index, event) in line.events.enumerated() where LoopFieldView.isPlan(event.title, done: done) {
+        for (index, event) in line.events.enumerated() where DayDrawing.isPlan(event.title, done: done) {
             canvas.stroke(path(points.filter { $0.event == index }), with: .color(ink.accent),
                           style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round, lineJoin: .round))
         }

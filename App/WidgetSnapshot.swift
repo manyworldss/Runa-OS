@@ -46,7 +46,7 @@ extension RunaModel {
                 window: RunaSnapshot.Interval(start: drawn.start, end: drawn.end),
                 blocks: drawn.events.map { event in
                     RunaSnapshot.Block(start: event.start, end: event.end, hard: DayDrawing.isHard(event),
-                                       plan: LoopFieldView.isPlan(event.title, done: done))
+                                       plan: DayDrawing.isPlan(event.title, done: done))
                 }
             )
         }

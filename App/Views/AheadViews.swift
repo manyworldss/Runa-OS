@@ -124,7 +124,7 @@ struct FollowThroughCard: View {
     }
 }
 
-/// One day from the week: its line, and every free stretch with a way to put an open
+/// One day from the week: its line (on the Mac), and every free stretch with a way to put an open
 /// to-do in it. The receipt says what went where, with Undo.
 struct DayPeek: View {
     let model: RunaModel
@@ -135,7 +135,6 @@ struct DayPeek: View {
 
     var body: some View {
         let calendar = Calendar.current
-        let line = model.line(for: day)
         let stretches = model.freeStretches(on: day)
         let open = model.todos.filter { !$0.done && model.plannedTodos[$0.name] == nil }
         let isToday = calendar.isDate(day, inSameDayAs: model.now)
@@ -190,8 +189,10 @@ struct DayPeek: View {
                     .cardFrame()
                 }
 
-                PeekLine(line: line, now: isToday ? model.now : nil, done: model.finishedNames,
+                #if os(macOS)
+                PeekLine(line: model.line(for: day), now: isToday ? model.now : nil, done: model.finishedNames,
                          free: stretches.reduce(0.0) { $0 + $1.duration })
+                #endif
 
                 if !blocks.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {
@@ -327,6 +328,7 @@ private struct FocusBlockRow: View {
     }
 }
 
+#if os(macOS)
 /// The day, still (no breathing), in the form you picked: past darker, a mark at now
 /// if it's today, drawn like the home screen's so it reads the same.
 private struct PeekLine: View {
@@ -399,3 +401,4 @@ private struct PeekLine: View {
         .accessibilityLabel(DayLine.summary(line.events, now: now ?? line.start, from: line.start, to: line.end, calendar: .current))
     }
 }
+#endif
