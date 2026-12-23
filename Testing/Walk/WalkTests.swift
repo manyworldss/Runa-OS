@@ -35,9 +35,16 @@ final class WalkTests: XCTestCase {
     /// Looks one way and then the other, a little at a time: a full swipe can go past a row.
     @discardableResult
     func find(_ element: XCUIElement, up: Bool = false, tries: Int = 12) -> Bool {
+        var moved = false
         for way in [up, !up] {
             for _ in 0..<tries {
-                if element.exists && element.isHittable { return true }
+                if element.exists && element.isHittable {
+                    guard moved else { return true }
+                    // Let the page come to rest: a tap while it slides only stops it.
+                    sleep(2)
+                    if element.isHittable { return true }
+                }
+                moved = true
                 way ? app.swipeDown(velocity: .slow) : app.swipeUp(velocity: .slow)
             }
         }
@@ -157,17 +164,19 @@ final class WalkTests: XCTestCase {
         guard openPage(row, "the to-do") else { return }
         shot("3-page")
         tap(app.buttons["Tomorrow"].firstMatch, "Tomorrow")
+        sleep(1)
+        XCTAssertTrue(app.buttons["No date"].exists, "its page shut when the day changed")
         tap(app.buttons["Done"].firstMatch, "Done")
         XCTAssertTrue(has("tomorrow") || has("Tomorrow", 1), "Week doesn't show the new day")
         app.buttons["Today"].firstMatch.tap()
         XCTAssertTrue(find(app.staticTexts[name].firstMatch), "it isn't on Today, a day before")
         shot("4-today")
 
-        // A time.
-        openTodos()
-        openPage(row, "the to-do")
+        // A time, from its page on Today. Each change moves the row, and the page has to stay.
+        openPage(app.staticTexts[name].firstMatch, "the to-do on Today")
         tap(app.buttons["No date"].firstMatch, "No date")
         sleep(1)
+        XCTAssertTrue(app.buttons["No date"].exists, "its page shut when the day changed")
         let times = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9] ?(AM|PM)$"))
         guard let offered = times.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
             shot("5-no-time")
@@ -178,6 +187,7 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(app.buttons["No time"].waitForExistence(timeout: 4), "the time didn't take: \(onScreen)")
         shot("5-timed")
         tap(app.buttons["Done"].firstMatch, "Done")
+        openTodos()
         XCTAssertTrue(has(hour), "Week doesn't show \(hour)")
         shot("6-week")
 

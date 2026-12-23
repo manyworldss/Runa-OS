@@ -83,6 +83,8 @@ final class RunaModel {
     @ObservationIgnored var holdingUpdates = false
     /// The to-do you just added, undoable for a few seconds.
     var recentTodo: RecentTodo?
+    /// The to-do whose page is open, from any row on any screen (`TodoPage`).
+    var openTodo: OpenTodo?
     /// The one line that says what just changed (see `Receipt`).
     var receipt: Receipt?
     @ObservationIgnored var receiptTimer: Task<Void, Never>?

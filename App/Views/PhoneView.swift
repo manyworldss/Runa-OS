@@ -110,6 +110,7 @@ struct PhoneView: View {
                     .zIndex(10)
                 }
             }
+            .background { TodoPage(model: model) }
             .runaSurface()
             .toolbar(.hidden, for: .navigationBar)
             // From outside the app: open already listening. Checked on appear too, for

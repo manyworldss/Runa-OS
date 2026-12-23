@@ -544,6 +544,14 @@ extension RunaModel {
     }
 }
 
+/// A to-do's page, asked for by a row.
+struct OpenTodo: Identifiable {
+    let todo: Todo
+    /// Straight into its name, keyboard up.
+    var renaming = false
+    var id: UUID { todo.id }
+}
+
 /// The last change to your to-dos, while it can still be undone. Several ids when a
 /// voice list added more than one at once.
 struct RecentTodo: Equatable {

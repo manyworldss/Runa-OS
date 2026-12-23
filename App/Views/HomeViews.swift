@@ -433,9 +433,6 @@ struct TodoCard: View {
     /// The one most pressing to-do: its date outlined in the accent. Every other date is
     /// plain text (owner's call, Dec 18).
     var highlighted = false
-    @State private var editing = false
-    /// Opened with Rename: the editor starts in the name field, keyboard up.
-    @State private var renaming = false
     /// The date column: wide enough for "Tomorrow", growing with the text size.
     @ScaledMetric(relativeTo: .caption) private var dateColumn: CGFloat = 74
     /// The tick in motion: the line runs from the name into the circle before it fills.
@@ -517,11 +514,10 @@ struct TodoCard: View {
         .contentShape(Rectangle())
         #if os(iOS)
         // Tap anywhere but the circle to change it. Long-press still has the quick actions.
-        .onTapGesture { renaming = false; editing = true }
-        .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: renaming) }
-        .accessibilityAction(named: "Edit") { renaming = false; editing = true }
+        .onTapGesture { openPage() }
+        .accessibilityAction(named: "Edit") { openPage() }
         #if DEBUG && targetEnvironment(simulator)
-        .task { if DebugTour.argument("editor") == todo.name || DebugTour.argument("time") == todo.name { editing = true } }
+        .task { if DebugTour.argument("editor") == todo.name || DebugTour.argument("time") == todo.name { openPage() } }
         // `-RunaOpen close:<name>`: ticks this one off after 3 s, to record the motion.
         .task {
             if DebugTour.argument("close") == todo.name {
@@ -550,7 +546,7 @@ struct TodoCard: View {
                 }
             }
             #if os(iOS)
-            Button("Rename", systemImage: "pencil") { HoldTodoTip().invalidate(reason: .actionPerformed); renaming = true; editing = true }
+            Button("Rename", systemImage: "pencil") { HoldTodoTip().invalidate(reason: .actionPerformed); openPage(renaming: true) }
             #endif
             ShareLink(item: SharedList.line(todo, calendar: .current), preview: SharePreview(todo.name)) {
                 Label("Send…", systemImage: "square.and.arrow.up")
@@ -568,6 +564,13 @@ struct TodoCard: View {
 }
 
 extension TodoCard {
+    /// Its page (`TodoPage`). Rename starts in the name, keyboard up.
+    fileprivate func openPage(renaming: Bool = false) {
+        #if os(iOS)
+        model.openTodo = OpenTodo(todo: todo, renaming: renaming)
+        #endif
+    }
+
     /// Ticking off, Runa's way: the leader runs from the name into the circle (a quarter
     /// of a second), then the circle fills with the haptic, as the line arrives. It acts
     /// out what finishing does in Runa, closing a loop (Masicampo & Baumeister, 2011),
@@ -646,8 +649,7 @@ extension TodoCard {
         case .pick:
             Button {
                 Haptic.soft.play()
-                renaming = false
-                editing = true
+                openPage()
             } label: { tappable("Pick a time") }
                 .buttonStyle(.press)
                 .accessibilityLabel("Pick a time for \(todo.name)")
@@ -689,7 +691,7 @@ extension TodoCard {
                     Button("In a week") { redate(week) }
                 }
                 #if os(iOS)
-                Button("Pick a day…") { renaming = false; editing = true }
+                Button("Pick a day…") { openPage() }
                 #endif
                 Button("No date") { redate(nil) }
             }
@@ -953,6 +955,21 @@ private struct ConfirmTodo: View {
 }
 
 #else
+/// Where a to-do's page is shown from, whichever row you tapped.
+///
+/// Each row used to show its own. A new day or time moves the row to another part of the
+/// list, and its page went with it: tap "No date" on Week and the page shut before you could
+/// pick a time (found Dec 23, walking through; the owner had said "it's not changing in the
+/// app"). Its own small view, so opening a page doesn't work the whole screen out again.
+struct TodoPage: View {
+    @Bindable var model: RunaModel
+
+    var body: some View {
+        Color.clear
+            .sheet(item: $model.openTodo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
+    }
+}
+
 /// A to-do's own page: its name, its day and its time. Each tap happens at once, on your list
 /// and on your calendar, and what you picked is what's filled in.
 ///

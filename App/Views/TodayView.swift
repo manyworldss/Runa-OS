@@ -761,7 +761,6 @@ private struct DayList: View {
 private struct TimedRow: View {
     let model: RunaModel
     let row: Agenda.Row
-    @State private var editing = false
     /// The time column: wide enough for "12:30 PM", growing with the text size.
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 74
 
@@ -779,11 +778,10 @@ private struct TimedRow: View {
     private var line: some View {
         HStack(alignment: .center, spacing: 0) {
             if let todo = row.todo {
-                Button { Haptic.choice.play(); editing = true } label: { words }
+                Button { Haptic.choice.play(); model.openTodo = OpenTodo(todo: todo) } label: { words }
                     .buttonStyle(.press)
                     .accessibilityHint("Change it or move it")
                     .contextMenu { EventActions(model: model, item: row.item) }
-                    .sheet(isPresented: $editing) { TodoEditor(model: model, todo: todo, focusName: false) }
                 Tick(name: todo.name) { withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { model.toggleDone(todo) } }
             } else {
                 Menu { EventActions(model: model, item: row.item) } label: { words }

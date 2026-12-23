@@ -10,10 +10,16 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### A to-do's page stays open while you change it · Dec 23
+
+- **What went wrong:** each row showed its own page. A new day moved the row to another part of the list, and the page shut with it, before you could pick a time. It's likely part of the owner's "I'm trying to change the date… it doesn't change in the app."
+- **Now:** one page, opened from one place, whichever row you tapped. It closes when you say so.
+- **Why:** you decide when you're finished, not the app (user control; Nielsen, 1994).
+
 ### Walk through every flow before a build · Dec 23
 
 - **Decided:** `Testing/Walk/WalkTests.swift` taps through Runa the way a person would, and a build waits until it passes. What it covers is in Testing/Plan.md.
-- **Why:** the tests checked Runa's rules, and nothing checked the screens. The first walks found six things the tests couldn't: Runway saying "No room" with days open, a second Undo over the first, work hours missing from Week, To-dos opening half way down, Week not going back to the top when tapped again, and the add box closing before the keyboard came.
+- **Why:** the tests checked Runa's rules, and nothing checked the screens. The first walks found seven things the tests couldn't: a to-do's page shutting when its day changed, Runway saying "No room" with days open, a second Undo over the first, work hours missing from Week, To-dos opening half way down, Week not going back to the top when tapped again, and the add box closing before the keyboard came.
 - **What it can't tell us:** how anything feels, and whether a new person understands it. That takes people (task-based usability testing; Nielsen & Landauer, 1993, on why about five is a good first round).
 
 ### You can see the hours Runa leaves alone · Dec 23
