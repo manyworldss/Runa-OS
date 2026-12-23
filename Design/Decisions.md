@@ -10,6 +10,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### What Runa is, settled · Dec 23
+
+- **The owner:** "I think we have a good product direction... It's supposed to help you not forget things. It's supposed to make your phone smarter."
+- **In one line:** Runa helps you remember what you'd forget, and finds time to do it.
+- **What it replaces:** the November idea of a Mac app that estimates your load. Load still matters, because it's how Runa finds a time that fits. It isn't what Runa is for.
+- **How to use it:** a new idea has to help someone remember something or find time for it. If it does neither, it's parked.
+- **Would change our mind:** testers who love it for something else.
+
 ### Gemini, as a trial in the owner's own build · Dec 23
 
 - **The owner:** "since we're going to be using an AI anyway... does it make sense to plug in like a Gemini API or something now, just on this build, like this internal build", then "Okay we will use Gemini."
