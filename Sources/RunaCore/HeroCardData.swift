@@ -290,7 +290,7 @@ public struct HeroCardData: Equatable, Sendable {
         switch profile.tuning {
         case .general where days == 0:
             if let week, week.usualHours == nil {
-                return "General levels · baseline builds after 3 active weeks and evening ratings."
+                return "General levels · your usual week shows after 3 active weeks."
             }
             return "General levels · rate a few evenings to tune to you."
         case .general:
