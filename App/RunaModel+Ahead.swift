@@ -85,6 +85,11 @@ extension RunaModel {
         return WorkHours.outside(line.closed, free)
     }
 
+    /// The work hours Runa leaves alone on a day, to show why they aren't free.
+    func workKeptClear(on day: Date) -> [DateInterval] {
+        settings.workHours?.keptClear(on: day, calendar: .current) ?? []
+    }
+
     /// Time that can be empty and still isn't on offer: work, unless you fit things in
     /// there; the hours after a night up; and before or after your day, which the line
     /// stretches past for an early start ("5–6 AM, Plan…" was offered before a 6 AM
@@ -95,7 +100,7 @@ extension RunaModel {
         let from = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight) ?? midnight
         let to = calendar.date(byAdding: .hour, value: settings.dayEndHour, to: midnight) ?? midnight.addingTimeInterval(86_400)
         return [DateInterval(start: midnight, end: max(from, midnight)), DateInterval(start: to, duration: 86_400)]
-            + (settings.workHours?.keptClear(on: day, calendar: calendar) ?? []) + nightRest
+            + workKeptClear(on: day) + nightRest
     }
 
     /// The hours after each night up, from last night's to next week's (`NightRest`).

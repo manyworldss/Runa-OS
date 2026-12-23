@@ -13,7 +13,7 @@ final class WalkTests: XCTestCase {
     // MARK: Helpers
 
     func open(_ arguments: [String] = []) {
-        app.launchArguments = arguments
+        app.launchArguments = arguments + ["-RunaQuiet", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 20), "Today never came up")
     }
@@ -50,15 +50,23 @@ final class WalkTests: XCTestCase {
         return true
     }
 
+    /// The mic, Type, the words, return.
     func add(_ words: String) {
         guard tap(app.buttons["Add"].firstMatch, "the mic") else { return }
-        let type = app.buttons["Type"].firstMatch
-        if type.waitForExistence(timeout: 4) { type.tap() }
+        guard tap(app.buttons["Type"].firstMatch, "Type") else { return }
         let field = app.textFields.firstMatch
         guard field.waitForExistence(timeout: 4) else { shot("no-field"); return XCTFail("no line to type in") }
         if !field.hasKeyboardFocus { field.tap() }
-        field.typeText(words)
-        field.typeText("\n")
+        field.typeText(words + "\n")
+    }
+
+    /// From its page, on Week.
+    func delete(_ name: String) {
+        app.buttons["Week"].firstMatch.tap()
+        find(app.buttons["To-dos"].firstMatch, up: true)
+        app.buttons["To-dos"].firstMatch.tap()
+        guard tap(app.staticTexts[name].firstMatch, name), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
+        XCTAssertTrue(app.staticTexts[name].waitForNonExistence(timeout: 4), "\(name) is still there after Delete")
     }
 
     func closeAdding() {
@@ -124,7 +132,11 @@ final class WalkTests: XCTestCase {
 
     /// Build, take one off, add all, a day, Done, the way back, Undo leaves nothing behind.
     func testRunway() {
-        open(["-RunaOpen", "week"])
+        // Its own to-dos, with no day, so there's always something to lay out.
+        let mine = ["Sort the photos", "Fix the shelf", "Write to Ana"].map { "\($0) \(Int.random(in: 100...999))" }
+        open()
+        for name in mine { add(name); sleep(1); closeAdding() }
+        app.buttons["Week"].firstMatch.tap()
         guard tap(app.buttons["Build my runway"].firstMatch, "Build") else { return }
         XCTAssertTrue(app.staticTexts["draft"].waitForExistence(timeout: 5), "no draft")
         sleep(2)
@@ -134,7 +146,8 @@ final class WalkTests: XCTestCase {
         tap(off, "×")
         sleep(1)
         XCTAssertFalse(app.buttons[removed].exists, "× left it there")
-        XCTAssertFalse(text("No room").exists, "no room, with a week open")
+        // Only a shut week has no room for something with no day.
+        for name in mine { XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'No room' AND label CONTAINS %@", name)).firstMatch.exists, "no room for \(name)") }
         tap(app.buttons["Add all"].firstMatch, "Add all")
         XCTAssertTrue(app.staticTexts["on your calendar"].waitForExistence(timeout: 6), "nothing to see after adding")
         sleep(1)
@@ -162,6 +175,19 @@ final class WalkTests: XCTestCase {
         tap(back, "the way back")
         XCTAssertTrue(app.staticTexts["on your calendar"].waitForExistence(timeout: 4), "the way back goes nowhere")
         shot("r5-back")
+        tap(app.buttons["Done"].firstMatch, "Done")
+
+        // Again, and this time all of it taken back.
+        if tap(app.buttons["Build my runway"].firstMatch, "Build again") {
+            sleep(2)
+            let add = app.buttons["Add all"].firstMatch.exists ? app.buttons["Add all"].firstMatch : app.buttons["Add it"].firstMatch
+            tap(add, "Add")
+            tap(app.buttons["Undo, take them all off your calendar"].firstMatch, "Undo")
+            sleep(1)
+            XCTAssertTrue(app.buttons["Build my runway"].firstMatch.waitForExistence(timeout: 4), "Undo didn't bring the offer back")
+            shot("r6-undone")
+        }
+        for name in mine { delete(name) }
     }
 
     /// Every way out of a suggestion.

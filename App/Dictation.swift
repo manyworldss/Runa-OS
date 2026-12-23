@@ -509,6 +509,11 @@ extension Dictation {
         let words = ["essay due friday.", " groceries tomorrow.", " then call the bank"]
         Task { @MainActor in
             let start = Date()
+            // `-RunaQuiet YES`: nobody says anything, so a tap-through has time to tap Type.
+            if UserDefaults.standard.bool(forKey: "RunaQuiet") {
+                while state == .listening, Date().timeIntervalSince(start) < 90 { try? await Task.sleep(for: .milliseconds(200)) }
+                return
+            }
             let lastWord = Double(words.count - 1) * 2.5
             while state == .listening {
                 let t = Date().timeIntervalSince(start)

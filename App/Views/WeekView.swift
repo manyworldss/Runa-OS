@@ -431,6 +431,9 @@ private struct DayRow: View {
         var parts = [day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
                      Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
         if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
+        for shift in model.workKeptClear(on: day.day) {
+            parts.append("work " + Formats.range(shift.start, shift.end, calendar: calendar))
+        }
         parts.append(day.level.rawValue)
         if !toDo.isEmpty { parts.append(toDo) }
         return parts.joined(separator: ", ")
@@ -476,7 +479,7 @@ private struct WeekDayLine: View {
                               style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
             }
             if look.isAlmanac {
-                Self.print(line.events, in: &canvas, size: size, x: x, now: now, done: done, ink: ink.accent, soon: soon, paper: paper)
+                Self.print(line.events, closed: line.closed, in: &canvas, size: size, x: x, now: now, done: done, ink: ink.accent, soon: soon, paper: paper)
                 return
             }
             if graphic != .line {
@@ -510,9 +513,18 @@ private struct WeekDayLine: View {
     /// The five themes: a ruled line with what's booked on it as small shaded boxes, the way
     /// an engraver shades. What Runa has planned with you is solid. Now is a mark in the
     /// second ink, and what's behind it is faint.
-    private static func print(_ events: [DayLine.Event], in canvas: inout GraphicsContext, size: CGSize, x: (Date) -> Double,
+    ///
+    /// Hours Runa won't offer (your work, the sleep after a night up) are a pale band. Until
+    /// Dec 23 these themes left them out, so a day with work and a full evening looked open
+    /// while Runway said there was no room in it.
+    private static func print(_ events: [DayLine.Event], closed: [DateInterval], in canvas: inout GraphicsContext, size: CGSize, x: (Date) -> Double,
                               now: Date?, done: Set<String>, ink: Color, soon: Color, paper: Color) {
         let middle = Double(size.height) / 2 - 2, tall = 13.0
+        for stretch in closed {
+            let left = max(x(stretch.start), 4), right = min(x(stretch.end), Double(size.width) - 4)
+            guard right > left else { continue }
+            canvas.fill(Path(CGRect(x: left, y: middle - tall / 2, width: right - left, height: tall)), with: .color(ink.opacity(0.16)))
+        }
         var rule = Path()
         rule.move(to: CGPoint(x: 4, y: middle))
         rule.addLine(to: CGPoint(x: Double(size.width) - 4, y: middle))

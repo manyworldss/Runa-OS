@@ -162,6 +162,12 @@ struct DayPeek: View {
                         Text("No free half hour left in your day.")
                             .foregroundStyle(Theme.muted)
                     }
+                    // Why the middle of the day isn't in the list.
+                    ForEach(model.workKeptClear(on: day).filter { !isToday || $0.end > model.now }, id: \.start) { shift in
+                        Text("Work, \(Formats.range(shift.start, shift.end, calendar: calendar))")
+                            .font(Theme.sans(.subheadline))
+                            .foregroundStyle(Theme.muted)
+                    }
                     ForEach(stretches, id: \.start) { stretch in
                         HStack {
                             Text(Formats.range(stretch.start, stretch.end, calendar: calendar))

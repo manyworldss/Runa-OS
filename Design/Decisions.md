@@ -10,6 +10,12 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### You can see the hours Runa leaves alone · Dec 23
+
+- **What went wrong:** the older looks shaded your work hours on Week. The five new themes left them out, so a day with work and a full evening looked open while Runway said "No room". Found by walking through the app: even knowing the code, it read as a mistake.
+- **Now:** a pale band on the day's line, and "Work, 8:30 AM–5:30 PM" under Free time on the day's page.
+- **Why:** show what the system knows (visibility of system status; Nielsen, 1994), and people only trust automation when they can see its reasons (Lee & See, 2004). It may also be behind the owner's "why is it saying I don't have enough free time today?"
+
 ### What's left from before can go on any day · Dec 23
 
 - **What it did:** once a to-do's day had gone by, Runa only looked for time today. With a few of them today filled up, and it said "No room" and "Not enough free time today for what's left from before" with the whole week open. Found by looking at Runway on the test phone.

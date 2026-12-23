@@ -185,7 +185,7 @@ struct SettingsView: View {
                             .onTapGesture(count: 5) { Haptic.success.play(); withAnimation(.snappy) { model.outside.reveal() } }
                             .padding(.vertical, -Space.m)
                     }
-                    Text("Icons from Phosphor. Type set in Inter and Martian Mono.")
+                    Text("Icons from Phosphor. Type set in Besley, Source Serif, Inter and Martian Mono.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     // A page to read, not a replay of setup: everything setup asked is
                     // already on this screen, and re-running it felt like a demo.
