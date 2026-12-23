@@ -534,7 +534,7 @@ private struct CalendarStep: View {
                 StepTitle(text: "Here's your day.")
                 YourDayPreview(model: model)
                 Text("Turn off any calendars that aren't really yours, like holidays or a shared family one.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.s)
                 // In the page itself, not a small scroll box of its own: a scroll view
@@ -543,7 +543,7 @@ private struct CalendarStep: View {
                 CalendarToggles(model: model)
                 Text(CalendarToggles.addAccountHint)
                     .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 FirstLook(model: model)
             } else if service.wasDenied {
@@ -552,7 +552,7 @@ private struct CalendarStep: View {
             } else {
                 StepTitle(text: "Connect your calendar")
                 Text(Self.privateAppointments)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 ConnectCalendar(model: model)
                     .padding(.top, Space.xs)
@@ -606,7 +606,7 @@ private struct FirstLook: View {
                 if !insight.detail.isEmpty {
                     Text(insight.detail)
                         .font(Theme.sans(.subheadline))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -652,7 +652,7 @@ private struct LookStep: View {
             }
             if picked == nil {
                 Text("Pick one to continue.")
-                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                    .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
             } else {
                 #if os(macOS)
                 DayGraphicPicker(selection: settings.dayGraphic) { settings.dayGraphic = $0 }
@@ -678,13 +678,13 @@ private struct NudgeStep: View {
         VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Notifications, as many as you want")
             Text("None of them names an event from your calendar.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(isOn: $settings.eveningNudge) {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Evening note, at \(Formats.hour(settings.eveningHour, calendar: .current))")
                     Text("“Tomorrow: packed morning, light afternoon. First break 12:30 PM.”")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -692,14 +692,14 @@ private struct NudgeStep: View {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Morning note")
                     Text("Only on days you have something to do.")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 }
             }
             Toggle(isOn: Binding(get: { settings.blockReminder > 0 }, set: { settings.blockReminder = $0 ? 10 : 0 })) {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Before a planned block")
                     Text("“Essay in 10 min.”")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 }
             }
         }

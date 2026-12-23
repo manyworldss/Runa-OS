@@ -874,6 +874,20 @@ final class InsightTests: XCTestCase {
         XCTAssertTrue(crunch(60), "you said an hour each, and that's more than there is")
     }
 
+    /// Two hours free and two one-hour to-dos, both planned in them: nothing is short.
+    func testPlanningThingsQuietsNotEnoughTime() {
+        let shift = event("Shift", day: 0, 7, 20)
+        let todos = ["Slides", "Laundry", "Fix the bike"].map { Todo(name: $0, difficulty: .medium, minutes: 60, due: at(0, 0)) }
+        func crunch(_ planned: [CalendarItem], _ todos: [Todo]) -> Insight? {
+            Insights.find(upcoming: [shift] + planned, past: [], now: at(0, 7), window: window, todos: todos, calendar: calendar, limit: 10)
+                .first { $0.kind == .todoCrunch }
+        }
+        let both = [event("Focus · Slides", day: 0, 20, 21), event("Focus · Laundry", day: 0, 21, 22)]
+        XCTAssertNotNil(crunch([], todos), "three hours into two")
+        XCTAssertNil(crunch(both, Array(todos.prefix(2))))
+        XCTAssertTrue(crunch(both, todos)?.detail.hasSuffix("for “Fix the bike”.") ?? false, "only what has no time yet")
+    }
+
     /// "By tomorrow" can be done tomorrow, when there's nothing free before it.
     func testTheDayItselfCountsWhenNothingBeforeItIsFree() {
         let week = Insights.week(upcoming: [event("Shift", day: 0, 7, 22)], past: [], now: at(0, 7), window: window, todos: [], calendar: calendar)

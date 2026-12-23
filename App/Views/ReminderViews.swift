@@ -162,7 +162,7 @@ struct RemindersSetting: View {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Use Apple's Reminders")
                     Text("Today's show with your to-dos, and ticking one off here ticks it off there. Runa never sends them anywhere.")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

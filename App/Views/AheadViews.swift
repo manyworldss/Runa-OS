@@ -55,13 +55,13 @@ private struct DueRow: View {
                 Text(todo.name).font(Theme.sans(.subheadline, .medium))
                 if let due = todo.due {
                     Text("by \(due.formatted(.dateTime.weekday(.abbreviated).day()))")
-                        .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                        .font(Theme.mono(.caption2)).foregroundStyle(Theme.muted)
                 }
             }
             Spacer()
             if let planned = placedAt ?? model.plannedTodos[todo.name] {
                 Text("Planned \(Formats.time(planned, calendar: calendar)) \(planned.formatted(.dateTime.weekday(.abbreviated)))")
-                    .font(Theme.mono(.caption)).foregroundStyle(.secondary)
+                    .font(Theme.mono(.caption)).foregroundStyle(Theme.muted)
             } else if let slot = model.todoTimes[todo.id] {
                 Button("Plan \(slot.start.formatted(.dateTime.weekday(.abbreviated))) \(Formats.time(slot.start, calendar: calendar))") {
                     if model.place(todo, at: slot) != nil {
@@ -160,14 +160,14 @@ struct DayPeek: View {
                     Theme.label("Free time")
                     if stretches.isEmpty {
                         Text("No free half hour left in your day.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
                     ForEach(stretches, id: \.start) { stretch in
                         HStack {
                             Text(Formats.range(stretch.start, stretch.end, calendar: calendar))
                                 .font(Theme.mono(.subheadline))
                             Text(Insights.hours(stretch.duration / 3600))
-                                .font(Theme.mono(.caption)).foregroundStyle(.secondary)
+                                .font(Theme.mono(.caption)).foregroundStyle(Theme.muted)
                             Spacer()
                             if !open.isEmpty {
                                 Menu {
@@ -198,7 +198,7 @@ struct DayPeek: View {
                     Theme.label(isToday ? "Still to come" : "On your calendar")
                         .padding(.bottom, Space.s)
                     if events.isEmpty {
-                        Text("Nothing booked.").foregroundStyle(.secondary)
+                        Text("Nothing booked.").foregroundStyle(Theme.muted)
                     }
                     ForEach(Array(events.enumerated()), id: \.offset) { _, item in
                         EventRow(model: model, item: item)
@@ -256,7 +256,7 @@ private struct FocusBlockRow: View {
                     .strikethrough(finished)
                 Text(Formats.range(block.start, block.end, calendar: calendar))
                     .font(Theme.mono(.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             }
             Spacer(minLength: Space.s)
             if let todo {
@@ -269,7 +269,7 @@ private struct FocusBlockRow: View {
             Button("Free up") { Haptic.soft.play(); model.freeUp(FreeUp(title: block.title, start: block.start)) }
                 .buttonStyle(.press)
                 .font(Theme.sans(.subheadline))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .frame(minHeight: 44)
         }
         .padding(.vertical, Space.xs)
@@ -342,7 +342,7 @@ private struct PeekLine: View {
                         Spacer()
                         Text(Formats.time(line.end, calendar: calendar))
                     }
-                    .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                    .font(Theme.mono(.caption2)).foregroundStyle(Theme.muted)
                 }
             }
         }

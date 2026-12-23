@@ -132,6 +132,7 @@ extension RunaModel {
         moveToTomorrow([now()])
         check("moved to tomorrow from Tonight", timed: true)
         say("worth knowing now: \(insights.map(\.title))")
+        if let crunch = insights.first(where: { $0.kind == .todoCrunch }) { say("not enough time: \(crunch.detail)") }
     }
 
     /// Adds, finds, renames, moves, ticks off and deletes a to-do through the iOS 27 actions.

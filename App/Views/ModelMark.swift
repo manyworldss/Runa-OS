@@ -36,7 +36,7 @@ struct ModelMark: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Apple's model, running on this device. Nothing you have leaves it.")
                     .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let correction {
                     Button(correction.label) {

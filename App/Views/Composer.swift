@@ -1384,7 +1384,7 @@ private struct Note: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.s) {
-            Text(text).font(Theme.sans(.caption)).foregroundStyle(.secondary)
+            Text(text).font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(action: dismiss) {

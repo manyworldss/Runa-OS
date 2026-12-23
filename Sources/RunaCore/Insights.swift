@@ -566,12 +566,21 @@ public enum Insights {
         var found: [Insight] = []
 
         // The crunch: the first due day where what's due by then needs more than the free time before it.
+        // Time it already has ahead on your calendar is taken off what it needs. It's gone from
+        // the free time too, so until Dec 23 it counted twice, and planning three things left
+        // "not enough free time" where it was (the owner: "it's not updating").
+        let ahead = week.itemsByDay.joined().filter { $0.end > now && $0.title.hasPrefix("Focus · ") }
+        func stillNeeds(_ todo: Todo) -> Double {
+            let title = Todo.blockTitle(for: todo.name)
+            let has = ahead.filter { $0.title == title }.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) / 60 }
+            return max(0, todo.leastMinutes - has)
+        }
         var crunched: Set<UUID> = []
         for dueDay in Array(Set(dated.map(\.dueDay))).sorted() {
-            let dueBy = dated.filter { $0.dueDay <= dueDay }
+            let dueBy = dated.filter { $0.dueDay <= dueDay && stillNeeds($0.todo) > 0 }
             // What's due needs more than there is. Runa says the free time, not how long the
             // work will take you: that, it doesn't know (the owner, Dec 22).
-            let need = dueBy.reduce(0) { $0 + $1.todo.leastMinutes }
+            let need = dueBy.reduce(0) { $0 + stillNeeds($1.todo) }
             let free = freeMinutes(by: dueDay)
             guard need > free else { continue }
             let count = dueBy.count

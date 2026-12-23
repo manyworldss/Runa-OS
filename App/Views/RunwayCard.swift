@@ -240,7 +240,7 @@ private struct LegRow: View {
                     .lineLimit(2)
                 Text(detail(calendar: calendar))
                     .font(Theme.mono(.caption2))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(2)
             }
             Spacer(minLength: Space.s)

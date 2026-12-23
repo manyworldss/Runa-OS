@@ -76,7 +76,7 @@ struct PickTimeSheet: View {
                     Button("Cancel") { dismiss() }
                         .buttonStyle(.press)
                         .font(Theme.sans(.body))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .frame(minHeight: 44)
                 }
 
@@ -124,7 +124,7 @@ struct PickTimeSheet: View {
                             Spacer()
                             Text(DayForecast.duration(minutes))
                                 .font(Theme.mono(.body))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         }
                     }
                     .font(Theme.sans(.body))
