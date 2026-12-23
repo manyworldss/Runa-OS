@@ -292,7 +292,7 @@ public struct HeroCardData: Equatable, Sendable {
             if let week, week.usualHours == nil {
                 return "General levels · your usual week shows after 3 active weeks."
             }
-            return "General levels · rate a few evenings to tune to you."
+            return "General levels, the same for everyone."
         case .general:
             return "General levels · \(days) evening\(days == 1 ? "" : "s") rated so far."
         case .tuning:
