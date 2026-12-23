@@ -62,72 +62,117 @@ final class WalkTests: XCTestCase {
 
     /// From its page, on Week.
     func delete(_ name: String) {
-        app.buttons["Week"].firstMatch.tap()
-        find(app.buttons["To-dos"].firstMatch, up: true)
-        app.buttons["To-dos"].firstMatch.tap()
+        openTodos()
         guard tap(app.staticTexts[name].firstMatch, name), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
         XCTAssertTrue(app.staticTexts[name].waitForNonExistence(timeout: 4), "\(name) is still there after Delete")
     }
 
+    /// The panel after adding: its own Done or Later. The keyboard's return key is called
+    /// Done too, so that one is left out.
     func closeAdding() {
-        for name in ["Done", "Close", "Dismiss"] {
-            let button = app.buttons[name].firstMatch
-            if button.waitForExistence(timeout: 1), button.isHittable { button.tap(); return }
+        let mic = app.buttons["Add"].firstMatch
+        for _ in 0..<4 where !(mic.exists && mic.isHittable) {
+            let keys = app.keyboards.firstMatch
+            let top = keys.exists ? keys.frame.minY : .infinity
+            let out = ["Later", "Done", "Close"].lazy
+                .flatMap { self.app.buttons.matching(identifier: $0).allElementsBoundByIndex }
+                .first { $0.isHittable && $0.frame.maxY <= top }
+            guard let out else { shot("stuck"); break }
+            out.tap()
+            _ = mic.waitForExistence(timeout: 2)
         }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(mic.isHittable, "the panel didn't close")
     }
+
+    func openTodos() {
+        app.buttons["Week"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Next 7 days"].waitForExistence(timeout: 4), "Week didn't open")
+        find(app.buttons["To-dos"].firstMatch, up: true)
+        tap(app.buttons["To-dos"].firstMatch, "To-dos on Week")
+    }
+
+    /// What an earlier run left behind when it stopped half way.
+    func tidy() {
+        openTodos()
+        let mine = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "(Sort the photos|Fix the shelf|Write to Ana|Walk the dog) [0-9]{3}"))
+        for _ in 0..<8 where mine.firstMatch.exists {
+            guard tap(mine.firstMatch, "a leftover"), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
+            sleep(1)
+        }
+        find(app.buttons["Days"].firstMatch, up: true)
+        app.buttons["Days"].firstMatch.tap()
+        app.buttons["Today"].firstMatch.tap()
+    }
+
+    /// The label of every button on screen, for a failure that has to explain itself.
+    var onScreen: String { app.buttons.allElementsBoundByIndex.filter(\.isHittable).map(\.label).joined(separator: " | ") }
 
     // MARK: Walks
 
-    /// Add, a new day, a time, finish, take it back, delete, take that back, delete.
+    /// Add, a new day, a time, finish, take it back, delete, take that back, delete. After
+    /// each, Week and Today have to agree.
     func testAToDoFromStartToFinish() {
         let name = "Walk the dog \(Int.random(in: 100...999))"
         open()
-        add("\(name) tomorrow")
+        tidy()
+        add(name)
         sleep(2)
         shot("1-added")
         closeAdding()
-        XCTAssertTrue(app.buttons["Add"].firstMatch.waitForExistence(timeout: 4), "the panel didn't close")
-
-        app.buttons["Week"].firstMatch.tap()
-        tap(app.buttons["To-dos"].firstMatch, "To-dos on Week")
+        openTodos()
         let row = app.staticTexts[name].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 4) || find(row), "it isn't on Week")
         shot("2-todos")
 
+        // Another day.
         guard tap(row, "the to-do") else { return }
         XCTAssertTrue(app.buttons["No date"].waitForExistence(timeout: 4), "its page didn't open")
         shot("3-page")
-        tap(app.buttons["Today"].firstMatch.isHittable ? app.buttons.matching(identifier: "Today").allElementsBoundByIndex.last! : app.buttons["Today"].firstMatch, "Today")
-        let times = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9] (AM|PM)$"))
-        let offered = times.allElementsBoundByIndex.first { $0.isHittable }
-        XCTAssertNotNil(offered, "no time to pick on its page")
-        let time = offered?.label ?? ""
-        offered?.tap()
-        XCTAssertTrue(app.buttons["No time"].waitForExistence(timeout: 4), "the time didn't take")
-        shot("4-timed")
+        tap(app.buttons["Tomorrow"].firstMatch, "Tomorrow")
         tap(app.buttons["Done"].firstMatch, "Done")
-        // "Tomorrow 5 PM" on the page is "Tomorrow, 5 PM" or the same words on the row.
-        let hour = time.components(separatedBy: " ").suffix(2).joined(separator: " ")
-        XCTAssertTrue(has(hour), "Week doesn't show \(time)")
-        shot("5-week")
+        XCTAssertTrue(has("tomorrow") || has("Tomorrow", 1), "Week doesn't show the new day")
+        app.buttons["Today"].firstMatch.tap()
+        XCTAssertTrue(find(app.staticTexts[name].firstMatch), "it isn't on Today, a day before")
+        shot("4-today")
 
+        // A time.
+        openTodos()
+        tap(row, "the to-do")
+        tap(app.buttons["No date"].firstMatch, "No date")
+        sleep(1)
+        let times = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9] ?(AM|PM)$"))
+        guard let offered = times.allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            shot("5-no-time")
+            return XCTFail("no time to pick on its page: \(onScreen)")
+        }
+        let hour = offered.label.components(separatedBy: " ").suffix(2).joined(separator: " ")
+        offered.tap()
+        XCTAssertTrue(app.buttons["No time"].waitForExistence(timeout: 4), "the time didn't take: \(onScreen)")
+        shot("5-timed")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        XCTAssertTrue(has(hour), "Week doesn't show \(hour)")
+        shot("6-week")
+
+        // Done, and not done.
         tap(app.buttons["Mark \(name) done"].firstMatch, "its circle")
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3), "no way to take a tick back")
-        shot("6-done")
+        shot("7-done")
         app.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Mark \(name) done"].waitForExistence(timeout: 4), "Undo didn't bring it back")
+        XCTAssertTrue(has(hour), "it came back without its time")
 
+        // Gone, back, gone.
         tap(row, "the to-do")
         tap(app.buttons["Delete"].firstMatch, "Delete")
         XCTAssertTrue(row.waitForNonExistence(timeout: 4), "it's still there after Delete")
         if app.buttons["Undo"].waitForExistence(timeout: 3) {
             app.buttons["Undo"].firstMatch.tap()
             XCTAssertTrue(row.waitForExistence(timeout: 4), "Undo didn't bring it back after Delete")
+            XCTAssertTrue(has(hour), "it came back from Delete without its time")
             tap(row, "the to-do")
             tap(app.buttons["Delete"].firstMatch, "Delete")
         } else { XCTFail("no Undo after Delete") }
-        shot("7-deleted")
+        shot("8-deleted")
     }
 
     /// Build, take one off, add all, a day, Done, the way back, Undo leaves nothing behind.
@@ -135,6 +180,7 @@ final class WalkTests: XCTestCase {
         // Its own to-dos, with no day, so there's always something to lay out.
         let mine = ["Sort the photos", "Fix the shelf", "Write to Ana"].map { "\($0) \(Int.random(in: 100...999))" }
         open()
+        tidy()
         for name in mine { add(name); sleep(1); closeAdding() }
         app.buttons["Week"].firstMatch.tap()
         guard tap(app.buttons["Build my runway"].firstMatch, "Build") else { return }
