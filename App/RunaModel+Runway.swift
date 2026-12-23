@@ -56,9 +56,11 @@ extension RunaModel {
                 }
             }
         }
-        // The panel says it, with one Undo for all of it.
-        recentTodo = nil
+        // The card says it, with one Undo for all of it. Writing down what an event calls for
+        // had put up a receipt of its own, with an Undo for that one alone (found Dec 23).
+        clearReceipt()
         taken.count = names.count
+        taken.names = names
         taken.left = missed.subtracting(names).count
         taken.plans = plannedTodos
         return taken

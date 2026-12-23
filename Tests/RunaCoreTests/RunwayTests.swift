@@ -369,4 +369,61 @@ final class RunwayTests: XCTestCase {
             XCTAssertFalse(Runway.receipt(placed: placed, left: left, lost: left).contains("All 0"))
         } }
     }
+
+    // MARK: Ones whose day has gone by
+
+    /// Seven left from last week and an open week: it placed three today and said "No room"
+    /// for the rest (found Dec 23, on the test phone).
+    func testWhatIsLeftFromLastWeekIsSpreadNotRefused() {
+        let old = (1...7).map { todo("Old \($0)", .medium, 60, due: -$0) }
+        let result = draft([], old)
+        XCTAssertTrue(result.noRoom.isEmpty)
+        XCTAssertEqual(Set(result.legs.map(\.todo.name)).count, 7)
+        let perDay = Dictionary(grouping: result.legs) { day(of: $0) ?? -1 }.mapValues(\.count)
+        XCTAssertEqual(perDay[0], Runway.perDay, "today takes what it can")
+        XCTAssertLessThanOrEqual(perDay.values.max() ?? 0, Runway.perDay)
+    }
+
+    func testOneFromYesterdayStillComesFirstToday() {
+        XCTAssertEqual(day(of: draft([], [todo("Form", .medium, 60, due: -1)]).legs.first), 0)
+        let full = [event("Conference", day: 0, 8, 22)]
+        XCTAssertEqual(day(of: draft(full, [todo("Form", .medium, 60, due: -1)]).legs.first), 1)
+    }
+
+    /// "Another time" for one of these offered today and nothing else.
+    func testAnotherTimeGoesPastToday() {
+        let form = todo("Form", .medium, 60, due: -3)
+        let slots = Insights.slots(for: form, in: week([], todos: [form]), now: now, calendar: calendar, limit: 3)
+        XCTAssertEqual(slots.map { calendar.dateComponents([.day], from: at(0, 0), to: calendar.startOfDay(for: $0.start)).day }, [0, 1, 2])
+    }
+
+    func testTwoWithOneNameAreOne() {
+        let result = draft([], [todo("Groceries", .easy, 60, due: 1), todo("Groceries", .easy, 60, due: 2)])
+        XCTAssertEqual(result.legs.count, 1)
+        XCTAssertTrue(result.noRoom.isEmpty)
+    }
+
+    /// A to-do sat at 1:30 AM on the test phone. Whatever the day and the hour, a time Runa
+    /// offers is inside your day.
+    func testNoTimeIsEverOutsideYourDay() {
+        let busy: [[CalendarItem]] = [[], busyStart, (0..<7).map { event("Shift", day: $0, 9, 21) }, (0..<7).map { event("Shift", day: $0, 8, 22) },
+                                      [event("Night shift", day: 0, 22, 23), event("Late film", day: 1, 21, 23)]]
+        for items in busy {
+            for hour in [0, 1, 5, 7, 12, 20, 21, 22, 23] {
+                for minute in [0, 25, 50] {
+                    let clock = at(0, hour, minute)
+                    let todos = [-9, -1, 0, 1, 2, 6].map { todo("Due \($0)", .medium, 120, due: $0) } + [todo("Some day", .easy, 30, due: nil)]
+                    let week = Insights.week(upcoming: items, past: [], now: clock, window: window, todos: todos, calendar: calendar)
+                    let times = Runway.times(week: week, todos: todos, planned: [], now: clock, calendar: calendar).values
+                        + todos.flatMap { Insights.slots(for: $0, in: week, now: clock, calendar: calendar, limit: 12) }
+                    for slot in times {
+                        let start = calendar.startOfDay(for: slot.start)
+                        XCTAssertGreaterThanOrEqual(slot.start.timeIntervalSince(start), 8 * 3600, "at \(hour):\(minute)")
+                        XCTAssertLessThanOrEqual(slot.end.timeIntervalSince(start), 22 * 3600, "at \(hour):\(minute)")
+                        XCTAssertGreaterThanOrEqual(slot.start, clock)
+                    }
+                }
+            }
+        }
+    }
 }

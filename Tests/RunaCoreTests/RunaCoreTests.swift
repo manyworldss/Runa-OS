@@ -899,14 +899,14 @@ final class InsightTests: XCTestCase {
     }
 
     func testOverdueIsNeverDueOnAPastDay() {
-        // Due yesterday, nothing free today. It said "what's due Sunday ... before then".
+        // Due yesterday, nothing free today. It said "what's due Sunday ... before then", and
+        // until Dec 23 "Not enough free time today", with all of tomorrow open.
         let items = [event("Shift", day: 0, 8, 22)]
         let late = todo("Taxes", .hard, 120, dueDay: -1)
         let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: [late], calendar: calendar, limit: 10)
-        let crunch = found.first { $0.kind == .todoCrunch }
-        XCTAssertEqual(crunch?.title, "Not enough free time today for what's left from before")
-        XCTAssertTrue(crunch?.detail.hasSuffix("for “Taxes”.") ?? false)
-        XCTAssertTrue(crunch?.detail.contains("There's no free time today") ?? false)
+        XCTAssertNil(found.first { $0.kind == .todoCrunch })
+        let time = found.first { $0.blockTitle == "Taxes" }?.options.first
+        XCTAssertEqual(time.map { calendar.startOfDay(for: $0.start) }, at(1, 0), "today is full, so tomorrow")
         XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "From yesterday · 2h")
     }
 

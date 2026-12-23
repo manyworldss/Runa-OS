@@ -10,6 +10,13 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### What's left from before can go on any day · Dec 23
+
+- **What it did:** once a to-do's day had gone by, Runa only looked for time today. With a few of them today filled up, and it said "No room" and "Not enough free time today for what's left from before" with the whole week open. Found by looking at Runway on the test phone.
+- **Now:** today first, up to three, then the days after. It doesn't say there isn't enough time for something that has no day any more.
+- **Why:** the owner's rule from build 32, that "not enough free time" is said only when it's true. A late to-do is the one most in need of a new time.
+- **Would change our mind:** people who'd rather be asked for a new day first.
+
 ### No build goes out with something we know is broken · Dec 23
 
 - **The owner:** "Let's stop rushing builds when we know things are broken."

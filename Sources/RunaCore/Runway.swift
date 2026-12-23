@@ -128,7 +128,9 @@ public enum Runway {
         let afterWeek = calendar.date(byAdding: .day, value: 1, to: lastDay) ?? lastDay
         // Due soonest first (no date last); then the ones still open from an earlier
         // block, then hard before easy, big before small, so the hardest pick first.
-        let open = todos.filter { !$0.done && !planned.contains($0.name) }
+        // One of each name: a time on the calendar is known by its name, so two would be one.
+        var names = Set<String>()
+        let open = todos.filter { !$0.done && !planned.contains($0.name) && names.insert($0.name).inserted }
             .sorted { a, b in
                 let aDue = a.due.map { calendar.startOfDay(for: $0) } ?? .distantFuture
                 let bDue = b.due.map { calendar.startOfDay(for: $0) } ?? .distantFuture
@@ -168,6 +170,12 @@ public enum Runway {
                                          avoiding: taken, limit: 21, minutes: minutes)
             if early, let due = todo.due.map({ calendar.startOfDay(for: $0) }), due > calendar.startOfDay(for: now) {
                 options.removeAll { $0.start >= due }
+            }
+            // Its day has gone by: today if there's room for it, or else the days after.
+            let today = calendar.startOfDay(for: now)
+            if let due = todo.due, calendar.startOfDay(for: due) < today, count[0] < perDay {
+                let soon = options.filter { calendar.startOfDay(for: $0.start) == today }
+                if !soon.isEmpty { options = soon }
             }
             // With hours learned, also try the start of each part of the day inside free
             // stretches, so an afternoon can win even where a stretch starts at 8 AM.

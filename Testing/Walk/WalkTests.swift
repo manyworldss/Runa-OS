@@ -1,0 +1,246 @@
+import XCTest
+
+/// Runa, tapped through the way a person would, before every build (Testing/Plan.md,
+/// "Before the next build"). Runs on the simulator with sample data. Each walk opens the app
+/// again and carries on after a failure, so one run says everything that's wrong.
+///
+/// Pictures go to /tmp/runa-shots/walk-….png.
+final class WalkTests: XCTestCase {
+    let app = XCUIApplication(bundleIdentifier: "com.runaOS.Runa")
+
+    override func setUp() { continueAfterFailure = true }
+
+    // MARK: Helpers
+
+    func open(_ arguments: [String] = []) {
+        app.launchArguments = arguments
+        app.launch()
+        XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 20), "Today never came up")
+    }
+
+    func shot(_ name: String) {
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/runa-shots/walk-\(name).png"))
+    }
+
+    func has(_ part: String, _ seconds: TimeInterval = 4) -> Bool { text(part).waitForExistence(timeout: seconds) }
+
+    func text(_ part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    func button(_ part: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    @discardableResult
+    func find(_ element: XCUIElement, up: Bool = false, tries: Int = 10) -> Bool {
+        for _ in 0..<tries { if element.exists && element.isHittable { return true }; up ? app.swipeDown() : app.swipeUp() }
+        return element.exists && element.isHittable
+    }
+
+    /// Scrolls to it and taps it, or says what couldn't be tapped.
+    @discardableResult
+    func tap(_ element: XCUIElement, _ what: String, line: UInt = #line) -> Bool {
+        guard element.waitForExistence(timeout: 4) || find(element), find(element) else {
+            shot("missing-\(line)")
+            XCTFail("couldn't tap \(what)", line: line)
+            return false
+        }
+        element.tap()
+        return true
+    }
+
+    func add(_ words: String) {
+        guard tap(app.buttons["Add"].firstMatch, "the mic") else { return }
+        let type = app.buttons["Type"].firstMatch
+        if type.waitForExistence(timeout: 4) { type.tap() }
+        let field = app.textFields.firstMatch
+        guard field.waitForExistence(timeout: 4) else { shot("no-field"); return XCTFail("no line to type in") }
+        if !field.hasKeyboardFocus { field.tap() }
+        field.typeText(words)
+        field.typeText("\n")
+    }
+
+    func closeAdding() {
+        for name in ["Done", "Close", "Dismiss"] {
+            let button = app.buttons[name].firstMatch
+            if button.waitForExistence(timeout: 1), button.isHittable { button.tap(); return }
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+    }
+
+    // MARK: Walks
+
+    /// Add, a new day, a time, finish, take it back, delete, take that back, delete.
+    func testAToDoFromStartToFinish() {
+        let name = "Walk the dog \(Int.random(in: 100...999))"
+        open()
+        add("\(name) tomorrow")
+        sleep(2)
+        shot("1-added")
+        closeAdding()
+        XCTAssertTrue(app.buttons["Add"].firstMatch.waitForExistence(timeout: 4), "the panel didn't close")
+
+        app.buttons["Week"].firstMatch.tap()
+        tap(app.buttons["To-dos"].firstMatch, "To-dos on Week")
+        let row = app.staticTexts[name].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 4) || find(row), "it isn't on Week")
+        shot("2-todos")
+
+        guard tap(row, "the to-do") else { return }
+        XCTAssertTrue(app.buttons["No date"].waitForExistence(timeout: 4), "its page didn't open")
+        shot("3-page")
+        tap(app.buttons["Today"].firstMatch.isHittable ? app.buttons.matching(identifier: "Today").allElementsBoundByIndex.last! : app.buttons["Today"].firstMatch, "Today")
+        let times = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9] (AM|PM)$"))
+        let offered = times.allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(offered, "no time to pick on its page")
+        let time = offered?.label ?? ""
+        offered?.tap()
+        XCTAssertTrue(app.buttons["No time"].waitForExistence(timeout: 4), "the time didn't take")
+        shot("4-timed")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        // "Tomorrow 5 PM" on the page is "Tomorrow, 5 PM" or the same words on the row.
+        let hour = time.components(separatedBy: " ").suffix(2).joined(separator: " ")
+        XCTAssertTrue(has(hour), "Week doesn't show \(time)")
+        shot("5-week")
+
+        tap(app.buttons["Mark \(name) done"].firstMatch, "its circle")
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3), "no way to take a tick back")
+        shot("6-done")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark \(name) done"].waitForExistence(timeout: 4), "Undo didn't bring it back")
+
+        tap(row, "the to-do")
+        tap(app.buttons["Delete"].firstMatch, "Delete")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 4), "it's still there after Delete")
+        if app.buttons["Undo"].waitForExistence(timeout: 3) {
+            app.buttons["Undo"].firstMatch.tap()
+            XCTAssertTrue(row.waitForExistence(timeout: 4), "Undo didn't bring it back after Delete")
+            tap(row, "the to-do")
+            tap(app.buttons["Delete"].firstMatch, "Delete")
+        } else { XCTFail("no Undo after Delete") }
+        shot("7-deleted")
+    }
+
+    /// Build, take one off, add all, a day, Done, the way back, Undo leaves nothing behind.
+    func testRunway() {
+        open(["-RunaOpen", "week"])
+        guard tap(app.buttons["Build my runway"].firstMatch, "Build") else { return }
+        XCTAssertTrue(app.staticTexts["draft"].waitForExistence(timeout: 5), "no draft")
+        sleep(2)
+        shot("r1-draft")
+        let off = button("off the runway")
+        let removed = off.label
+        tap(off, "×")
+        sleep(1)
+        XCTAssertFalse(app.buttons[removed].exists, "× left it there")
+        XCTAssertFalse(text("No room").exists, "no room, with a week open")
+        tap(app.buttons["Add all"].firstMatch, "Add all")
+        XCTAssertTrue(app.staticTexts["on your calendar"].waitForExistence(timeout: 6), "nothing to see after adding")
+        sleep(1)
+        shot("r2-added")
+        XCTAssertFalse(text("All 0").exists)
+        XCTAssertFalse(text("Added “").exists, "a second message over the first")
+        // It used to leave by itself after eight seconds.
+        sleep(9)
+        XCTAssertTrue(app.staticTexts["on your calendar"].exists, "it left by itself")
+
+        let placed = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".+, [0-9].*(AM|PM)$")).firstMatch
+        if tap(placed, "one on the runway") {
+            sleep(1)
+            shot("r3-day")
+            tap(app.buttons["Done"].firstMatch, "Done on the day")
+        }
+        let undo = app.buttons["Undo, take them all off your calendar"].firstMatch
+        find(undo)
+        XCTAssertTrue(undo.exists, "no Undo")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        XCTAssertTrue(app.staticTexts["on your calendar"].waitForNonExistence(timeout: 4), "Done didn't close it")
+        find(app.staticTexts["Runway"].firstMatch, up: true)
+        shot("r4-after")
+        let back = app.buttons["See my runway"].firstMatch.exists ? app.buttons["See my runway"].firstMatch : button("that have a time")
+        tap(back, "the way back")
+        XCTAssertTrue(app.staticTexts["on your calendar"].waitForExistence(timeout: 4), "the way back goes nowhere")
+        shot("r5-back")
+    }
+
+    /// Every way out of a suggestion.
+    func testNotNow() {
+        open()
+        let notNow = app.buttons["Not now"].firstMatch
+        guard notNow.waitForExistence(timeout: 5) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
+        notNow.tap()
+        sleep(1)
+        shot("n1-menu")
+        let choices = app.collectionViews.buttons.allElementsBoundByIndex.map(\.label)
+        XCTAssertGreaterThan(choices.count, 1, "no choices: \(choices)")
+        for (n, choice) in choices.enumerated() {
+            if n > 0 {
+                app.terminate()
+                open()
+                guard notNow.waitForExistence(timeout: 5) else { break }
+                notNow.tap()
+                sleep(1)
+            }
+            let item = app.collectionViews.buttons[choice].firstMatch
+            guard item.waitForExistence(timeout: 2) else { continue }
+            item.tap()
+            sleep(2)
+            shot("n2-\(n)")
+            XCTAssertEqual(app.state, .runningForeground, "“\(choice)” closed the app")
+            if app.buttons["Undo"].firstMatch.exists { app.buttons["Undo"].firstMatch.tap() }
+        }
+    }
+
+    /// Setup from the start, to the end.
+    func testSetup() {
+        app.launchArguments = ["-onboarded", "NO"]
+        app.launch()
+        sleep(4)
+        shot("s0")
+        for step in 1...12 {
+            if app.buttons["Start using Runa"].exists { shot("s-last"); app.buttons["Start using Runa"].tap(); break }
+            let forward = app.buttons["Continue"].firstMatch
+            if forward.exists {
+                if !forward.isEnabled {
+                    // Setup asks you to pick a theme before it goes on.
+                    let look = app.buttons.matching(NSPredicate(format: "label CONTAINS ': '")).firstMatch
+                    tap(look, "a theme")
+                }
+                tap(forward, "Continue on step \(step)")
+            } else {
+                let first = app.buttons.allElementsBoundByIndex.last { $0.isHittable }
+                XCTAssertNotNil(first, "nothing to tap on step \(step)")
+                first?.tap()
+            }
+            sleep(1)
+            shot("s\(step)")
+        }
+        XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 8), "setup didn't end on Today")
+    }
+
+    /// Settings top to bottom, and each theme.
+    func testSettings() {
+        open()
+        tap(app.buttons["Settings"].firstMatch, "Settings")
+        XCTAssertTrue(app.staticTexts["Calendars"].waitForExistence(timeout: 6))
+        for title in ["Reminders", "Your day", "Notifications", "What Runa watches for", "Intelligence", "Home", "Theme", "About"] {
+            XCTAssertTrue(find(app.staticTexts[title].firstMatch), "no \(title)")
+        }
+        shot("t-end")
+        for theme in ["High Tide", "Seedtime", "Harvest", "New Moon", "Nightfall"] {
+            let look = button("\(theme):")
+            find(look, up: true, tries: 6)
+            tap(look, theme)
+            sleep(1)
+            shot("t-\(theme.replacingOccurrences(of: " ", with: ""))")
+        }
+        find(app.buttons["Back"].firstMatch, up: true)
+        tap(app.buttons["Back"].firstMatch, "Back")
+        XCTAssertTrue(app.buttons["Week"].firstMatch.waitForExistence(timeout: 4))
+    }
+}
+
+private extension XCUIElement {
+    var hasKeyboardFocus: Bool { (value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
+}

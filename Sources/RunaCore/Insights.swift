@@ -427,8 +427,10 @@ public enum Insights {
     /// different days where possible. With a higher limit (scheduling or moving
     /// something, Dec 17: "it should offer more open times"), a long free stretch also
     /// offers later starts on the hour, up to three per stretch, so a free afternoon
-    /// reads as 1, 2 and 3 PM rather than just 1. Before its due day if it has one (on the day itself if it's due today or
-    /// overdue); any day this week if it doesn't. Each is as long as the to-do needs, from
+    /// reads as 1, 2 and 3 PM rather than just 1. Before its due day if it has one (on the day itself if it's due today);
+    /// any day this week if it doesn't, or if its day has gone by: today first, then the
+    /// days after. Until Dec 23 one whose day had gone by was only ever offered today, so
+    /// with a few of those Runa said there was no room with the whole week open. Each is as long as the to-do needs, from
     /// 30 minutes up to 2 hours (a first session for anything bigger), starts after now,
     /// and doesn't overlap anything in `avoiding` (slots already picked).
     ///
@@ -443,6 +445,15 @@ public enum Insights {
         func found(onItsDay: Bool, anyTime: Bool) -> [DateInterval] {
             slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes,
                   onItsDay: onItsDay, anyTime: anyTime)
+        }
+        let today = calendar.startOfDay(for: now)
+        if let due = todo.due, calendar.startOfDay(for: due) < today {
+            let soonest = found(onItsDay: false, anyTime: false)
+            var undated = todo
+            undated.due = nil
+            let after = slots(for: undated, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes,
+                              onItsDay: false, anyTime: false).filter { calendar.startOfDay(for: $0.start) > today }
+            return Array((soonest + after).prefix(limit))
         }
         let good = found(onItsDay: false, anyTime: false)
         guard good.isEmpty, let due = todo.due else { return good }
@@ -575,9 +586,12 @@ public enum Insights {
             let has = ahead.filter { $0.title == title }.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) / 60 }
             return max(0, todo.leastMinutes - has)
         }
+        let today = calendar.startOfDay(for: now)
         var crunched: Set<UUID> = []
         for dueDay in Array(Set(dated.map(\.dueDay))).sorted() {
-            let dueBy = dated.filter { $0.dueDay <= dueDay && stillNeeds($0.todo) > 0 }
+            // One whose day has gone by isn't needed by any day now, so it can't be what there
+            // isn't time for (Dec 23).
+            let dueBy = dated.filter { $0.dueDay >= today && $0.dueDay <= dueDay && stillNeeds($0.todo) > 0 }
             // What's due needs more than there is. Runa says the free time, not how long the
             // work will take you: that, it doesn't know (the owner, Dec 22).
             let need = dueBy.reduce(0) { $0 + stillNeeds($1.todo) }
@@ -585,15 +599,12 @@ public enum Insights {
             guard need > free else { continue }
             let count = dueBy.count
             let what = count == 1 ? "“\(dueBy[0].todo.name)”" : "\(count) to-dos"
-            // Friday isn't "by Friday" when Friday was yesterday.
-            let overdue = dueDay < calendar.startOfDay(for: now)
             let isToday = calendar.isDate(dueDay, inSameDayAs: now)
             let left = free < 15 ? "There's no free time" : "You have \(hours(free / 60)) free"
             found.append(Insight(
                 kind: .todoCrunch, day: dueDay,
-                title: overdue ? "Not enough free time today for what's left from before"
-                    : isToday ? "Not enough free time for today's to-dos" : "Not enough free time to finish by \(name(dueDay))",
-                detail: "\(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "by then") for \(what).",
+                title: isToday ? "Not enough free time for today's to-dos" : "Not enough free time to finish by \(name(dueDay))",
+                detail: "\(left) \(isToday ? "today" : "by then") for \(what).",
                 priority: 0.85
             ))
             crunched = Set(dueBy.map(\.todo.id))

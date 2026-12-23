@@ -7,6 +7,8 @@ struct RunwayTaken: Equatable, Identifiable {
     var eventIDs: [String] = []
     /// To-dos, not blocks: a big one has several.
     var count = 0
+    /// Which ones, so right after adding you see those and not everything with a time.
+    var names: Set<String> = []
     /// To-dos that got no time, and times that had gone since the draft was made.
     var left = 0
     var lost = 0
@@ -226,7 +228,7 @@ struct RunwayCard: View {
 
     private func onCalendar(_ taken: RunwayTaken) -> some View {
         let calendar = Calendar.current
-        let legs = model.runwayLaid
+        let legs = model.runwayLaid.filter { taken.names.isEmpty || taken.names.contains($0.todo.name) }
         let days = Dictionary(grouping: legs) { calendar.startOfDay(for: $0.slot.start) }
             .sorted { $0.key < $1.key }
         let justAdded = taken.count + taken.lost > 0
@@ -346,7 +348,8 @@ private struct LegRow: View {
         var parts = [Formats.range(leg.slot.start, leg.slot.end, calendar: calendar)]
         if let part { parts.append("\(part.number) of \(part.of)") }
         if leg.need != nil { return (parts + ["goes on your list too"]).joined(separator: " · ") }
-        if let due = leg.todo.due {
+        // "From yesterday" and "still open after yesterday's block" are one fact said twice.
+        if let due = leg.todo.due, leg.stillOpenSince == nil || !TodoLoad.isPastDue(due, now: now, calendar: calendar) {
             parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar))
         }
         if let since = leg.stillOpenSince {
