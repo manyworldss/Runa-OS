@@ -1,7 +1,14 @@
 import CoreText
 import SwiftUI
 
-/// Runa's two typefaces, bundled in Runa/Runa/Fonts (both SIL Open Font License):
+/// Runa's typefaces, bundled in Runa/Runa/Fonts (all SIL Open Font License).
+///
+/// What Runa says is in Besley (Indestructible Type; SemiBold), a Clarendon, the sturdy kind
+/// old timetables and almanacs were set in, with the small sentence under it in Source Serif 4
+/// (Frank Grießhammer, Adobe). What you tap, scan or wrote yourself stays in Inter. That's
+/// about feel, not reading better: in small tests serifs alone hardly change how well people
+/// read letters (Arditi & Cho, 2005).
+///
 /// Inter for sentences (Rasmus Andersson; 3.19, Regular to ExtraBold, cut to the same
 /// characters as the original two) and Martian Mono for readings: times,
 /// counts, labels (Evil Martians). Both follow Dynamic Type through `relativeTo:`.
@@ -61,13 +68,30 @@ extension Theme {
         return .custom(name, size: Typography.size(style), relativeTo: style)
     }
 
-    /// Tightened 30pt Inter display title for primary screen headers (Today, Week, Settings),
-    /// following Dynamic Type via `relativeTo: .title`.
+    /// What Runa says: its sentences and the names of its screens. In Besley in the five
+    /// themes, and in Inter in the older looks.
+    static func said(_ style: Font.TextStyle) -> Font { said(size: Typography.size(style), relativeTo: style) }
+
+    private static func said(size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        .custom(look.isAlmanac ? "Besley-SemiBold" : look.emphasisFont, size: size, relativeTo: style)
+    }
+
+    /// The small sentence under something Runa says. Source Serif is drawn small for its
+    /// size, so it's set two points up to look the same as Inter beside it.
+    static func aside(_ style: Font.TextStyle = .subheadline) -> Font {
+        look.isAlmanac ? .custom("SourceSerif4-Regular", size: Typography.size(style) + 2, relativeTo: style) : sans(style)
+    }
+
+    /// How far a title's letters are pulled together. Besley needs almost none.
+    static var titleTracking: CGFloat { look.isAlmanac ? -0.2 : -0.7 }
+
+    /// 30 pt title for primary screen headers (Today, Week, Settings), following Dynamic Type
+    /// via `relativeTo: .title`.
     static var screenTitle: Font {
         #if os(iOS)
-        return .custom(Theme.look.emphasisFont, size: 30, relativeTo: .title)
+        return said(size: 30, relativeTo: .title)
         #else
-        return .custom(Theme.look.emphasisFont, size: 22, relativeTo: .title)
+        return said(size: 22, relativeTo: .title)
         #endif
     }
 
@@ -75,9 +99,9 @@ extension Theme {
     /// so a step under `screenTitle` because it runs to two lines.
     static var daySentence: Font {
         #if os(iOS)
-        return .custom(Theme.look.emphasisFont, size: 27, relativeTo: .title)
+        return said(size: 27, relativeTo: .title)
         #else
-        return .custom(Theme.look.emphasisFont, size: 21, relativeTo: .title)
+        return said(size: 21, relativeTo: .title)
         #endif
     }
 

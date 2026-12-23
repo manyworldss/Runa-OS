@@ -39,30 +39,15 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// The voice panel stands its words on the ground: what you're still saying is in the
-    /// muted colour, and the numbers in the colour you tap.
-    func testWhatRunaHeardReadsOnTheGround() {
+    /// A picture's lines show on the card it's printed on, in both inks.
+    func testPicturesShowOnTheirPaper() {
         for look in Look.themes {
-            let ground = look.accent.sky.ground
-            XCTAssertGreaterThanOrEqual(ratio(look.text.dark, ground), 7, look.name)
-            XCTAssertGreaterThanOrEqual(ratio(look.muted.dark, ground), 4.5, look.name)
-            XCTAssertGreaterThanOrEqual(ratio(look.accent.words(on: look).dark, ground), 4.5, look.name)
+            for ink in [look.accent.words(on: look), look.accent.glow] {
+                XCTAssertGreaterThanOrEqual(ratio(ink.light, look.cardSurface.light), 4.5, "\(look.name) by day")
+                XCTAssertGreaterThanOrEqual(ratio(ink.dark, look.cardSurface.dark), 4.5, "\(look.name) at night")
+            }
         }
-    }
-
-    /// White words on Today's sky block: the small line in the upper half of the sky, the
-    /// title and buttons on the ground. At the largest text sizes the small line reaches
-    /// further down, where large text needs 3:1.
-    func testWhiteWordsReadOnTheSky() {
-        for accent in Accent.allCases {
-            let sky = accent.sky, t = 0.42
-            let lower = (sky.middle.0 + (sky.horizon.0 - sky.middle.0) * t, sky.middle.1 + (sky.horizon.1 - sky.middle.1) * t,
-                         sky.middle.2 + (sky.horizon.2 - sky.middle.2) * t)
-            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.top), 7, "\(accent.name), overhead")
-            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.middle), 4.5, "\(accent.name), halfway down")
-            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), lower), 3, "\(accent.name), large text lower down")
-            XCTAssertGreaterThanOrEqual(ratio((1, 1, 1), sky.ground), 7, "\(accent.name), on the ground")
-        }
+        XCTAssertEqual(Look.themes.map(\.accent.picture), [.hills, .sea, .field, .sheaves, .moon])
     }
 
     /// The most pressing to-do's day reads on every look's page and cards, and with Iris it
@@ -104,11 +89,13 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// Every look has the same rounded shapes: capsule buttons, round ticks, Soft's corners.
-    func testEveryLookIsRounded() {
+    /// The five themes have an almanac's small corners; the older looks stay round. Ticks
+    /// are circles everywhere.
+    func testCorners() {
         for look in Look.allCases {
-            XCTAssertEqual(look.cornerScale, 1, look.name)
-            XCTAssertNil(look.controlCorner, look.name)
+            XCTAssertEqual(look.isAlmanac, Look.themes.contains(look), look.name)
+            XCTAssertEqual(28 * look.cornerScale, look.isAlmanac ? 10 : 28, accuracy: 0.0001, look.name)
+            XCTAssertEqual(look.controlCorner, look.isAlmanac ? 7 : nil, look.name)
             XCTAssertNil(look.tickCorner, look.name)
         }
     }
@@ -122,7 +109,7 @@ final class PaletteTests: XCTestCase {
     }
 
     /// Text and secondary text stay readable on every look's cards, not only its page.
-    /// Checks both `surface(card.fill)` and the explicit `cardSurface` (Slate's #FFFFFF / #1E1735).
+    /// Checks both `surface(card.fill)` and the explicit `cardSurface` (Nightfall's #FCF8EE / #17131F).
     func testTextReadsOnCards() {
         for look in Look.allCases {
             for card in [look.surface(look.card.fill), look.cardSurface] {
@@ -135,7 +122,7 @@ final class PaletteTests: XCTestCase {
     }
 
     /// Every accent reads on every look's cards, rows and chips by day (since build 17
-    /// they're lifted toward white, not darkened), including Slate's pure white card and
+    /// they're lifted toward white, not darkened), including New Moon's pure white card and
     /// the top of Carbon's lit panels.
     func testEveryAccentReadsOnCardsByDay() {
         for look in Look.allCases {
@@ -147,7 +134,7 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// At night too, on cards and rows (including Slate's #1E1735 dusk card).
+    /// At night too, on cards and rows (including Nightfall's #17131F card).
     func testEveryAccentReadsOnCardsAtNight() {
         for look in Look.allCases where look != .carbon {
             for surface in [look.surface(0.02), look.surface(0.04), look.surface(look.card.fill), look.cardSurface] {
@@ -158,23 +145,18 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// The five themes have glass and pure white cards by day; the older looks stay matte. Monochrome Slate accent stays neutral with high contrast.
-    func testSlateGlassAndMonochromeAccent() {
+    /// The five themes share how their chrome is drawn, and New Moon has no colour cast.
+    func testThemesAreFlatAndNewMoonIsNeutral() {
         for look in Look.allCases {
             XCTAssertEqual(look.usesGlass, Look.themes.contains(look), look.name)
         }
-        XCTAssertEqual(Look.slate.cardSurface.light.0, 1, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.light.1, 1, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.light.2, 1, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.dark.0, 0x1E / 255.0, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.dark.1, 0x17 / 255.0, accuracy: 0.0001)
-        XCTAssertEqual(Look.slate.cardSurface.dark.2, 0x35 / 255.0, accuracy: 0.0001)
-        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.light, Look.slate.cardSurface.light), 14)
-        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.dark, Look.slate.cardSurface.dark), 12)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.light, Look.slate.background.light), 15)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.text.dark, Look.slate.background.dark), 15)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.muted.light, Look.slate.background.light), 5.5)
-        XCTAssertGreaterThanOrEqual(ratio(Look.slate.muted.dark, Look.slate.background.dark), 5.5)
+        for shade in [Look.midnight.background, Look.midnight.cardSurface, Look.midnight.text, Accent.slate.shade] {
+            for colour in [shade.light, shade.dark] {
+                XCTAssertLessThan(max(colour.0, colour.1, colour.2) - min(colour.0, colour.1, colour.2), 0.02)
+            }
+        }
+        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.light, Look.midnight.cardSurface.light), 14)
+        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.shade.dark, Look.midnight.cardSurface.dark), 12)
     }
 
     /// Cards sit lighter than the page by day and by night in every look with filled
@@ -249,7 +231,7 @@ final class PaletteTests: XCTestCase {
 
     /// Five themes on offer, and an older look only for whoever still has it.
     func testTheFiveThemesAreOffered() {
-        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Dusk", "Tide", "Grove", "Ember", "Midnight"])
+        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Nightfall", "High Tide", "Seedtime", "Harvest", "New Moon"])
         XCTAssertEqual(Look.offered(keeping: .ember), Look.themes)
         XCTAssertEqual(Look.offered(keeping: .soft), Look.themes + [.soft])
     }

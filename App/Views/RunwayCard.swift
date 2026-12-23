@@ -52,7 +52,7 @@ struct RunwayCard: View {
             if !framed { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Runway").font(Theme.sans(.subheadline, .semibold))
+                    Text("Runway").font(Theme.said(.headline))
                     Text(stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(Theme.muted)
@@ -116,7 +116,7 @@ struct RunwayCard: View {
             SectionHeader(title: "Runway", trailing: draft.legs.isEmpty ? nil : "draft")
             if !sentence.isEmpty {
                 Text(sentence)
-                    .font(Theme.sans(.body))
+                    .font(Theme.aside(.body))
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(days, id: \.key) { day, legs in

@@ -42,7 +42,7 @@ struct SettingsView: View {
 
                     Text("Settings")
                         .font(Theme.screenTitle)
-                        .tracking(-0.7)
+                        .tracking(Theme.titleTracking)
                         .foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -647,7 +647,7 @@ struct LookPicker: View {
         let looks = Look.offered(keeping: keeping ?? selection)
         VStack(alignment: .leading, spacing: Space.s) {
             if labeled { Theme.label("Theme") }
-            // Dusk across the top, where Runa starts; the rest two by two.
+            // Nightfall across the top, where Runa starts; the rest two by two.
             if let first = looks.first { tile(first) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
                       alignment: .leading, spacing: Space.s) {
@@ -670,26 +670,35 @@ private struct LookTile: View {
     let pick: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        // In the theme's own paper and ink, so what you see is what you'd get.
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous)
+        let ink = Color(look.accent.words(on: look))
         Button(action: pick) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Space.xs + 2) {
-                    Text(look.name).font(Theme.sans(.subheadline, .semibold))
-                    if selected { Image(systemName: "checkmark.circle.fill").font(.footnote.weight(.semibold)) }
+            VStack(alignment: .leading, spacing: 0) {
+                Engraving(up: 0.7, look: look)
+                    .frame(height: 76)
+                    .overlay(alignment: .bottom) { Rectangle().fill(ink.opacity(0.3)).frame(height: 1) }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Space.xs + 2) {
+                        Text(look.name).font(Theme.said(.subheadline))
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(ink)
+                        }
+                    }
+                    .foregroundStyle(Color(look.text))
+                    Text(look.summary)
+                        .font(Theme.sans(.caption))
+                        .foregroundStyle(Color(look.muted))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(look.summary)
-                    .font(Theme.sans(.caption))
-                    .opacity(0.8)
-                    .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.m)
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, Space.m)
-            .padding(.top, 84)
-            .padding(.bottom, Space.m)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background { Moonrise(up: 0.7, sky: look.accent.sky) }
+            .background(Color(look.cardSurface))
             .clipShape(shape)
-            .overlay(shape.strokeBorder(selected ? Theme.text : Theme.muted.opacity(0.28), lineWidth: selected ? 2 : 1))
+            .overlay(shape.strokeBorder(selected ? ink : ink.opacity(0.3), lineWidth: selected ? 2 : 1))
             .contentShape(shape)
         }
         .buttonStyle(.press)

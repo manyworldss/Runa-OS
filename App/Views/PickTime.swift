@@ -91,7 +91,7 @@ struct PickTimeSheet: View {
                     } label: {
                         HStack(spacing: Space.s) {
                             Text(name)
-                                .font(Theme.sans(.title3))
+                                .font(Theme.said(.title3))
                                 .foregroundStyle(Theme.text)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
@@ -107,7 +107,7 @@ struct PickTimeSheet: View {
                     .accessibilityLabel("\(name). Change what to plan")
                 } else {
                     Text(name)
-                        .font(Theme.sans(.title3))
+                        .font(Theme.said(.title3))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 

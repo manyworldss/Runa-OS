@@ -139,9 +139,8 @@ struct TodayView: View {
 // MARK: - The block shape
 
 extension View {
-    /// Today's blocks: one flat surface with a big soft corner. No shadow and no shiny
-    /// rim (the owner, Dec 21: "kind of plastic"); the page and the block differ in
-    /// lightness and that's enough. Volt is black and white, so there it's an outline.
+    /// Today's blocks: one flat sheet with a thin line round it. No shadow and no shiny rim
+    /// (the owner, Dec 21: "kind of plastic").
     func dayBlock(corner: CGFloat = 28) -> some View {
         modifier(DayBlock(corner: corner))
     }
@@ -154,10 +153,11 @@ private struct DayBlock: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.corner(corner), style: .continuous)
         let outlined = Theme.look.card.fill == 0 || contrast == .increased
+        let edge: Color? = outlined ? Theme.text.opacity(0.35) : Theme.look.isAlmanac ? Theme.rule : nil
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(shape.fill(Theme.cardBackground))
-            .overlay { if outlined { shape.strokeBorder(Theme.text.opacity(0.35), lineWidth: 1) } }
+            .overlay { if let edge { shape.strokeBorder(edge, lineWidth: 1) } }
     }
 }
 
@@ -181,7 +181,7 @@ private struct TopPanel: View {
                         .foregroundStyle(Theme.muted)
                     Text(isToday ? "Today" : calendar.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
                         .font(Theme.screenTitle)
-                        .tracking(-0.7)
+                        .tracking(Theme.titleTracking)
                         .accessibilityAddTraits(.isHeader)
                 }
                 .lineLimit(1)
@@ -208,15 +208,20 @@ private struct TopPanel: View {
 }
 
 extension View {
-    /// The block at the top of Today and Week, up to the edge of the phone. The page
-    /// scrolls under it.
+    /// The top of Today and Week, up to the edge of the phone. The page scrolls under it. In
+    /// the five themes it's the head of a printed page: the same paper, and two thin rules.
     func topPanel() -> some View {
         background {
+            if Theme.look.isAlmanac {
+                Theme.background.ignoresSafeArea(edges: .top)
+            } else {
             UnevenRoundedRectangle(bottomLeadingRadius: Theme.corner(28), bottomTrailingRadius: Theme.corner(28), style: .continuous)
                 .fill(Theme.cardBackground)
                 .ignoresSafeArea(edges: .top)
+            }
         }
         .overlay(alignment: .bottom) {
+            if Theme.look.isAlmanac { DoubleRule().padding(.horizontal, Space.l) }
             if Theme.look.card.fill == 0 { Rectangle().fill(Theme.text.opacity(0.35)).frame(height: 1) }
         }
         .zIndex(1)
@@ -240,7 +245,7 @@ private struct StripDay: View {
                     .foregroundStyle(chosen ? Theme.text : Theme.muted)
                     .lineLimit(1)
                 Text(date.formatted(.dateTime.day()))
-                    .font(Theme.sans(.subheadline, chosen ? .semibold : .medium))
+                    .font(Theme.look.isAlmanac ? Theme.said(.subheadline) : Theme.sans(.subheadline, chosen ? .semibold : .medium))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text)
                     .frame(width: 38, height: 38)
@@ -294,10 +299,9 @@ private struct Tide: Shape {
 
 // MARK: - The one thing
 
-/// The one thing: what you're in, what's next, or a time for a to-do. One line in white,
-/// the rest quieter, over Runa's moon coming up behind the horizon. The moon isn't
-/// decoration: it climbs as what you're in goes on, or as what's next gets close, and it's
-/// full once the day has nothing left.
+/// The one thing: what you're in, what's next, or a time for a to-do, under your theme's
+/// picture (`Engraving`). The sun or moon in it isn't decoration: it climbs as what you're in
+/// goes on, or as what's next gets close, and it's clear up once the day has nothing left.
 private struct FocusCard: View {
     let model: RunaModel
     let openWeek: () -> Void
@@ -331,46 +335,51 @@ private struct FocusCard: View {
     var body: some View {
         let lead = model.lead
         let face = face(for: lead)
+        let shape = RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.s) {
-                if let glyph = face.glyph { RunaIcon(glyph, size: 22, tint: .white, strength: 0.28) }
-                Text(face.eyebrow)
-                    .font(Theme.sans(.subheadline, .medium))
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.white.opacity(0.86))
-            // Clear of the moon.
-            .padding(.trailing, 92)
-            .frame(minHeight: 56, alignment: .top)
-            Text(face.title)
-                .font(Theme.daySentence)
-                .tracking(-0.6)
-                .foregroundStyle(.white)
-                .lineLimit(3)
-                .minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            if let detail = face.detail {
-                Text(detail)
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.white.opacity(0.78))
+            Engraving(up: face.moon)
+                .frame(height: 88)
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.rule).frame(height: 1) }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Space.s) {
+                    if let glyph = face.glyph { RunaIcon(glyph, size: 20) }
+                    Text(face.eyebrow)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Theme.muted)
+                .padding(.bottom, Space.xs)
+                Text(face.title)
+                    .font(Theme.daySentence)
+                    .tracking(Theme.titleTracking)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Space.xs + 2)
+                    .accessibilityAddTraits(.isHeader)
+                if let detail = face.detail {
+                    Text(detail)
+                        .font(Theme.aside())
+                        .foregroundStyle(Theme.text.opacity(0.86))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Space.xs)
+                }
+                if let name = groceries(for: lead) {
+                    GroceryLine(model: model, name: name).padding(.top, Space.m)
+                }
+                actions(for: lead)
             }
-            if let name = groceries(for: lead) {
-                GroceryLine(model: model, name: name, onBlock: true).padding(.top, Space.m)
-            }
-            actions(for: lead)
+            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.top, Space.l)
+            .padding(.bottom, Space.l + 2)
         }
         .contentTransition(.opacity)
-        .padding(.horizontal, Space.l + Space.xs)
-        .padding(.top, Space.l + 2)
-        .padding(.bottom, Space.l + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { Moonrise(up: face.moon) }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous))
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous))
+        .background(Theme.cardBackground)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Theme.rule, lineWidth: 1) }
+        .contentShape(.contextMenuPreview, shape)
         .contextMenu { if let row = lead.row { EventActions(model: model, item: row.item) } }
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: lead)
         .animation(.spring(response: 0.5, dampingFraction: 0.85), value: face.title)
@@ -535,7 +544,7 @@ private struct FocusCard: View {
                 Text("Not now").font(Theme.sans(.subheadline, .medium)).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.7)
             }
-            .foregroundStyle(.white.opacity(0.9))
+            .foregroundStyle(Theme.text)
             .padding(.horizontal, Space.m)
             .frame(minHeight: Metrics.target)
             .contentShape(Rectangle())
@@ -545,18 +554,18 @@ private struct FocusCard: View {
         .accessibilityHint("Shows what you could do instead")
     }
 
-    /// One white button, and the quiet ones after it.
+    /// One solid button, and the quiet ones after it.
     private func buttons(_ title: String, _ act: @escaping () -> Void, @ViewBuilder others: () -> some View) -> some View {
         HStack(spacing: Space.xs) {
             Button(action: act) {
                 Text(title)
                     .font(Theme.sans(.subheadline, .semibold))
-                    .foregroundStyle(Color(Shade(0x17131F, 0x17131F)))
+                    .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
                     .padding(.horizontal, Space.l + 2)
                     .frame(minHeight: Metrics.target)
-                    .background(Capsule().fill(.white))
-                    .contentShape(Capsule())
+                    .background(ControlShape().fill(Theme.accentFill))
+                    .contentShape(ControlShape())
             }
             .buttonStyle(.press)
             .fixedSize()
@@ -565,23 +574,6 @@ private struct FocusCard: View {
         }
         .padding(.top, Space.l)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-
-    private func quiet(_ title: String, _ act: @escaping () -> Void) -> some View {
-        Button {
-            Haptic.choice.play()
-            act()
-        } label: {
-            Text(title)
-                .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(.white.opacity(0.9))
-                .lineLimit(1)
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: Metrics.target)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.press)
-        .fixedSize()
     }
 }
 
@@ -643,7 +635,7 @@ private struct DayList: View {
             if !agenda.todos.isEmpty || !done.isEmpty || !reminders.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("To do")
-                        .font(Theme.sans(.headline, .semibold))
+                        .font(Theme.said(.headline))
                         .padding(.bottom, Space.xs)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(agenda.todos.prefix(Self.limit)) { todo in
@@ -711,7 +703,7 @@ private struct DayList: View {
     @ViewBuilder private func heading(_ agenda: Agenda.Day) -> some View {
         if let gist = model.gist(for: day) {
             Text(gist)
-                .font(Theme.sans(.headline, .semibold))
+                .font(Theme.said(.headline))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, Space.s)
         }

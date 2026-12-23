@@ -200,7 +200,7 @@ private struct WelcomeStep: View {
                             .font(Theme.sans(.body, .semibold))
                             .foregroundStyle(Theme.onAccent)
                             .frame(maxWidth: .infinity, minHeight: 52)
-                            .accentGlass(Capsule())
+                            .accentGlass(ControlShape())
                     }
                     .buttonStyle(.plain)
 

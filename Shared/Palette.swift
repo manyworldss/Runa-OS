@@ -40,11 +40,33 @@ enum Look: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Slate has been called Dusk since Dec 22. The raw value is what's saved, so it stays.
-    var name: String { self == .slate ? "Dusk" : rawValue.capitalized }
+    /// The five themes are named after things an almanac keeps track of (Dec 23; the owner
+    /// wanted names of Runa's own, and Dusk and Ember are Sunflower's too). The raw values
+    /// are what's saved, so they stay.
+    var name: String {
+        switch self {
+        case .slate: "Nightfall"
+        case .tide: "High Tide"
+        case .grove: "Seedtime"
+        case .ember: "Harvest"
+        case .midnight: "New Moon"
+        default: rawValue.capitalized
+        }
+    }
+
+    /// The five themes share one style, an old printed almanac (owner, Dec 23: "Almanac is
+    /// clean"): one ink on one paper with a second ink for what's soon, an engraved picture,
+    /// small corners, thin rules, and a sturdy book face for what Runa says. The older looks
+    /// keep theirs.
+    var isAlmanac: Bool {
+        switch self {
+        case .slate, .tide, .grove, .ember, .midnight: true
+        default: false
+        }
+    }
 
     /// The five on offer. Each is a whole: page, cards, the colour you tap, the light in the
-    /// icons and the sky on Today, chosen to go together (owner, Dec 22: "if we just make 4
+    /// icons and the picture on Today, chosen to go together (owner, Dec 22: "if we just make 4
     /// or 5 themes that just look pretty, all together, then we don't have to worry about
     /// having so many different choices"). Before, it was seven looks times sixteen accents,
     /// and most of those 112 had never been looked at by anyone.
@@ -80,11 +102,11 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: "Black and white, high contrast"
         case .carbon: "Gunmetal and black, red"
         case .clay: "Earthy brown and cream, moss"
-        case .slate: "Purple and gold"
-        case .tide: "Deep water and coral"
-        case .grove: "Forest and morning sun"
-        case .ember: "Wine, rose and firelight"
-        case .midnight: "Black, white and one light"
+        case .slate: "Purple and lamplight"
+        case .tide: "Sea blue and coral"
+        case .grove: "Field green and sun"
+        case .ember: "Deep red and wheat"
+        case .midnight: "Black, white and a gold moon"
         }
     }
 
@@ -104,15 +126,12 @@ enum Look: String, CaseIterable, Identifiable {
         // that caps the card at a luminance of about 0.0125. By day it can't be darker
         // than Soft's for the same reason with apricot.
         case .clay: Shade(0xF6EBDB, 0x1A0E07)
-        // Studio light grey by day so pure white #FFFFFF cards lift cleanly. Dusk at night:
-        // the deep purple of the app icon's sky (owner, Dec 22: "something that is dark but
-        // pops and looks a little bit unique"). It was black with graphite cards, like many
-        // apps; Carbon and Volt still are.
-        case .slate: Shade(0xF1F2F4, 0x120D22)
-        case .tide: Shade(0xEDF3F5, 0x07151C)
-        case .grove: Shade(0xEFF4EE, 0x0A1510)
-        case .ember: Shade(0xF6F0F1, 0x1B0D13)
-        case .midnight: Shade(0xF3F3F4, 0x000000)
+        // Paper by day, tinted toward the theme's ink, and near-black at night (Dec 23).
+        case .slate: Shade(0xF3ECDC, 0x110E17)
+        case .tide: Shade(0xE8EFED, 0x0A1419)
+        case .grove: Shade(0xEDEFDD, 0x0C140F)
+        case .ember: Shade(0xF6E9E0, 0x170D10)
+        case .midnight: Shade(0xF3F3F0, 0x000000)
         }
     }
 
@@ -124,11 +143,11 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: Shade(0x000000, 0xFFFFFF)
         case .carbon: Shade(0x111214, 0xECECEA)
         case .clay: Shade(0x2C2019, 0xF2E4D1)      // dark brown by day, cream (not white) at night
-        case .slate: Shade(0x0D0F12, 0xF6F2FF)     // near-black / near-white, ≥15:1
-        case .tide: Shade(0x0D0F12, 0xEFF8FA)
-        case .grove: Shade(0x0D0F12, 0xF1F8F1)
-        case .ember: Shade(0x0D0F12, 0xFFF3F2)
-        case .midnight: Shade(0x0D0F12, 0xF6F6F7)
+        case .slate: Shade(0x1D1822, 0xF7F1E4)
+        case .tide: Shade(0x10202A, 0xEEF5F5)
+        case .grove: Shade(0x18211A, 0xF0F5EA)
+        case .ember: Shade(0x2A1519, 0xFAF0EA)
+        case .midnight: Shade(0x0D0D0D, 0xF6F6F4)
         }
     }
 
@@ -141,11 +160,11 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: Shade(0x5E5E5E, 0x8A8A8A)
         case .carbon: Shade(0x54575C, 0x8E9298)
         case .clay: Shade(0x766559, 0x9B8A7B)
-        case .slate: Shade(0x555961, 0xABA1C9)
-        case .tide: Shade(0x555961, 0x93AEB8)
-        case .grove: Shade(0x555961, 0x9BB3A2)
-        case .ember: Shade(0x555961, 0xC3A0A8)
-        case .midnight: Shade(0x555961, 0x9C9CA3)
+        case .slate: Shade(0x655C52, 0xB3A78F)
+        case .tide: Shade(0x4F6068, 0x93AAB0)
+        case .grove: Shade(0x57614F, 0x9DB09D)
+        case .ember: Shade(0x6F5652, 0xBDA09F)
+        case .midnight: Shade(0x595959, 0x9C9CA0)
         }
     }
 
@@ -168,15 +187,14 @@ enum Look: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Corners, as a share of Soft's. Rounded in every look since build 16: until then
-    /// the harder looks squared everything off (a 22 pt card was 2 pt in Volt), and
-    /// square buttons felt wrong for Runa. Looks now differ in palette, type weight,
-    /// line weight and surface (Carbon's lit panels, Volt's outlined cards), never in
-    /// shape. To bring the old corners back, return them here and in the two below.
-    var cornerScale: Double { 1 }
+    /// Corners, as a share of Soft's. The five themes have small ones, like something
+    /// printed and cut (a 28 pt card is 10); with the round sun and pill buttons, big soft
+    /// corners were most of what made Runa feel like a meditation app (Dec 23). The older
+    /// looks stay round.
+    var cornerScale: Double { isAlmanac ? 10.0 / 28 : 1 }
 
-    /// Buttons, chips and tags: nil is a capsule, in every look.
-    var controlCorner: Double? { nil }
+    /// Buttons, chips and tags: a small corner in the five themes; nil is a capsule.
+    var controlCorner: Double? { isAlmanac ? 7 : nil }
 
     /// The to-do tick: nil is a circle, in every look.
     var tickCorner: Double? { nil }
@@ -234,16 +252,15 @@ enum Look: String, CaseIterable, Identifiable {
     /// circular header buttons) and subtle specular card rims. Quiet matte looks stay matte.
     var usesGlass: Bool { Look.themes.contains(self) }
 
-    /// The primary opaque card ground for this look. Slate lifts cleanly to pure white
-    /// (#FFFFFF) by day and a lighter dusk (#1E1735) at night; other looks derive
-    /// their cards from `surface(card.fill)`.
+    /// The primary opaque card ground for this look: in the five themes, a cleaner sheet of
+    /// the same paper; the others derive theirs from `surface(card.fill)`.
     var cardSurface: Shade {
         switch self {
-        case .slate: Shade(0xFFFFFF, 0x1E1735)
-        case .tide: Shade(0xFFFFFF, 0x0F242E)
-        case .grove: Shade(0xFFFFFF, 0x13241B)
-        case .ember: Shade(0xFFFFFF, 0x2B1720)
-        case .midnight: Shade(0xFFFFFF, 0x151517)
+        case .slate: Shade(0xFCF8EE, 0x17131F)
+        case .tide: Shade(0xF8FBF9, 0x0F1C22)
+        case .grove: Shade(0xFAFBF1, 0x121D16)
+        case .ember: Shade(0xFEF7F1, 0x211318)
+        case .midnight: Shade(0xFFFFFF, 0x0F0F11)
         default: surface(card.fill)
         }
     }
@@ -325,7 +342,7 @@ enum Accent: String, CaseIterable, Identifiable {
     var shade: Shade {
         switch self {
         case .salmon: Shade(0xA44E39, 0xF0A08A)   // 4.7 / 9.1
-        case .rose: Shade(0xA63D5C, 0xF5A3B0)     // Ember's
+        case .rose: Shade(0x8A2C3C, 0xF0B3A2)     // Harvest's
         case .red: Shade(0xB3141B, 0xFF4D4D)      // 5.8 / 5.8 (5.8 / 5.6 on Carbon)
         case .signal: Shade(0xB83D0B, 0xFF6B1A)   // 4.7 / 6.6
         case .apricot: Shade(0x9A5A12, 0xF2B270)  // 4.6 / 10.2
@@ -336,13 +353,13 @@ enum Accent: String, CaseIterable, Identifiable {
         case .ochre: Shade(0x7E6212, 0xE0C060)    // 4.8 / 10.7
         case .volt: Shade(0x476F00, 0xC8F23C)     // 5.0 / 14.6
         case .moss: Shade(0x4A6A2A, 0xA9C47F)     // 5.2 / 9.8
-        case .fern: Shade(0x2B6B47, 0x93D3A2)     // Grove's
-        case .tide: Shade(0x12677A, 0x7CCFE0)     // Tide's
+        case .fern: Shade(0x2A5738, 0xBEDD9A)     // Seedtime's
+        case .tide: Shade(0x14506A, 0xA6DDE2)     // High Tide's
         case .sky: Shade(0x2D62A8, 0x9DBCF2)      // 5.1 / 9.8
         case .cobalt: Shade(0x0B45EB, 0x569BFF)   // 6.1 / 6.7 (architectural electric cobalt)
-        case .iris: Shade(0x6A55A8, 0xB7A6EC)     // 5.1 / 8.7
+        case .iris: Shade(0x43306B, 0xECD6AC)     // Nightfall's: purple ink by day, lamplight at night
         case .plum: Shade(0x8A4A8C, 0xD9A0DA)     // 5.1 / 9.0
-        case .slate: Shade(0x18181B, 0xF2F2F4)    // Midnight's: no colour at all
+        case .slate: Shade(0x141414, 0xF2F2EE)    // New Moon's: no colour at all
         }
     }
 
@@ -393,66 +410,44 @@ enum Accent: String, CaseIterable, Identifiable {
     /// because the only readable version of this colour is a different colour.
     var dayWordsInInk: Bool { self == .gold || self == .volt }
 
-    /// The light in a theme: the second tone inside its icons, and the day on the soonest
-    /// to-do (owner, Dec 22). nil for the older accents, whose icons use the accent itself.
+    /// A theme's second ink: the sun or moon in its picture, the second tone inside its
+    /// icons, and the day on the soonest to-do. Old calendars printed the days that mattered
+    /// in a second colour; it's Runa's rule too (owner, Dec 22 and 23). Dark enough by day to
+    /// read as words. nil for the older accents, whose icons use the accent itself.
     private var light: Shade? {
         switch self {
-        case .iris: Shade(0xF0A63A, 0xFFC46B)
-        case .tide: Shade(0xFF8A66, 0xFF9E80)
-        case .fern: Shade(0xE9AE2C, 0xF6C453)
-        case .rose: Shade(0xF39A35, 0xFFB35C)
-        case .slate: Shade(0xEDB440, 0xFFD27A)
+        case .iris: Shade(0x8A5000, 0xF2BE6E)
+        case .tide: Shade(0xAC4029, 0xF4A78E)
+        case .fern: Shade(0x875400, 0xE9BE62)
+        case .rose: Shade(0x8A4F00, 0xF2C66B)
+        case .slate: Shade(0x7A5600, 0xF0CB7A)
         default: nil
         }
     }
 
     var glow: Shade { light ?? fill }
 
-    /// Has a light of its own: the five themes.
+    /// Has a second ink of its own: the five themes.
     var isLit: Bool { light != nil }
 
-    /// The sky on Today's one bold block, drawn like the app icon. The same by day and at
-    /// night.
-    struct Sky {
-        /// Overhead, and halfway down. White words sit on these two.
-        let top: RGB, middle: RGB
-        /// Where the sky meets the land. No words here at ordinary text sizes.
-        let horizon: RGB
-        /// The far hill, and the ground the title and buttons sit on.
-        let hill: RGB, ground: RGB
-        let moon: RGB
-    }
+    /// What's engraved at the top of Today, on the voice panel and on the theme's tile.
+    enum Picture { case hills, sea, field, sheaves, moon }
 
-    /// Each theme has its own sky, from overhead down to where the light is. The golds
-    /// share Dusk's, since a dark gold is brown. The older accents get their colour at dusk,
-    /// and Volt gets graphite (a dark volt is olive).
-    var sky: Sky {
-        func rgb(_ hex: Int) -> RGB { Shade(hex, hex).light }
-        func mix(_ a: RGB, _ b: RGB, _ t: Double) -> RGB {
-            (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
-        }
-        func sky(_ top: Int, _ middle: Int, _ horizon: Int, hill: Int, ground: Int, moon: Int) -> Sky {
-            Sky(top: rgb(top), middle: rgb(middle), horizon: rgb(horizon), hill: rgb(hill), ground: rgb(ground), moon: rgb(moon))
-        }
+    var picture: Picture {
         switch self {
-        case .iris, .gold, .ochre: return sky(0x2A1F55, 0x8A4E86, 0xF0A070, hill: 0x4A3576, ground: 0x251A45, moon: 0xFFD9A0)
-        case .tide: return sky(0x0C3247, 0x2C7384, 0xFFB199, hill: 0x1D5566, ground: 0x0F2E3D, moon: 0xFFE0CC)
-        case .fern: return sky(0x12382A, 0x437A50, 0xE8B85E, hill: 0x2A5A40, ground: 0x143024, moon: 0xFFF0B8)
-        case .rose: return sky(0x4A1C3A, 0xA8455F, 0xFFB27A, hill: 0x6E2F4C, ground: 0x351629, moon: 0xFFE2B0)
-        case .slate: return sky(0x0E1016, 0x2B3040, 0x8A93A8, hill: 0x2A2E38, ground: 0x16181F, moon: 0xFFFFFF)
-        default:
-            let hue = self == .volt ? rgb(0x5A5D68) : shade.light
-            let top = mix(hue, rgb(0x0D0B14), 0.74), horizon = mix(hue, rgb(0x0D0B14), 0.28)
-            return Sky(top: top, middle: mix(top, horizon, 0.6), horizon: horizon, hill: horizon, ground: top, moon: rgb(0xF6F2FF))
+        case .tide, .sky, .cobalt: .sea
+        case .fern, .moss, .volt: .field
+        case .rose, .red: .sheaves
+        case .slate: .moon
+        default: .hills
         }
     }
 
-    /// The day on the one most pressing to-do ("By tomorrow"). In the theme's light, so
+    /// The day on the one most pressing to-do ("By tomorrow"). In the theme's second ink, so
     /// the accent keeps one meaning, something you can tap: in purple, "By tomorrow" looked
-    /// like "Free time", which is a link (owner, Dec 22). By day amber can't be read on
-    /// white without going brown, so the words are in ink and the clock beside them is lit.
+    /// like "Free time", which is a link (owner, Dec 22).
     func soon(on look: Look) -> Shade {
-        isLit ? Shade(look.text.light, glow.dark) : words(on: look)
+        isLit ? glow : words(on: look)
     }
 
     /// The colour words in the accent take on a look ("Due tomorrow", "Pick time").

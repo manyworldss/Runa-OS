@@ -784,8 +784,7 @@ private struct MenuChip: View {
 /// far to the text line instead.
 ///
 /// Each to-do heard becomes a star. The words underneath show exactly what was heard, so
-/// a mishearing is caught before anything is added. The sky is dark by day too, like the
-/// block on Today, so everything on the panel is in its night colours.
+/// a mishearing is caught before anything is added.
 private struct Listening: View {
     let dictation: Dictation
     /// Stop listening and type instead, starting from what was heard.
@@ -807,23 +806,24 @@ private struct Listening: View {
         VStack(spacing: Space.l) {
             VStack(spacing: Space.xs) {
                 Text(title)
-                    .font(Theme.sans(.title3, .semibold))
-                    .foregroundStyle(.white)
+                    .font(Theme.said(.title2))
+                    .foregroundStyle(Theme.text)
                     .contentTransition(.opacity)
                 Text(subtitle(heardAnything: !pieces.isEmpty))
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .font(Theme.aside())
+                    .foregroundStyle(Theme.text.opacity(0.86))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .animation(.easeOut(duration: 0.2), value: title)
             .padding(.top, Space.xl)
-            .padding(.bottom, VoiceSky.height)
-            .background {
-                VoiceSky(dictation: dictation, listeningAt: listeningAt, stars: settled, starAt: settledAt, finishedAt: finishedAt)
-                    .padding(.horizontal, -Space.l)
-            }
+
+            VoiceSky(dictation: dictation, listeningAt: listeningAt, stars: settled, starAt: settledAt, finishedAt: finishedAt)
+                .frame(height: VoiceSky.height)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.rule).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.rule).frame(height: 1) }
+                .padding(.horizontal, -Space.l)
 
             if !pieces.isEmpty {
                 heard(pieces)
@@ -847,9 +847,9 @@ private struct Listening: View {
         }
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
-        .background(VoiceSky.color(AccentStore.shared.accent.sky.ground))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous))
-        .environment(\.colorScheme, .dark)
+        .background(Theme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelCorner, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Theme.panelCorner, style: .continuous).strokeBorder(Theme.rule, lineWidth: 1) }
         .onChange(of: dictation.state == .listening, initial: true) { _, hearing in
             if hearing, listeningAt == nil { listeningAt = Date() }
         }
@@ -889,7 +889,7 @@ private struct Listening: View {
                         .foregroundStyle(Theme.accentText)
                         .frame(width: 14, alignment: .leading)
                     Text(piece)
-                        .font(Theme.sans(.subheadline))
+                        .font(Theme.aside(.body))
                         .foregroundStyle(index == pieces.count - 1 ? Theme.muted : Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1027,7 +1027,7 @@ private struct HeardList: View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(items.count == 1 ? "Got it" : "Got \(items.count) things")
-                    .font(Theme.sans(.title3, .semibold))
+                    .font(Theme.said(.title3))
                     .accessibilityAddTraits(.isHeader)
                 // Showing it back is half of understanding each other; the other half
                 // is a way to fix what was misheard (Clark & Brennan, 1991).
@@ -1156,7 +1156,7 @@ private struct PlacePanel: View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(Theme.sans(.title3, .semibold))
+                    .font(Theme.said(.title3))
                     .accessibilityAddTraits(.isHeader)
                 if let note = note(waiting: waiting.count) {
                     Text(note)
@@ -1466,14 +1466,15 @@ private struct PanelSurfaceModifier: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.corner(cornerRadius), style: .continuous)
+        // A panel sits inside the screen's own round corners, so it keeps a big one.
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         // Flat: the page behind is dimmed, which already lifts the panel off it. It had a
         // shadow and a light rim too, and the shadow pooled at the bottom of the screen
         // (owner, Dec 21). A line only where the look has no fill to tell it apart.
         let outlined = contrast == .increased || !Theme.look.usesGlass
         content
             .background(shape.fill(Theme.cardBackground))
-            .overlay(shape.strokeBorder(Theme.text.opacity(outlined ? (contrast == .increased ? 0.35 : 0.12) : 0), lineWidth: 1))
+            .overlay(shape.strokeBorder(outlined ? Theme.text.opacity(contrast == .increased ? 0.35 : 0.12) : Theme.rule, lineWidth: 1))
     }
 }
 #endif

@@ -79,11 +79,11 @@ struct PlannerModePicker: View {
                             .padding(.vertical, 8)
                             .background {
                                 if selected {
-                                    Capsule().fill(Theme.accentFill)
+                                    ControlShape().fill(Theme.accentFill)
                                         .matchedGeometryEffect(id: "pill", in: pill)
                                 }
                             }
-                            .contentShape(Capsule())
+                            .contentShape(ControlShape())
                     }
                     .buttonStyle(.press)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -91,7 +91,7 @@ struct PlannerModePicker: View {
             }
             .padding(3)
             .animation(.snappy(duration: 0.26), value: mode)
-            .background(Capsule().fill(Theme.text.opacity(0.055)))
+            .background(ControlShape().fill(Theme.text.opacity(0.055)))
 
             Spacer(minLength: Space.s)
         }

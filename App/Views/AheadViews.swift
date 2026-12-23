@@ -105,7 +105,7 @@ struct DayPeek: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Theme.label(day.formatted(.dateTime.weekday(.wide)))
-                        Text(day.formatted(.dateTime.day().month(.wide))).font(Theme.sans(.title2))
+                        Text(day.formatted(.dateTime.day().month(.wide))).font(Theme.said(.title2))
                     }
                     Spacer()
                     Button("Done") { dismiss() }
@@ -120,7 +120,7 @@ struct DayPeek: View {
                     let brief = model.brief(for: card)
                     VStack(alignment: .leading, spacing: Space.s) {
                         Text(brief.headline)
-                            .font(Theme.sans(.headline, .medium))
+                            .font(Theme.said(.headline))
                             .fixedSize(horizontal: false, vertical: true)
                         if !brief.facts.isEmpty {
                             VStack(alignment: .leading, spacing: Space.xs + 2) {

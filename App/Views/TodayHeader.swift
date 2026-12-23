@@ -54,7 +54,7 @@ private struct Sentence: View {
 
             Text(brief.gist)
                 .font(Theme.daySentence)
-                .tracking(-0.6)
+                .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -170,7 +170,7 @@ struct WeekHeader: View {
             }
             Text(line.gist)
                 .font(Theme.daySentence)
-                .tracking(-0.6)
+                .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)

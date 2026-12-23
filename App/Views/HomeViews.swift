@@ -20,7 +20,7 @@ struct SectionHeader: View {
         // the label and count are the same size, so they line up either way.
         HStack(alignment: .center) {
             if prominent {
-                Text(title).font(Theme.sans(.headline, .semibold)).accessibilityAddTraits(.isHeader)
+                Text(title).font(Theme.said(.headline)).accessibilityAddTraits(.isHeader)
             } else {
                 Theme.label(title)
             }
@@ -739,7 +739,7 @@ struct PlanTap: View {
             .foregroundStyle(Theme.accentText)
             .padding(.horizontal, Space.m)
             .frame(minHeight: 32)
-            .background(Capsule().fill(Theme.accentFill.opacity(0.12)))
+            .background(ControlShape().fill(Theme.accentFill.opacity(0.12)))
             // A full 44 pt to press without making the row taller.
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -881,7 +881,7 @@ private struct ConfirmTodo<Trailing: View>: View {
                 HStack(spacing: Space.s) {
                     TextField("Name", text: $draft.name)
                         .textFieldStyle(.plain)
-                        .font(Theme.sans(.title3, .semibold))
+                        .font(Theme.said(.title3))
                         .focused($nameFocused)
                         .submitLabel(.done)
                     if !nameFocused {

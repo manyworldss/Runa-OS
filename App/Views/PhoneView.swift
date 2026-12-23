@@ -247,7 +247,7 @@ struct ScreenHeader: View {
                 .minimumScaleFactor(0.85)
             Text(title)
                 .font(Theme.screenTitle)
-                .tracking(-0.7)
+                .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -259,8 +259,8 @@ struct ScreenHeader: View {
     }
 }
 
-/// Today, the mic, Week. A flat strip in the page's own card colour with a hairline on
-/// top: it ends the page instead of floating over it.
+/// Today, the mic, Week. A flat strip of the page's own paper with a thin line on top: it
+/// ends the page instead of floating over it.
 private struct BottomBar: View {
     let selection: AppTab
     let choose: (AppTab) -> Void
@@ -293,8 +293,8 @@ private struct BottomBar: View {
         .padding(.top, Space.s)
         .padding(.bottom, Space.xs)
         .padding(.horizontal, Space.l)
-        .background(Theme.cardBackground, ignoresSafeAreaEdges: .bottom)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.text.opacity(0.08)).frame(height: 1 / 3) }
+        .background(Theme.look.isAlmanac ? Theme.background : Theme.cardBackground, ignoresSafeAreaEdges: .bottom)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.look.isAlmanac ? Theme.rule : Theme.text.opacity(0.08)).frame(height: Theme.look.isAlmanac ? 1 : 1 / 3) }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 

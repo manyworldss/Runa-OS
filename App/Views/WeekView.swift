@@ -341,7 +341,7 @@ private struct DayRow: View {
                             .font(Theme.sans(.caption, .medium))
                             .foregroundStyle(isToday ? Theme.text : .secondary)
                         Text(day.day.formatted(.dateTime.day()))
-                            .font(Theme.sans(.title3, .semibold))
+                            .font(Theme.said(.title3))
                     }
                     .frame(width: 36, alignment: .leading)
                     WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
@@ -453,6 +453,7 @@ private struct WeekDayLine: View {
         let graphic = Theme.graphic
         #endif
         let look = Theme.look
+        let soon = Theme.soon, paper = Theme.cardBackground
         Canvas { canvas, size in
             func x(_ time: Date) -> Double {
                 let span = max(to.timeIntervalSince(from), 60)
@@ -466,6 +467,10 @@ private struct WeekDayLine: View {
                 let rect = CGRect(x: x(slot.start), y: size.height - 7, width: max(x(slot.end) - x(slot.start), 5), height: 6)
                 canvas.stroke(Path(roundedRect: rect, cornerRadius: 2), with: .color(ink.accent),
                               style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
+            }
+            if look.isAlmanac {
+                Self.print(line.events, in: &canvas, size: size, x: x, now: now, done: done, ink: ink.accent, soon: soon, paper: paper)
+                return
             }
             if graphic != .line {
                 let track = CGRect(x: 4, y: (size.height - 12) / 2 - 2, width: max(size.width - 8, 1), height: 12)
@@ -493,6 +498,60 @@ private struct WeekDayLine: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// The five themes: a ruled line with what's booked on it as small shaded boxes, the way
+    /// an engraver shades. What Runa has planned with you is solid. Now is a mark in the
+    /// second ink, and what's behind it is faint.
+    private static func print(_ events: [DayLine.Event], in canvas: inout GraphicsContext, size: CGSize, x: (Date) -> Double,
+                              now: Date?, done: Set<String>, ink: Color, soon: Color, paper: Color) {
+        let middle = Double(size.height) / 2 - 2, tall = 13.0
+        var rule = Path()
+        rule.move(to: CGPoint(x: 4, y: middle))
+        rule.addLine(to: CGPoint(x: Double(size.width) - 4, y: middle))
+        canvas.stroke(rule, with: .color(ink.opacity(0.4)), lineWidth: 1)
+        // Things booked over each other are one box, not two sets of crossing lines.
+        var boxes: [(from: Date, to: Date)] = []
+        for event in events.sorted(by: { $0.start < $1.start }) where !DayDrawing.isPlan(event.title, done: done) {
+            if let last = boxes.last, event.start <= last.to {
+                boxes[boxes.count - 1].to = max(last.to, event.end)
+            } else {
+                boxes.append((event.start, event.end))
+            }
+        }
+        func rect(_ from: Date, _ to: Date) -> CGRect {
+            let left = max(x(from), 2), right = min(x(to), Double(size.width) - 2)
+            return CGRect(x: left, y: middle - tall / 2, width: max(right - left, 4), height: tall)
+        }
+        for box in boxes {
+            let frame = rect(box.from, box.to)
+            var shaded = canvas
+            if let now, box.to <= now { shaded.opacity = 0.45 }
+            shaded.fill(Path(frame), with: .color(paper))
+            shaded.stroke(Path(frame), with: .color(ink), lineWidth: 1.1)
+            var inside = shaded
+            inside.clip(to: Path(frame))
+            var lines = Path()
+            var at = Double(frame.minX) + 1
+            while at < Double(frame.maxX) + 6 {
+                lines.move(to: CGPoint(x: at, y: Double(frame.minY)))
+                lines.addLine(to: CGPoint(x: at - 6, y: Double(frame.maxY)))
+                at += 4
+            }
+            inside.stroke(lines, with: .color(ink), lineWidth: 0.9)
+        }
+        for event in events where DayDrawing.isPlan(event.title, done: done) {
+            let frame = rect(event.start, event.end)
+            canvas.fill(Path(frame.insetBy(dx: -1.5, dy: -1.5)), with: .color(paper))
+            canvas.fill(Path(frame), with: .color(ink))
+        }
+        if let now {
+            var mark = Path()
+            mark.move(to: CGPoint(x: x(now), y: middle - tall / 2 - 5))
+            mark.addLine(to: CGPoint(x: x(now), y: middle + tall / 2 + 5))
+            canvas.stroke(mark, with: .color(paper), lineWidth: 5)
+            canvas.stroke(mark, with: .color(soon), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
     }
 }
 

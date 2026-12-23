@@ -6,8 +6,6 @@ import SwiftUI
 struct GroceryLine: View {
     let model: RunaModel
     let name: String
-    /// On the coloured block at the top of Today.
-    var onBlock = false
     @State private var adding = false
 
     var body: some View {
@@ -18,7 +16,7 @@ struct GroceryLine: View {
                     Image(systemName: "plus.circle").font(.system(size: 14, weight: .medium))
                 }
                 .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(onBlock ? Color.white : Theme.accentText)
+                .foregroundStyle(Theme.accentText)
                 .frame(minHeight: Metrics.target)
                 .contentShape(Rectangle())
             }
@@ -48,7 +46,7 @@ struct GrocerySheet: View {
         VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 Text(known.isEmpty ? "What do you need?" : "Anything else?")
-                    .font(Theme.sans(.title2, .semibold))
+                    .font(Theme.said(.title2))
                     .foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: Space.xs) {

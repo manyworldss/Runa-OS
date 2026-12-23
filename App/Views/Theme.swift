@@ -99,6 +99,12 @@ enum Theme {
                                             startPoint: .top, endPoint: .bottom))
     }
 
+    /// Thin lines and card edges in the five themes: the theme's ink, faint.
+    static var rule: Color { accentText.opacity(0.3) }
+
+    /// A panel at the bottom of the phone keeps a big corner, to sit inside the screen's own.
+    static let panelCorner: CGFloat = 24
+
     /// How much thicker the day line is drawn in this look.
     static var lineScale: CGFloat { look.lineScale }
 
@@ -129,7 +135,8 @@ final class LookStore: @unchecked Sendable {
     var look: Look = Look.current { didSet { Look.current = look } }
 }
 
-/// Buttons, chips and tags: a capsule in every look. `corner` nil means a capsule
+/// Buttons, chips and tags: a small corner in the five themes, a capsule in the older looks
+/// (`Look.controlCorner`). `corner` nil means a capsule
 /// (and a circle when it's square).
 struct ControlShape: InsettableShape {
     var corner: CGFloat? = Theme.look.controlCorner.map { CGFloat($0) }
@@ -238,7 +245,7 @@ struct Chip: View {
                 label
                     .foregroundStyle(Theme.text)
                     .background(ControlShape().fill(Theme.look.usesGlass ? Theme.text.opacity(0.045) : Theme.wash(0.05)))
-                    .overlay(ControlShape().strokeBorder(Theme.text.opacity(0.14), lineWidth: 1))
+                    .overlay(ControlShape().strokeBorder(Theme.look.isAlmanac ? Theme.accentText.opacity(0.42) : Theme.text.opacity(0.14), lineWidth: 1))
                     .contentShape(ControlShape())
             }
         }
@@ -350,8 +357,7 @@ private struct NavigationSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// A card. On Slate it's one flat surface: white on grey by day, graphite on black at
-/// night, and nothing else. Until Dec 21 it also had a shiny white rim and a shadow under
+/// A card. In the five themes it's one flat sheet with a thin line round it. Until Dec 21 it also had a shiny white rim and a shadow under
 /// it, and ten of those down a page is what made Runa look "kind of plastic" (the owner).
 /// The matte looks keep their hairline and their own depth (`Look.elevation`).
 struct CardFrameModifier: ViewModifier {
@@ -377,7 +383,7 @@ struct CardFrameModifier: ViewModifier {
         if flat {
             padded
                 .background(shape.fill(Theme.cardBackground))
-                .overlay { if contrast == .increased { shape.strokeBorder(Theme.text.opacity(0.32), lineWidth: 1) } }
+                .overlay { shape.strokeBorder(contrast == .increased ? Theme.text.opacity(0.5) : Theme.rule, lineWidth: 1) }
         } else {
             padded
                 .background(shape.fill(Theme.cardFill)
@@ -493,7 +499,8 @@ private struct AccentGlass<S: InsettableShape>: ViewModifier {
         content
             .background(shape.fill(Theme.accentFill))
             .overlay {
-                if contrast != .increased {
+                // Printed things don't shine.
+                if contrast != .increased, !Theme.look.isAlmanac {
                     shape.strokeBorder(
                         LinearGradient(colors: [Color.white.opacity(0.24), Color.clear],
                                        startPoint: .top, endPoint: .bottom),
