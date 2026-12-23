@@ -57,13 +57,31 @@ final class WalkTests: XCTestCase {
         let field = app.textFields.firstMatch
         guard field.waitForExistence(timeout: 4) else { shot("no-field"); return XCTFail("no line to type in") }
         if !field.hasKeyboardFocus { field.tap() }
-        field.typeText(words + "\n")
+        field.typeText(words)
+        // The button, not return: the line goes away on return while XCTest still holds it.
+        let submit = app.buttons.matching(identifier: "Add").allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(submit, "no Add beside the line: \(onScreen)")
+        submit?.tap()
+    }
+
+    /// Its page. A page still sliding from a swipe takes the first tap to stop it, as on any
+    /// iPhone, so there's a second try, with a picture of the first.
+    @discardableResult
+    func openPage(_ row: XCUIElement, _ what: String, line: UInt = #line) -> Bool {
+        for attempt in 1...2 {
+            guard tap(row, what, line: line) else { return false }
+            if app.buttons["No date"].waitForExistence(timeout: 4) { return true }
+            print("WALK \(what) didn't open on tap \(attempt)")
+            shot("unopened-\(line)-\(attempt)")
+        }
+        XCTFail("\(what): its page didn't open", line: line)
+        return false
     }
 
     /// From its page, on Week.
     func delete(_ name: String) {
         openTodos()
-        guard tap(app.staticTexts[name].firstMatch, name), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
+        guard openPage(app.staticTexts[name].firstMatch, name), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
         XCTAssertTrue(app.staticTexts[name].waitForNonExistence(timeout: 4), "\(name) is still there after Delete")
     }
 
@@ -89,6 +107,9 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Next 7 days"].waitForExistence(timeout: 4), "Week didn't open")
         find(app.buttons["To-dos"].firstMatch, up: true)
         tap(app.buttons["To-dos"].firstMatch, "To-dos on Week")
+        sleep(1)
+        // From the top, wherever Days was (Dec 23: it opened half way down).
+        XCTAssertTrue(app.staticTexts["Runway"].firstMatch.isHittable, "To-dos didn't open at the top")
     }
 
     /// What an earlier run left behind when it stopped half way.
@@ -96,7 +117,7 @@ final class WalkTests: XCTestCase {
         openTodos()
         let mine = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "(Sort the photos|Fix the shelf|Write to Ana|Walk the dog) [0-9]{3}"))
         for _ in 0..<8 where mine.firstMatch.exists {
-            guard tap(mine.firstMatch, "a leftover"), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
+            guard openPage(mine.firstMatch, "a leftover"), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
             sleep(1)
         }
         find(app.buttons["Days"].firstMatch, up: true)
@@ -125,8 +146,7 @@ final class WalkTests: XCTestCase {
         shot("2-todos")
 
         // Another day.
-        guard tap(row, "the to-do") else { return }
-        XCTAssertTrue(app.buttons["No date"].waitForExistence(timeout: 4), "its page didn't open")
+        guard openPage(row, "the to-do") else { return }
         shot("3-page")
         tap(app.buttons["Tomorrow"].firstMatch, "Tomorrow")
         tap(app.buttons["Done"].firstMatch, "Done")
@@ -137,7 +157,7 @@ final class WalkTests: XCTestCase {
 
         // A time.
         openTodos()
-        tap(row, "the to-do")
+        openPage(row, "the to-do")
         tap(app.buttons["No date"].firstMatch, "No date")
         sleep(1)
         let times = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9] ?(AM|PM)$"))
@@ -162,14 +182,14 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(has(hour), "it came back without its time")
 
         // Gone, back, gone.
-        tap(row, "the to-do")
+        openPage(row, "the to-do")
         tap(app.buttons["Delete"].firstMatch, "Delete")
         XCTAssertTrue(row.waitForNonExistence(timeout: 4), "it's still there after Delete")
         if app.buttons["Undo"].waitForExistence(timeout: 3) {
             app.buttons["Undo"].firstMatch.tap()
             XCTAssertTrue(row.waitForExistence(timeout: 4), "Undo didn't bring it back after Delete")
             XCTAssertTrue(has(hour), "it came back from Delete without its time")
-            tap(row, "the to-do")
+            openPage(row, "the to-do")
             tap(app.buttons["Delete"].firstMatch, "Delete")
         } else { XCTFail("no Undo after Delete") }
         shot("8-deleted")

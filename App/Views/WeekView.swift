@@ -45,6 +45,7 @@ struct WeekView: View {
         .padding(.bottom, Space.m)
         .topPanel()
         #endif
+        ScrollViewReader { page in
         VerticalPage {
             VStack(alignment: .leading, spacing: Self.gap) {
                 if let week = model.week {
@@ -121,8 +122,15 @@ struct WeekView: View {
             .padding(.top, Space.m)
             .padding(.bottom, Space.xl)
             #endif
+            .id(Self.top)
         }
         .slidesUnderPanel()
+        #if os(iOS)
+        // Days and To-dos are two pages that share a scroll. Switching starts at the top:
+        // from far down Days, To-dos opened below your to-dos (found Dec 23, walking through).
+        .onChange(of: plannerMode) { _, _ in page.scrollTo(Self.top, anchor: .top) }
+        #endif
+        }
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
@@ -153,6 +161,8 @@ struct WeekView: View {
         .onChange(of: model.todos) { _, _ in lookAround() }
         .onChange(of: model.plannedTodos) { _, _ in lookAround() }
     }
+
+    private static let top = "top"
 
     #if os(iOS)
     private static let gap = Space.m
