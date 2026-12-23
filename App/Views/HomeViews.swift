@@ -187,10 +187,9 @@ struct ScheduleView: View {
 struct EventRow: View {
     let model: RunaModel
     let item: CalendarItem
-    /// In the day sheet: how hard each event is, set or not. On the home screen only
-    /// once you've said (or with More detail), so the list isn't a column of questions;
-    /// Runa asks about the one that matters (`WorthAsking`), and long-press sets any.
-    var detailed = false
+    // How hard it is shows once you've said (or with More detail), so the list isn't a
+    // column of questions; Runa asks about the one that matters (`WorthAsking`), and
+    // long-press sets any. A day's page asked about every event until Dec 22.
 
     var body: some View {
         let calendar = Calendar.current
@@ -205,7 +204,7 @@ struct EventRow: View {
                 .truncationMode(.tail)
             EventMark(model: model, item: item)
             Spacer(minLength: Space.s)
-            if !item.isPrivate && (detailed || model.settings.moreDetail || model.eventDifficulty[item.kindKey] != nil) {
+            if !item.isPrivate && (model.settings.moreDetail || model.eventDifficulty[item.kindKey] != nil) {
                 DifficultyMenu(current: model.eventDifficulty[item.kindKey]) { choice in
                     Haptic.choice.play()
                     model.setDifficulty(choice, for: item)

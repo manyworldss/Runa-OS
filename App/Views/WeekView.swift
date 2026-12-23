@@ -676,10 +676,12 @@ struct InsightList: View {
                                 : "Hides this one. Runa remembers you've seen it.")
                         }
                     }
-                    Text(insight.detail)
-                        .font(Theme.sans(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !insight.detail.isEmpty {
+                        Text(insight.detail)
+                            .font(Theme.sans(.subheadline))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let onBlock, insight.options.count > 1 {
                         SlotChoices(options: insight.options) { slot in
                             Haptic.success.play()

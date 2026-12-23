@@ -603,10 +603,12 @@ private struct FirstLook: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 Theme.label("Already in your week")
                 Text(insight.title).font(Theme.sans(.body, .medium))
-                Text(insight.detail)
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !insight.detail.isEmpty {
+                    Text(insight.detail)
+                        .font(Theme.sans(.subheadline))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .cardFrame()
             .padding(.top, Space.s)

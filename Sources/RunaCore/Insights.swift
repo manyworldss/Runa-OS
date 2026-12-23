@@ -320,9 +320,8 @@ public enum Insights {
                 found.append(Insight(
                     kind: .deadlineBestTime, day: calendar.startOfDay(for: deadline.start),
                     title: heading,
-                    // The stretch is the most room; what Runa blocks is up to two hours of
-                    // it. "Your best open time: Wednesday 8 AM–11 PM" read as a 15-hour block.
-                    detail: "Most free time before it: \(name(calendar.startOfDay(for: best.start))), \(Formats.range(best.start, best.end, calendar: calendar)). Pick a time and Runa blocks up to 2 hours.",
+                    // "Your best open time: Wednesday 8 AM–11 PM" read as a 15-hour block.
+                    detail: "Most free time before it: \(name(calendar.startOfDay(for: best.start))), \(Formats.range(best.start, best.end, calendar: calendar)).",
                     priority: 0.6,
                     options: Array(options),
                     blockTitle: deadlineName(deadline.title)
@@ -331,7 +330,7 @@ public enum Insights {
                 found.append(Insight(
                     kind: .deadlineNoTime, day: calendar.startOfDay(for: deadline.start),
                     title: "\(heading), and no free hour before it",
-                    detail: "Every day until then is booked in stretches under an hour. Worth moving something or starting earlier.",
+                    detail: "The gaps until then are all under an hour.",
                     priority: 0.85,
                     blockTitle: deadlineName(deadline.title)
                 ))
@@ -347,11 +346,11 @@ public enum Insights {
         }
         if longestRun.count >= 3, let first = longestRun.first, let last = longestRun.last {
             let after = forecasts.first { $0.day > last.day && $0.level == .light }
-            let recovery = after.map { " \(name($0.day).capitalizedFirst) looks light: a good day to recover." } ?? ""
+            let recovery = after.map { "\(name($0.day).capitalizedFirst) looks light: a good day to recover." } ?? ""
             found.append(Insight(
                 kind: .heavyStreak, day: first.day,
                 title: "\(longestRun.count) heavy days in a row, \(name(first.day)) to \(name(last.day))",
-                detail: "Back-to-back demanding days add up when there's no recovery between them.\(recovery)",
+                detail: recovery,
                 priority: 0.7
             ))
         }
@@ -362,7 +361,7 @@ public enum Insights {
             found.append(Insight(
                 kind: .noBreak, day: days[index],
                 title: "\(name(days[index]).capitalizedFirst): \(hours(stretch.duration / 3600)) with no break",
-                detail: "Booked straight through \(Formats.range(stretch.start, stretch.end, calendar: calendar)). Even 10 minutes between meetings helps.",
+                detail: "Booked straight through \(Formats.range(stretch.start, stretch.end, calendar: calendar)).",
                 priority: index == 0 ? 0.65 : 0.55
             ))
             break
@@ -556,11 +555,13 @@ public enum Insights {
         var crunched: Set<UUID> = []
         for dueDay in Array(Set(dated.map(\.dueDay))).sorted() {
             let dueBy = dated.filter { $0.dueDay <= dueDay }
+            // What's due needs more than there is. Runa says the free time, not how long the
+            // work will take you: that, it doesn't know (the owner, Dec 22).
             let need = dueBy.reduce(0) { $0 + $1.todo.plannedMinutes }
             let free = freeMinutes(before: dueDay)
             guard need > free else { continue }
             let count = dueBy.count
-            let what = count == 1 ? "“\(dueBy[0].todo.name)” needs" : "\(count) to-dos need"
+            let what = count == 1 ? "“\(dueBy[0].todo.name)”" : "\(count) to-dos"
             // Friday isn't "by Friday" when Friday was yesterday.
             let overdue = dueDay < calendar.startOfDay(for: now)
             let isToday = calendar.isDate(dueDay, inSameDayAs: now)
@@ -569,8 +570,7 @@ public enum Insights {
                 kind: .todoCrunch, day: dueDay,
                 title: overdue ? "Not enough free time today for what's left from before"
                     : isToday ? "Not enough free time for today's to-dos" : "Not enough free time to finish by \(name(dueDay))",
-                detail: "\(what) about \(hours(need / 60)) of work. \(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "before then"). "
-                    + (overdue ? "Worth moving something, or giving it a new date." : "Worth starting early or moving something."),
+                detail: "\(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "before then") for \(what).",
                 priority: 0.85
             ))
             crunched = Set(dueBy.map(\.todo.id))
@@ -584,12 +584,8 @@ public enum Insights {
         func fits(_ dueDay: Date, choices: Int) -> String {
             let isToday = calendar.isDate(dueDay, inSameDayAs: now)
             let day = isToday ? "today" : "before \(TodoLoad.dayText(dueDay, now: now, calendar: calendar))"
-            switch (TodoLoad.isPastDue(dueDay, now: now, calendar: calendar), choices > 1) {
-            case (true, false): return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + "."
-            case (true, true): return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + ". Pick a time today and Runa adds it to your calendar."
-            case (false, false): return "It fits \(day)."
-            case (false, true): return "Free times \(day). Pick one and Runa adds it to your calendar."
-            }
+            if TodoLoad.isPastDue(dueDay, now: now, calendar: calendar) { return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + "." }
+            return choices > 1 ? "Free times \(day)." : "It fits \(day)."
         }
         for entry in dated where !crunched.contains(entry.todo.id) {
             // Already blocked from an earlier suggestion: nothing more to say.

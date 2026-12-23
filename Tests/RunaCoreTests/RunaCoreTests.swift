@@ -849,7 +849,7 @@ final class InsightTests: XCTestCase {
         let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: [late], calendar: calendar, limit: 10)
         let crunch = found.first { $0.kind == .todoCrunch }
         XCTAssertEqual(crunch?.title, "Not enough free time today for what's left from before")
-        XCTAssertTrue(crunch?.detail.hasPrefix("“Taxes” needs about") ?? false)
+        XCTAssertTrue(crunch?.detail.hasSuffix("for “Taxes”.") ?? false)
         XCTAssertTrue(crunch?.detail.contains("There's no free time today") ?? false)
         XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "hard · 1–2h · from yesterday")
     }
