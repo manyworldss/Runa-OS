@@ -10,6 +10,18 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa looks like an almanac · Dec 23
+
+- **The owner:** Runa's look "kind of reminds me of Headspace". They wanted something "a little bit more serious", not more techie, with a vibe of its own. Shown the same screen four ways, they picked the almanac: "Almanac is clean."
+- **What it is:** a sturdy book font for what Runa says, thin engraved pictures, ruled lines and smaller corners. Buttons, times and to-do names stay in Inter, which is easier to scan.
+- **Why it fits:** an almanac is the yearly book people opened to see what was coming and when to do things. That's Runa's job.
+- **What the mock-up showed:** changing only the font still felt like the old look. The round sun, soft hills and pill buttons did most of it, so the pictures change too.
+- **One ink, and a second for what's soon.** Old calendars printed the days that mattered in red (a "red-letter day"). It's the rule we already had: gold means soon (Dec 22).
+- **What it isn't:** Sunflower also uses a book font. Theirs is thin and delicate. Ours is a Clarendon, the thick kind made for posters and timetables. No fake paper, stains or handwriting.
+- **Rests on:** the owner's eye. Small font studies find little difference in how easily people read letters with and without serifs (Arditi & Cho, 2005, four people), so this is about feel and not about reading better.
+- **Would change our mind:** testers calling it old-fashioned or hard to read, or it failing at the largest text sizes.
+- **Not built yet.** Open: the theme names (Nightfall, High Tide, Seedtime, Harvest and New Moon are proposed) and colours.
+
 ### Someone who writes for a living helps with the words · Dec 23
 
 - **The owner** is getting help with the writing from a marketer they know, and asked for a place to fill things in.
