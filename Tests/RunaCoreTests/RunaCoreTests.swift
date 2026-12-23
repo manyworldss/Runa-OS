@@ -496,8 +496,8 @@ final class InsightTests: XCTestCase {
     }
 
     func testNotEnoughFreeTimeBeforeADueDateIsTheTopInsight() {
-        // Today and tomorrow booked in 50-minute blocks; half a day of work due the day after.
-        let packed = (0..<2).flatMap { day in
+        // Three days booked in 50-minute blocks; five hours, you said, due on the last of them.
+        let packed = (0..<3).flatMap { day in
             (8..<22).map { hour in CalendarItem(title: "Call", start: at(day, hour), end: at(day, hour, 50)) }
         }
         let insights = Insights.find(upcoming: packed, past: [], now: at(0, 7), window: window,
@@ -858,6 +858,30 @@ final class InsightTests: XCTestCase {
         let todos = ["Apply for the job", "Start the paperwork", "Fix the bike"].map { Todo(name: $0, difficulty: .medium, due: at(0, 0)) }
         let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: todos, calendar: calendar, limit: 10)
         XCTAssertFalse(found.contains { $0.kind == .todoCrunch }, "\(found.map(\.title))")
+    }
+
+    /// Five small things and three free hours: nobody said how long they take, so Runa can't
+    /// say they don't fit (seen on the test phone, Dec 23).
+    func testNotEnoughTimeIsOnlySaidWhenItsTrue() {
+        let evening = [event("Work", day: 0, 7, 19), event("Work", day: 1, 7, 22)]
+        let names = ["Water the plants", "Call the bank", "Fix the bike", "Laundry", "Return the shoes"]
+        func crunch(_ minutes: Int?) -> Bool {
+            let todos = names.map { Todo(name: $0, difficulty: .medium, minutes: minutes, due: at(1, 0)) }
+            return Insights.find(upcoming: evening, past: [], now: at(0, 7), window: window, todos: todos, calendar: calendar, limit: 10)
+                .contains { $0.kind == .todoCrunch }
+        }
+        XCTAssertFalse(crunch(nil))
+        XCTAssertTrue(crunch(60), "you said an hour each, and that's more than there is")
+    }
+
+    /// "By tomorrow" can be done tomorrow, when there's nothing free before it.
+    func testTheDayItselfCountsWhenNothingBeforeItIsFree() {
+        let week = Insights.week(upcoming: [event("Shift", day: 0, 7, 22)], past: [], now: at(0, 7), window: window, todos: [], calendar: calendar)
+        let slot = Insights.slots(for: Todo(name: "Water the plants", difficulty: .medium, due: at(1, 0)), in: week, now: at(0, 7), calendar: calendar).first
+        XCTAssertEqual(slot.map { calendar.startOfDay(for: $0.start) }, at(1, 0))
+        let open = Insights.week(upcoming: [], past: [], now: at(0, 7), window: window, todos: [], calendar: calendar)
+        let before = Insights.slots(for: Todo(name: "Water the plants", difficulty: .medium, due: at(1, 0)), in: open, now: at(0, 7), calendar: calendar).first
+        XCTAssertEqual(before.map { calendar.startOfDay(for: $0.start) }, at(0, 0), "before it is still first")
     }
 
     func testOverdueIsNeverDueOnAPastDay() {

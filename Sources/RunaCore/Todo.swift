@@ -103,6 +103,10 @@ public struct Todo: Equatable, Sendable, Identifiable {
     }
 
     /// The time to set aside for it: what you said, or an hour, up to the next quarter hour.
+    /// The least it could need: what you said, or half an hour, the shortest time Runa sets
+    /// aside. For saying there *isn't* enough time, which has to be true. With an hour each it
+    /// was a guess again (Dec 23: five small things "don't fit" in three free hours).
+    public var leastMinutes: Double { minutes == nil ? 30 : blockMinutes }
     public var blockMinutes: Double { (Double(minutes ?? Self.usualMinutes) / 15).rounded(.up) * 15 }
 
     /// What it adds to the days before it's due, weighted by difficulty.

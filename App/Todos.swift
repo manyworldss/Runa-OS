@@ -237,6 +237,11 @@ extension RunaModel {
         return Runway.including(own, in: free, limit: limit, calendar: .current)
     }
 
+    /// Whether there's any free time for it at all, offered to something else or not.
+    func hasFreeTime(for todo: Todo) -> Bool {
+        kept("room|\(todo.id)") { !slots(for: todo, avoiding: [], limit: 1).isEmpty }
+    }
+
     /// Puts a to-do on your calendar at a slot you picked, as "Focus · name" (no to-do:
     /// plain focus time). Returns the event's id so it can be taken back off.
     func place(_ todo: Todo?, at slot: DateInterval) -> String? {

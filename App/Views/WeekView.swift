@@ -250,7 +250,7 @@ private struct Suggestion: View {
                     .font(Theme.sans(.subheadline, .medium))
                 Text(todo.summary(now: model.now, calendar: calendar))
                     .font(Theme.mono(.caption2))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
             }
             Spacer(minLength: Space.s)
             PillButton(title: "Plan it", action: plan)
@@ -339,7 +339,7 @@ private struct DayRow: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(day.day.formatted(.dateTime.weekday(.abbreviated)))
                             .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(isToday ? Theme.text : .secondary)
+                            .foregroundStyle(isToday ? Theme.text : Theme.muted)
                         Text(day.day.formatted(.dateTime.day()))
                             .font(Theme.said(.title3))
                     }
@@ -355,7 +355,7 @@ private struct DayRow: View {
                             .font(Theme.sans(.subheadline, .medium))
                         Text(eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue)
                             .font(Theme.sans(.caption, day.level == .heavy && !eveningDone ? .medium : .regular))
-                            .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : .secondary)
+                            .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : Theme.muted)
                     }
                     .frame(width: 54, alignment: .trailing)
                 }
@@ -387,7 +387,7 @@ private struct DayRow: View {
                 if fitting.isEmpty {
                     Text(stretches.isEmpty ? "No free half hour." : "After the day you set for it.")
                         .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .padding(.leading, Self.dateWidth + Space.m)
                 } else {
                     WrapRow {
@@ -647,7 +647,7 @@ struct InsightList: View {
             SectionHeader(title: title)
             if insights.isEmpty {
                 Text(empty)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .padding(.vertical, Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
@@ -685,7 +685,7 @@ struct InsightList: View {
                     if !insight.detail.isEmpty {
                         Text(insight.detail)
                             .font(Theme.sans(.subheadline))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let onBlock, insight.options.count > 1 {

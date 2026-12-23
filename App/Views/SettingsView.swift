@@ -68,7 +68,7 @@ struct SettingsView: View {
                             .foregroundStyle(Theme.accentText)
                         }
                         Text(CalendarToggles.addAccountHint)
-                            .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                            .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if service.wasDenied {
                         CalendarDeniedNote()
@@ -108,7 +108,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: Space.hair) {
                             Text("Morning note, at \(Formats.hour(settings.dayStartHour, calendar: .current))")
                             Text("Only on days you have something to do.")
-                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -164,15 +164,15 @@ struct SettingsView: View {
 
                 SettingsGroup("About", .info) {
                     Text("Nothing leaves your devices except iCloud sync to your own account.")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
                         Text("Version \(version) (\(build))")
-                            .font(Theme.mono(.caption2)).foregroundStyle(.secondary)
+                            .font(Theme.mono(.caption2)).foregroundStyle(Theme.muted)
                     }
                     Text("Icons from Phosphor. Type set in Inter and Martian Mono.")
-                        .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     // A page to read, not a replay of setup: everything setup asked is
                     // already on this screen, and re-running it felt like a demo.
                     Button("How Runa works") { showingHow = true }
@@ -183,7 +183,7 @@ struct SettingsView: View {
             }
             // Cards and words start where they do on Today and Week.
             .padding(.horizontal, Space.edge)
-            .padding(.top, Space.xs)
+            .padding(.top, Space.m)
             .padding(.bottom, Space.xxl)
         }
         .runaSurface()
@@ -358,7 +358,7 @@ struct CalendarToggles: View {
                     VStack(alignment: .leading, spacing: Space.hair) {
                         Text(calendar.title)
                         // Which account it's from, since several can be called "Calendar".
-                        Text(calendar.source.title).font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                        Text(calendar.source.title).font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -403,12 +403,12 @@ struct ConnectCalendar: View {
                 // iOS can take several seconds to show its question (10 on a new test
                 // phone, Dec 22), and until then nothing else on the screen changes.
                 Text("Your \(PrivacyPromises.device) will ask in a moment.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .padding(.top, Space.xs)
             }
             if service.wasNotAsked || slow {
                 Text("Nothing popped up? Turn on Calendars for Runa in Settings, then come back.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.xs)
                 Button("Open Settings") {
@@ -436,7 +436,7 @@ struct CalendarDeniedNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text("Calendar access is off. Turn it on, then come back.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             PillButton(title: "Open Settings") {
                 if let url = Self.settingsURL { openURL(url) }
@@ -499,7 +499,7 @@ struct WorkHoursSetting: View {
                         .font(Theme.sans(.body))
                     Text("Include the trip there and back.")
                         .font(Theme.sans(.caption))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -609,7 +609,7 @@ struct IntelligenceToggle: View {
             VStack(alignment: .leading, spacing: Space.hair) {
                 Text("On-device intelligence")
                 Text("Helps read event titles and to-dos. \(model.intelligence.note)")
-                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
+                    .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -779,7 +779,7 @@ struct CalendarAccessNote: View {
                     CalendarDeniedNote()
                 } else {
                     Text("Runa needs it to see what's coming. It's read on this device only.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     ConnectCalendar(model: model)
                 }

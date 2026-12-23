@@ -84,15 +84,17 @@ extension RunaModel {
         guard let made = addTodo(name: "Start the paperwork", due: day(-7)) else { return }
         func now() -> Todo { todos.first { $0.id == made.id } ?? made }
 
-        func check(_ step: String) {
+        func check(_ step: String, timed: Bool) {
             let todo = now(), title = Todo.blockTitle(for: todo.name), planned = plannedTodos[todo.name]
             let events = calendarService.items(from: day(-30), to: day(200), excluding: []).filter { $0.title == title && $0.end > Date() }
             var wrong: [String] = []
             func expect(_ right: Bool, _ what: String) { if !right { wrong.append(what) } }
+            expect((planned != nil) == timed, timed ? "it has no time" : "it has a time")
             expect(events.map(\.start) == [planned].compactMap { $0 }, "calendar has \(events.map { whenText($0.start) })")
             if let planned {
-                expect(todo.due.map { calendar.startOfDay(for: $0) >= calendar.startOfDay(for: planned) } ?? false, "its day is before its time")
+                expect(todo.due.map { calendar.startOfDay(for: $0) >= calendar.startOfDay(for: planned) } ?? true, "its day is before its time")
                 expect(todoTimes[todo.id] == nil, "still offered a time")
+                expect(suggestion?.plan.todo?.id != todo.id, "the top card still suggests a time")
             }
             for n in 0..<7 {
                 let agenda = agenda(for: day(n)), name = Todo.shownName(todo.name)
@@ -104,30 +106,31 @@ extension RunaModel {
             if planned != nil { expect(!insights.contains { $0.blockTitle == todo.name }, "Worth knowing still asks about it") }
             say("\(step): by \(todo.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar) } ?? "no day"), time \(planned.map(whenText) ?? "none"). \(wrong.isEmpty ? "ALL AGREE" : "WRONG: " + wrong.joined(separator: "; "))")
         }
-        check("from last week")
+        check("from last week", timed: false)
         _ = place(now(), at: slot(10, 10))
-        check("a time ten days out")
+        check("a time ten days out", timed: true)
         redate(now(), to: day(3))
-        check("a new day, in three days")
+        check("a new day, in three days", timed: true)
         undoReceipt()
-        check("undone")
+        check("undone", timed: true)
         push(now(), to: slot(60, 9))
-        check("moved two months out")
+        check("moved two months out", timed: true)
         push(now(), to: slot(1, 20))
-        check("moved to tomorrow")
+        check("moved to tomorrow", timed: true)
         redate(now(), to: nil)
-        check("no date")
+        check("no date", timed: true)
         if let start = plannedTodos[now().name] { freeUp(FreeUp(title: Todo.blockTitle(for: now().name), start: start)) }
-        check("time taken off")
-        redate(now(), to: day(1))
+        check("time taken off", timed: false)
+        redate(now(), to: day(5))
         planTodo(now())
-        check("Runa's own time")
+        check("Runa's own time", timed: true)
         var renamed = now()
         renamed.name = "Start the paperwork again"
         updateTodo(renamed)
-        check("renamed")
+        check("renamed", timed: true)
+        push(now(), to: slot(1, 19))
         moveToTomorrow([now()])
-        check("moved to tomorrow from Tonight")
+        check("moved to tomorrow from Tonight", timed: true)
         say("worth knowing now: \(insights.map(\.title))")
     }
 

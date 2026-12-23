@@ -4,7 +4,7 @@ import XCTest
 /// one-off numbers are how the app's spacing came apart (the owner, Dec 23).
 final class SpacingTests: XCTestCase {
     /// The Mac's own screens, put aside until after the first release.
-    private let later: Set = ["MacViews.swift", "DayGraphics.swift", "DayCardView.swift", "TodayHeader.swift"]
+    private let later: Set = ["MacViews.swift", "DayGraphics.swift", "DayCardView.swift"]
 
     func testGapsComeFromTheScale() throws {
         let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

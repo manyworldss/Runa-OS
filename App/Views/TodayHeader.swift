@@ -41,7 +41,7 @@ private struct Sentence: View {
         let figures = HeroCardData.dayBasis(card.forecast)
         let modelSentence = model.intelligence.sentence(for: brief)
 
-        VStack(alignment: .leading, spacing: Space.xs + 2) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .center, spacing: Space.m) {
                 Text(eyebrow)
                     .font(Theme.sans(.subheadline, .medium))
@@ -89,7 +89,7 @@ private struct Sentence: View {
             }
 
             if let modelSentence {
-                HStack(alignment: .firstTextBaseline, spacing: Space.xs + 2) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     ModelMark(explanation: ModelMark.daySentence)
                     Text(modelSentence)
                         .font(Theme.sans(.subheadline))
@@ -160,7 +160,7 @@ struct WeekHeader: View {
 
     var body: some View {
         let line = WeekSentence.make(week, now: model.now, calendar: .current)
-        VStack(alignment: .leading, spacing: Space.xs + 2) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .center, spacing: Space.m) {
                 Text("Next 7 days")
                     .font(Theme.sans(.subheadline, .medium))
@@ -168,6 +168,7 @@ struct WeekHeader: View {
                 Spacer(minLength: Space.s)
                 SettingsButton(action: openSettings)
             }
+            .padding(.top, -Space.s)
             Text(line.gist)
                 .font(Theme.daySentence)
                 .tracking(Theme.titleTracking)

@@ -161,9 +161,14 @@ public enum Runway {
         }
 
         /// The best place for one sitting, kept off days it already has one on if it can be.
-        func best(for todo: Todo, minutes: Double) -> (slot: DateInterval, index: Int)? {
+        /// `early`: only before the day it's due. The rest of a five-hour paper isn't left for
+        /// that day; something that fits in one sitting can be, when nothing before is free.
+        func best(for todo: Todo, minutes: Double, early: Bool = false) -> (slot: DateInterval, index: Int)? {
             var options = Insights.slots(for: todo, in: week, now: now, calendar: calendar,
                                          avoiding: taken, limit: 21, minutes: minutes)
+            if early, let due = todo.due.map({ calendar.startOfDay(for: $0) }), due > calendar.startOfDay(for: now) {
+                options.removeAll { $0.start >= due }
+            }
             // With hours learned, also try the start of each part of the day inside free
             // stretches, so an afternoon can win even where a stretch starts at 8 AM.
             if learned != nil {
@@ -213,7 +218,7 @@ public enum Runway {
             var left = todo.blockMinutes - sitting
             while left >= 30 {
                 let minutes = min(left, sitting)
-                guard let place = best(for: todo, minutes: minutes) else { short.append(todo); break }
+                guard let place = best(for: todo, minutes: minutes, early: true) else { short.append(todo); break }
                 add(Leg(todo: todo, slot: place.slot), on: place.index)
                 left -= minutes
             }

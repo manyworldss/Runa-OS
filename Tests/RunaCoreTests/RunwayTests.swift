@@ -119,7 +119,7 @@ final class RunwayTests: XCTestCase {
         XCTAssertNotEqual(day(of: result.legs[0]), day(of: result.legs[1]))
     }
 
-    func testNothingGoesOnOrAfterItsDueDay() {
+    func testItGoesBeforeItsDueDayWhenItCan() {
         // Due Thursday, with Monday and Tuesday full: Wednesday, never Thursday.
         let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
         let result = draft(full, [todo("Slides", .medium, due: 3)])
@@ -127,9 +127,18 @@ final class RunwayTests: XCTestCase {
         XCTAssertTrue(result.legs.allSatisfy { $0.slot.start < at(3, 0) })
     }
 
-    func testNoRoomBeforeTheDueDateIsSaid() {
-        // Due Wednesday; Monday and Tuesday are full.
+    /// By Wednesday, with Monday and Tuesday full and Wednesday open: on Wednesday. Until
+    /// Dec 23 Runa said there was no room.
+    func testItGoesOnItsDueDayWhenNothingBeforeIsFree() {
         let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
+        let result = draft(full, [todo("Slides", .medium, due: 2)])
+        XCTAssertEqual(day(of: result.legs.first), 2)
+        XCTAssertTrue(result.noRoom.isEmpty)
+    }
+
+    func testNoRoomByTheDueDateIsSaid() {
+        // Due Wednesday; Monday to Wednesday are full.
+        let full = (0...2).map { event("Conference", day: $0, 8, 22) }
         let slides = todo("Slides", .medium, due: 2)
         let result = draft(full, [slides])
         XCTAssertTrue(result.legs.isEmpty)
@@ -309,7 +318,7 @@ final class RunwayTests: XCTestCase {
     }
 
     func testSentenceSaysWhenThereIsNoRoom() {
-        let full = [event("Conference", day: 0, 8, 22), event("Conference", day: 1, 8, 22)]
+        let full = (0...2).map { event("Conference", day: $0, 8, 22) }
         XCTAssertEqual(sentence(full, [todo("Slides", .medium, due: 2)]), "No room for “Slides” by Wed.")
         XCTAssertEqual(sentence([event("Conference", day: 0, 8, 22)], [todo("Slides", .medium, due: 0)]),
                        "No time left today for “Slides”.")

@@ -28,7 +28,7 @@ struct SectionHeader: View {
             if let trailing {
                 // Counts roll to their new value ("3 open" → "4 open") so you see what
                 // an add or a check-off changed.
-                Text(trailing).font(Theme.sans(.footnote)).foregroundStyle(.secondary)
+                Text(trailing).font(Theme.sans(.footnote)).foregroundStyle(Theme.muted)
                     .contentTransition(.numericText())
             }
             if let send, !send.isEmpty {
@@ -144,7 +144,7 @@ struct ScheduleView: View {
             .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
 
             if upcoming.items.isEmpty {
-                Row { Text("Nothing else booked.").foregroundStyle(.secondary) }
+                Row { Text("Nothing else booked.").foregroundStyle(Theme.muted) }
             }
             ForEach(Array(upcoming.items.prefix(shown).enumerated()), id: \.offset) { _, item in
                 Row { EventRow(model: model, item: item) }
@@ -191,7 +191,7 @@ struct EventRow: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text(Formats.time(item.start, calendar: calendar))
                 .font(Theme.mono(.footnote))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
                 .frame(minWidth: 48, alignment: .leading)
             Text(item.isPrivate ? "Private" : item.title)
                 .foregroundStyle(item.isPrivate ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
@@ -356,7 +356,7 @@ struct TodoListView: View {
                     } label: {
                         Text("\(done.count) done today \(showDone ? "▾" : "▸")")
                             .font(Theme.mono(.caption))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
                             .contentShape(Rectangle())
                     }
@@ -608,34 +608,53 @@ extension TodoCard {
                 wentBy ? TodoLoad.dueLabel(due, now: now, calendar: calendar)
                     : saysDay ? TodoLoad.duePhrase(due, now: now, calendar: calendar) : nil
             }
-            let why = finding && time == nil ? PlanTap.noRoom(for: todo, now: now) : nil
+            // Other to-dos can have been offered every free hour there is. That isn't "no free
+            // time", so it says so only when there really is none, and opens the times if not.
+            let room = finding && time == nil && model.hasFreeTime(for: todo)
+            let why = finding && time == nil && !room ? PlanTap.noRoom(for: todo, now: now, short: day != nil) : nil
             let words = [day, why].compactMap { $0 }.joined(separator: ", ").capitalizedFirst
-            let act = time != nil || wentBy || why != nil
-            if !words.isEmpty || act {
+            let act: Act? = time.map(Act.plan) ?? (room ? .pick : wentBy || why != nil ? .newDate : nil)
+            if !words.isEmpty || act != nil {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.m) { parts(words, time, act) }
-                    VStack(alignment: .leading, spacing: Space.s) { parts(words, time, act) }
+                    HStack(spacing: Space.m) { parts(words, act) }
+                    VStack(alignment: .leading, spacing: Space.s) { parts(words, act) }
                 }
             }
         }
     }
 
+    /// The one thing there is to do about it.
+    private enum Act {
+        case plan(DateInterval), pick, newDate
+    }
+
     @ViewBuilder
-    private func parts(_ words: String, _ time: DateInterval?, _ act: Bool) -> some View {
+    private func parts(_ words: String, _ act: Act?) -> some View {
         if !words.isEmpty {
             // A clock on the soonest one only: a second sign besides the colour (WCAG 1.4.1),
             // and on every row it would say nothing.
             fact(words, highlighted ? .clock : nil, soon: highlighted)
         }
-        if let time {
+        switch act {
+        case .plan(let time):
             Button {
                 Haptic.success.play()
                 withAnimation(.snappy) { model.planTodo(todo) }
             } label: { tappable("Plan \(PlanTap.when(time.start, now: model.now))") }
                 .buttonStyle(.press)
                 .accessibilityLabel("Plan \(todo.name) \(PlanTap.when(time.start, now: model.now))")
-        } else if act {
+        case .pick:
+            Button {
+                Haptic.soft.play()
+                renaming = false
+                editing = true
+            } label: { tappable("Pick a time") }
+                .buttonStyle(.press)
+                .accessibilityLabel("Pick a time for \(todo.name)")
+        case .newDate:
             newDate(.current) { tappable("New date") }
+        case nil:
+            EmptyView()
         }
     }
 
@@ -753,12 +772,14 @@ enum PlanTap {
     }
 
     /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
-    /// date), today (due today or past due), or the days before it's due.
-    static func noRoom(for todo: Todo, now: Date) -> String {
-        if OpenHours.needed(for: todo.name) != nil { return "likely closed whenever you're free" }
+    /// date), today (due today or past due), or up to the day it's due. `short`: after the day
+    /// ("By tomorrow, no free time"), so the row stays on one line.
+    static func noRoom(for todo: Todo, now: Date, short: Bool = false) -> String {
+        if OpenHours.needed(for: todo.name) != nil { return short ? "likely closed" : "likely closed whenever you're free" }
+        if short { return "no free time" }
         guard let due = todo.due else { return "no free time this week" }
         let calendar = Calendar.current
-        return calendar.startOfDay(for: due) > calendar.startOfDay(for: now) ? "no free time before then" : "no free time left today"
+        return calendar.startOfDay(for: due) > calendar.startOfDay(for: now) ? "no free time by then" : "no free time left today"
     }
 }
 
@@ -1149,7 +1170,7 @@ struct StatusNotes: View {
 
     var body: some View {
         if let note = model.syncNote {
-            Text(note).font(Theme.sans(.caption)).foregroundStyle(.secondary)
+            Text(note).font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let error = model.lastError {

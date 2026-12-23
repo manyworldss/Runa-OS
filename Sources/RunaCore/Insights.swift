@@ -436,17 +436,27 @@ public enum Insights {
     /// left of a big one.
     ///
     /// The early and late hours `PlanTime` keeps clear are offered only when nothing else
-    /// is left before it's due. Until Dec 22 they weren't, and Runa said "Not enough free
+    /// is left before it's due, and the day itself after that. Until Dec 22 they weren't, and Runa said "Not enough free
     /// time before it's due" with Thursday evening free.
     public static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
                              avoiding: [DateInterval] = [], limit: Int = 3, minutes: Double? = nil) -> [DateInterval] {
-        let good = slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes, anyTime: false)
-        guard good.isEmpty, todo.due != nil else { return good }
-        return slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes, anyTime: true)
+        func found(onItsDay: Bool, anyTime: Bool) -> [DateInterval] {
+            slots(for: todo, in: week, now: now, calendar: calendar, avoiding: avoiding, limit: limit, minutes: minutes,
+                  onItsDay: onItsDay, anyTime: anyTime)
+        }
+        let good = found(onItsDay: false, anyTime: false)
+        guard good.isEmpty, let due = todo.due else { return good }
+        let early = found(onItsDay: false, anyTime: true)
+        // "By tomorrow" can be done tomorrow. Before it is safer, so that comes first, but with
+        // nothing before it the day itself counts (Dec 23: Runa said "no free time" with the
+        // whole of the next day open).
+        guard early.isEmpty, calendar.startOfDay(for: due) > calendar.startOfDay(for: now) else { return early }
+        let that = found(onItsDay: true, anyTime: false)
+        return that.isEmpty ? found(onItsDay: true, anyTime: true) : that
     }
 
     private static func slots(for todo: Todo, in week: Week, now: Date, calendar: Calendar,
-                              avoiding: [DateInterval], limit: Int, minutes: Double?, anyTime: Bool) -> [DateInterval] {
+                              avoiding: [DateInterval], limit: Int, minutes: Double?, onItsDay: Bool, anyTime: Bool) -> [DateInterval] {
         let today = calendar.startOfDay(for: now)
         let dueDay = todo.due.map { calendar.startOfDay(for: $0) }
         let wanted = max(30, min(minutes ?? todo.blockMinutes, 120)) * 60
@@ -457,6 +467,7 @@ public enum Insights {
         let candidates = week.days
             .filter { day in
                 guard let dueDay else { return true }
+                if onItsDay { return calendar.isDate(day.day, inSameDayAs: dueDay) }
                 return dueDay <= today ? calendar.isDate(day.day, inSameDayAs: today) : day.day < dueDay
             }
             .flatMap { day -> [DateInterval] in
@@ -530,10 +541,11 @@ public enum Insights {
         let days = week.days.map(\.day)
         guard let lastDay = days.last else { return [] }
         func name(_ day: Date) -> String { dayName(day, now: now, calendar: calendar) }
-        func freeMinutes(before dueDay: Date) -> Double {
+        // The day itself counts: "not enough" has to be true, and by Friday can be on Friday.
+        func freeMinutes(by dueDay: Date) -> Double {
             let today = calendar.startOfDay(for: now)
             return week.days
-                .filter { dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < dueDay }
+                .filter { calendar.startOfDay(for: $0.day) <= max(dueDay, today) }
                 .flatMap(\.freeBlocks)
                 .reduce(0) { $0 + $1.duration / 60 }
         }
@@ -559,8 +571,8 @@ public enum Insights {
             let dueBy = dated.filter { $0.dueDay <= dueDay }
             // What's due needs more than there is. Runa says the free time, not how long the
             // work will take you: that, it doesn't know (the owner, Dec 22).
-            let need = dueBy.reduce(0) { $0 + $1.todo.blockMinutes }
-            let free = freeMinutes(before: dueDay)
+            let need = dueBy.reduce(0) { $0 + $1.todo.leastMinutes }
+            let free = freeMinutes(by: dueDay)
             guard need > free else { continue }
             let count = dueBy.count
             let what = count == 1 ? "“\(dueBy[0].todo.name)”" : "\(count) to-dos"
@@ -572,7 +584,7 @@ public enum Insights {
                 kind: .todoCrunch, day: dueDay,
                 title: overdue ? "Not enough free time today for what's left from before"
                     : isToday ? "Not enough free time for today's to-dos" : "Not enough free time to finish by \(name(dueDay))",
-                detail: "\(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "before then") for \(what).",
+                detail: "\(left) \(dueDay <= calendar.startOfDay(for: now) ? "today" : "by then") for \(what).",
                 priority: 0.85
             ))
             crunched = Set(dueBy.map(\.todo.id))
@@ -583,9 +595,9 @@ public enum Insights {
         // three choices on different days (earliest first). Two to-dos at most.
         var used: [DateInterval] = []
         let booked = Set(week.itemsByDay.joined().map(\.title))
-        func fits(_ dueDay: Date, choices: Int) -> String {
+        func fits(_ dueDay: Date, on slotDay: Date, choices: Int) -> String {
             let isToday = calendar.isDate(dueDay, inSameDayAs: now)
-            let day = isToday ? "today" : "before \(TodoLoad.dayText(dueDay, now: now, calendar: calendar))"
+            let day = isToday ? "today" : slotDay == dueDay ? "that day" : "before \(TodoLoad.dayText(dueDay, now: now, calendar: calendar))"
             if TodoLoad.isPastDue(dueDay, now: now, calendar: calendar) { return TodoLoad.dueLabel(dueDay, now: now, calendar: calendar) + "." }
             return choices > 1 ? "Free times \(day)." : "It fits \(day)."
         }
@@ -609,7 +621,7 @@ public enum Insights {
                     : "When to do “\(entry.todo.name)”",
                 // Not "your only free stretch": one option often means one long free
                 // stretch, or the rest offered for another to-do.
-                detail: "\(fits(entry.dueDay, choices: options.count)) \(part)",
+                detail: "\(fits(entry.dueDay, on: slotDay, choices: options.count)) \(part)",
                 priority: entry.todo.difficulty == .hard ? 0.66 : 0.6,
                 options: options,
                 blockTitle: entry.todo.name
