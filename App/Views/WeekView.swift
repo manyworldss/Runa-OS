@@ -209,7 +209,7 @@ private struct ToPlace: View {
                             Haptic.choice.play()
                             withAnimation(.snappy(duration: 0.22)) { expanded.toggle() }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .font(Theme.sans(.caption, .medium))
                         .foregroundStyle(Theme.accentText)
                         .fixedSize()
@@ -671,7 +671,7 @@ struct InsightList: View {
                                     .padding(.vertical, 2)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .font(Theme.sans(.subheadline, .medium))
                             .foregroundStyle(Theme.muted)
                             .fixedSize()

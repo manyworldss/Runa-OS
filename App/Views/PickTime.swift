@@ -74,7 +74,7 @@ struct PickTimeSheet: View {
                     Theme.label("Plan it yourself")
                     Spacer()
                     Button("Cancel") { dismiss() }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .font(Theme.sans(.body))
                         .foregroundStyle(.secondary)
                         .frame(minHeight: 44)
@@ -103,7 +103,7 @@ struct PickTimeSheet: View {
                         .contentShape(Rectangle())
                     }
                     .menuStyle(.button)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityLabel("\(name). Change what to plan")
                 } else {
                     Text(name)

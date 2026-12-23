@@ -112,7 +112,7 @@ struct OnboardingView: View {
             // Pinned action bar so Continue is always reachable without scrolling.
             HStack {
                 Button("Back") { go(-1) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .font(Theme.sans(.subheadline, .medium))
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: Metrics.target)
@@ -202,7 +202,7 @@ private struct WelcomeStep: View {
                             .frame(maxWidth: .infinity, minHeight: 52)
                             .accentGlass(ControlShape())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
 
                     HStack(spacing: Space.xs + 2) {
                         RunaIcon(.lock, size: 16)
@@ -434,7 +434,7 @@ private struct ExampleCard: View {
                         .frame(width: Metrics.target, height: Metrics.target)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel("Play the example again")
                 .transition(.opacity)
             }

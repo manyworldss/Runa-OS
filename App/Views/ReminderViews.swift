@@ -173,7 +173,7 @@ struct RemindersSetting: View {
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.accentText)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Open Settings") { if let url = CalendarDeniedNote.settingsURL { openURL(url) } }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .font(Theme.sans(.subheadline, .semibold))
                         .foregroundStyle(Theme.accentText)
                         .frame(minHeight: Metrics.target)

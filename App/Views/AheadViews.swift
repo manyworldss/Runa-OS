@@ -69,7 +69,7 @@ private struct DueRow: View {
                         placedAt = slot.start
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .font(Theme.sans(.subheadline, .semibold))
                 .foregroundStyle(Theme.accentText)
             }
@@ -109,7 +109,7 @@ struct DayPeek: View {
                     }
                     Spacer()
                     Button("Done") { dismiss() }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .font(Theme.sans(.body, .semibold))
                         .foregroundStyle(Theme.accentText)
                 }
@@ -187,7 +187,7 @@ struct DayPeek: View {
                                         .contentShape(Rectangle())
                                 }
                                 .menuStyle(.button)
-                                .buttonStyle(.plain)
+                                .buttonStyle(.press)
                             }
                         }
                         .padding(.vertical, Space.xs)
@@ -261,13 +261,13 @@ private struct FocusBlockRow: View {
             Spacer(minLength: Space.s)
             if let todo {
                 Button("Done") { Haptic.success.play(); model.toggleDone(todo) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .font(Theme.sans(.subheadline, .semibold))
                     .foregroundStyle(Theme.accentText)
                     .frame(minHeight: 44)
             }
             Button("Free up") { Haptic.soft.play(); model.freeUp(FreeUp(title: block.title, start: block.start)) }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(.secondary)
                 .frame(minHeight: 44)

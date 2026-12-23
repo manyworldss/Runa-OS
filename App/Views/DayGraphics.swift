@@ -770,7 +770,7 @@ struct DayGraphicPicker: View {
             .overlay(shape.strokeBorder(selected ? Theme.accent : Theme.muted.opacity(0.25), lineWidth: selected ? 1.5 : 1))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(graphic.name): \(graphic.summary)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

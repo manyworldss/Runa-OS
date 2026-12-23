@@ -62,7 +62,7 @@ struct SettingsView: View {
                                 Haptic.choice.play()
                                 settings.excludedCalendarIDs = []
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .font(Theme.sans(.subheadline))
                             .foregroundStyle(Theme.accentText)
                         }
@@ -87,7 +87,7 @@ struct SettingsView: View {
                                 Text(title).lineLimit(1)
                                 Spacer()
                                 Button("Show") { Haptic.choice.play(); model.unhideEvent(kind: kind) }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.press)
                                     .font(Theme.sans(.subheadline, .medium))
                                     .foregroundStyle(Theme.accentText)
                             }
@@ -175,7 +175,7 @@ struct SettingsView: View {
                     // A page to read, not a replay of setup: everything setup asked is
                     // already on this screen, and re-running it felt like a demo.
                     Button("How Runa works") { showingHow = true }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(Theme.accentText)
                 }
@@ -198,7 +198,7 @@ struct SettingsView: View {
                     HStack {
                         Spacer()
                         Button("Done") { showingHow = false }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .font(Theme.sans(.body, .semibold))
                             .foregroundStyle(Theme.accentText)
                     }
@@ -278,7 +278,7 @@ struct HomeChoice: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 if open {
                     ForEach(HomeSection.offered) { section in
                         Toggle(isOn: Binding(get: { settings.shows(section) }, set: { settings.setShows(section, $0) })) {
@@ -412,7 +412,7 @@ struct ConnectCalendar: View {
                 Button("Open Settings") {
                     if let url = CalendarDeniedNote.settingsURL { openURL(url) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .font(Theme.sans(.subheadline, .semibold))
                 .foregroundStyle(Theme.accentText)
                 .frame(minHeight: Metrics.target)

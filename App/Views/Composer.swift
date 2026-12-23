@@ -684,7 +684,7 @@ private struct SplitButton: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("This line has \(count) things in it. Split it, so each is its own to-do or event.")
     }
 }
@@ -713,7 +713,7 @@ private struct EventButton: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("Add to calendar, \(day) at \(time). Opens the event to check before saving.")
     }
 }
@@ -956,7 +956,7 @@ private struct VoiceControl: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(label)
     }
 }
@@ -1412,7 +1412,7 @@ private struct Note: View {
                     .contentShape(Rectangle())
                     .padding(-Space.m)
             }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .foregroundStyle(Theme.muted)
                 .accessibilityLabel("Dismiss")
         }

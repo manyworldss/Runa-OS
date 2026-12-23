@@ -41,7 +41,7 @@ struct SectionHeader: View {
                         .contentShape(Rectangle())
                         .padding(.vertical, -14)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel("Send this list")
                 .accessibilityHint("Opens the share sheet with the list as text: names and dates only.")
             }
@@ -139,7 +139,7 @@ struct ScheduleView: View {
                 .frame(minHeight: 32)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("\(upcoming.title), \(summary(count: upcoming.items.count, free: free))")
             .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
 
@@ -163,7 +163,7 @@ struct ScheduleView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
         }
         .cardFrame()
@@ -334,7 +334,7 @@ struct TodoListView: View {
                             .frame(minHeight: Metrics.target)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .padding(.top, Space.xs)
                         .hairlineAbove()
                     }
@@ -360,7 +360,7 @@ struct TodoListView: View {
                             .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .hairlineAbove()
                     if showDone {
                         ForEach(done) { todo in TodoCard(model: model, todo: todo) }
@@ -512,7 +512,7 @@ struct TodoCard: View {
                 .frame(width: Metrics.target, height: Metrics.target)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .padding(.vertical, -(Metrics.target - 22) / 2)
             .padding(.trailing, -(Metrics.target - 22) / 2)
             .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 6 }
@@ -801,7 +801,7 @@ private struct QuickAddField: View {
                     ProgressView().controlSize(.small)
                 } else if !line.isEmpty && draft == nil {
                     Button("Next", action: read)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.accentText)
                 }
@@ -929,7 +929,7 @@ private struct ConfirmTodo<Trailing: View>: View {
             trailing()
             HStack {
                 Button("Cancel") { done(nil) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: Metrics.target)
                 Spacer()
@@ -1041,7 +1041,7 @@ struct TodoEditor: View {
                     model.deleteTodo(todo)
                     dismiss()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .foregroundStyle(.red)
                 .font(Theme.sans(.subheadline, .medium))
                 .frame(minHeight: Metrics.target)

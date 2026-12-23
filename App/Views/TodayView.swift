@@ -549,7 +549,7 @@ private struct FocusCard: View {
             .frame(minHeight: Metrics.target)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .fixedSize()
         .accessibilityHint("Shows what you could do instead")
     }

@@ -187,7 +187,7 @@ private struct HeroHeader: View {
             .frame(minHeight: 32)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .fixedSize()
         .accessibilityLabel("Breakdown for \(card.title)")
         .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
@@ -219,7 +219,7 @@ private struct LensSwitcher: View {
                             }
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -363,7 +363,7 @@ private struct HeroMetricStrip: View {
                         .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityLabel(metric.accessibilityLabel)
                 }
             }
@@ -464,7 +464,7 @@ private struct PlanRow: View {
     @ViewBuilder private var secondary: some View {
         #if os(iOS)
         Button("Pick time") { Haptic.choice.play(); choosing = true }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .font(Theme.sans(.subheadline, .medium))
             .foregroundStyle(Theme.accentText)
             .lineLimit(1)
@@ -490,12 +490,12 @@ private struct PlanRow: View {
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .fixedSize()
         }
         #endif
         Button("Skip") { Haptic.soft.play(); model.respond(to: card, with: "notNow") }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .font(Theme.sans(.subheadline))
             .foregroundStyle(Theme.muted)
             .lineLimit(1)

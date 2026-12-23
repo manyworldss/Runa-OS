@@ -10,6 +10,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Every tap shows it registered · Dec 23
+
+- **What set it off:** a line the owner passed on as good feedback: tiny interactions mean "consistent spacing, clear feedback, and states that don't leave you wondering whether a tap registered."
+- **What we found:** it was uneven. On the iPhone, 31 places in the code had buttons that gave a little under your finger. 47 only dimmed slightly, and one of them was the circle that ticks off a to-do.
+- **What changed:** those 47 now give the same way. The Mac panel is left for later. With Reduce Motion it dims and doesn't move.
+- **Why:** people need to see that something happened, right away (visibility of system status; Nielsen, 1994). A tap with no answer gets tapped again.
+- **The rule from here:** before adding a new interaction, check that the plain ones all answer. Special touches come second.
+
 ### Apple's private cloud AI is enough for now · Dec 23
 
 - **The owner:** Apple's private cloud AI "will be good for now... if we design the app the right way, we will only need to use the cloud AI." Gemini or Claude only if Runa needs something stronger later.

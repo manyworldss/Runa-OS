@@ -140,7 +140,7 @@ struct RunwayCard: View {
                     Haptic.soft.play()
                     withAnimation(.snappy) { self.draft = nil }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .font(Theme.sans(.subheadline, .semibold))
                 .foregroundStyle(Theme.accentText)
                 .frame(minHeight: 44)
@@ -151,7 +151,7 @@ struct RunwayCard: View {
                         Haptic.soft.play()
                         withAnimation(.snappy) { self.draft = nil }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .font(Theme.sans(.subheadline, .medium))
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: 44)
@@ -205,7 +205,7 @@ struct RunwayCard: View {
                     model.undoRunway(taken)
                     withAnimation(.snappy) { self.taken = nil }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .font(Theme.sans(.subheadline, .semibold))
                 .foregroundStyle(Theme.accentText)
             }
@@ -251,7 +251,7 @@ private struct LegRow: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("Take “\(leg.todo.name)” off the runway")
         }
         .accessibilityElement(children: .contain)

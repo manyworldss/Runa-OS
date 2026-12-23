@@ -24,7 +24,7 @@ struct ModelMark: View {
                 .frame(minWidth: 24, minHeight: 24)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("On-device model. What did it do?")
         .popover(isPresented: $showing) {
             VStack(alignment: .leading, spacing: Space.s) {
@@ -44,7 +44,7 @@ struct ModelMark: View {
                         correction.action()
                         showing = false
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .font(Theme.sans(.subheadline, .semibold))
                     .foregroundStyle(Theme.accentText)
                     .padding(.top, Space.xs)
