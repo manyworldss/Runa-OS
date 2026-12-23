@@ -182,8 +182,8 @@ private struct WelcomeStep: View {
 
                     WordReveal(
                         text: "Find time for what you need to do, around what's already on your calendar.",
-                        font: Theme.sans(.title2, .semibold),
-                        tracking: -0.5,
+                        font: Theme.said(.title2),
+                        tracking: Theme.titleTracking,
                         spacing: 6,
                         centered: true,
                         delay: reduceMotion ? 0 : 0.8
@@ -272,7 +272,7 @@ private struct StepTitle: View {
     let text: String
 
     var body: some View {
-        WordReveal(text: text, font: Theme.sans(.title2, .semibold), tracking: -0.5, spacing: 6)
+        WordReveal(text: text, font: Theme.said(.title2), tracking: Theme.titleTracking, spacing: 6)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -382,14 +382,14 @@ private struct ExampleCard: View {
             ZStack(alignment: .topLeading) {
                 // Holds the space for the longest version, so nothing below moves.
                 VStack(alignment: .leading, spacing: Space.xs + 2) {
-                    Text(sentence).font(Theme.sans(.title3, .semibold)).tracking(-0.3)
+                    Text(sentence).font(Theme.said(.title3)).tracking(Theme.titleTracking / 2)
                     figures(planned: true)
                 }
                 .hidden()
 
                 if beat >= 2 {
                     VStack(alignment: .leading, spacing: Space.xs + 2) {
-                        WordReveal(text: sentence, font: Theme.sans(.title3, .semibold), tracking: -0.3, spacing: 5)
+                        WordReveal(text: sentence, font: Theme.said(.title3), tracking: Theme.titleTracking / 2, spacing: 5)
                         figures(planned: beat >= 4)
                             .animation(.snappy(duration: 0.45), value: beat >= 4)
                     }
@@ -572,7 +572,7 @@ private struct YourDayPreview: View {
             let level = card.forecast.level
             VStack(alignment: .leading, spacing: Space.s) {
                 Theme.label(card.kind == .tomorrow ? "Your tomorrow" : "Your day")
-                WordReveal(text: brief.gist, font: Theme.sans(.title3, .semibold), tracking: -0.3, spacing: 5, delay: 0.3)
+                WordReveal(text: brief.gist, font: Theme.said(.title3), tracking: Theme.titleTracking / 2, spacing: 5, delay: 0.3)
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     LoadDots(level: level)
                         .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }

@@ -20,7 +20,26 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **What it isn't:** Sunflower also uses a book font. Theirs is thin and delicate. Ours is a Clarendon, the thick kind made for posters and timetables. No fake paper, stains or handwriting.
 - **Rests on:** the owner's eye. Small font studies find little difference in how easily people read letters with and without serifs (Arditi & Cho, 2005, four people), so this is about feel and not about reading better.
 - **Would change our mind:** testers calling it old-fashioned or hard to read, or it failing at the largest text sizes.
-- **Not built yet.** Open: the theme names (Nightfall, High Tide, Seedtime, Harvest and New Moon are proposed) and colours.
+- **Seen on all five themes and the busier screens, the owner:** "exactly what I was looking for... really creative and nice, and yeah, it just looks unique."
+- **Built Dec 23:** Today, Week, adding by voice or typing, a to-do's page, Settings and the theme list. **Still in the old style:** the app icon, the widget and setup's example.
+
+### Five themes, named after what an almanac tracks · Dec 23
+
+- **The names:** Dusk is **Nightfall**, Tide is **High Tide**, Grove is **Seedtime**, Ember is **Harvest**, Midnight is **New Moon**. The owner likes them. Sunflower already uses Dusk and Ember.
+- **Nobody loses their theme.** The names are only labels; what's saved is the same.
+- **Colours:** one ink on tinted paper by day, and the same picture in light lines on near-black at night. All five pass the contrast tests on page and card, day and night.
+- **Daytime gold is burnt orange in words and real gold in shapes.** Gold dark enough to read on a light page goes brown, and the owner has never liked the brown.
+- **Not sure about:** "Seedtime". People may not know the word. Ask testers; "Planting" is the plain choice.
+- **Couldn't check:** the theme names other planners use. They aren't listed anywhere we could find.
+
+### The second colour lands · Dec 23
+
+- **The owner:** "the biggest thing now is just making sure that it has the right kind of interactions." So the first of Runa's own moves up from after the test.
+- **What happens:** tap Today or Week and the colour in its icon arrives slightly off, then settles into place, in about a third of a second.
+- **Why this one:** old printing put down one ink at a time, and the second had to land exactly on the first. It belongs to this look and nobody else's. It takes the place of the earlier idea (a rising sun and filling dots), because one movement can work for every icon.
+- **What it tells you:** which page you're on, right where you tapped. With Reduce Motion nothing moves and the colour still changes.
+- **The picture on Today has a job too:** the sun or moon climbs as the next thing gets close, and New Moon's moon fills. While you talk, the rays, waves or wheat follow your voice.
+- **Rests on:** the owner's eye and a guess of ours. Watch whether testers notice it, and whether anyone finds it fussy.
 
 ### Someone who writes for a living helps with the words · Dec 23
 
@@ -362,23 +381,15 @@ The owner, Dec 22: look at "what other apps or services Apple has" that could he
 
 ### Runa's own micro interactions · future development
 
-- **When (the owner, Dec 22):** "Just add that to future development." After the test, not before.
+- **When (the owner, Dec 22):** "Just add that to future development." The first one moved up on Dec 23 (*The second colour lands*). The rest, and the sounds, still wait.
 - **The idea (the owner, Dec 22):** "We also need our own micro animations... those tiny animations that are subtle but impactful." They noticed them on another app's bottom menu.
 - **The design term:** microinteractions (Dan Saffer's book): something sets it off, a rule decides what happens, and feedback shows you it worked. The feedback is the animation, the sound or the tap you feel.
 - **What Runa has now:** buttons dip when pressed, the circle fills when you finish something, Runway lands one piece at a time, the moon rises as the next thing gets close.
-- **The gap:** the bottom bar. Tapping Today or Week only changes the colour, over about a tenth of a second. Nothing moves, and it's the most-used control in the app.
-- **Proposed, the first one to try:** tap Today and the little sun in its icon comes up over the horizon; tap Week and the dots in its calendar fill in, left to right. Under a third of a second, once per tap, and the screen changes straight away without waiting for it. Off with Reduce Motion.
 - **The test for any other:** it has to show that something happened. If it only decorates, leave it out.
 - **Sounds go with vibration (the owner, Dec 22):** "Pair them with haptics." Runa already vibrates at all three moments, so the work is matching each vibration to its sound, not adding more.
 - **Proposed pairs:** adding, one soft tap on the note. Finishing, two light taps, the second a little firmer, on the two notes. Runway, a tiny tap as each piece lands, then one soft tap as it settles. Movement, sound and touch land at the same moment.
 - **Each has to work alone.** With the phone on silent, the vibration does the job. With vibration off, the movement does. The sound is never the only sign something happened.
 - **How to check:** only on a real iPhone. The simulator and a web page can't show how it feels.
-
-### New theme names, and maybe colours · for Dec 23
-
-- **The owner, Dec 22:** "let's plan to change our colors tomorrow and names as well. Well mainly names."
-- **Why:** Sunflower already has skies called Dusk and Ember. Ours were placeholders anyway.
-- **What doesn't have to change:** the names are only labels, so a rename loses nobody's saved theme. Colours need the contrast tests to pass again in all five, day and night.
 
 ### Runa's name
 

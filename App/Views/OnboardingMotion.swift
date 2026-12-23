@@ -149,7 +149,8 @@ struct SetupLight: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let off = contrast == .increased || reduceTransparency
+        // Off on the five themes' paper, where a soft patch of colour reads as a stain.
+        let off = contrast == .increased || reduceTransparency || Theme.look.isAlmanac
         EllipticalGradient(
             colors: [Theme.accent.opacity(on && !off ? strength : 0), Theme.accent.opacity(0)],
             center: center,

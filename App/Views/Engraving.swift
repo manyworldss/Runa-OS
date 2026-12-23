@@ -209,7 +209,10 @@ struct Plate {
         }
         canvas.stroke(stubble, with: .color(ink.opacity(0.65)), style: Self.pen(0.9))
         var stalks = Path(), ears = Path(), ties = Path()
-        for (place, size) in [(0.19, 1.1), (0.33, 0.85), (0.49, 0.95)] {
+        // Smaller on a small tile, so they stand apart.
+        let fit = min(1, max(0.55, width / 300))
+        for (place, full) in [(0.19, 1.1), (0.33, 0.85), (0.49, 0.95)] {
+            let size = full * fit
             // They lean a little with your voice, like wheat in wind.
             let x = place * width, y = height - 9, lean = 5 * voice * sin(time * 2.3 + place * 9)
             for stalk in -5...5 {

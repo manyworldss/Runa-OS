@@ -38,7 +38,7 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 - **One button to add.** The mic in the dock opens quick add, already listening. **Type** there switches to the keyboard. There used to be a + beside it that opened the same panel to type; two buttons for one panel was one too many. If Runa can't use the microphone, the panel opens with the text line.
 - **To-do or event.** Something to do (Runa finds the time) isn't the same as somewhere to be (at a set time). As you type, Runa shows which it read, **To-do** or **Event**, and one tap switches it.
 - **Type a to-do:** "essay due fri". Runa reads the name, the day and the size as you type. Return, or the arrow, adds it.
-- **Or say a list.** Tap the mic and say several at once: "essay due friday. groceries tomorrow. then call the bank." The panel is your theme's sky: the moon comes up when Runa can hear you, it and the hills move with your voice, and each to-do Runa hears becomes a star, so you can see what it caught while you talk (visibility of system status; Nielsen, 1994). When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the device, and Runa learns your own words (to-do names and event titles).
+- **Or say a list.** Tap the mic and say several at once: "essay due friday. groceries tomorrow. then call the bank." The panel has your theme's picture on it: the sun or moon comes up when Runa can hear you, its rays, the waves or the hills move with your voice, and each to-do Runa hears becomes a star, so you can see what it caught while you talk (visibility of system status; Nielsen, 1994). When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the device, and Runa learns your own words (to-do names and event titles).
 - **A time makes it an event.** "dentist thu 3pm" reads as an **Event**: **Add to calendar** opens Apple's own new-event sheet, filled in, to check and save there. A time on a deadline ("essay due fri 5pm") stays a to-do. (iPhone only for now.)
 - **A list in one line.** Pasted, or said into the keyboard's mic: "Laundry tonight. Call the bank tomorrow. Dentist Thursday at 3 PM." Runa offers to **Split** it, so each is its own to-do or event. An event from a list goes straight onto your calendar at the time shown in its row, and Undo takes it off.
 - **Then decide where it fits.** Right after you add to-dos, Runa offers one time for each, never the same time twice: tap a time to plan that one, **Plan all** for the lot, or **Another time** for your own. Calls and visits to offices (a bank, a dentist) are only offered on weekdays 9 to 5, and shops 8 AM to 9 PM; if that's always when you're busy, Runa says so and leaves the time to you. A planned to-do goes on your calendar as "Focus · Essay". **Later** closes the card and leaves them in your list. Say one that's already on your list and Runa keeps the one you have. If the day changes, tap the to-do → **Move it to a time I pick…**, or long-press → **Push to…** a later free time. Hold a to-do (or use **•••** in Week) to delete it, send it, or take its block off your calendar. A one-time hint points each of these out the first time it's useful, instead of a tour up front (Carroll, 1990).
@@ -111,17 +111,17 @@ The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, you
 
 ### Themes
 
-Five themes, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. Each is a whole: the page, the cards, the colour you tap, the light in the icons and the sky at the top of Today. Day or Night works with any of them, and so does how the day is drawn on the Mac.
+Five themes, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. They share one style, an old printed almanac: one ink on one paper, an engraved picture, thin rules and small corners. Each has its own ink, paper and picture. Day or Night works with any of them, and so does how the day is drawn on the Mac.
 
-| Theme | At night | You tap | Its light |
+| Theme | Its picture | Ink by day | Second ink |
 |---|---|---|---|
-| **Dusk** (where Runa starts) | deep purple | violet | gold |
-| **Tide** | deep water | sea blue | coral |
-| **Grove** | forest | leaf green | sun |
-| **Ember** | wine | rose | firelight |
-| **Midnight** | black | white | one warm light |
+| **Nightfall** (where Runa starts) | a sun low over hills | purple | gold |
+| **High Tide** | the moon over the sea | deep blue | coral |
+| **Seedtime** | a field with the first leaves up | field green | gold |
+| **Harvest** | cut wheat and a big sun | deep red | gold |
+| **New Moon** | a moon that fills, and stars | black | gold |
 
-By day all five have white cards on a pale page. The theme's light is in the icons, the moon and the day on your soonest to-do; the other colour is for what you can tap. Floating controls are Liquid Glass, and solid under Reduce Transparency or Increase Contrast.
+By day the page is tinted paper. At night it's near-black, with the ink light. The ink is for what you can tap; the second ink is only for the picture, the icons and the day on your soonest to-do. The sun or moon climbs as your next thing gets close. What Runa says is in a book face; your to-dos, times and buttons stay in Inter, which is quicker to scan.
 
 Until Dec 22 there were seven looks (Soft, Graphite, Steel, Volt, Carbon, Clay, Slate) and sixteen accents to mix. Anyone who picked one keeps it until they tap a theme.
 
@@ -256,6 +256,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
 - Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., & Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. *Psychological Bulletin, 132*(3), 354–380.
 - Apple. (n.d.). *Human Interface Guidelines: Privacy*. https://developer.apple.com/design/human-interface-guidelines/privacy
+- Arditi, A., & Cho, J. (2005). Serifs and font legibility. *Vision Research, 45*(23), 2926–2933.
 - Carroll, J. M., & Rosson, M. B. (1987). Paradox of the active user. In J. M. Carroll (Ed.), *Interfacing Thought: Cognitive Aspects of Human-Computer Interaction*. MIT Press.
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
 - Clark, A., & Chalmers, D. (1998). The extended mind. *Analysis, 58*(1), 7–19.
@@ -301,10 +302,12 @@ These are set by hand, not taken from research. Testing is what checks them.
 
 ### Type
 
-- **Inter** by Rasmus Andersson, for text.
-- **Martian Mono** by Evil Martians, for times and numbers.
+- **Besley** by Indestructible Type, for what Runa says.
+- **Source Serif 4** by Frank Grießhammer (Adobe), for the small sentence under it.
+- **Inter** by Rasmus Andersson, for your to-dos, times and buttons.
+- **Martian Mono** by Evil Martians, for times and numbers on the Mac and the widget.
 
-Both use the SIL Open Font License 1.1 and are bundled unchanged (converted to TTF) in `Runa/Runa/Fonts` with their licences.
+All use the SIL Open Font License 1.1 and are in `Runa/Runa/Fonts` with their licences. Source Serif 4 is Adobe's file, unchanged, because its name is reserved. Besley is cut to its SemiBold, with tighter line spacing.
 
 ### Icons
 
