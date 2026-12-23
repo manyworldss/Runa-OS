@@ -189,7 +189,7 @@ public struct DayBrief: Equatable, Sendable {
             facts.append(Fact(label: "TO DO", text: "\(todo.name) · \(when)\(more)"))
             let gap = calendar.dateComponents([.day], from: midnight, to: calendar.startOfDay(for: todo.due ?? midnight)).day ?? 0
             let status = gap < 0 ? TodoLoad.duePhrase(dueDate, now: now, calendar: calendar) : gap == 0 ? "is for that day" : "is to finish by the day after"
-            modelFacts.append("To-do “\(todo.name)” (\(todo.difficulty.label)) \(status).")
+            modelFacts.append("To-do “\(todo.name)” \(status).")
         } else if let deadline = deadlines.first {
             // "Problem set 4 · by 5 PM", not "Problem set 4 due · 5 PM".
             facts.append(Fact(label: "TO DO", text: "\(Insights.deadlineName(deadline.title)) · by \(time(deadline.start))"))

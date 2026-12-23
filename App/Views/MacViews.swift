@@ -58,11 +58,9 @@ struct PanelView: View {
                         }
                         if settings.shows(.graphic) { LoopFieldView(model: model) }
                         if settings.shows(.card) { DayCardView(model: model) }
-                        CheckInView(model: model)
                         if settings.shows(.todos) { TodoListView(model: model) }
                         let worth = model.homeInsights
-                        if settings.shows(.worth),
-                           !worth.isEmpty || model.question != nil {
+                        if settings.shows(.worth), !worth.isEmpty {
                             WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.",
                                          openWeek: { withAnimation(.snappy(duration: 0.2)) { tab = .week } })
                         }

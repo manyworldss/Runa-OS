@@ -61,7 +61,7 @@ enum SpeedCheck {
         try? await Task.sleep(for: .seconds(1.5))
         opening.report("open quick add")
         let typing = Frames.start()
-        for letter in "essay due friday hard" {
+        for letter in "essay due friday big" {
             (UIResponder.current as? UIKeyInput)?.insertText(String(letter))
             try? await Task.sleep(for: .milliseconds(90))
         }

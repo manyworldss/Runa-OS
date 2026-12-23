@@ -99,10 +99,6 @@ func run(_ s: Scenario) {
         print("    \(i.detail)\(i.options.isEmpty ? "" : "  [\(i.options.count) time(s)]")")
     }
     if found.isEmpty { print("  (nothing worth knowing)") }
-    if let q = WorthAsking.eventQuestion(in: week, now: s.now, window: window, profile: .general, calendar: cal) {
-        print("ASK   \(q.question) \(q.reason(now: s.now, calendar: cal))")
-        for a in Todo.Difficulty.allCases { print("        \(a.label) → \(q.outcome(of: a, now: s.now, calendar: cal))") }
-    }
     for t in s.todos where !t.done {
         if let slack = Insights.slack(for: t, in: week, now: s.now, calendar: cal) {
             print("TODO  \(t.name): \(t.summary(now: s.now, calendar: cal))\(Insights.isTight(t, slack: slack) ? "  TIGHT" : "")")

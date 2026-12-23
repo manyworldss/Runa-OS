@@ -353,7 +353,7 @@ private struct ExampleCard: View {
     let beat: Int
     var replay: (() -> Void)?
 
-    private let sentence = "Hard lab after lunch, open late afternoon."
+    private let sentence = "Lab after lunch, open late afternoon."
 
     var body: some View {
         #if os(iOS)
@@ -420,7 +420,7 @@ private struct ExampleCard: View {
             .offset(y: beat >= 3 ? 0 : 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example: a day with a lecture, a hard lab after lunch and a call at 7 PM. Runa says: \(sentence) Steady, 4 hours 30 minutes booked. You say “essay by friday”, and Runa finds 4 PM today.")
+        .accessibilityLabel("Example: a day with a lecture, a lab after lunch and a call at 7 PM. Runa says: \(sentence) Steady, 4 hours 30 minutes booked. You say “essay by friday”, and Runa finds 4 PM today.")
         .cardFrame()
         .overlay(alignment: .topTrailing) {
             if let replay, beat >= 4 {
@@ -487,7 +487,7 @@ private struct BeatRow: View {
     }
 }
 
-/// A sample day (a lecture, a hard lab, a planned to-do, an evening call, with now
+/// A sample day (a lecture, a lab, a planned to-do, an evening call, with now
 /// early in the afternoon) in the form currently picked.
 struct SampleLine {
     static func height(_ graphic: DayGraphic) -> CGFloat {

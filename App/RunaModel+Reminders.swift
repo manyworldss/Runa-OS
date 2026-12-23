@@ -53,7 +53,7 @@ extension RunaModel {
         // One that went by has no day any more; the time you give it is its day.
         let due = reminder.due.flatMap { $0 < Calendar.current.startOfDay(for: now) ? nil : $0 }
         together {
-            made = addTodo(name: reminder.name, difficulty: .medium, size: .usual(for: reminder.name), due: due)
+            made = addTodo(name: reminder.name, size: .usual(for: reminder.name), due: due)
         }
         guard let made, let slot = todoTimes[made.id], let eventID = place(made, at: slot) else { return }
         say("\(made.name) · \(whenText(slot.start))", undo: { [weak self] in

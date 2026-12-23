@@ -597,7 +597,7 @@ enum DayDrawing {
     }
 }
 
-/// A made-up day in any of the four forms: a lecture, a hard lab, a planned to-do and
+/// A made-up day in any of the four forms: a lecture, a lab, a planned to-do and
 /// an evening call, with now early in the afternoon. For setup, look tiles and the graphic picker.
 struct SampleDay: View {
     var graphic: DayGraphic = Theme.graphic
@@ -613,8 +613,8 @@ struct SampleDay: View {
         let at = { (hour: Double) in start.addingTimeInterval(hour * 3600) }
         var items: [DayLine.Event] = [
             .init(start: at(9), end: at(10.5), difficulty: 3, title: "Lecture"),
-            .init(start: at(13), end: at(15), difficulty: 5, title: "Lab"),
-            .init(start: at(19), end: at(20), difficulty: 2, title: "Call"),
+            .init(start: at(13), end: at(15), difficulty: 3, title: "Lab"),
+            .init(start: at(19), end: at(20), difficulty: 3, title: "Call"),
         ]
         if planned { items.insert(.init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"), at: 2) }
         let events = DayLine.arrange(items, from: at(8), to: at(23))

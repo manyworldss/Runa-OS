@@ -86,7 +86,7 @@ final class WidgetSnapshotTests: XCTestCase {
         let sample = RunaSnapshot.sample
         XCTAssertEqual(sample.days.count, 7)
         XCTAssertNotNil(sample.days[0].window)
-        XCTAssertTrue(sample.days[0].blocks?.contains { $0.hard } ?? false)
+        XCTAssertFalse(sample.days[0].blocks?.contains { $0.hard } ?? true, "nothing says how hard an event is (Dec 23)")
         XCTAssertTrue(sample.days[0].blocks?.contains { $0.plan } ?? false)
     }
 

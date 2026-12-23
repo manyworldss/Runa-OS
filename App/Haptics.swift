@@ -7,7 +7,7 @@ import UIKit
 /// The phone's own setting (Sounds & Haptics → System Haptics) switches them all off.
 /// On the Mac this does nothing: trackpad haptics only work during drags.
 enum Haptic {
-    /// Picking an option: a chip, a difficulty level.
+    /// Picking an option: a chip, a size.
     case choice
     /// Starting or finishing something: a task, the timer.
     case firm

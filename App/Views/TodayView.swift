@@ -126,7 +126,7 @@ struct TodayView: View {
         if settings.shows(.wrap) { WrapCard(model: model, openWeek: openWeek) }
         if settings.shows(.worth) {
             let worth = model.homeInsights
-            if !worth.isEmpty || model.question != nil {
+            if !worth.isEmpty {
                 WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.", openWeek: openWeek)
             }
         }
@@ -388,7 +388,7 @@ private struct FocusCard: View {
                     model.push(todo, to: interval)
                 }
             case .need(let found):
-                let draft = Todo(name: found.need.name, difficulty: .easy, size: .small, due: nil)
+                let draft = Todo(name: found.need.name, difficulty: .medium, size: .small, due: nil)
                 PickTimeSheet(model: model, choices: [draft], chosen: draft, suggested: found.slot.start, day: found.slot.start,
                               minutes: found.need.minutes) { _, interval in
                     model.accept(found, at: interval)

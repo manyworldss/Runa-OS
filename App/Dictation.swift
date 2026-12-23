@@ -4,7 +4,7 @@ import Foundation
 import Observation
 import Speech
 
-/// Saying a list out loud: "essay due friday, it's hard. groceries tomorrow, easy."
+/// Saying a list out loud: "essay due friday. groceries tomorrow."
 ///
 /// Recognition runs on this phone only: nothing you say is sent to a server, which
 /// keeps Runa's rule that what you say or type stays on your devices.
@@ -495,7 +495,7 @@ extension Dictation {
     /// so the heard card and its readback can be seen too (it listened forever before).
     func fakeListening() {
         state = .listening
-        let words = ["essay due friday, it's hard.", " groceries tomorrow, easy.", " then call the bank"]
+        let words = ["essay due friday.", " groceries tomorrow.", " then call the bank"]
         Task { @MainActor in
             let start = Date()
             let lastWord = Double(words.count - 1) * 2.5

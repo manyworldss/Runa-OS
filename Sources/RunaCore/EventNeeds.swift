@@ -42,7 +42,7 @@ public struct EventNeed: Equatable, Sendable, Identifiable {
 
     /// What it becomes on your list, by the last day it can be done.
     public func todo(calendar: Calendar) -> Todo {
-        Todo(name: name, difficulty: kind == .prepare ? .medium : .easy, size: minutes >= 60 ? .medium : .small,
+        Todo(name: name, difficulty: .medium, size: minutes >= 60 ? .medium : .small,
              due: calendar.startOfDay(for: latest.addingTimeInterval(-1)))
     }
 }

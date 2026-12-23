@@ -140,13 +140,13 @@ struct RunaSnapshot: Codable, Equatable {
         )
     }
 
-    /// A made-up day for the gallery: lecture, seminar, a hard lab, a planned to-do,
+    /// A made-up day for the gallery: lecture, seminar, a lab, a planned to-do,
     /// the gym; lighter later in the week.
     private static func sampleBlocks(on day: Date, offset: Int) -> [Block] {
         func block(_ from: Double, _ to: Double, hard: Bool = false, plan: Bool = false) -> Block {
             Block(start: day.addingTimeInterval(from * 3600), end: day.addingTimeInterval(to * 3600), hard: hard, plan: plan)
         }
-        let full = [block(9, 10.5), block(10.75, 12), block(13, 15, hard: true), block(16.5, 18, plan: true), block(18.5, 19.5)]
+        let full = [block(9, 10.5), block(10.75, 12), block(13, 15), block(16.5, 18, plan: true), block(18.5, 19.5)]
         let light = [block(10, 11.5), block(14, 15)]
         return offset == 5 ? [block(11, 12)] : offset == 6 ? [] : offset % 2 == 0 ? full : light
     }

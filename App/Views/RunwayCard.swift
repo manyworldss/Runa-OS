@@ -257,12 +257,11 @@ private struct LegRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// "2:00 – 3:45 PM · hard · by Fri · still open after yesterday's block"
+    /// "2:00 – 3:45 PM · by Fri · still open after yesterday's block"
     private func detail(calendar: Calendar) -> String {
         var parts = [Formats.range(leg.slot.start, leg.slot.end, calendar: calendar)]
         if let part { parts.append("\(part.number) of \(part.of)") }
         if leg.need != nil { return (parts + ["goes on your list too"]).joined(separator: " · ") }
-        parts.append(leg.todo.difficulty.label)
         if let due = leg.todo.due {
             parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar))
         }

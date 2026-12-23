@@ -3,10 +3,13 @@ import Foundation
 /// Something you need to do that isn't on the calendar: the report due Friday, the
 /// proposal between calls. The calendar only shows half your load; to-dos are the rest.
 ///
-/// You say how hard it is and Runa takes your word for it: it's your life, you know.
-/// Nothing is checked back afterwards. Size is asked in rough buckets instead of
-/// minutes, and padded, because people judge difficulty well but reliably underestimate
-/// how long their own work takes (the planning fallacy; Buehler, Griffin & Ross, 1994).
+/// Size is asked in rough buckets instead of minutes, and padded, because people reliably
+/// underestimate how long their own work takes (the planning fallacy; Buehler, Griffin &
+/// Ross, 1994).
+///
+/// `difficulty` is always medium in the app since Dec 23. Runa asked how hard each thing was
+/// and planned around the answer, but a word picked before starting isn't a measurement. The
+/// planning rules still take one, for when there's a better way to know.
 public struct Todo: Equatable, Sendable, Identifiable {
     public enum Difficulty: Int, Sendable, CaseIterable {
         case easy = 1, medium = 2, hard = 3
@@ -139,9 +142,9 @@ public struct Todo: Equatable, Sendable, Identifiable {
     /// What it adds to the days before it's due: planned time, weighted by difficulty.
     public var effortMinutes: Double { plannedMinutes * difficulty.weight }
 
-    /// "hard · 1–2h · due Fri", or "… · was due Tue"
+    /// "1–2h · by Fri"
     public func summary(now: Date, calendar: Calendar) -> String {
-        var parts = [difficulty.label, size.label]
+        var parts = [size.label]
         if let due { parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar)) }
         return parts.joined(separator: " · ")
     }

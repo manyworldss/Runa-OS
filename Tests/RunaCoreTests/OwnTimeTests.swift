@@ -31,7 +31,6 @@ final class OwnTimeTests: XCTestCase {
         let parsed = pieces.map { QuickAdd.parse($0, now: at(0, 9), calendar: calendar) }
         XCTAssertEqual(parsed.map(\.name), ["Laundry", "Call the bank", "Dentist"])
         XCTAssertEqual(parsed.map { $0.time != nil }, [false, false, true], "only the dentist is a place to be")
-        XCTAssertEqual(parsed[0].difficulty, .easy)
     }
 
     func testDictatedSentencesAreToldFromATypedLine() {

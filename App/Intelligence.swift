@@ -31,7 +31,7 @@ struct TitleReading: Codable, Equatable {
 ///    deadline? It can only add to what the word lists catch (when in doubt, private).
 ///    Each title is read once and remembered on this device.
 /// 2. **Reading a quick-add line.** "econ essay, couple hours, end of week" → fields,
-///    which you confirm. It fills only what the rules missed, never difficulty.
+///    which you confirm. It fills only what the rules missed.
 /// 3. **Wording the day.** One sentence about the day, written only from the facts the
 ///    rules worked out, and thrown away unless every time, duration and name in it is
 ///    in those facts (`BriefCheck`).
@@ -211,7 +211,6 @@ final class Intelligence {
     // MARK: 2. Quick add
 
     /// The rules' reading of the line, with gaps filled by the model where it can.
-    /// Never fills difficulty: that's yours to say.
     func parse(_ line: String, now: Date) async -> QuickAdd {
         let calendar = Calendar.current
         let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,7 +225,7 @@ final class Intelligence {
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = LanguageModelSession(instructions: """
                 You read one line someone typed to add a to-do. Extract what's there; never invent. \
-                name: the task itself, short, in their words, without date, size or difficulty words. \
+                name: the task itself, short, in their words, without date or size words. \
                 size: small (under an hour), medium (one to two hours), large (half a day or more), \
                 or none if they didn't say. due: today, tomorrow, a weekday name, or none if they \
                 didn't say a day.

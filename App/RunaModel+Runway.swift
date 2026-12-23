@@ -44,7 +44,7 @@ extension RunaModel {
                 if !eventID.isEmpty { taken.eventIDs.append(eventID) }
                 if let need = leg.need {
                     let new = leg.todo
-                    if let made = addTodo(name: new.name, difficulty: new.difficulty, size: new.size, due: new.due) { taken.made.append(made) }
+                    if let made = addTodo(name: new.name, size: new.size, due: new.due) { taken.made.append(made) }
                     settle(need)
                     taken.needs.append(need)
                 }

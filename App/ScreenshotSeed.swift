@@ -118,7 +118,7 @@ extension RunaModel {
         if let kind = defaults.string(forKey: "RunaReminders") {
             reminders.showSample(groceries: kind == "some" ? ["Milk", "Eggs", "Oat bars"] : [])
             for name in ["Groceries", "Call the bank"] where !todos.contains(where: { $0.name == name && !$0.done }) {
-                addTodo(name: name, difficulty: .easy, size: .small, due: name == "Groceries" ? Calendar.current.startOfDay(for: Date()) : nil)
+                addTodo(name: name, size: .small, due: name == "Groceries" ? Calendar.current.startOfDay(for: Date()) : nil)
             }
             if kind == "next", plannedTodos["Groceries"] == nil, let trip = todos.first(where: { $0.name == "Groceries" && !$0.done }) {
                 _ = place(trip, at: DateInterval(start: Date().addingTimeInterval(15 * 60), duration: 45 * 60))
@@ -133,11 +133,11 @@ extension RunaModel {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         func day(_ n: Int) -> Date? { calendar.date(byAdding: .day, value: n, to: today) }
-        addTodo(name: "Econ essay", difficulty: .hard, size: .large, due: day(3))
-        addTodo(name: "Groceries", difficulty: .easy, size: .small, due: day(1))
-        addTodo(name: "Read chapter 4", difficulty: .medium, size: .medium, due: day(2))
-        addTodo(name: "Apply for the summer research programme", difficulty: .medium, size: .medium, due: day(5))
-        addTodo(name: "Call the bank", difficulty: .easy, size: .small, due: nil)
+        addTodo(name: "Econ essay", size: .large, due: day(3))
+        addTodo(name: "Groceries", size: .small, due: day(1))
+        addTodo(name: "Read chapter 4", size: .medium, due: day(2))
+        addTodo(name: "Apply for the summer research programme", size: .medium, due: day(5))
+        addTodo(name: "Call the bank", size: .small, due: nil)
         recentTodo = nil
         settings.onboarded = true
         defaults.set(true, forKey: "RunaSeeded")

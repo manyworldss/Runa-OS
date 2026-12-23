@@ -61,7 +61,6 @@ extension RunaModel {
         if lastAnswer != nil { lastAnswer = nil }
         if recentBlock != nil { recentBlock = nil }
         if recentInsight != nil { recentInsight = nil }
-        if recentQuestion != nil { recentQuestion = nil }
     }
 
     /// Long enough to read a line and reach Undo; longer when there's a second choice to

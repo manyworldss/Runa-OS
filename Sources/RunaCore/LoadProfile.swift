@@ -13,6 +13,8 @@ import Foundation
 ///
 /// Thresholds start from general values and move toward yours as ratings arrive, so a
 /// few odd days can't swing them.
+///
+/// Off since Dec 23: Runa asks neither, so the app uses `general` for everyone.
 public struct LoadProfile: Equatable, Sendable {
     public static let generalSteadyFrom = 0.40
     public static let generalHeavyFrom = 0.65

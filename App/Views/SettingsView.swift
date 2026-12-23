@@ -293,7 +293,7 @@ struct HomeChoice: View {
                     Toggle(isOn: $settings.moreDetail) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("More detail")
-                            Text("How hard and how big each thing is.")
+                            Text("How big each to-do is, and when it could fit.")
                                 .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

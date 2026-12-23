@@ -1,16 +1,17 @@
 import Foundation
 
 /// Turns one typed (or dictated) line into a to-do's fields:
-/// "econ essay due fri, hard, big" → name "econ essay", hard, half a day, due Friday.
+/// "econ essay due fri, big" → name "econ essay", half a day, due Friday.
 ///
 /// Rules first, so it works on every phone and is testable. On phones with Apple
 /// Intelligence the app can also ask the on-device model to read messier lines, and
 /// uses its answer only to fill fields the rules left empty. Either way the person
-/// sees the fields and confirms before anything is saved. Difficulty is never guessed
-/// from the name: if you didn't say how hard, Runa asks (a guess would anchor you).
+/// sees the fields before anything is saved.
+///
+/// Runa doesn't ask or keep how hard something is (the owner, Dec 23): a word picked before
+/// starting isn't a measurement. People still say it, so "it's hard" is dropped from the name.
 public struct QuickAdd: Equatable, Sendable {
     public var name: String
-    public var difficulty: Todo.Difficulty?
     public var size: Todo.Size?
     public var due: Date?
     /// A time of day said in the line ("3pm", "at 10:30", "noon"). A line with one is
@@ -27,9 +28,8 @@ public struct QuickAdd: Equatable, Sendable {
         }
     }
 
-    public init(name: String, difficulty: Todo.Difficulty? = nil, size: Todo.Size? = nil, due: Date? = nil, time: Clock? = nil) {
+    public init(name: String, size: Todo.Size? = nil, due: Date? = nil, time: Clock? = nil) {
         self.name = name
-        self.difficulty = difficulty
         self.size = size
         self.due = due
         self.time = time
@@ -45,11 +45,17 @@ public struct QuickAdd: Equatable, Sendable {
         return date
     }
 
-    static let difficultyWords: [String: Todo.Difficulty] = [
-        "easy": .easy, "simple": .easy,
-        "medium": .medium, "moderate": .medium,
-        "hard": .hard, "tough": .hard, "difficult": .hard,
-    ]
+    /// "…, hard", "…, it's pretty easy": said about the task, so not part of its name. Only
+    /// after a comma, a day or "it's", so "Buy a hard drive" and "Find something easy" stay whole.
+    static let asides: [String] = {
+        let word = #"(?:(?:pretty|very|really|quite|kinda)\s+)?(?:easy|simple|medium|moderate|hard|tough|difficult)\s*(?=[,;.]|$)"#
+        return [#"(?i)(?:^|[,;.])\s*(?:and\s+)?(?:it['\u2019]?s\s+)?"# + word, #"(?i)\s+it['\u2019]?s\s+"# + word,
+                #"(?i)(?<=day|tomorrow|tonight|week)\s+"# + word]
+    }()
+
+    static func withoutAsides(_ line: String) -> String {
+        asides.reduce(line) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
+    }
 
     static let sizeWords: [String: Todo.Size] = [
         "small": .small, "quick": .small, "short": .small, "tiny": .small,
@@ -64,7 +70,7 @@ public struct QuickAdd: Equatable, Sendable {
         // A time of day first, so "3pm" is never read as a size or a date. Then phrases
         // ("end of the week", "a couple hours", "next friday"), then single words, then
         // Apple's date reader for anything else that looks like a date.
-        let (timeless, time) = clock(in: line)
+        let (timeless, time) = clock(in: withoutAsides(line))
         let (rest, phraseSize, phraseDue) = phrases(in: timeless, today: today, calendar: calendar)
         var result = words(in: rest, today: today, calendar: calendar)
         result.time = time
@@ -85,10 +91,7 @@ public struct QuickAdd: Equatable, Sendable {
         var result = QuickAdd(name: "")
 
         for (index, key) in keys.enumerated() where !used.contains(index) {
-            if result.difficulty == nil, let level = difficultyWords[key] {
-                result.difficulty = level
-                used.insert(index)
-            } else if result.size == nil, let size = sizeWords[key] {
+            if result.size == nil, let size = sizeWords[key] {
                 result.size = size
                 used.insert(index)
             } else if result.size == nil, key == "half", index + 1 < keys.count, keys[index + 1] == "day" {
@@ -148,7 +151,7 @@ public struct QuickAdd: Equatable, Sendable {
     /// People say lists in several ways: "buy milk, call mom, and the essay due friday",
     /// "essay due friday. groceries tomorrow, easy", "laundry then call the bank". So it
     /// splits on sentence ends, new lines, spoken joiners (then, also, after that) and
-    /// commas. A comma is also how people add details ("essay due fri, hard"), so any
+    /// commas. A comma is also how people add details ("essay due fri, big"), so any
     /// piece that is only details (no task words left) joins the piece before it.
     /// "next" is deliberately not a joiner: "due next week".
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {

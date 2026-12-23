@@ -225,15 +225,14 @@ struct NoPlaces: EntityStringQuery {
 // MARK: Doing it
 
 extension RunaModel {
-    /// A to-do said to Siri. It isn't asked how hard it is, so it's the middle one: Runa
-    /// doesn't guess, and you can change it in the to-do. A time ("tomorrow at 3") is
-    /// given to it on your calendar, as in Runa.
+    /// A to-do said to Siri. A time ("tomorrow at 3") is given to it on your calendar, as
+    /// in Runa.
     func addFromSiri(_ name: String, due: DateComponents?, leavingOut: Bool) throws -> (todo: Todo, said: String) {
         let calendar = Calendar.current
         let when = due.flatMap { calendar.date(from: $0) }
         let day = when.map { calendar.startOfDay(for: $0) }
         let known = Set(todos.map(\.id))
-        guard let todo = addTodo(name: name, difficulty: .medium, size: .usual(for: name), due: day) else { throw SiriProblem.notSaved }
+        guard let todo = addTodo(name: name, size: .usual(for: name), due: day) else { throw SiriProblem.notSaved }
         var said = known.contains(todo.id) ? "\(todo.name) was already on your list." : "\(todo.name) is on your list."
         if due?.hour != nil, let when, when > now {
             said = give(todo, timeAt: when)

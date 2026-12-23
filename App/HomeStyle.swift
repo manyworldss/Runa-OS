@@ -67,13 +67,13 @@ enum HomeStyle: String, CaseIterable, Identifiable {
         switch self {
         case .simple: return "What to do now, your day as one list, and what's still open tonight."
         case .standard: return "Simple, plus Worth knowing: what Runa noticed in the week ahead."
-        case .full: return "Standard, plus each to-do's difficulty and size, and how hard each event is."
+        case .full: return "Standard, plus how big each to-do is and when it could fit."
         }
         #else
         switch self {
         case .simple: return "What to do next, your day drawn, your to-dos, and what's still open tonight."
         case .standard: return "Everything, kept light: the day card, Worth knowing and what's coming up."
-        case .full: return "Everything, plus each to-do's difficulty and size and how hard each event is."
+        case .full: return "Everything, plus how big each to-do is and when it could fit."
         }
         #endif
     }

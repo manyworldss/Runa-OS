@@ -696,15 +696,13 @@ final class InsightTests: XCTestCase {
         // Day 0 is a Wednesday, so "fri" is two days later.
         let parsed = QuickAdd.parse("econ essay due fri, hard, big", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(parsed.name, "econ essay")
-        XCTAssertEqual(parsed.difficulty, .hard)
         XCTAssertEqual(parsed.size, .large)
         XCTAssertEqual(parsed.due, at(2, 0))
     }
 
-    func testQuickAddNeverGuessesDifficultyAndLeavesSATAlone() {
+    func testQuickAddLeavesSATAlone() {
         let call = QuickAdd.parse("call mom tomorrow", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(call.name, "call mom")
-        XCTAssertNil(call.difficulty)
         XCTAssertEqual(call.due, at(1, 0))
         let sat = QuickAdd.parse("SAT prep 2h", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(sat.name, "SAT prep")
@@ -720,7 +718,6 @@ final class InsightTests: XCTestCase {
         let next = QuickAdd.parse("essay due next friday, hard", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(next.name, "essay")
         XCTAssertEqual(next.due, at(9, 0), "next Friday from a Wednesday is the Friday of next week")
-        XCTAssertEqual(next.difficulty, .hard)
         let gym = QuickAdd.parse("gym a couple hours tomorrow morning", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(gym.name, "gym")
         XCTAssertEqual(gym.size, .medium)
@@ -741,9 +738,21 @@ final class InsightTests: XCTestCase {
     func testSpokenFillersAreDropped() {
         let spoken = QuickAdd.parse("I need to call mom tomorrow, it's easy", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(spoken.name, "call mom")
-        XCTAssertEqual(spoken.difficulty, .easy)
         XCTAssertEqual(spoken.due, at(1, 0))
         XCTAssertEqual(QuickAdd.parse("fix it, easy", now: at(0, 9), calendar: calendar).name, "fix it")
+    }
+
+    /// How hard something is isn't asked or kept (Dec 23). Said out loud, it stays out of
+    /// the name; in the name, it stays there ("Buy hard drive" used to become "Buy drive").
+    func testHowHardIsLeftOutOfTheNameButHardDrivesStay() {
+        func name(_ line: String) -> String { QuickAdd.parse(line, now: at(0, 9), calendar: calendar).name }
+        XCTAssertEqual(name("taxes by friday, hard"), "taxes")
+        XCTAssertEqual(name("taxes by friday hard"), "taxes")
+        XCTAssertEqual(name("taxes, it\u{2019}s really hard, by friday"), "taxes")
+        XCTAssertEqual(name("laundry tonight it's easy"), "laundry")
+        XCTAssertEqual(name("buy a hard drive tomorrow"), "buy a hard drive")
+        XCTAssertEqual(name("find something easy for dinner"), "find something easy for dinner")
+        XCTAssertEqual(name("order medium pizza friday"), "order medium pizza")
     }
 
     func testDictatedListsSplitIntoToDos() {
@@ -851,7 +860,7 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(crunch?.title, "Not enough free time today for what's left from before")
         XCTAssertTrue(crunch?.detail.hasSuffix("for “Taxes”.") ?? false)
         XCTAssertTrue(crunch?.detail.contains("There's no free time today") ?? false)
-        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "hard · 1–2h · from yesterday")
+        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "1–2h · from yesterday")
     }
 
     func testOneLongFreeStretchIsntCalledYourOnlyOne() {

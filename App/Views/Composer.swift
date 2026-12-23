@@ -8,15 +8,12 @@ import SwiftUI
 ///
 /// The flow is built to be as short as possible:
 /// - Type a line. Runa reads it live (rules at once, the on-device model after a pause).
-/// - Tap how hard it is. That one tap adds it; the field stays open for the next.
-///   If you said how hard ("…, hard"), Return adds it.
+/// - Return or the arrow adds it; the field stays open for the next. Until Dec 23 you had
+///   to say how hard it was first (the owner: "Let's just make the app work").
 /// - Or tap the mic and say one thing or a whole list. Runa splits it, shows what it
-///   heard in one sentence, and asks only what it couldn't hear (how hard each is)
-///   before adding them all at once. No keyboard.
+///   heard, and one tap adds them all. No keyboard.
 /// - Every add is undoable for a few seconds, instead of asking you to confirm.
 ///   Recovering from errors beats confirming every action (Norman, 2013, ch. 5).
-///
-/// Difficulty is still never guessed: you say it, by word or by one tap.
 ///
 /// To-do or event (Dec 15): something to do, which Runa finds time for, is different
 /// from somewhere to be at a set time. The preview says which it read ("dentist thu
@@ -76,7 +73,7 @@ struct Composer: View {
     @State private var refined: (line: String, add: QuickAdd)?
     /// The line the model changed something in (name, day or size), for the ✦.
     @State private var modelRead: String?
-    /// A spoken list waiting for difficulties.
+    /// A spoken list to check before it's added.
     @State private var heard: [HeardItem] = []
     /// Set while the list in review was spoken (not split from a typed line): its
     /// sentence of what Runa heard shows above it.
@@ -87,7 +84,6 @@ struct Composer: View {
     @State private var placed: [UUID: Placement] = [:]
     /// The ones in `placing` that were on your list before: said again, not added again.
     @State private var already: Set<UUID> = []
-    @State private var nudge = false
     /// An appointment from the line, open in Apple's event sheet.
     @State private var eventDraft: EventDraft?
     /// To-do or event, if you switched it yourself; nil follows the line.
@@ -123,10 +119,10 @@ struct Composer: View {
                           })
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
-                Preview(draft: current, byModel: modelRead == trimmed, nudge: nudge, kind: entryKind,
+                Preview(draft: current, byModel: modelRead == trimmed, kind: entryKind,
                         start: eventTime(for: current), listCount: pieces.count,
                         setKind: { choice in withAnimation(.snappy(duration: 0.2)) { kind = choice } },
-                        setSize: { setSize($0) }, setDue: { setDue($0) }, add: add, addEvent: openEvent, split: splitLine)
+                        setSize: { setSize($0) }, setDue: { setDue($0) }, addEvent: openEvent, split: splitLine)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !placing.isEmpty || !addedEvents.isEmpty {
                 PlacePanel(model: model, todos: placing, already: already, events: addedEvents, placed: $placed, done: finishPlacing,
@@ -184,8 +180,8 @@ struct Composer: View {
             if startVoice && !dictation.isActive {
                 #if DEBUG && targetEnvironment(simulator)
                 dictation.fakeListening()
-                // `voice:close` closes it with the panel's ✕ after 4 s; `voice:add` answers
-                // how hard for each one heard and adds them.
+                // `voice:close` closes it with the panel's ✕ after 4 s; `voice:add` adds
+                // everything heard.
                 Task { @MainActor in
                     if DebugTour.argument("voice") == "close" {
                         try? await Task.sleep(for: .seconds(4))
@@ -194,8 +190,6 @@ struct Composer: View {
                     } else if DebugTour.argument("voice") != nil {
                         while heard.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
                         try? await Task.sleep(for: .seconds(1))
-                        for index in heard.indices where heard[index].add.difficulty == nil { heard[index].add.difficulty = .medium }
-                        try? await Task.sleep(for: .milliseconds(500))
                         addHeard()
                     }
                 }
@@ -241,7 +235,7 @@ struct Composer: View {
                 .onSubmit(submit)
                 .padding(.leading, Space.m + 2)
                 .padding(.vertical, Space.m)
-                .accessibilityHint("Type a to-do, like taxes by friday, hard. Then choose how hard it is to add it.")
+                .accessibilityHint("Type a to-do, like taxes by friday.")
             if focused && trimmed.isEmpty && !dictation.isActive {
                 RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { focused = false }
             }
@@ -258,8 +252,7 @@ struct Composer: View {
                 // Not for an event: "Add to calendar · Thu, 3:00 PM" below does the same,
                 // and two buttons for one action made people wonder which to press
                 // (Dec 17 UX pass). Return still adds it.
-                RoundButton(symbol: "arrow.up", label: "Add",
-                            filled: current.difficulty != nil || dictatedList, action: submit)
+                RoundButton(symbol: "arrow.up", label: "Add", filled: true, action: submit)
             }
         }
         .padding(.trailing, Space.xs + 2)
@@ -330,10 +323,8 @@ struct Composer: View {
     // MARK: Adding
 
     /// Return or the arrow. A list said as sentences: split it (unless you said it's one,
-    /// by choosing To-do or Event). An event: Apple's sheet. A to-do: adds if you said
-    /// how hard; otherwise the difficulty buttons give a small shake to show what's
-    /// missing. A typed "read chapter then summarise" stays one to-do; the preview only
-    /// offers to split it.
+    /// by choosing To-do or Event). An event: Apple's sheet. A to-do: added. A typed
+    /// "read chapter then summarise" stays one to-do; the preview only offers to split it.
     private func submit() {
         guard !trimmed.isEmpty else { focused = false; return }
         if kind == nil, dictatedList {
@@ -344,24 +335,18 @@ struct Composer: View {
         case .event:
             openEvent()
         case .todo:
-            if let difficulty = current.difficulty {
-                add(difficulty)
-            } else {
-                Haptic.soft.play()
-                withAnimation(.snappy(duration: 0.12).repeatCount(3, autoreverses: true)) { nudge.toggle() }
-                focused = true
-            }
+            add()
         }
     }
 
-    private func add(_ difficulty: Todo.Difficulty) {
+    private func add() {
         let draft = current
         guard !draft.name.isEmpty else { return }
         Haptic.firm.play()
         let before = Set(model.todos.map(\.id))
         var added: Todo?
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            added = model.addTodo(name: draft.name, difficulty: difficulty, size: draft.size ?? .usual(for: draft.name), due: draft.due)
+            added = model.addTodo(name: draft.name, size: draft.size ?? .usual(for: draft.name), due: draft.due)
         }
         line = ""
         refined = nil
@@ -499,12 +484,10 @@ struct Composer: View {
                 if let index = heard.firstIndex(where: { $0.id == item.id }), !read.name.isEmpty {
                     // A name you fixed while the model was reading stays yours.
                     if heard[index].renamed { read.name = heard[index].add.name }
-                    let picked = heard[index].add.difficulty
                     if read.name != heard[index].add.name || read.due != heard[index].add.due || read.size != heard[index].add.size {
                         heard[index].byModel = true
                     }
                     heard[index].add = read
-                    if heard[index].add.difficulty == nil { heard[index].add.difficulty = picked }
                 }
             }
         }
@@ -623,12 +606,11 @@ struct AddedEvent: Identifiable, Equatable {
 
 // MARK: - Pieces
 
-/// What Runa read from the line: a to-do (how hard, then it's added) or an event (onto
+/// What Runa read from the line: a to-do (the arrow adds it) or an event (onto
 /// your calendar at a set time). It says which it read; one tap switches.
 private struct Preview: View {
     let draft: QuickAdd
     let byModel: Bool
-    let nudge: Bool
     let kind: EntryKind
     /// When it would start as an event.
     let start: Date
@@ -637,7 +619,6 @@ private struct Preview: View {
     let setKind: (EntryKind) -> Void
     let setSize: (Todo.Size) -> Void
     let setDue: (Date?) -> Void
-    let add: (Todo.Difficulty) -> Void
     let addEvent: () -> Void
     let split: () -> Void
 
@@ -657,24 +638,8 @@ private struct Preview: View {
                     SizeMenu(size: draft.size ?? .usual(for: draft.name), set: setSize)
                 }
             }
-            HStack(spacing: Space.s) {
-                KindSwitch(kind: kind, set: setKind)
-                Spacer(minLength: Space.s)
-                // Nothing beside Event: "At a set time" repeated what the switch says.
-                if kind == .todo {
-                    Text(draft.difficulty == nil ? "How hard? Tap to add" : "How hard · tap to add")
-                        .font(Theme.sans(.footnote, .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .foregroundStyle(draft.difficulty == nil ? Theme.accentText : Theme.muted)
-                }
-            }
-            if kind == .event {
-                EventButton(start: start, action: addEvent)
-            } else {
-                DifficultyButtons(selected: draft.difficulty, action: add)
-                    .offset(x: nudge ? 6 : 0)
-            }
+            KindSwitch(kind: kind, set: setKind)
+            if kind == .event { EventButton(start: start, action: addEvent) }
         }
         .padding(Space.l)
         .panelGlass(cornerRadius: 22)
@@ -750,53 +715,6 @@ private struct EventButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add to calendar, \(day) at \(time). Opens the event to check before saving.")
-    }
-}
-
-/// Easy / medium / hard as three wide buttons: big targets, one tap.
-private struct DifficultyButtons: View {
-    let selected: Todo.Difficulty?
-    let action: (Todo.Difficulty) -> Void
-
-    var body: some View {
-        HStack(spacing: Space.s) {
-            ForEach(Todo.Difficulty.allCases, id: \.self) { level in
-                Button { action(level) } label: {
-                    HStack(spacing: Space.xs + 2) {
-                        Bars(level: level.rawValue, ink: selected == level ? Theme.onAccent : nil)
-                        Text(level.label)
-                    }
-                    .font(Theme.sans(.subheadline, .medium))
-                    .foregroundStyle(selected == level ? Theme.onAccent : Theme.text)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    // Picked: the solid accent, the same colour as everywhere else.
-                    .background(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
-                        .fill(selected == level ? Theme.accentFill : Theme.wash(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.corner(12), style: .continuous)
-                        .strokeBorder(selected == level ? Theme.accent : Theme.muted.opacity(0.3), lineWidth: 1))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.press)
-                .accessibilityLabel("Add as \(level.label)")
-            }
-        }
-    }
-}
-
-private struct Bars: View {
-    let level: Int
-    /// The colour for filled bars on a filled (picked) button; ink otherwise.
-    var ink: Color? = nil
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: 1.5) {
-            ForEach(1...3, id: \.self) { bar in
-                RoundedRectangle(cornerRadius: 1.25)
-                    .fill(bar <= level ? (ink ?? Theme.text.opacity(0.8)) : (ink?.opacity(0.35) ?? Theme.muted.opacity(0.3)))
-                    .frame(width: 2.5, height: CGFloat(4 + bar * 2))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -1000,7 +918,7 @@ private struct Listening: View {
         if dictation.state == .finishing { return "Checking what you said" }
         return heardAnything
             ? "Pause when you're done, or tap Done."
-            : "Say your list, like “Taxes by Friday, hard. Groceries tomorrow, easy.”"
+            : "Say your list, like “Taxes by Friday. Groceries tomorrow.”"
     }
 }
 
@@ -1092,8 +1010,8 @@ private struct EditableName: View {
     }
 }
 
-/// A list, spoken or split from one line, one row per thing. A to-do needs how hard it
-/// is; an event shows when it goes on your calendar. Then one tap adds all.
+/// A list, spoken or split from one line, one row per thing. An event shows when it goes
+/// on your calendar. One tap adds all.
 ///
 /// Dec 21: three to-dos fit without scrolling now. The card used to say everything back
 /// in a sentence above the rows that say it, and each row carried a To-do / Event switch
@@ -1106,72 +1024,48 @@ private struct HeardList: View {
     let cancel: () -> Void
 
     var body: some View {
-        let unanswered = items.filter { $0.kind == .todo && $0.add.difficulty == nil }
-        let missing = unanswered.count
-        let todos = items.contains { $0.kind == .todo }
-        ScrollViewReader { proxy in
-            VStack(alignment: .leading, spacing: Space.s) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(items.count == 1 ? "Got it" : "Got \(items.count) things")
-                        .font(Theme.sans(.title3, .semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    // Showing it back is half of understanding each other; the other half
-                    // is a way to fix what was misheard (Clark & Brennan, 1991).
-                    Text((todos ? "How hard is each one? " : "") + "Tap a name to fix it.")
-                        .font(Theme.sans(.subheadline))
+        VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(items.count == 1 ? "Got it" : "Got \(items.count) things")
+                    .font(Theme.sans(.title3, .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                // Showing it back is half of understanding each other; the other half
+                // is a way to fix what was misheard (Clark & Brennan, 1991).
+                Text("Tap a name to fix it.")
+                    .font(Theme.sans(.subheadline))
+                    .foregroundStyle(Theme.muted)
+            }
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach($items) { $item in
+                        HeardRow(item: $item, start: start(item.add)) {
+                            withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+                        }
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .frame(maxHeight: 400)
+            .fixedSize(horizontal: false, vertical: true)
+            .scrollBounceBehavior(.basedOnSize)
+            HStack {
+                Button(action: cancel) {
+                    Text("Cancel")
+                        .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.muted)
+                        .frame(minHeight: Metrics.target)
+                        .padding(.trailing, Space.l)
+                        .contentShape(Rectangle())
                 }
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach($items) { $item in
-                            HeardRow(item: $item, start: start(item.add)) {
-                                withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
-                            }
-                            .id(item.id)
-                        }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .frame(maxHeight: 400)
-                .fixedSize(horizontal: false, vertical: true)
-                .scrollBounceBehavior(.basedOnSize)
-                HStack {
-                    Button(action: cancel) {
-                        Text("Cancel")
-                            .font(Theme.sans(.subheadline, .medium))
-                            .foregroundStyle(Theme.muted)
-                            .frame(minHeight: Metrics.target)
-                            .padding(.trailing, Space.l)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.press)
-                    Spacer()
-                    // What's left to do, in words, until the button can be pressed. A faded
-                    // button couldn't be read and didn't say why (Dec 21). Tap to go to it.
-                    if let next = unanswered.first {
-                        Button {
-                            withAnimation(.snappy) { proxy.scrollTo(next.id, anchor: .center) }
-                        } label: {
-                            Text(missing == 1 ? "1 left to answer" : "\(missing) left to answer")
-                                .font(Theme.sans(.subheadline))
-                                .foregroundStyle(Theme.muted)
-                                .contentTransition(.numericText())
-                                .frame(minHeight: Metrics.target)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.press)
-                    } else {
-                        PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
-                            .transition(.scale(scale: 0.8).combined(with: .opacity))
-                    }
-                }
+                .buttonStyle(.press)
+                Spacer()
+                PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
             }
         }
         .padding(.horizontal, Space.l + Space.xs)
         .padding(.top, Space.l + Space.xs)
         .padding(.bottom, Space.m)
         .panelGlass(cornerRadius: 28)
-        .animation(.snappy(duration: 0.22), value: missing)
         .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
     }
 }
@@ -1188,45 +1082,37 @@ private struct HeardRow: View {
             ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar)) · on your calendar"
             : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.size?.label]
                 .compactMap { $0 }.joined(separator: " · ")
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .center, spacing: Space.s) {
-                EditableName(name: Todo.titled(item.add.name)) { name in
-                    item.add.name = name
-                    item.renamed = true
-                    item.byModel = false
-                }
-                .layoutPriority(1)
-                if !details.isEmpty {
-                    Text(details)
-                        .font(Theme.sans(.footnote, .medium))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                }
-                if item.byModel { ModelMark(explanation: ModelMark.readLine) }
-                Spacer(minLength: 0)
-                Menu {
-                    if item.kind == .todo {
-                        Button("Make it an event", systemImage: "calendar") { set(.event) }
-                    } else {
-                        Button("Make it a to-do", systemImage: "circle") { set(.todo) }
-                    }
-                    Button("Remove", systemImage: "trash", role: .destructive, action: remove)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
-                        .contentShape(Rectangle())
-                }
-                .padding(.vertical, -Space.s)
-                .accessibilityLabel("More for \(item.add.name)")
+        HStack(alignment: .center, spacing: Space.s) {
+            EditableName(name: Todo.titled(item.add.name)) { name in
+                item.add.name = name
+                item.renamed = true
+                item.byModel = false
             }
-            if item.kind == .todo {
-                DifficultyButtons(selected: item.add.difficulty) { level in
-                    Haptic.choice.play()
-                    item.add.difficulty = level
-                }
+            .layoutPriority(1)
+            if !details.isEmpty {
+                Text(details)
+                    .font(Theme.sans(.footnote, .medium))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
             }
+            if item.byModel { ModelMark(explanation: ModelMark.readLine) }
+            Spacer(minLength: 0)
+            Menu {
+                if item.kind == .todo {
+                    Button("Make it an event", systemImage: "calendar") { set(.event) }
+                } else {
+                    Button("Make it a to-do", systemImage: "circle") { set(.todo) }
+                }
+                Button("Remove", systemImage: "trash", role: .destructive, action: remove)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .padding(.vertical, -Space.s)
+            .accessibilityLabel("More for \(item.add.name)")
         }
         .padding(.vertical, Space.m)
         .hairlineAbove()

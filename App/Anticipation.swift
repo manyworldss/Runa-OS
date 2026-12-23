@@ -24,7 +24,7 @@ final class RunaSettings {
     /// device to device), notifications (on one device only, by design), and looks.
     static let syncedKeys: Set<String> = [
         "dayStartHour", "dayEndHour", "workHours", "hiddenInsights", "hiddenEvents",
-        "dismissedInsights", "dismissals", "questionSkips", "lastQuestion",
+        "dismissedInsights", "dismissals",
     ]
 
     /// Saves on this device and, for a synced key, to iCloud.
@@ -75,15 +75,9 @@ final class RunaSettings {
     /// When you said "Got it", by insight group, for the last two weeks: the third
     /// time, Runa asks whether to stop showing that kind.
     var dismissals: [String: [Date]] { didSet { store(dismissals, "dismissals") } }
-    /// Kinds of event you said "Not now" to when Runa asked how hard they are
-    /// (`WorthAsking`), and until when it won't ask about them again.
-    var questionSkips: [String: Date] { didSet { store(questionSkips, "questionSkips") } }
-    /// When you last answered Runa's question, or put it off: it asks once a day at most.
-    var lastQuestion: Date? { didSet { store(lastQuestion, "lastQuestion") } }
     /// "system" (follow the phone or Mac), "light" or "dark".
     var appearance: String { didSet { defaults.set(appearance, forKey: "appearance") } }
-    /// The fuller home screen: each to-do's difficulty and size in words, how hard each
-    /// event is beside it, and how the levels are tuned on the card. Off by default:
+    /// The fuller home screen: how big each to-do is and when it could fit. Off by default:
     /// testers found the full screen busy (Dec 15), so the detail waits a tap away.
     var moreDetail: Bool { didSet { defaults.set(moreDetail, forKey: "moreDetail") } }
     /// Home sections you've switched off (`HomeSection`), so a section added later shows.
@@ -168,8 +162,6 @@ final class RunaSettings {
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
-        questionSkips = (defaults.dictionary(forKey: "questionSkips") as? [String: Date] ?? [:]).filter { $0.value > now }
-        lastQuestion = defaults.object(forKey: "lastQuestion") as? Date
         // New and unset installs default to Slate with Iris (Runa's flagship look).
         // Anyone who explicitly saved another look or accent in Settings keeps their choice.
         look = Look.current
@@ -210,9 +202,6 @@ final class RunaSettings {
             case "dismissedInsights":
                 if let v = (value as? [String: Date])?.filter({ $0.value > now }), v != dismissedInsights { dismissedInsights = v }
             case "dismissals": if let v = value as? [String: [Date]], v != dismissals { dismissals = v }
-            case "questionSkips":
-                if let v = (value as? [String: Date])?.filter({ $0.value > now }), v != questionSkips { questionSkips = v }
-            case "lastQuestion": if let v = value as? Date, v != lastQuestion { lastQuestion = v }
             default: break
             }
         }
@@ -401,7 +390,7 @@ extension RunaModel {
         return DayCard(kind: evening ? .tomorrow : .today, forecast: forecast)
     }
 
-    // MARK: Event difficulty and the evening rating
+    // MARK: Today, for drawing
 
     private var todayItems: [CalendarItem] {
         _ = calendarService.version
@@ -427,46 +416,8 @@ extension RunaModel {
         return ("Still to come", now, today.sorted { $0.start < $1.start })
     }
 
-    /// From your evening hour, until you've rated or skipped today.
-    var dayToRate: Date? {
-        guard calendarService.hasAccess else { return nil }
-        let calendar = Calendar.current
-        guard calendar.component(.hour, from: now) >= settings.eveningHour else { return nil }
-        let today = calendar.startOfDay(for: now)
-        return ratedDays.contains(today) ? nil : today
-    }
-
-    /// Says how hard a kind of event is, ahead of time. It counts that way straight away,
-    /// for every event with the same title. nil clears it. Private events are never asked.
-    func setDifficulty(_ difficulty: Todo.Difficulty?, for item: CalendarItem) {
-        guard !item.isPrivate else { return }
-        context.insert(EventRating(kind: item.kindKey, start: item.start, rating: EventDifficulty.rating(for: difficulty)))
-        saveRatings()
-    }
-
-    func rateDay(_ day: Date, _ rating: Int) {
-        // The whole day's score, not just what was left of it when you answered.
-        let items = calendarService.items(on: day, excluding: settings.excludedCalendarIDs, dayEndHour: settings.dayEndHour)
-        let forecast = DayForecast.make(
-            day: day,
-            items: items,
-            records: records,
-            dayStartHour: settings.dayStartHour,
-            dayEndHour: settings.dayEndHour,
-            profile: profile,
-            // A to-do with a focus block (today's, even one that's over, or a later one)
-            // is booked time already, as on the card; counted twice, the score would
-            // teach the cut-offs a heavier day than the one you rated.
-            todoMinutes: TodoLoad.minutes(on: day, todos: todos, planned: Set(plannedTodos.keys).union(Todo.planned(in: items)),
-                                          now: now, calendar: .current),
-            calendar: .current
-        )
-        context.insert(DayRating(day: day, rating: rating, score: forecast.score))
-        saveRatings()
-    }
-
     /// Today's events as loops for the loop field: one per event, the one happening
-    /// now in the accent colour. Events you've said are hard are drawn wider.
+    /// now in the accent colour.
     func todayLoops(at date: Date) -> [LoopField.Loop] {
         let loops = todayItems.suffix(10).map { item in
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
@@ -479,8 +430,8 @@ extension RunaModel {
         return loops.isEmpty ? [LoopField.Loop(minutes: 20, difficulty: 2)] : loops
     }
 
-    /// Today for the header line: your day window and its events, each with the
-    /// difficulty you've said (3 if you haven't). Private ones are just "Private".
+    /// Today for the header line: your day window and its events. Private ones are
+    /// just "Private".
     func todayLine() -> DayWindow {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: now)
@@ -496,39 +447,6 @@ extension RunaModel {
         if let first = events.map(\.start).min(), first < start { start = max(first, day) }
         if let last = events.map(\.end).max(), last > end { end = min(last, day.addingTimeInterval(86_400)) }
         return (DayLine.arrange(events, from: start, to: end), start, end, closedTimes(on: day))
-    }
-
-    static func eventKey(_ kind: String, _ start: Date) -> String {
-        "\(kind)|\(Int(start.timeIntervalSince1970))"
-    }
-
-    /// Re-learns your thresholds and event weights from every rating (synced across
-    /// your devices). Cheap: a few hundred numbers at most.
-    func loadLearning() {
-        let days = (try? context.fetch(FetchDescriptor<DayRating>())) ?? []
-        // Oldest first, so the last thing you said about an event is the one that counts.
-        let events = (try? context.fetch(FetchDescriptor<EventRating>(sortBy: [SortDescriptor(\.answeredAt)]))) ?? []
-        let calendar = Calendar.current
-        let newRatedDays = Set(days.map { calendar.startOfDay(for: $0.day) })
-        let newRatedEvents = Set(events.map { Self.eventKey($0.kind, $0.start) })
-        let newProfile = LoadProfile.learn(
-            days: days.map { (score: $0.score, rating: $0.rating) },
-            events: events.map { (kind: $0.kind, rating: $0.rating) }
-        )
-        if newRatedDays != ratedDays { ratedDays = newRatedDays }
-        if newRatedEvents != ratedEvents { ratedEvents = newRatedEvents }
-        if newProfile != profile { profile = newProfile }
-        var stated: [String: Todo.Difficulty] = [:]
-        for event in events where !event.kind.isEmpty {
-            stated[event.kind] = EventDifficulty.difficulty(for: event.rating)
-        }
-        if stated != eventDifficulty { eventDifficulty = stated }
-    }
-
-    private func saveRatings() {
-        do { try context.save() } catch { noteError("Couldn't save your answer: \(error.localizedDescription)") }
-        loadLearning()
-        updateInsights()
     }
 
     func isAnswered(_ card: DayCard) -> Bool { answeredCards.contains(card.key) }
@@ -665,7 +583,6 @@ extension RunaModel {
         if answers != cardAnswers { cardAnswers = answers }
         let latest = responses.map(\.answeredAt).max()
         if latest != lastAnsweredAt { lastAnsweredAt = latest }
-        loadLearning()
         loadTodos()
     }
 
@@ -686,7 +603,6 @@ extension RunaModel {
         guard !holdingUpdates else { return }
         guard calendarService.hasAccess else {
             if week != nil { week = nil; insights = [] }
-            if question != nil { question = nil }
             return
         }
         let calendar = Calendar.current
@@ -758,16 +674,7 @@ extension RunaModel {
     /// The rest of `updateInsights`, once you've paused.
     private func finishInsights() {
         guard let week, calendarService.hasAccess else { return }
-        let calendar = Calendar.current
-        let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours,
-                                     rest: nightRest)
         let upcoming = upcomingWeek()
-        // The one question worth asking, if any answer would change how a day reads.
-        let asking = askedToday ? nil : WorthAsking.eventQuestion(
-            in: week, now: now, window: window, profile: profile, calendar: calendar,
-            stated: Set(eventDifficulty.keys),
-            skipped: Set(settings.questionSkips.filter { $0.value > now }.keys))
-        if asking != question { question = asking }
         #if os(macOS)
         // Only the Mac's day card says it.
         let summary = followThrough()
