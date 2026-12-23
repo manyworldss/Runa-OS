@@ -10,6 +10,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### The day graphic comes off the iPhone · Dec 22
+
+- **The owner, using it:** "It gets stuck specifically on the graphic, the line, the circle, or the arc... and you can't move the app." Then: "It's pretty", but "is there even a point of having it?" and "your thumb literally blocks the text."
+- **Decided:** it's gone from the iPhone, with its switch in Settings and its step in setup. The Mac and the widget keep it. Setup's example day still draws one, as a picture you don't touch.
+- **It broke scrolling:** in the simulator, all four swipes that began on the arc went nowhere. The same four on the list above it all moved the page. We'd put a short hold in front of the slide so it wouldn't get in the way of scrolling (Dec 17), and it did anyway. Other developers have reported gestures like it blocking scrolling since iOS 18 (Apple's developer forums, thread 760035).
+- **It hid its own answer:** you slid a finger along it to read it, and the finger covered it. That's a known problem with touch screens, called occlusion. One fix is to show a copy of what's under the finger, off to the side (Vogel & Baudisch, 2007).
+- **It said things twice:** the row of dates shows how full each day is, the list shows what's on and when, and the block at the top says what's next. Its one extra was the open time left, as a number.
+- **Rests on:** the owner's own use, the swipe test, and that study for the finger. That the rest of the page covers it is our judgment.
+- **What would change our mind:** people in the test asking how much of their day is left. Then it's a line of words, or a picture you only look at.
+- **The rule we take from it:** if you have to touch something to read it, your finger can't be on top of the answer. And nothing on a page that scrolls gets to hold on to your touch.
+
 ### Runa makes your phone smarter: it can use Apple's Reminders · Dec 22
 
 - **The idea (the owner):** "having Runa just make your phone smarter is good." Apple's Reminders is already there, so use it "to pull information and offer nudges." And: "our phones are an extension of us... how do we make that augmentation more valuable to the person that's using it in a non-intrusive way, where they just feel like their phone has just gotten smarter?"

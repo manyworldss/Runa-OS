@@ -22,7 +22,7 @@ Everything Runa does, the rules it works by, and every source. The short version
 
 - **The day in a sentence**, with the level (light, steady or heavy) and the hours behind it.
 - **Next step.** The same suggestion, with **Plan it**, **Pick time** and **Skip**.
-- **Your day, drawn.** As an **arc**, a **bar**, a **ring** (all 24 hours) or a **line**. The past is darker, to-dos you've given a time are in your accent colour, and a dot marks now. Slide along it to read any part ("Lab · 1–3 PM").
+- **Your day, drawn (Mac and widgets).** As an **arc**, a **bar**, a **ring** (all 24 hours) or a **line**. The past is darker, to-dos you've given a time are in your accent colour, and a dot marks now. Slide along it to read any part ("Lab · 1–3 PM").
 - **The day card.** The day's counts and closer looks: **Open**, **To-dos** and **Week**. **Breakdown ↗** opens the whole day.
 
 **Both.**
@@ -108,11 +108,11 @@ The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, you
 
 **After a night up**, Runa offers nothing for eight hours: about one to get home, and the seven or more adults are advised to sleep (Watson et al., 2015), which night work already cuts short (Pilcher et al., 2000). A night is four hours or more of 10 PM to 6 AM, from your calendar or your work hours, up to 14 hours long. "Sleep", "On call", "Hotel" and the same thing every single night don't count. It works by itself and says nothing about you sleeping; any time you pick yourself is still yours. Free time means the same thing everywhere: the lists, the arc, bar and ring, Week's day bars and the widget all leave out work, those eight hours, and anything before your day starts or after it ends.
 
-**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus your day drawn, difficulty in words, and how the levels are tuned). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
+**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus difficulty in words, and how the levels are tuned). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
 ### Themes
 
-Five themes, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. Each is a whole: the page, the cards, the colour you tap, the light in the icons and the sky at the top of Today. Day or Night, and how the day is drawn, work with any of them.
+Five themes, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. Each is a whole: the page, the cards, the colour you tap, the light in the icons and the sky at the top of Today. Day or Night works with any of them, and so does how the day is drawn on the Mac.
 
 | Theme | At night | You tap | Its light |
 |---|---|---|---|
@@ -307,6 +307,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Sirois, F., & Pychyl, T. (2013). Procrastination and the priority of short-term mood regulation: Consequences for future self. *Social and Personality Psychology Compass, 7*(2), 115–127.
 - Sniehotta, F. F., Schwarzer, R., Scholz, U., & Schüz, B. (2005). Action planning and coping planning for long-term lifestyle change: Theory and assessment. *European Journal of Social Psychology, 35*(4), 565–576.
 - Treisman, A. M., & Gelade, G. (1980). A feature-integration theory of attention. *Cognitive Psychology, 12*(1), 97–136.
+- Vogel, D., & Baudisch, P. (2007). Shift: A technique for operating pen-based interfaces using touch. *Proceedings of CHI 2007*, 657–666.
 - Watson, N. F., et al. (2015). Recommended amount of sleep for a healthy adult: A joint consensus statement of the American Academy of Sleep Medicine and Sleep Research Society. *Sleep, 38*(6), 843–844.
 - Weiser, M., & Brown, J. S. (1996). Designing calm technology. *PowerGrid Journal, 1*(1).
 - Xie, J., Zhang, K., Chen, J., Zhu, T., Lou, R., Tian, Y., Xiao, Y., & Su, Y. (2024). TravelPlanner: A benchmark for real-world planning with language agents. *ICML 2024*.
