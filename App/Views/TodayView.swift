@@ -130,7 +130,6 @@ struct TodayView: View {
                 WorthKnowing(model: model, insights: worth, empty: "Nothing else for now.", openWeek: openWeek)
             }
         }
-        if settings.moreDetail { CheckInView(model: model) }
         StatusNotes(model: model)
             .padding(.horizontal, Space.l)
             .padding(.top, Space.xs)

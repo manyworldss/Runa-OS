@@ -51,7 +51,7 @@ xcrun simctl ui booted content_size large         # the default
 | Voice | launch with `-RunaOpen voice` (a fake voice; the real mic doesn't work in the simulator) | The voice fan's height (96 pt) and the fan staying inside it with 4+ to-dos heard; numbered lines: number and text on one baseline. |
 | Week | **Week** at top right | Each row: weekday and date column, line, hours column. At the largest text the date column (36 pt) may clip. "Due: …" and the time chips should start exactly under the line, not under the date. Section header trailing text vs the title. |
 | Week, planning | tap a to-do chip | The suggestion row ("Runa suggests …" + **Plan it**). Chips under every day. "No free half hour." lines. |
-| Week, bottom | scroll down | Looking back toggle (44 pt tall), Coming up card, Worth knowing list, the on-device model record. |
+| Week, bottom | scroll down | Coming up card, Worth knowing list (gone when there's nothing in it). |
 | Day peek | tap a day row on Week | Line, times under it, free-time rows with **Plan…**. |
 | Settings | gear | Every group; the accent grid (5 across) on the small phone. |
 | To-do editor | tap a to-do | Push-to chips, difficulty and size rows. |

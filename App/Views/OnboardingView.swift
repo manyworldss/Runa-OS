@@ -303,17 +303,14 @@ struct IntroStep: View {
 
             VStack(alignment: .leading, spacing: Space.s + 2) {
                 BeatRow(number: 1, title: "It reads your calendar",
-                        text: "Each event at its time. The gaps are your free time.",
                         reached: beat >= 1, active: beat == 1)
                 BeatRow(number: 2, title: "It says what's coming",
-                        text: "One sentence, with the hours behind it.",
                         reached: beat >= 2, active: beat == 2)
                 BeatRow(number: 3, title: "It finds time for the rest",
-                        text: "Say a to-do and tap a time, or let Runway lay out your week.",
                         reached: beat >= 3, active: beat >= 3)
             }
 
-            Text("It doesn't chat or write anything for you, and nothing goes on your calendar until you tap.")
+            Text("Nothing goes on your calendar until you tap.")
                 .font(Theme.sans(.footnote))
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -472,7 +469,6 @@ private extension ExampleCard {
 private struct BeatRow: View {
     let number: Int
     let title: String
-    let text: String
     let reached: Bool
     let active: Bool
 
@@ -482,13 +478,7 @@ private struct BeatRow: View {
                 .font(Theme.instrument(.callout, .medium))
                 .foregroundStyle(active ? Theme.accentText : Theme.muted)
                 .frame(width: 18, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Theme.sans(.headline))
-                Text(text)
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(title).font(Theme.sans(.headline))
         }
         .opacity(reached ? 1 : 0.38)
         .animation(.easeInOut(duration: 0.45), value: reached)
@@ -535,22 +525,15 @@ private struct PrivacyStep: View {
 
 private struct CalendarStep: View {
     let model: RunaModel
-    /// Access was there before this step: from an earlier install, or you went back.
-    @State private var alreadyConnected = false
-
-    static let privateAppointments = "Doctor's visits, therapy and similar count as busy, but Runa never names them, asks about them or learns from them. Reminders to take medicine stay private too, and take none of your free time."
+    static let privateAppointments = "Doctor's visits, therapy and similar count as busy, but Runa never names them, asks about them or learns from them."
 
     var body: some View {
         let service = model.calendarService
         VStack(alignment: .leading, spacing: 12) {
             if service.hasAccess {
                 StepTitle(text: "Here's your day.")
-                if alreadyConnected {
-                    Text("Your calendar is already connected.")
-                        .foregroundStyle(.secondary)
-                }
                 YourDayPreview(model: model)
-                Text("Which calendars count toward your load? Leave off ones that aren't really yours, like holidays or a shared family calendar.")
+                Text("Turn off any that aren't really yours, like holidays or a shared family calendar.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.s)
@@ -568,8 +551,6 @@ private struct CalendarStep: View {
                 CalendarDeniedNote()
             } else {
                 StepTitle(text: "Connect your calendar")
-                Text("Runa reads your events on this \(PrivacyPromises.device) to see how full each day is.")
-                    .fixedSize(horizontal: false, vertical: true)
                 Text(Self.privateAppointments)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -578,7 +559,6 @@ private struct CalendarStep: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: service.hasAccess)
-        .onAppear { alreadyConnected = service.hasAccess }
     }
 }
 
@@ -604,9 +584,6 @@ private struct YourDayPreview: View {
                     FigureLine(text: HeroCardData.dayBasis(card.forecast))
                 }
                 .accessibilityElement(children: .combine)
-                Text("Today opens with this.")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(Theme.muted)
             }
             .cardFrame()
             .background {
@@ -651,15 +628,7 @@ private struct DayStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             StepTitle(text: "Your waking hours")
-            Text("Runa compares what's booked with the hours you're awake. That's how it tells a light day from a heavy one.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             DayHours(settings: settings)
-            Text("It also points out heavy stretches, deadlines and days with no break. Choose which in Settings → What Runa watches for.")
-                .font(Theme.sans(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Space.xs)
         }
         .font(Theme.sans(.body))
     }
@@ -672,18 +641,9 @@ private struct LookStep: View {
     @Bindable var settings: RunaSettings
     @Binding var picked: Look?
 
-    #if os(iOS)
-    private static let hint = "Pick a theme. Runa changes as you tap, so you can see it before you go on."
-    #else
-    private static let hint = "Pick a theme, then how your day is drawn. Runa changes as you tap, so you can see it before you go on."
-    #endif
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             StepTitle(text: "Make it yours")
-            Text(Self.hint)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             LookPicker(selection: picked) { look in
                 picked = look
                 settings.choose(look)
@@ -703,8 +663,6 @@ private struct LookStep: View {
                     HomeChoice(settings: settings, customise: false)
                 }
                 .transition(.opacity)
-                Text("You can change all of this later in Settings.")
-                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
             }
         }
         .animation(.easeInOut(duration: 0.25), value: picked)
@@ -717,13 +675,13 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             StepTitle(text: "Notifications, as many as you want")
-            Text("Each is optional, and old ones clear themselves. None names an event from your calendar, since others can see your lock screen. If you use Runa on a Mac too, turn these on for one device only.")
+            Text("None of them names an event from your calendar.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(isOn: $settings.eveningNudge) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Tomorrow, at \(Formats.hour(settings.eveningHour, calendar: .current))")
-                    Text("“Tomorrow: packed morning, light afternoon. First break 12:30 PM.” With Plan it when Runa has a time for a to-do.")
+                    Text("Evening note, at \(Formats.hour(settings.eveningHour, calendar: .current))")
+                    Text("“Tomorrow: packed morning, light afternoon. First break 12:30 PM.”")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -738,14 +696,10 @@ private struct NudgeStep: View {
             Toggle(isOn: Binding(get: { settings.blockReminder > 0 }, set: { settings.blockReminder = $0 ? 10 : 0 })) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Before a planned block")
-                    Text("“Essay in 10 min”, with Done. Change the time in Settings.")
+                    Text("“Essay in 10 min.”")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                 }
             }
-            Text("Nothing to log or check back on. In the evening Runa may ask how heavy the day felt, one tap or skip, so \"heavy\" tunes to you.")
-                .font(Theme.sans(.callout))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

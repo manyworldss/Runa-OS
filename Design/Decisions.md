@@ -10,6 +10,19 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Less to read, and three things gone from Week · Dec 22
+
+- **The owner:** "Sometimes there's areas on the app where there's text that doesn't need to exist, or instructions that don't need to exist, or explanations. It just overcomplicates the app." The scorecard "is pointless", and the hour-by-hour page "just doesn't work."
+- **Gone from Week:** the block about the on-device model, the scorecard with its "0/14 rated" ring, and the page where you dragged to-dos hour by hour. A day opens the same simple page as from Today: its free times, and what's on.
+- **The evening question went from the iPhone too** ("How heavy did today feel?", which only showed in Full). All it did that you could see was fill that ring.
+- **The test for every line of text:** does it help someone decide something, get unstuck, or know what happens to their data? If not, it goes. How Runa works, how to use a gesture, "you can change this later", and lines that said the title again all went.
+- **What stayed:** the privacy promises, what to do when a permission is off, words that explain a choice you're making, and what's read out by VoiceOver.
+- **Why it's right, from research:** people don't read manuals. They start using the thing, because they came to get something done (Carroll & Rosson, 1987, "the paradox of the active user"). And needless words compete with the ones that matter (Nielsen's heuristic on minimalist design). The same guidance warns that a page can look clean and still fail if it leaves out what people need, which is why the test above has a "get unstuck" in it.
+- **What we lose:** the scorecard was also how someone could check Runa's record. The ✦ mark still says what the on-device model did and lets you fix it, where it happened.
+- **Kept underneath:** Runway still learns which part of the day your planned work gets done in. It just doesn't report on it. The hour grid's rules are still in the code, tested, if we find a better page for them.
+- **Rests on:** the owner's own use for all three; the research above for the text.
+- **What would change our mind:** testers stuck on a screen where we cut a line. Then the screen is unclear, and we fix that before putting the line back.
+
 ### The day graphic comes off the iPhone · Dec 22
 
 - **The owner, using it:** "It gets stuck specifically on the graphic, the line, the circle, or the arc... and you can't move the app." Then: "It's pretty", but "is there even a point of having it?" and "your thumb literally blocks the text."

@@ -177,12 +177,6 @@ struct WeekHeader: View {
                 .contentTransition(.opacity)
             FigureLine(text: line.figures)
                 .contentTransition(.numericText())
-            if model.settings.moreDetail && week.change == nil {
-                Text("Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar.")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .padding(.bottom, Space.xs)
         .animation(.snappy(duration: 0.45), value: line)

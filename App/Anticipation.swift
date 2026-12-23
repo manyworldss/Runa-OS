@@ -768,8 +768,11 @@ extension RunaModel {
             stated: Set(eventDifficulty.keys),
             skipped: Set(settings.questionSkips.filter { $0.value > now }.keys))
         if asking != question { question = asking }
+        #if os(macOS)
+        // Only the Mac's day card says it.
         let summary = followThrough()
         if summary != followThroughSummary { followThroughSummary = summary }
+        #endif
         intelligence.readNewTitles(in: calendarService)
         planNudges(week: week, upcoming: upcoming)
         publishSnapshot(week: week, upcoming: upcoming)

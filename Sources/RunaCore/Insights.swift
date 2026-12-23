@@ -50,17 +50,17 @@ public struct Insight: Equatable, Sendable, Identifiable {
     }
 
     /// What people can switch off in Setup, in plain words.
-    public static let groups: [(id: String, title: String, detail: String)] = [
-        ("week", "Your week vs. your usual", "When the next 7 days are much heavier or lighter than your past month"),
-        ("todos", "Your to-dos", "Whether there's time for each, and when to do it"),
-        ("deadlines", "Deadlines", "Whether there's open time before one"),
-        ("streaks", "Heavy stretches", "Several heavy days in a row, and when you can recover"),
-        ("breaks", "No breaks", "Hours booked straight through, or no free hour for focus"),
-        ("nights", "Short nights", "A late finish followed by an early start"),
-        ("busiest", "Busiest day", "Which day has the most going on"),
-        ("pack", "Packing for trips", "A time to pack before you travel, longer for a longer trip"),
-        ("gift", "Gifts for birthdays", "A time to get a gift before a birthday on your calendar"),
-        ("prepare", "Getting ready for interviews", "A time to prepare in the days before an interview"),
+    public static let groups: [(id: String, title: String)] = [
+        ("week", "Your week vs. your usual"),
+        ("todos", "Your to-dos"),
+        ("deadlines", "Deadlines"),
+        ("streaks", "Heavy stretches"),
+        ("breaks", "No breaks"),
+        ("nights", "Short nights"),
+        ("busiest", "Busiest day"),
+        ("pack", "Packing for trips"),
+        ("gift", "Gifts for birthdays"),
+        ("prepare", "Getting ready for interviews"),
     ]
 
     /// Stable across refreshes (the wording can change, "tomorrow" becomes "today"),

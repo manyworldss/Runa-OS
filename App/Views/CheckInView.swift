@@ -1,9 +1,13 @@
+#if os(macOS)
 import SwiftUI
 
 /// One optional evening question, answered with a single tap: "How heavy did today
 /// feel?" It's the only thing Runa asks after the fact, and only because it's how the
 /// light / steady / heavy thresholds tune to you. Skipping is one tap too.
 /// (Events aren't asked about afterwards: you say how hard they are ahead of time.)
+///
+/// Mac only since Dec 22. On the iPhone all it did that you could see was count toward
+/// "0/14 rated", and the owner called that pointless.
 struct CheckInView: View {
     let model: RunaModel
 
@@ -71,3 +75,4 @@ private struct Prompt: View {
         .cardFrame()
     }
 }
+#endif

@@ -25,10 +25,6 @@ struct CrunchCard: View {
             Text(headline(calendar: calendar))
                 .font(Theme.sans(.body, .medium))
                 .fixedSize(horizontal: false, vertical: true)
-            Text(detail)
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             ForEach(crunch.due.prefix(4)) { todo in
                 DueRow(model: model, todo: todo)
             }
@@ -43,9 +39,6 @@ struct CrunchCard: View {
         }
         return "The week of \(week) has \(crunch.due.count) things to finish."
     }
-
-    /// What to do about it, not the sum (owner, Dec 22).
-    private var detail: String { "Doing some of it this week keeps that week from piling up." }
 }
 
 /// One to-do from the crunch: planned (and when), or the first free time with a tap
@@ -81,46 +74,6 @@ private struct DueRow: View {
                 .foregroundStyle(Theme.accentText)
             }
         }
-    }
-}
-
-/// "Planned: 5 of 6 done. Not planned: 2 of 7." Your own evidence for Runa's main idea.
-struct FollowThroughCard: View {
-    let result: FollowThrough
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Theme.label("Last 4 weeks")
-            HStack(alignment: .top, spacing: Space.l) {
-                column("WITH A TIME", done: result.plannedDone, of: result.planned)
-                column("WITHOUT", done: result.unplannedDone, of: result.unplanned)
-            }
-            Text(sentence)
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .cardFrame()
-        .accessibilityElement(children: .combine)
-    }
-
-    private func column(_ label: String, done: Int, of total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label.sentenceCased).font(Theme.sans(.caption2)).foregroundStyle(.secondary)
-            Text(total == 0 ? "–" : "\(done) of \(total)").font(Theme.mono(.title2, .light))
-            Text("done").font(Theme.sans(.caption2)).foregroundStyle(.secondary)
-        }
-    }
-
-    private var sentence: String {
-        guard result.planned > 0, result.unplanned > 0 else {
-            return "To-dos you gave a time to, and how many got done."
-        }
-        let planned = Double(result.plannedDone) / Double(result.planned)
-        let unplanned = Double(result.unplannedDone) / Double(result.unplanned)
-        if planned > unplanned + 0.15 { return "Giving a to-do a time works for you: more of those got done." }
-        if unplanned > planned + 0.15 { return "Planned to-dos aren't getting done more often. Maybe the times Runa suggests don't suit you." }
-        return "About the same either way so far."
     }
 }
 
@@ -238,10 +191,6 @@ struct DayPeek: View {
                             }
                         }
                         .padding(.vertical, Space.xs)
-                    }
-                    if open.isEmpty && !stretches.isEmpty {
-                        Text("No open to-dos to plan. Add one from the home screen.")
-                            .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                     }
                 }
 

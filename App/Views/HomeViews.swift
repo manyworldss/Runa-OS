@@ -167,16 +167,6 @@ struct ScheduleView: View {
             }
             .buttonStyle(.plain)
             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
-
-            if !upcoming.items.isEmpty && model.settings.moreDetail {
-                // Standing instructions made the card busy (testers, Dec 15); with More
-                // detail on, the part you can't see (long-press) is still said.
-                Text("Long-press an event to set how hard it is, hide it, or mark it private or as a deadline.")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Space.xs)
-            }
         }
         .cardFrame()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }

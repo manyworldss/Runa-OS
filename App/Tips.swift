@@ -1,7 +1,7 @@
 import SwiftUI
 import TipKit
 
-/// One-time hints for what's behind a hold or a drag (owner, Dec 18: "more dynamic: long
+/// One-time hints for what's behind a hold (owner, Dec 18: "more dynamic: long
 /// press, hidden features like drag… the app must communicate how it works"). A hidden
 /// gesture has no signifier, so people don't find it (Norman, 2013); a hint shown once,
 /// in place, the first time it's useful, teaches it without a tour (Carroll, 1990).
@@ -17,12 +17,6 @@ struct HoldTodoTip: Tip {
         #endif
     }
     var image: Image? { Glyph.tap.line }
-}
-
-struct DragBlockTip: Tip {
-    var title: Text { Text("Drag a planned block to move it") }
-    var message: Text? { Text("Hold one to mark it done or take it off your calendar. Tap empty time to see that day.") }
-    var image: Image? { Glyph.grab.line }
 }
 
 /// How someone finds out Runa can look in Reminders. Setup doesn't ask: Apple's question

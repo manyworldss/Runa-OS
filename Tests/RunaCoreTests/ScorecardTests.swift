@@ -88,27 +88,4 @@ final class ScorecardTests: XCTestCase {
         XCTAssertEqual(Scorecard.Part(hour: calendar.component(.hour, from: learned.legs[0].slot.start)), .afternoon)
         XCTAssertTrue(calendar.isDate(learned.legs[0].slot.start, inSameDayAs: now), "still today: a better hour, not a later day")
     }
-
-    // MARK: Day calls and lines
-
-    func testDayCallsCompareLevelsWithHowDaysFelt() {
-        let profile = LoadProfile.general
-        let light = profile.steadyFrom - 0.1, heavy = profile.heavyFrom + 0.1
-        let calls = Scorecard.dayCalls([(light, 1), (heavy, 5), (heavy, 2), (light, 0)], profile: profile)
-        XCTAssertEqual(calls.matched, 2)
-        XCTAssertEqual(calls.judged, 3, "a skipped answer isn't judged")
-    }
-
-    func testLinesOnlySayWhatTheyCanBackUp() {
-        XCTAssertTrue(Scorecard.lines(outcomes: [], hours: Scorecard.Hours(), runway: .init(), dayCalls: (0, 0)).isEmpty)
-        let all = outcomes(9, kept: 0, missed: 4) + outcomes(14, kept: 4, missed: 0)
-        let lines = Scorecard.lines(outcomes: all, hours: Scorecard.hours(all, calendar: calendar),
-                                    runway: .init(suggested: 6, added: 5, takenOff: 1), dayCalls: (8, 10))
-        XCTAssertEqual(lines, [
-            "Planned blocks: 4 of 8 ended with the to-do done that day.",
-            "Your planned afternoons go best (4 of 4). Runway now leans toward them.",
-            "Runway: 6 suggested, 5 added, 1 taken off.",
-            "Light, steady or heavy matched how 8 of 10 rated days felt.",
-        ])
-    }
 }

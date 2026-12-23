@@ -56,8 +56,6 @@ struct SettingsView: View {
                 SettingsGroup("Calendars", .calendar) {
                     let service = model.calendarService
                     if service.hasAccess {
-                        Text("Which calendars count toward your load.")
-                            .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         CalendarToggles(model: model)
                         if !settings.excludedCalendarIDs.isEmpty {
                             Button("Count all calendars again") {
@@ -84,8 +82,6 @@ struct SettingsView: View {
 
                 if !settings.hiddenEvents.isEmpty {
                     SettingsGroup("Hidden events", .hidden) {
-                        Text("Still in your calendar; Runa doesn't count them.")
-                            .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         ForEach(settings.hiddenEvents.sorted { $0.value < $1.value }, id: \.key) { kind, title in
                             HStack {
                                 Text(title).lineLimit(1)
@@ -106,30 +102,18 @@ struct SettingsView: View {
                 }
 
                 SettingsGroup("Notifications", .bell) {
-                    Toggle(isOn: $settings.eveningNudge) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Tomorrow, at \(Formats.hour(settings.eveningHour, calendar: .current))")
-                            Text("One notification a day. On one device only if you use the Mac too.")
-                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                    Toggle("Evening note, at \(Formats.hour(settings.eveningHour, calendar: .current))", isOn: $settings.eveningNudge)
                     Toggle(isOn: $settings.morningNote) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Morning note, at \(Formats.hour(settings.dayStartHour, calendar: .current))")
-                            Text("Only on days you have something to do: what, and when you'll do it.")
+                            Text("Only on days you have something to do.")
                                 .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     // As many reminders as you want (owner, Dec 18): one before each planned block.
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Before a planned block")
-                            Text("A reminder before each focus block, with Done to tick it off from there.")
-                                .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        Text("Before a planned block")
                         Spacer(minLength: Space.s)
                         Picker("Before a planned block", selection: $settings.blockReminder) {
                             Text("Off").tag(0)
@@ -139,9 +123,6 @@ struct SettingsView: View {
                         .labelsHidden()
                         .tint(Theme.accentText)
                     }
-                    Text("Old notifications clear themselves once they're out of date. None names an event from your calendar, since others can see your lock screen.")
-                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
                     if notificationsBlocked {
                         Text("Notifications are off for Runa. Turn them on in the Settings app, then try again.")
                             .font(Theme.sans(.caption)).foregroundStyle(Theme.accentText)
@@ -181,7 +162,7 @@ struct SettingsView: View {
                 }
 
                 SettingsGroup("About", .info) {
-                    Text("Runa reads your calendar on this device and only writes to it when you tap a time or add a runway. It reads your reminders only if you turn that on. Nothing leaves your devices except iCloud sync to your own account.")
+                    Text("Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -277,9 +258,11 @@ struct HomeChoice: View {
                 if settings.homeStyle == nil { Text("Custom").tag(HomeStyle?.none) }
             }
             .pickerStyle(.segmented)
-            Text(settings.homeStyle?.summary ?? "Your own mix of sections.")
-                .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            if let style = settings.homeStyle {
+                Text(style.summary)
+                    .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if customise {
                 Button {
                     Haptic.choice.play()
@@ -310,14 +293,11 @@ struct HomeChoice: View {
                     Toggle(isOn: $settings.moreDetail) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("More detail")
-                            Text("Each to-do's difficulty and size in words, how hard each event is, and how the levels are tuned.")
+                            Text("How hard and how big each thing is.")
                                 .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Text("What to do now always shows: it's the one thing Runa is for.")
-                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -364,9 +344,9 @@ struct CalendarToggles: View {
     /// Runa sees every account the device's Calendar app has, so a missing school or
     /// work calendar is added there, not in Runa. It appears here as soon as it syncs.
     #if os(iOS)
-    static let addAccountHint = "Missing a calendar, like Outlook for school or Google? Add the account in Settings → Apps → Calendar → Calendar Accounts. It shows up here once it syncs."
+    static let addAccountHint = "Missing one? Add its account in Settings → Apps → Calendar → Calendar Accounts."
     #else
-    static let addAccountHint = "Missing a calendar, like Outlook for school or Google? Add the account in System Settings → Internet Accounts. It shows up here once it syncs."
+    static let addAccountHint = "Missing one? Add its account in System Settings → Internet Accounts."
     #endif
 
     var body: some View {
@@ -515,7 +495,7 @@ struct WorkHoursSetting: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Work hours")
                         .font(Theme.sans(.body))
-                    Text("Runa plans around them. Include the trip there and back. If your shifts change, put them on your calendar instead.")
+                    Text("Include the trip there and back.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -529,14 +509,8 @@ struct WorkHoursSetting: View {
                 row("From", work.start, in: 0...1410) { change(work, start: $0, end: max(work.end, $0 + 60)) }
                 row("To", work.end, in: (work.start + 60)...(work.start + 960)) { change(work, end: $0) }
                 Toggle(isOn: Binding(get: { work.fitsThingsIn }, set: { change(work, fitsThingsIn: $0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("I can fit things in at work")
-                            .font(Theme.sans(.body))
-                        Text("Runa offers times during work too, between your meetings. Good if you work from home.")
-                            .font(Theme.sans(.caption))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text("I can fit things in at work")
+                        .font(Theme.sans(.body))
                 }
                 .tint(Theme.accent)
             }
@@ -609,13 +583,7 @@ struct InsightToggles: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Insight.groups, id: \.id) { group in
-                Toggle(isOn: binding(for: group.id)) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(group.title)
-                        Text(group.detail).font(Theme.sans(.caption)).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                Toggle(group.title, isOn: binding(for: group.id))
             }
         }
     }
@@ -638,7 +606,7 @@ struct IntelligenceToggle: View {
         Toggle(isOn: $settings.useIntelligence) {
             VStack(alignment: .leading, spacing: 1) {
                 Text("On-device intelligence")
-                Text("Reads messy event titles and to-do lines, and words your day in a sentence. Apple's model, on this device only. Anything marked ✦ came from it: tap the mark to see what it did. \(model.intelligence.note)")
+                Text("Helps read event titles and to-dos. \(model.intelligence.note)")
                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -799,7 +767,7 @@ struct CalendarAccessNote: View {
                 if service.wasDenied {
                     CalendarDeniedNote()
                 } else {
-                    Text("Connect your calendar so Runa can see what's coming. It reads events on this device only.")
+                    Text("Runa needs it to see what's coming. It's read on this device only.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ConnectCalendar(model: model)

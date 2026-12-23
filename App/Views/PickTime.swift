@@ -191,9 +191,6 @@ private struct WorkHoursSheet: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 WorkHoursSetting(settings: model.settings)
                 HStack {
-                    Text("Change these any time in Settings.")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(Theme.muted)
                     Spacer()
                     PillButton(title: "Done") { dismiss() }
                 }

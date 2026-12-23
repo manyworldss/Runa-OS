@@ -9,9 +9,6 @@ import SwiftUI
 /// heading, not a summary of it (situation awareness, Endsley, 1995). Aligned rows on
 /// one time axis make days comparable by position, the easiest thing for the eye to
 /// judge (Cleveland & McGill, 1984).
-///
-/// Looking back (did planned to-dos get done, what makes your days heavy) is a short
-/// reflection on Sundays, and folded away the rest of the week.
 struct WeekView: View {
     let model: RunaModel
     var embedded = false
@@ -23,23 +20,15 @@ struct WeekView: View {
     #endif
     var openSettings: (() -> Void)? = nil
     @State private var crunch: Insights.Crunch?
-    @State private var followThrough = FollowThrough()
-    @State private var scorecard: [String] = []
     @State private var peek: PeekDay?
-    /// The day whose hours are open (iPhone): Week leads with the seven lines and the
-    /// hour grid sits inside a day (owner's call, Dec 18: "forecast first").
-    @State private var hours: PeekDay?
     /// The to-do you picked, to place in one of the days.
     @State private var picked: UUID?
-    @State private var lookingBack = false
     /// The Runway draft being looked at, and what was just added from one.
     @State private var runway: Runway.Draft?
     @State private var runwayTaken: RunwayTaken?
-    @State private var runwaySuggested = 0
     @State private var runwayLanded = Int.max
     var body: some View {
         let calendar = Calendar.current
-        let sunday = calendar.component(.weekday, from: model.now) == 1
         VStack(spacing: 0) {
         #if os(iOS)
         // The same frame as Today: what it's about and how to move in it stay put at the
@@ -47,7 +36,7 @@ struct WeekView: View {
         VStack(alignment: .leading, spacing: Space.m) {
             if let week = model.week {
                 WeekHeader(model: model, week: week, openSettings: openSettings ?? {})
-                PlannerModePicker(mode: $plannerMode, hint: nil)
+                PlannerModePicker(mode: $plannerMode)
             } else {
                 ScreenHeader(eyebrow: "Next 7 days", title: "Week", openSettings: openSettings ?? {})
             }
@@ -61,9 +50,7 @@ struct WeekView: View {
             VStack(alignment: .leading, spacing: Self.gap) {
                 if let week = model.week {
                     // The top, tightened (owner, Dec 18: "not a fan of the week page… the
-                    // top"): the week's hours and the Runway offer share one card; how tuned
-                    // Runa is moved to Looking back; the to-do chips sit under the mode
-                    // switch in one scrolling row instead of a wall above it.
+                    // top"): the week's hours and the Runway offer share one card.
                     let runwayBusy = runway != nil || runwayTaken != nil
                     #if os(iOS)
                     let sentenceAbove = embedded
@@ -74,39 +61,36 @@ struct WeekView: View {
                         // The hours are in the title's figures; the Runway offer is its
                         // own one-line card.
                         if !runwayBusy {
-                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested, landed: $runwayLanded,
-                                       inline: true, framed: true)
+                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, framed: true)
                         }
                     } else {
                         VStack(alignment: .leading, spacing: Space.m) {
-                            WeekPill(week: week, moreDetail: model.settings.moreDetail)
+                            WeekPill(week: week)
                             if !runwayBusy {
-                                RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested, landed: $runwayLanded, inline: true)
+                                RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded)
                             }
                         }
                         .cardFrame()
                     }
                     if runwayBusy {
-                        RunwayCard(model: model, draft: $runway, taken: $runwayTaken, suggested: $runwaySuggested, landed: $runwayLanded)
+                        RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded)
                     }
                     // One way to place things at a time: while a runway draft is open, the
                     // one-at-a-time picker waits.
                     #if os(iOS)
-                    // Atomic mode swap: keeps ToPlace + WeekLines together and prevents
-                    // outgoing views or DayGrid snapshots from overlapping To-dos mid-switch.
+                    // The swap is at once, so the days never show through the to-dos.
                     Group {
                         if plannerMode == .time {
                             // The to-do chips that sat above these went on Dec 21: pick one,
                             // then find a time, was two steps for what To-dos does in one.
-                            WeekLines(model: model, week: week, todo: pickedTodo, open: { hours = PeekDay(day: $0) }, place: place,
+                            WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
                                       draft: runwayLegs)
                                 .padding(.horizontal, Space.l + Space.xs)
                                 .padding(.top, Space.l + 2)
                                 .dayBlock()
                                 .id(WeekPlanner.Mode.time)
                         } else {
-                            WeekPlanner(model: model, week: week, mode: $plannerMode, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, commit: commit,
-                                        draft: runwayLegs, showsPicker: false)
+                            WeekPlanner(model: model)
                                 .id(WeekPlanner.Mode.task)
                         }
                     }
@@ -118,23 +102,17 @@ struct WeekView: View {
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
                               draft: runwayLegs)
                     #endif
-                    if sunday { LookingBack(model: model, followThrough: followThrough, scorecard: scorecard) }
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
-                    WorthKnowing(model: model, insights: model.insights)
-                    if !sunday {
-                        LookingBackButton(open: lookingBack) {
-                            Haptic.choice.play()
-                            withAnimation(.snappy) { lookingBack.toggle() }
-                        }
-                        if lookingBack { LookingBack(model: model, followThrough: followThrough, scorecard: scorecard) }
+                    // Only when there's something in it: a card to say nothing stands out
+                    // is one more thing to read.
+                    if !model.insights.isEmpty || model.question != nil {
+                        WorthKnowing(model: model, insights: model.insights)
                     }
                 } else {
                     Text("Connect your calendar in Settings and Runa will lay out your week.")
                         .foregroundStyle(Theme.muted)
                         .cardFrame()
                 }
-                ModelRecord(model: model)
-                    .padding(.top, Space.s)
             }
             #if os(macOS)
             // Inside the Mac panel, which already has its margins and the Today / Week switch.
@@ -149,15 +127,8 @@ struct WeekView: View {
         }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
-        #if os(iOS)
-        .sheet(item: $hours) { open in
-            if let week = model.week {
-                DayDetail(model: model, week: week, day: open.day, todo: pickedTodo, commit: commit, draft: runwayLegs)
-            }
-        }
-        #endif
-        // Further ahead and further back: worked out when you open Week and when your
-        // to-dos or plans change, not on every tick.
+        // Further ahead: worked out when you open Week and when your to-dos or plans
+        // change, not on every tick.
         .onAppear {
             lookAround()
         }
@@ -166,10 +137,6 @@ struct WeekView: View {
         .task {
             if DebugTour.open == "peek", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {
                 peek = PeekDay(day: tomorrow)
-            }
-            if DebugTour.open == "day", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {
-                try? await Task.sleep(for: .seconds(1))
-                hours = PeekDay(day: tomorrow)
             }
             if let name = DebugTour.argument("pick") { picked = model.todos.first { $0.name == name }?.id }
             if UserDefaults.standard.string(forKey: "RunaPlanner") == "task" { plannerMode = .task }
@@ -181,7 +148,6 @@ struct WeekView: View {
         #endif
         .onChange(of: model.todos) { _, _ in lookAround() }
         .onChange(of: model.plannedTodos) { _, _ in lookAround() }
-        .onChange(of: runwayTaken) { _, _ in scorecard = model.scorecardLines() }
     }
 
     #if os(iOS)
@@ -199,8 +165,6 @@ struct WeekView: View {
 
     private func lookAround() {
         crunch = model.crunch()
-        followThrough = model.followThrough()
-        scorecard = model.scorecardLines()
     }
 
     /// Puts the picked to-do at the start of a free stretch, then lets go of it.
@@ -236,7 +200,7 @@ private struct ToPlace: View {
         if !open.isEmpty {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(picked == nil ? "Give a to-do a time: pick one, then a free time below." : "Now pick a free time below, or tap a day for every hour.")
+                    Text(picked == nil ? "Give a to-do a time" : "Pick a free time below")
                         .font(Theme.sans(.caption, .medium))
                         .foregroundStyle(picked == nil ? Theme.muted : Theme.accentText)
                     Spacer(minLength: 0)
@@ -532,126 +496,9 @@ private struct WeekDayLine: View {
     }
 }
 
-/// Opens the reflection on the days that aren't Sunday. A real button, in the accent:
-/// as a small grey label with a chevron it read as a heading, and was missed.
-private struct LookingBackButton: View {
-    let open: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.s) {
-                RunaIcon(.history, size: 24)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Looking back").font(Theme.sans(.body, .semibold))
-                    Text("How planned to-dos went, and what makes days heavy")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(Theme.text.opacity(0.7))
-                        .lineLimit(2)
-                }
-                Spacer(minLength: Space.s)
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .rotationEffect(.degrees(open ? 180 : 0))
-            }
-            .foregroundStyle(Theme.accentText)
-            .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.m)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous).fill(Theme.wash(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
-                .strokeBorder(Theme.accent, lineWidth: 1.5))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Looking back")
-        .accessibilityValue(open ? "Open" : "Closed")
-        .accessibilityHint("Shows how planned to-dos went and what makes your days heavy")
-    }
-}
-
-/// How Runa's plans have gone, in a few plain lines, and what it does with that. Until
-/// there's enough to say, it says what it will show and when. Scoring its own calls is
-/// how Runa gets better at them; showing the score is what lets you trust it the right
-/// amount (Lee & See, 2004).
-private struct ScorecardCard: View {
-    let lines: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Theme.label("Runa's scorecard")
-            if lines.isEmpty {
-                Text("Nothing to score yet. Once a few planned blocks have passed, Runa shows here how they went, and plans around the times that work for you.")
-                    .font(Theme.sans(.subheadline))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                ForEach(lines, id: \.self) { line in
-                    Text(line)
-                        .font(Theme.sans(.subheadline))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Text("Worked out on this device from your calendar and to-dos. Nothing is sent anywhere.")
-                .font(Theme.sans(.caption))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .cardFrame()
-    }
-}
-
-/// The Sunday reflection: did giving to-dos a time help, and which kinds of events
-/// you've said are hard. Two short facts to carry into the week, not a report.
-private struct LookingBack: View {
-    let model: RunaModel
-    let followThrough: FollowThrough
-    /// How Runa's plans turned out (`Scorecard.lines`).
-    var scorecard: [String] = []
-
-    var body: some View {
-        let hard = heavyKinds
-        VStack(alignment: .leading, spacing: Space.m) {
-            ScorecardCard(lines: scorecard)
-            if followThrough.isMeaningful { FollowThroughCard(result: followThrough) }
-            HStack(alignment: .center, spacing: Space.l) {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Theme.label("What makes your days heavy")
-                    Text(hard.isEmpty
-                         ? "Nothing yet. On the home screen, tap “how hard?” next to an event; Runa counts that kind for more from then on."
-                         : "You've said these are hard, so Runa counts them for more: " + hard.joined(separator: ", ") + ".")
-                        .font(Theme.sans(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // Evenings rated toward a tuned Runa: about Runa, not about this week, so
-                // it lives here rather than at the top of Week.
-                TuningRing(rated: model.profile.ratedDays)
-            }
-            .cardFrame()
-        }
-    }
-
-    /// Event kinds you rated hard, heaviest first, by name where Runa has seen one.
-    private var heavyKinds: [String] {
-        let titles = Dictionary((model.week?.itemsByDay.flatMap { $0 } ?? []).map { ($0.kindKey, $0.title) },
-                                uniquingKeysWith: { first, _ in first })
-        return model.profile.eventWeights
-            .filter { $0.value > 1 }
-            .sorted { $0.value > $1.value }
-            .prefix(4)
-            .map { titles[$0.key] ?? $0.key.capitalizedFirst }
-    }
-}
-
-/// "1.3×  This week is heavier than your usual." with a ring for how tuned Runa is.
-/// Framed as an architectural elevated card rather than a tall capsule outline.
+/// "1.3×  This week is heavier than your usual."
 private struct WeekPill: View {
     let week: Insights.Week
-    /// How the comparison works, for those who turned on More detail. Shown to everyone
-    /// before Dec 17, it made Week open on a paragraph about Runa instead of your week.
-    var moreDetail = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.l) {
@@ -662,12 +509,6 @@ private struct WeekPill: View {
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if moreDetail && week.change == nil {
-                    Text("Runa compares it with your usual once 3 of your last 4 weeks have time on the calendar.")
-                        .font(Theme.sans(.caption))
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -690,43 +531,6 @@ private struct WeekPill: View {
                 : "Less booked so far than your usual \(Insights.hours(usual)); the end of the week may not be planned yet."
         }
         return "About your usual week (\(Insights.hours(usual)) booked)."
-    }
-}
-
-/// How many evenings you've rated toward a tuned Runa (the day card says "tuned" at
-/// the same number): one dot per evening, filled as you rate. Until Dec 17 it was a ring
-/// that filled up, which at 0 looked like something still loading; separate dots say
-/// it's a count of evenings and show that it has started.
-private struct TuningRing: View {
-    let rated: Int
-    private let target = LoadProfile.tunedAfter
-
-    var body: some View {
-        let radius: CGFloat = 26
-        let dot: CGFloat = 5.5
-        ZStack {
-            ForEach(0..<target, id: \.self) { index in
-                let angle = Double(index) / Double(target) * 2 * .pi - .pi / 2
-                Circle()
-                    .fill(index < rated ? Theme.accent : Theme.text.opacity(0.13))
-                    .frame(width: dot, height: dot)
-                    .offset(x: radius * CGFloat(cos(angle)), y: radius * CGFloat(sin(angle)))
-            }
-            // Labelled: "0/14" alone didn't say what was counted.
-            VStack(spacing: 0) {
-                Text("\(min(rated, target))/\(target)")
-                    .font(Theme.mono(.caption2))
-                Text("rated")
-                    .font(Theme.sans(.caption2))
-                    .foregroundStyle(Theme.muted)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(width: 2 * (radius - dot) - 4)
-        }
-        .frame(width: 2 * radius + dot + 4, height: 2 * radius + dot + 4)
-        .accessibilityElement()
-        .accessibilityLabel("\(rated) of \(target) days rated to tune Runa to you")
     }
 }
 
@@ -962,83 +766,5 @@ private struct SlotChoices: View {
     private func label(_ slot: DateInterval, calendar: Calendar) -> String {
         TodoLoad.dayText(slot.start, now: Date(), calendar: calendar).capitalizedFirst
             + " " + Formats.time(slot.start, calendar: calendar)
-    }
-}
-
-/// What the on-device model has done, in one place, with a way to undo each call it
-/// made about your calendar. Showing every model touch means you'll also see its
-/// mistakes, and people drop a system quickly after seeing it err (Dietvorst, Simmons
-/// & Massey, 2015) unless fixing it is easy. So each reading has its correction here.
-private struct ModelRecord: View {
-    let model: RunaModel
-    @State private var open = false
-
-    var body: some View {
-        let flagged = model.intelligence.flagged(in: model.calendarService)
-        let privateCount = flagged.filter { $0.reading.personal && $0.reading.userPrivate == nil }.count
-        let deadlineCount = flagged.filter { $0.reading.deadline && $0.reading.userDeadline == nil }.count
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.xs + 2) {
-                Text("✦").foregroundStyle(Theme.accentText)
-                Theme.label("On-device model")
-            }
-            Text(model.intelligence.note)
-                .font(Theme.sans(.subheadline))
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: Space.s) {
-                Job(text: "Reads event titles once, to spot private appointments and deadlines the word lists miss.")
-                Job(text: "Reads your to-do lines when you pause typing, to fill in the day or size.")
-                Job(text: "Writes the one sentence on the day card, checked against its facts.")
-                Job(text: "Never decides how heavy a day is, never picks how hard something is, and never chats. The rules do the maths.")
-            }
-            if !flagged.isEmpty {
-                Button {
-                    withAnimation(.snappy) { open.toggle() }
-                } label: {
-                    Text("Marked \(privateCount) private · \(deadlineCount) as deadlines \(open ? "▾" : "▸")")
-                        .font(Theme.mono(.caption))
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                if open {
-                    ForEach(flagged, id: \.key) { entry in
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.reading.title ?? entry.key).lineLimit(1)
-                                Text([entry.reading.personal && entry.reading.userPrivate == nil ? "private" : nil,
-                                      entry.reading.deadline && entry.reading.userDeadline == nil ? "deadline" : nil]
-                                    .compactMap { $0 }.joined(separator: " · "))
-                                    .font(Theme.mono(.caption2))
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Wrong") {
-                                Haptic.firm.play()
-                                let item = CalendarItem(title: entry.reading.title ?? entry.key, start: .now, end: .now)
-                                model.intelligence.correct(item, notPrivate: true, notDeadline: true, in: model.calendarService)
-                            }
-                            .buttonStyle(.plain)
-                            .font(Theme.sans(.subheadline, .medium))
-                            .foregroundStyle(Theme.accentText)
-                        }
-                        .padding(.vertical, Space.xs)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct Job: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Text("·").foregroundStyle(Theme.muted)
-            Text(text)
-                .font(Theme.sans(.caption))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
     }
 }

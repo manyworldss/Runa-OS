@@ -39,11 +39,11 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .wrap: return "Tonight, from your evening hour: what's still open from today, with one tap to move it. Your week, on the day your week starts: the 7 days ahead."
+        case .wrap: return "In the evening, what's still open. When your week starts, the 7 days ahead."
         case .graphic: return "Your day drawn as a bar, ring, arc or line."
         case .card: return "Today or tomorrow in a sentence, with its events and to-dos."
         case .todos: return "Your next few to-dos."
-        case .worth: return "What Runa noticed in the week ahead, with what you can do about it."
+        case .worth: return "What Runa noticed in the week ahead."
         case .schedule: return "What's next on your calendar."
         }
     }
@@ -65,13 +65,13 @@ enum HomeStyle: String, CaseIterable, Identifiable {
     var summary: String {
         #if os(iOS)
         switch self {
-        case .simple: return "What to do now, your day as one list, and what's still open tonight. Nothing else."
+        case .simple: return "What to do now, your day as one list, and what's still open tonight."
         case .standard: return "Simple, plus Worth knowing: what Runa noticed in the week ahead."
         case .full: return "Standard, plus each to-do's difficulty and size, and how hard each event is."
         }
         #else
         switch self {
-        case .simple: return "What to do next, your day drawn, your to-dos, and what's still open tonight. Nothing else."
+        case .simple: return "What to do next, your day drawn, your to-dos, and what's still open tonight."
         case .standard: return "Everything, kept light: the day card, Worth knowing and what's coming up."
         case .full: return "Everything, plus each to-do's difficulty and size and how hard each event is."
         }

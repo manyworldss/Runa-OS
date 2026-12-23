@@ -995,7 +995,7 @@ private struct Listening: View {
 
     private func subtitle(heardAnything: Bool) -> String {
         if case .preparing = dictation.state {
-            return "Once only: Apple's speech model is downloading to this iPhone, so Runa can hear you without sending your voice anywhere."
+            return "Downloading Apple's speech model, once."
         }
         if dictation.state == .finishing { return "Checking what you said" }
         return heardAnything

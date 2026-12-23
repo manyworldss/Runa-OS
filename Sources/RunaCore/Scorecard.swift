@@ -5,8 +5,8 @@ import Foundation
 /// may not always be the best way").
 ///
 /// Everything here is worked out from what Runa already has on the phone (focus blocks
-/// on your calendar, when you ticked to-dos off, your evening answers, and what you did
-/// with Runway drafts) and stays there. Nothing watches other apps or the screen.
+/// on your calendar, and when you ticked to-dos off) and stays there. Nothing watches
+/// other apps or the screen. It used to be shown as a scorecard; that went on Dec 22.
 ///
 /// It's how a forecaster improves: score each call against what happened, then keep
 /// what predicts well. Runa's first use of it is **when you get planned work done**:
@@ -132,55 +132,5 @@ public enum Scorecard {
             if outcome.kept { hours.kept[part, default: 0] += 1 }
         }
         return hours
-    }
-
-    /// What you did with Runway drafts, counted.
-    public struct RunwayRecord: Equatable, Sendable, Codable {
-        public var suggested = 0
-        public var added = 0
-        public var takenOff = 0
-        public var dismissed = 0
-
-        public init(suggested: Int = 0, added: Int = 0, takenOff: Int = 0, dismissed: Int = 0) {
-            self.suggested = suggested
-            self.added = added
-            self.takenOff = takenOff
-            self.dismissed = dismissed
-        }
-    }
-
-    /// Runa's light / steady / heavy against how rated days felt (1–2 light, 3 steady,
-    /// 4–5 heavy), using the levels as they are now.
-    public static func dayCalls(_ ratings: [(score: Double, rating: Int)], profile: LoadProfile) -> (matched: Int, judged: Int) {
-        let rated = ratings.filter { (1...5).contains($0.rating) }
-        let matched = rated.filter { entry in
-            let felt: LoadLevel = entry.rating <= 2 ? .light : entry.rating == 3 ? .steady : .heavy
-            return profile.level(for: entry.score) == felt
-        }.count
-        return (matched, rated.count)
-    }
-
-    /// The scorecard in a few lines, for Looking back. Empty until there's something
-    /// to say; each line needs enough behind it.
-    public static func lines(outcomes: [BlockOutcome], hours: Hours, runway: RunwayRecord,
-                             dayCalls: (matched: Int, judged: Int)) -> [String] {
-        var lines: [String] = []
-        if outcomes.count >= 3 {
-            let kept = outcomes.filter(\.kept).count
-            lines.append("Planned blocks: \(kept) of \(outcomes.count) ended with the to-do done that day.")
-        }
-        if let best = hours.best {
-            let kept = hours.kept[best] ?? 0, total = hours.total[best] ?? 0
-            lines.append("Your planned \(best.name)s go best (\(kept) of \(total)). Runway now leans toward them.")
-        }
-        if runway.suggested > 0 {
-            var line = "Runway: \(runway.suggested) suggested, \(runway.added) added"
-            if runway.takenOff > 0 { line += ", \(runway.takenOff) taken off" }
-            lines.append(line + ".")
-        }
-        if dayCalls.judged >= 5 {
-            lines.append("Light, steady or heavy matched how \(dayCalls.matched) of \(dayCalls.judged) rated days felt.")
-        }
-        return lines
     }
 }

@@ -161,7 +161,7 @@ enum DebugTour {
         open.hasPrefix(key + ":") ? String(open.dropFirst(key.count + 1)) : nil
     }
 
-    static var opensWeek: Bool { open == "week" || open == "peek" || open == "day" || open == "runway" || argument("pick") != nil }
+    static var opensWeek: Bool { open == "week" || open == "peek" || open == "runway" || argument("pick") != nil }
 }
 
 #endif

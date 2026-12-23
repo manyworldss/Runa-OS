@@ -163,7 +163,7 @@ struct RemindersSetting: View {
             Toggle(isOn: Binding(get: { service.isOn || service.connecting }, set: turn)) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Use Apple's Reminders")
-                    Text("Today's show with your to-dos, and ticking one off here ticks it off there. Runa also checks your grocery list before you go. It never sends them anywhere.")
+                    Text("Today's show with your to-dos, and ticking one off here ticks it off there. Runa never sends them anywhere.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

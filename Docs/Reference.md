@@ -61,7 +61,7 @@ Off until you turn it on in Settings → Reminders. iOS asks for it separately f
 
 Your next seven days, forecast first. On iPhone the title is the week as a sentence, as on Today: "Heavy days: today and Friday.", with the hours booked, the busiest day when the title names none, and, once there's history, how it compares with your usual week under it.
 
-- **Days.** Each day is a line on one clock, its events as bars, with the hours booked and the level at the end, so a packed Thursday and an open Saturday stand out before any detail: overview first, details on demand (Shneiderman, 1996), with every day on one scale so they compare by position (Cleveland & McGill, 1984). Tap a day to see it hour by hour, with a free time to tap for the to-do you picked. Drag your own focus blocks to a new time and Runa says what the new time runs into; your meetings stay where they are. The Mac shows the same seven lines.
+- **Days.** Each day is a line on one clock, its events as bars, with the hours booked and the level at the end, so a packed Thursday and an open Saturday stand out before any detail: overview first, details on demand (Shneiderman, 1996), with every day on one scale so they compare by position (Cleveland & McGill, 1984). Tap a day for its free times, each with **Plan…** for a to-do, and what's on your calendar: the same page a day opens from Today. The Mac shows the same seven lines.
 - **To-dos.** Grouped by day (Today, This week, Later), in the same rows as Today. Each has one button with the time Runa has for it ("Plan Thu, 5:30 PM"); tap the row for another time. That time is the same everywhere it's shown: Today's card, Runway, the menus and the notifications all read one answer (`Runway.times`).
 - **Runway.** With two or more open to-dos, **Build my runway** lays them across the next 7 days as a draft: "5 to-dos over 4 days. The hard ones are on Thu and Sat, lighter days." The draft shows dashed on the days. It lands on your week piece by piece, in under a second. A big to-do gets up to two hours at a time on different days ("2 of 3"), and what an event calls for is in there too: getting ready for an interview, packing, a gift. A day at work counts as load, and its evening isn't filled past about two and a half hours. Take any off with ×, and **Add all** puts the rest on your calendar, with Undo. It's a draft because Runa suggests and you decide (Parasuraman, Sheridan & Wickens, 2000).
   The rules: due soonest first, never on or after the due day, hard work on the lighter days, not two hard things on one day when there's another choice, heavy days last, more than 3 on a day only to make a due date, and to-dos with no date fill a day at most halfway. Rules place things, not the language model: placing several things under several constraints is where language models do worst (Xie et al., 2024).
@@ -69,7 +69,6 @@ Your next seven days, forecast first. On iPhone the title is the week as a sente
 - **Worth knowing:** Runa compares the coming week with your last four weeks, so it's useful from the first day without you logging anything. It points out a heavier or lighter week than usual, not enough free time before something's due, deadlines, long stretches with no break (Mark, Gudith & Klocke, 2008), several heavy days in a row (recovery between them matters; Meijman & Mulder, 1998), no free hour for focus, and short nights.
   - **Every row can be answered:** pick a time, **Got it**, or **Done** for a deadline you've handled. It goes at once, with Undo, and doesn't come back while it's about the same thing. Say Got it to the same kind three times in two weeks and Runa asks whether to stop showing it.
   - **It follows your calendar.** An event added in the Calendar app, or a sync from another device, shows up straight away.
-- **Looking back,** on Sundays (behind a button the rest of the week): of the to-dos you gave a time to, and the ones you didn't, how many got done; and which kinds of events you've said are hard.
 
 ### Tonight and Your week
 
@@ -108,7 +107,7 @@ The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, you
 
 **After a night up**, Runa offers nothing for eight hours: about one to get home, and the seven or more adults are advised to sleep (Watson et al., 2015), which night work already cuts short (Pilcher et al., 2000). A night is four hours or more of 10 PM to 6 AM, from your calendar or your work hours, up to 14 hours long. "Sleep", "On call", "Hotel" and the same thing every single night don't count. It works by itself and says nothing about you sleeping; any time you pick yourself is still yours. Free time means the same thing everywhere: the lists, the arc, bar and ring, Week's day bars and the widget all leave out work, those eight hours, and anything before your day starts or after it ends.
 
-**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus difficulty in words, and how the levels are tuned). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
+**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus difficulty in words). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
 ### Themes
 
@@ -136,7 +135,7 @@ About a minute, in six steps. Everything in it can be changed later in Settings.
 - **How it works.** A short example plays by itself: a sample day draws in, Runa says it in one sentence, and a to-do gets a time in the gap the sentence named. The three lines underneath light up as each part happens. People learn an app faster from a worked example than from a description of it (Carroll, 1990). The same example is in Settings → How Runa works.
 - **Your theme,** picked by seeing it.
 - **Privacy.** Four promises arrive one at a time: your calendar is read on the device and sent nowhere; your to-dos and answers sync only through your own iCloud; the only AI is Apple's on-device model; and Runa never looks at email, your screen or what you do in other apps, with no account, ads or tracking. This step comes right before the calendar permission, so the reason comes before the system asks (Apple's Human Interface Guidelines on privacy). Each promise is true of the code.
-- **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it. The button says Connecting… while iOS gets its question ready, which can take several seconds, and offers Settings if it never comes. If your calendar was already connected, it says so. After a reinstall or on a new iPhone, your to-dos come back from your iCloud, and Runa says that once.
+- **Calendar.** Right after you connect, the first thing you see is your own day, said the way Today will say it. The button says Connecting… while iOS gets its question ready, which can take several seconds, and offers Settings if it never comes. After a reinstall or on a new iPhone, your to-dos come back from your iCloud, and Runa says that once.
 - **Your waking hours** and **notifications.**
 
 Every animation in setup has a Reduce Motion version that simply fades.
@@ -209,9 +208,9 @@ Events that look like health or personal appointments (doctor, dentist, therapy�
 
 ### How Runa learns
 
-In the evening Runa may ask "How heavy did today feel?" (1–5, or skip). Each answer pairs what the calendar said about the day with how it felt. Over time Runa moves the light / steady / heavy cut-offs to where your days actually change, but only if busier days really did feel heavier (Paas, 1992).
+On the Mac, Runa may ask in the evening "How heavy did today feel?" (1–5, or skip). The iPhone stopped asking on Dec 22. Each answer pairs what the calendar said about the day with how it felt. Over time Runa moves the light / steady / heavy cut-offs to where your days actually change, but only if busier days really did feel heavier (Paas, 1992).
 
-**Looking back** also checks Runa's own plans: how many planned blocks ended with the to-do done that day, which part of the day your planned work tends to get done in, and how often light / steady / heavy matched how a day felt. Each line appears only once there's enough behind it. Once at least 6 blocks have been judged, Runway leans toward the parts of the day where your planned work gets done. Judging from your own record of similar work is the standard fix for over-optimistic plans (Kahneman & Tversky, 1979).
+Runa also checks its own plans, without showing you a score: which part of the day your planned work tends to get done in. Once at least 6 blocks have been judged, Runway leans toward the parts of the day where your planned work gets done. Judging from your own record of similar work is the standard fix for over-optimistic plans (Kahneman & Tversky, 1979).
 
 Everything is worked out on your devices. Nothing is sent anywhere, and no model is trained.
 
@@ -267,6 +266,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Buehler, R., Griffin, D., & Ross, M. (1994). Exploring the "planning fallacy": Why people underestimate their task completion times. *Journal of Personality and Social Psychology, 67*(3), 366–381.
 - Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., & Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. *Psychological Bulletin, 132*(3), 354–380.
 - Apple. (n.d.). *Human Interface Guidelines: Privacy*. https://developer.apple.com/design/human-interface-guidelines/privacy
+- Carroll, J. M., & Rosson, M. B. (1987). Paradox of the active user. In J. M. Carroll (Ed.), *Interfacing Thought: Cognitive Aspects of Human-Computer Interaction*. MIT Press.
 - Carroll, J. M. (1990). *The Nurnberg Funnel: Designing Minimalist Instruction for Practical Computer Skill*. MIT Press.
 - Clark, A., & Chalmers, D. (1998). The extended mind. *Analysis, 58*(1), 7–19.
 - Cleveland, W. S., & McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association, 79*(387), 531–554.
