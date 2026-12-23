@@ -37,11 +37,11 @@ The calendar only shows half your load. To-dos are the other half: the essay, th
 
 - **One button to add.** The mic in the dock opens quick add, already listening. **Type** there switches to the keyboard. There used to be a + beside it that opened the same panel to type; two buttons for one panel was one too many. If Runa can't use the microphone, the panel opens with the text line.
 - **To-do or event.** Something to do (Runa finds the time) isn't the same as somewhere to be (at a set time). As you type, Runa shows which it read, **To-do** or **Event**, and one tap switches it.
-- **Type a to-do:** "essay due fri". Runa reads the name, the day and the size as you type, then you tap **easy**, **medium** or **hard**.
-- **Or say a list.** Tap the mic and say several at once: "essay due friday, it's hard. groceries tomorrow. then call the bank." The panel is your theme's sky: the moon comes up when Runa can hear you, it and the hills move with your voice, and each to-do Runa hears becomes a star, so you can see what it caught while you talk (visibility of system status; Nielsen, 1994). When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the device, and Runa learns your own words (to-do names and event titles).
+- **Type a to-do:** "essay due fri". Runa reads the name, the day and the size as you type. Return, or the arrow, adds it.
+- **Or say a list.** Tap the mic and say several at once: "essay due friday. groceries tomorrow. then call the bank." The panel is your theme's sky: the moon comes up when Runa can hear you, it and the hills move with your voice, and each to-do Runa hears becomes a star, so you can see what it caught while you talk (visibility of system status; Nielsen, 1994). When you stop, Runa splits what you said into separate to-dos for you to check. Speech is recognised on the device, and Runa learns your own words (to-do names and event titles).
 - **A time makes it an event.** "dentist thu 3pm" reads as an **Event**: **Add to calendar** opens Apple's own new-event sheet, filled in, to check and save there. A time on a deadline ("essay due fri 5pm") stays a to-do. (iPhone only for now.)
 - **A list in one line.** Pasted, or said into the keyboard's mic: "Laundry tonight. Call the bank tomorrow. Dentist Thursday at 3 PM." Runa offers to **Split** it, so each is its own to-do or event. An event from a list goes straight onto your calendar at the time shown in its row, and Undo takes it off.
-- **Then decide where it fits.** Right after you add to-dos, Runa offers one time for each, never the same time twice: tap a time to plan that one, **Plan all** for the lot, or **Another time** for your own. Calls and visits to offices (a bank, a dentist) are only offered on weekdays 9 to 5, and shops 8 AM to 9 PM; if that's always when you're busy, Runa says so and leaves the time to you. A hard to-do gets the roomiest free stretch that day; an easy one the shortest gap it fits in, saving long stretches for harder work. A planned to-do goes on your calendar as "Focus · Essay". **Later** closes the card and leaves them in your list. Say one that's already on your list and Runa keeps the one you have. If the day changes, tap the to-do → **Move it to a time I pick…**, or long-press → **Push to…** a later free time. Hold a to-do (or use **•••** in Week) to delete it, send it, or take its block off your calendar. A one-time hint points each of these out the first time it's useful, instead of a tour up front (Carroll, 1990).
+- **Then decide where it fits.** Right after you add to-dos, Runa offers one time for each, never the same time twice: tap a time to plan that one, **Plan all** for the lot, or **Another time** for your own. Calls and visits to offices (a bank, a dentist) are only offered on weekdays 9 to 5, and shops 8 AM to 9 PM; if that's always when you're busy, Runa says so and leaves the time to you. A planned to-do goes on your calendar as "Focus · Essay". **Later** closes the card and leaves them in your list. Say one that's already on your list and Runa keeps the one you have. If the day changes, tap the to-do → **Move it to a time I pick…**, or long-press → **Push to…** a later free time. Hold a to-do (or use **•••** in Week) to delete it, send it, or take its block off your calendar. A one-time hint points each of these out the first time it's useful, instead of a tour up front (Carroll, 1990).
 - **Tightest first.** To-dos are listed by how little free time is left before each one's day, worked out from your calendar (least slack first). On iPhone each row is the name with its day under it (date, name and a thin line on the Mac), and the circle to tick it off at the right edge, within reach of your thumb (Hoober, 2013). Ticking one off runs the line from the name into the circle, and the circle fills as it arrives: the loop closes, which is what finishing does (Masicampo & Baumeister, 2011). With Reduce Motion it just fills. Only the most pressing date is coloured, with a small clock. A date that went by says **Was due Tue**, and **New date** gives Today, Tomorrow, In a week, Pick a day or No date. Runa doesn't label rows "Tight" or "Overdue": when every row is flagged, none of them stands out (Ancker et al., 2017), urgency labels pull people toward whatever is marked over what matters (Zhu, Yang & Hsee, 2018), and a list of verdicts is a reason to avoid opening the app (Sirois & Pychyl, 2013).
 - **Everything can be undone** for a few seconds: adding, deleting, ticking off, and placing on the calendar.
 - **Finishing one closes what was about it.** Tick off "econ essay" and a calendar deadline like "Econ essay due" stops being flagged, its focus block stops counting as a plan, and "what's next" stops counting down to it. If the block is still ahead, Runa offers **Free up Thu 14:00** to take it off your calendar, with Undo.
@@ -87,7 +87,7 @@ Runa answers without opening. One question, one answer: it isn't a chat, and Run
 - **"What's next in Runa?"** What you're in, until when, and what follows.
 - **"Find a time in Runa."** Runa's time for the to-do with the least time left. It goes on your calendar only if you say yes.
 - **"Talk to Runa."** Opens Runa, listening.
-- **To-dos in your own words (iOS 27).** Add, rename, move, tick off or delete. A time ("tomorrow at 3") puts it on your calendar. Runa's to-dos don't repeat and don't know about places, so it says no to those, and tells you when a note was left out. Siri doesn't ask how hard a to-do is, so it's marked medium until you change it.
+- **To-dos in your own words (iOS 27).** Add, rename, move, tick off or delete. A time ("tomorrow at 3") puts it on your calendar. Runa's to-dos don't repeat and don't know about places, so it says no to those, and tells you when a note was left out.
 
 Anything that reads your day needs the phone unlocked, and a private appointment is "Something private". They're also in the Shortcuts app, and can go on the Action button.
 
@@ -107,7 +107,7 @@ The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, you
 
 **After a night up**, Runa offers nothing for eight hours: about one to get home, and the seven or more adults are advised to sleep (Watson et al., 2015), which night work already cuts short (Pilcher et al., 2000). A night is four hours or more of 10 PM to 6 AM, from your calendar or your work hours, up to 14 hours long. "Sleep", "On call", "Hotel" and the same thing every single night don't count. It works by itself and says nothing about you sleeping; any time you pick yourself is still yours. Free time means the same thing everywhere: the lists, the arc, bar and ring, Week's day bars and the widget all leave out work, those eight hours, and anything before your day starts or after it ends.
 
-**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus difficulty in words). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
+**Home** sets how much Today shows: On iPhone, under the day itself: **Simple** (only what's still open tonight), **Standard** (plus what's worth knowing) or **Full** (everything, plus how big each to-do is and when it could fit). New installs start on Simple. **Choose sections** switches each part on or off. People do better with an interface they shape than one that rearranges itself (Findlater & McGrenere, 2004), so Home never hides a section on its own.
 
 ### Themes
 
@@ -160,12 +160,11 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 - **Your answers change what it says next.** An assistant should be easy to dismiss, remember what you just did, learn from it, and let you decide how it adapts (Amershi et al., 2019, guidelines 8, 12, 13 and 17). So every insight can be answered, finishing a to-do closes what was about it, and Runa asks before it stops showing a kind of insight.
 - **Calm by default.** Few notifications, nothing flashing, no streaks, rewards or scores for your day (Weiser & Brown, 1996; Ancker et al., 2017; Deci, Koestner & Ryan, 1999).
 - **It's yours.** People customise partly to express who they are, not only for control (Marathe & Sundar, 2011), so setup asks you to pick a theme instead of handing you one.
-- **You say how hard something is.** Runa never guesses it, and counts it the way you said.
+- **Runa doesn't ask or guess how hard something is.** It goes by time: how long, by when, and how much is free before then.
 - **Lines for comparing.** Position along a common scale is the most accurately read kind of chart (Cleveland & McGill, 1984), so Week puts its seven days on lines against one clock.
 - **Show the week, not a score of it.** What helps you plan is seeing where your days are heading (situation awareness; Endsley, 1995), so Week shows the days themselves and lets you act on them.
 - **Urgency is worked out, not asked.** A due date alone says little: Friday is relaxed on an empty week and tight on a packed one. Runa counts the free time before it instead (slack, as in least-slack-first scheduling).
 - **Your calendar's own editor for new events.** A typed event opens Apple's event sheet, filled in, so you check and save it in the place you already trust, and a misread time is caught there.
-- **It says what it's based on.** With **Full** on, the day card says whether its levels are general or tuned to you, so you can trust it as much as it deserves (Lee & See, 2004).
 
 ### On-device intelligence
 
@@ -202,23 +201,14 @@ Events that look like health or personal appointments (doctor, dentist, therapy�
 
 ### To-dos
 
-- **How hard:** easy counts 0.7× its time, medium 1×, hard 1.3×. Events you mark as hard count the same way.
 - **How long:** you pick a rough size (under 1h, 1–2h, half a day), and Runa adds 25%, because people underestimate how long their own work takes (Buehler, Griffin & Ross, 1994).
 - **Spread over the days before it's due.** A to-do due Friday adds a share of its time to each day until then.
 
 ### How Runa learns
 
-On the Mac, Runa may ask in the evening "How heavy did today feel?" (1–5, or skip). The iPhone stopped asking on Dec 22. Each answer pairs what the calendar said about the day with how it felt. Over time Runa moves the light / steady / heavy cut-offs to where your days actually change, but only if busier days really did feel heavier (Paas, 1992).
-
-Runa also checks its own plans, without showing you a score: which part of the day your planned work tends to get done in. Once at least 6 blocks have been judged, Runway leans toward the parts of the day where your planned work gets done. Judging from your own record of similar work is the standard fix for over-optimistic plans (Kahneman & Tversky, 1979).
+Runa checks its own plans, without showing you a score: which part of the day your planned work tends to get done in. Once at least 6 blocks have been judged, Runway leans toward the parts of the day where your planned work gets done. Judging from your own record of similar work is the standard fix for over-optimistic plans (Kahneman & Tversky, 1979).
 
 Everything is worked out on your devices. Nothing is sent anywhere, and no model is trained.
-
-### When Runa asks
-
-Runa asks one other question, and only when the answer matters: how hard a kind of event is. For each event this week you haven't rated, Runa works out what easy, medium and hard would each make of the days it's on. If no answer would move a day between light, steady and heavy, Runa doesn't ask. When one would, Worth knowing asks about the event that changes the most days: "How hard is “Work shift”? Your answer decides whether tomorrow reads steady or heavy." The answer counts at once for every event with that name, with Undo. Runa asks once a day at most, "Not now" puts that event off for two weeks, and private events are never asked about.
-
-An answer is worth what it changes about a decision (value of information; Howard, 1966), and asking has a cost of its own (Horvitz, 1999), hence once a day and "Not now".
 
 ### Starting values
 
@@ -226,7 +216,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 
 | What | Value |
 |---|---|
-| Light / steady / heavy | below 0.40 / from 0.40 / from 0.65 (until tuned to you) |
+| Light / steady / heavy | below 0.40 / from 0.40 / from 0.65 |
 | Switching cost | +0.03 per back-to-back pair, +0.02 per gap under 30 min (5 each at most) |
 | To-do padding | +25% |
 | Heavier / lighter week | 1.25× / 0.7× your usual week, for the part of the week still ahead. Your usual is the middle of your last 4 weeks, and only once 3 of them had 2 h or more booked. Lighter also needs days 4–7 to hold at least a third of what they usually do (an empty end of the week is usually unplanned, not free) |
@@ -282,11 +272,8 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Hendy, K. C., Liao, J., & Milgram, P. (1997). Combining time and intensity effects in assessing operator information-processing load. *Human Factors, 39*(1), 30–47.
 - Hick, W. E. (1952). On the rate of gain of information. *Quarterly Journal of Experimental Psychology, 4*(1), 11–26.
 - Hoober, S. (2013). How do users really hold mobile devices? *UXmatters*, February 18, 2013.
-- Horvitz, E. (1999). Principles of mixed-initiative user interfaces. *CHI 1999*.
-- Howard, R. A. (1966). Information value theory. *IEEE Transactions on Systems Science and Cybernetics, 2*(1), 22–26.
 - Kahneman, D., & Tversky, A. (1979). Intuitive prediction: Biases and corrective procedures. *TIMS Studies in Management Science, 12*, 313–327.
 - Kreiner, G. E. (2006). Consequences of work-home segmentation or integration: A person-environment fit perspective. *Journal of Organizational Behavior, 27*(4), 485–507.
-- Lee, J. D., & See, K. A. (2004). Trust in automation: Designing for appropriate reliance. *Human Factors, 46*(1), 50–80.
 - Marathe, S., & Sundar, S. S. (2011). What drives customization? Control or identity? *CHI 2011*, 781–790.
 - Mark, G., Gudith, D., & Klocke, U. (2008). The cost of interrupted work: More speed and stress. *CHI 2008*.
 - Masicampo, E. J., & Baumeister, R. F. (2011). Consider it done! Plan making can eliminate the cognitive effects of unfulfilled goals. *Journal of Personality and Social Psychology, 101*(4), 667–683.
@@ -297,7 +284,6 @@ These are set by hand, not taken from research. Testing is what checks them.
 - Neustaedter, C., & Sengers, P. (2012). Autobiographical design in HCI research: Designing and learning through use-it-yourself. *Proceedings of DIS '12*, 514–523.
 - Nielsen, J. (1994). Heuristic evaluation. In J. Nielsen & R. L. Mack (Eds.), *Usability Inspection Methods* (pp. 25–62). Wiley.
 - Norman, D. A. (2013). *The Design of Everyday Things* (Revised ed.). Basic Books.
-- Paas, F. G. W. C. (1992). Training strategies for attaining transfer of problem-solving skill in statistics: A cognitive-load approach. *Journal of Educational Psychology, 84*(4), 429–434.
 - Parasuraman, R., & Manzey, D. H. (2010). Complacency and bias in human use of automation: An attentional integration. *Human Factors, 52*(3), 381–410.
 - Parasuraman, R., Sheridan, T. B., & Wickens, C. D. (2000). A model for types and levels of human interaction with automation. *IEEE Transactions on Systems, Man, and Cybernetics, Part A, 30*(3), 286–297.
 - Pilcher, J. J., Lambert, B. J., & Huffcutt, A. I. (2000). Differential effects of permanent and rotating shifts on self-report sleep length: A meta-analytic review. *Sleep, 23*(2), 155–163.

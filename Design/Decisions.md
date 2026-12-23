@@ -10,6 +10,25 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Someone who writes for a living helps with the words · Dec 23
+
+- **The owner** is getting help with the writing from a marketer they know, and asked for a place to fill things in.
+- **What changed:** the page with the 30 most-seen lines has a second column for them, a short brief on what Runa is and what not to promise, and a new part for the words people see before they download it (App Store line, first screenshot, asking someone to test).
+- **One person picks the final line:** the owner. Two people writing is good for ideas and bad for a voice, unless one of them decides.
+- **The line to hold:** words that sell go outside the app. Inside, a line stays only if it helps someone decide, get unstuck, or know what happens to their data (Dec 22).
+
+### Runa stops asking how hard things are · Dec 23
+
+- **The owner:** "It just feels kind of like performative. Like, are we really measuring properly based on that? I don't know if it's worth using until we know the person better." And: "Let's just make the app work."
+- **What it was:** every to-do needed easy, medium or hard before it would save, and events could be marked too. Runa counted a hard hour as 1.3 hours and an easy one as 0.7. Those numbers were ours, not from a study.
+- **Gone:** the question when you type, say or edit a to-do, the button on events, "How hard is…?" in Worth knowing, the Mac's evening rating, and the bars beside a to-do. Answers already given aren't used. A to-do is added in one step now: type it, press return.
+- **What Runa goes by instead:** time. How long something is, when it's needed by, and how much free time there is before that. "Heavy" still appears on a full day, and it only means full.
+- **Why:** one word picked before you start isn't a measurement. It also sat between someone and getting a thought out of their head, which is the moment Runa is for.
+- **What we lose:** Runway used to put hard work on lighter days, and not two hard things on one day if there was another choice. Now it goes by size, date and how full each day is.
+- **For later, with Apple's private cloud AI:** a better sense of what a day takes for this person. Three things to hold it to: it learns from what happened (what got done, what got moved) and not from guesses about the person; the person can see it, fix it and delete it; and it lives on their phone, because Apple says its private cloud keeps nothing after it answers. Until then this changes nothing about the Dec 15 rule: Runa doesn't guess how hard your life is.
+- **Rests on:** the owner's own use, and the made-up numbers underneath. We looked for a study on how much a question at the moment of adding costs people and couldn't open the one we wanted to check, so we don't claim one.
+- **What would change our mind:** testers saying Runway keeps stacking draining things on one day.
+
 ### Less to read, and three things gone from Week · Dec 22
 
 - **The owner:** "Sometimes there's areas on the app where there's text that doesn't need to exist, or instructions that don't need to exist, or explanations. It just overcomplicates the app." The scorecard "is pointless", and the hour-by-hour page "just doesn't work."

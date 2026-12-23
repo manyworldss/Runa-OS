@@ -46,7 +46,7 @@ xcrun simctl ui booted content_size large         # the default
 | Home | launch | The day line's "what's next" label (above the line, by the dot): does it hit a tall loop or the date header? Accent loops for planned to-dos. The header row: date, gear, **Week**. |
 | To-dos on Home | scroll | The **TIGHT · FRI** tag next to a long to-do name: the name should wrap or truncate, never the tag. Group titles' spacing. |
 | Day card | Home | The planned line, the plan row, the buttons' alignment. |
-| Add bar | tap the field, type `dentist thu 3pm` | **Add to calendar** row: label and "Thu, 3:00 PM" on one line? "OR AS A TO-DO · HOW HARD?" wrapping. The three difficulty buttons' height. |
+| Add bar | tap the field, type `dentist thu 3pm` | **Add to calendar** row: label and "Thu, 3:00 PM" on one line? **To-do** and **Event** beside each other. |
 | Add bar | type `econ essay due fri` | The preview without a time: chips (date, size) don't crowd the name. |
 | Voice | launch with `-RunaOpen voice` (a fake voice; the real mic doesn't work in the simulator) | The voice fan's height (96 pt) and the fan staying inside it with 4+ to-dos heard; numbered lines: number and text on one baseline. |
 | Week | **Week** at top right | Each row: weekday and date column, line, hours column. At the largest text the date column (36 pt) may clip. "Due: …" and the time chips should start exactly under the line, not under the date. Section header trailing text vs the title. |
@@ -54,7 +54,7 @@ xcrun simctl ui booted content_size large         # the default
 | Week, bottom | scroll down | Coming up card, Worth knowing list (gone when there's nothing in it). |
 | Day peek | tap a day row on Week | Line, times under it, free-time rows with **Plan…**. |
 | Settings | gear | Every group; the accent grid (5 across) on the small phone. |
-| To-do editor | tap a to-do | Push-to chips, difficulty and size rows. |
+| To-do editor | tap a to-do | Push-to chips, day and size rows. |
 | Widgets | long-press the Home Screen, **+**, Runa; add small, medium and large (or use the `#Preview`s in `Widgets/RunaWidgets.swift`) | Small: the free time fits inside the ring, the free line on one line. Medium: the level and its readings on one row (the level shrinks before anything cuts off). Large: seven week rows, none clipped. The fonts are Inter and Martian Mono, not the system font (if not, the fonts in `Runa/RunaWidgets/Fonts` aren't in the widget's bundle). |
 
 ## 3. What counts as a spacing problem

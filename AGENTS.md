@@ -39,7 +39,7 @@ Follow `Design/Voice.md`. In short: Runa talks about the day, never about itself
 
 | Path | What's there |
 |---|---|
-| `Sources/RunaCore/` | Plain logic, no SwiftUI, all tested. `Insights` (Worth knowing, rule-based, at most 3), `WorthAsking` (ask only when an answer could change what Runa says), `LoadProfile` (light / steady / heavy cut-offs from evening ratings), `DayBrief`, `DayLine`, `Forecast`, `Ahead`, `Calibration`, `QuickAdd`, `Todo`, and the Mac's task log (`TaskRecord`, `TaskCSV`, `DaySummary`). |
+| `Sources/RunaCore/` | Plain logic, no SwiftUI, all tested. `Insights` (Worth knowing, rule-based, at most 3), `LoadProfile` (light / steady / heavy cut-offs, the same for everyone since Dec 23), `DayBrief`, `DayLine`, `Forecast`, `Ahead`, `Calibration`, `QuickAdd`, `Todo`, and the Mac's task log (`TaskRecord`, `TaskCSV`, `DaySummary`). |
 | `App/` | `RunaModel` and its extensions, `CalendarService` (EventKit), `Intelligence` (Foundation Models), `BackgroundRefresh`, `Dictation`, SwiftData models (`Todos`, `TaskEntry`), `WidgetSnapshot`, `ScreenshotSeed` (debug launch arguments). |
 | `App/Views/` | Every screen, plus `Theme` (tokens) and `Typography`. |
 | `Shared/` | `Palette` (every look, accent, Day and Night) and `RunaSnapshot` (what the widget gets). Used by the app and the widget. |
