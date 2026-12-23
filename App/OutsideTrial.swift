@@ -27,16 +27,16 @@ final class OutsideTrial {
 
     private(set) var state = State.idle
     /// Its settings are showing: five taps on the version, in Settings.
-    private(set) var isRevealed: Bool { didSet { defaults.set(isRevealed, forKey: "outsideTrialRevealed") } }
+    private(set) var isRevealed: Bool { didSet { keep(isRevealed, "outsideTrialRevealed") } }
     var isOn: Bool {
         didSet {
-            defaults.set(isOn, forKey: "outsideTrialOn")
+            keep(isOn, "outsideTrialOn")
             if !isOn { stop() }
         }
     }
     private(set) var hasKey: Bool
     /// You've seen the whole of what's sent, and said go ahead. Asked again after a new key.
-    private(set) var hasSeenWhatsSent: Bool { didSet { defaults.set(hasSeenWhatsSent, forKey: "outsideTrialSeen") } }
+    private(set) var hasSeenWhatsSent: Bool { didSet { keep(hasSeenWhatsSent, "outsideTrialSeen") } }
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -50,6 +50,15 @@ final class OutsideTrial {
         // `-RunaGemini sample|badkey`: switched on for this launch only, with no key saved.
         if Self.pretend != nil { (isRevealed, isOn, hasKey) = (true, true, true) }
         #endif
+    }
+
+    private func keep(_ value: Bool, _ name: String) {
+        #if DEBUG && targetEnvironment(simulator)
+        // An observed property saves itself even while it's being set up, so a launch that
+        // only pretends would have left the trial switched on.
+        if Self.pretend != nil { return }
+        #endif
+        defaults.set(value, forKey: name)
     }
 
     /// The question is on Today.
