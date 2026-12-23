@@ -14,6 +14,8 @@ struct WeekView: View {
     var embedded = false
     /// The phone keeps Week alive behind Today; this says which one you're looking at.
     var isShown = true
+    /// Goes up when you tap Week while you're on it, or come from Today: back to the top.
+    var again = 0
     #if os(iOS)
     /// By time or To-dos. The phone holds it, so Today can open Week on your to-dos.
     @Binding var plannerMode: WeekPlanner.Mode
@@ -129,6 +131,7 @@ struct WeekView: View {
         // Days and To-dos are two pages that share a scroll. Switching starts at the top:
         // from far down Days, To-dos opened below your to-dos (found Dec 23, walking through).
         .onChange(of: plannerMode) { _, _ in page.scrollTo(Self.top, anchor: .top) }
+        .onChange(of: again) { _, _ in withAnimation(.snappy) { page.scrollTo(Self.top, anchor: .top) } }
         #endif
         }
         }

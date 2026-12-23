@@ -95,6 +95,10 @@ struct Composer: View {
     /// The line to type in is showing. Only with the keyboard: see `QuickAddOverlay`.
     @State private var typing = false
     @FocusState private var focused: Bool
+    /// The keyboard has been up since the line opened, or you asked to close. Only then does
+    /// an empty line without the keyboard mean you're done (`closeIfDone`).
+    @State private var keyboardCame = false
+    @State private var triesForKeyboard = 0
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -161,6 +165,9 @@ struct Composer: View {
         .onChange(of: focused) { _, focused in
             // The keyboard went down on an empty line: you're done here.
             if !focused { closeIfDone() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            if typing { keyboardCame = true }
         }
         .task(id: line) { await refine() }
         .onChange(of: trimmed.isEmpty) { _, empty in
@@ -237,7 +244,7 @@ struct Composer: View {
                 .padding(.vertical, Space.m)
                 .accessibilityHint("Type a to-do, like taxes by friday.")
             if focused && trimmed.isEmpty && !dictation.isActive {
-                RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { focused = false }
+                RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { putAway() }
             }
             if trimmed.isEmpty || dictation.isActive {
                 RoundButton(symbol: "stop.fill", glyph: dictation.isActive ? nil : .mic, label: dictation.isActive ? "Stop listening" : "Say a list",
@@ -320,7 +327,7 @@ struct Composer: View {
     /// by choosing To-do or Event). An event: Apple's sheet. A to-do: added. A typed
     /// "read chapter then summarise" stays one to-do; the preview only offers to split it.
     private func submit() {
-        guard !trimmed.isEmpty else { focused = false; return }
+        guard !trimmed.isEmpty else { return putAway() }
         if kind == nil, dictatedList {
             splitLine()
             return
@@ -406,6 +413,8 @@ struct Composer: View {
     /// The line and the keyboard, together.
     private func openLine() {
         typing = true
+        keyboardCame = false
+        triesForKeyboard = 0
         Task { @MainActor in
             // Once the line is on screen, so it can take the keyboard.
             try? await Task.sleep(for: .milliseconds(60))
@@ -425,10 +434,25 @@ struct Composer: View {
         }
     }
 
+    /// Close, or return with nothing typed.
+    private func putAway() {
+        keyboardCame = true
+        if focused { focused = false } else { closeIfDone() }
+    }
+
     private func closeIfDone() {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(80))
             guard typing, !focused, !dictation.isActive, isEmpty else { return }
+            // The line can lose its place while Apple's keyboard is still loading. That isn't
+            // you closing it: ask again (Dec 23: after Type, the box shut itself).
+            if !keyboardCame {
+                guard triesForKeyboard < 3 else { return }
+                triesForKeyboard += 1
+                try? await Task.sleep(for: .milliseconds(200))
+                if typing, !dictation.isActive { focused = true }
+                return
+            }
             onDismiss?()
         }
     }

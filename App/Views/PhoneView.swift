@@ -29,6 +29,7 @@ struct PhoneView: View {
     @State private var quickAddVoice = false
     /// Goes up when Today is tapped while it's open: back to today and the top.
     @State private var todayAgain = 0
+    @State private var weekAgain = 0
     /// Siri, the Action button or a shortcut asked to talk to Runa (`SayToRunaIntent`).
     private let voiceLaunch = VoiceLaunch.shared
 
@@ -77,7 +78,7 @@ struct PhoneView: View {
                         .shown(tab == .today)
                         // Built the first time it's opened, then kept, so it keeps its place.
                         if weekOpened || tab == .week {
-                            WeekView(model: model, embedded: true, isShown: tab == .week, plannerMode: $weekMode,
+                            WeekView(model: model, embedded: true, isShown: tab == .week, again: weekAgain, plannerMode: $weekMode,
                                      openSettings: { showingSettings = true })
                                 .shown(tab == .week)
                         }
@@ -183,13 +184,14 @@ extension PhoneView {
     fileprivate func show(_ next: AppTab, planner: WeekPlanner.Mode) {
         Haptic.choice.play()
         weekMode = planner
+        weekAgain += 1
         tab = next
     }
 
     fileprivate func choose(_ next: AppTab) {
         Haptic.choice.play()
         if next == tab {
-            if next == .today { todayAgain += 1 }
+            if next == .today { todayAgain += 1 } else { weekAgain += 1 }
         } else {
             tab = next
         }

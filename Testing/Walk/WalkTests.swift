@@ -111,6 +111,8 @@ final class WalkTests: XCTestCase {
     func openTodos() {
         app.buttons["Week"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Next 7 days"].waitForExistence(timeout: 4), "Week didn't open")
+        // Again, as on any iPhone: back to the top.
+        app.buttons["Week"].firstMatch.tap()
         find(app.buttons["To-dos"].firstMatch, up: true)
         tap(app.buttons["To-dos"].firstMatch, "To-dos on Week")
         sleep(1)

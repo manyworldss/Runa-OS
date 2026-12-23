@@ -10,6 +10,12 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Walk through every flow before a build · Dec 23
+
+- **Decided:** `Testing/Walk/WalkTests.swift` taps through Runa the way a person would, and a build waits until it passes. What it covers is in Testing/Plan.md.
+- **Why:** the tests checked Runa's rules, and nothing checked the screens. The first walks found six things the tests couldn't: Runway saying "No room" with days open, a second Undo over the first, work hours missing from Week, To-dos opening half way down, Week not going back to the top when tapped again, and the add box closing before the keyboard came.
+- **What it can't tell us:** how anything feels, and whether a new person understands it. That takes people (task-based usability testing; Nielsen & Landauer, 1993, on why about five is a good first round).
+
 ### You can see the hours Runa leaves alone · Dec 23
 
 - **What went wrong:** the older looks shaded your work hours on Week. The five new themes left them out, so a day with work and a full evening looked open while Runway said "No room". Found by walking through the app: even knowing the code, it read as a mistake.
