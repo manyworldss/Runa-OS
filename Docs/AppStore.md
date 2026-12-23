@@ -61,6 +61,7 @@ As an individual, the App Store shows the owner's legal name as the seller. To s
 |---|---|
 | Use this version on your own phone for a few days | Owner |
 | Apple's review of the first build for outside testers, with a feedback email and a line on what to test | Owner sends, Claude drafts |
+| Take the Gemini trial out of the build: `OutsideTrial.isIncluded = false` in `App/OutsideTrial.swift` | Claude |
 | Approve `Testing/TesterBrief.md` (redrafted Dec 22) | Owner |
 | Approve `Testing/Survey.md` (redrafted Dec 22). 6 in 10 is agreed; check the other numbers in `Testing/Plan.md` | Owner |
 | Check that sync works in a TestFlight build | Claude checks, owner deploys if needed |

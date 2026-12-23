@@ -138,7 +138,7 @@ struct WhatsSent: View {
                     Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
                         .font(Theme.sans(.subheadline, .medium))
                 }
-                Text("See something you'd rather keep? Mark that event private and it's left out. With a paid key, Google doesn't train on this, and keeps it for up to 55 days to check for misuse.")
+                Text("See something you'd rather keep? Mark that event private and it's left out. With a paid key, Google says it doesn't use this to improve its products, and keeps it for up to 55 days to check for misuse.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let send {

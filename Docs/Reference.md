@@ -177,8 +177,19 @@ On iPhones and Macs with Apple Intelligence, Apple's on-device model helps with 
 The rules decide everything else: every number, every insight, every suggested time. The model only reads and words. Its sentence is checked before it's shown and thrown away if it mentions a time, name or length that isn't in the facts, or if its times don't add up.
 
 - **You can always see where it was used.** Anything the model did is marked **✦**. Tap the mark to see what it did, and fix it in one tap if it's wrong (Amershi et al., 2019; Dietvorst, Simmons & Massey, 2015).
-- **Nothing leaves the device.** There's no cloud model, even as a fallback.
+- **Nothing leaves the device.** There's no cloud model, even as a fallback. The one exception is a trial, below, that only runs with a key of your own.
 - **Without Apple Intelligence** (older iPhones, or switched off), Runa runs on its rules and works the same. It still understands phrases like "end of the week", "in two weeks" and "a couple hours". You can mark any event private or as a deadline yourself (long-press it).
+
+### Trial: asking Gemini what you're forgetting
+
+Only in the owner's own build, and taken out before anyone else gets one. It's there to find out whether a bigger model notices things Runa's rules can't.
+
+1. In **Settings**, tap the version number at the bottom five times. A **Trial** section appears. Five more taps hide it and turn it off.
+2. Switch it on and enter a Gemini key from Google AI Studio. The key stays in this phone's Keychain.
+3. Today shows **What am I forgetting?** Tap **Ask**. The first time, you see everything that's about to be sent, and nothing goes until you say so.
+4. Up to three ideas come back, each with the event it's for and a day. **Add** puts one on your list. **Skip** means not again for that event.
+
+**What's sent:** two weeks of event names, days and times, and your open to-dos with their days. **What isn't:** private events, medicine, hidden events, calendars you've turned off, Reminders, links, email addresses, and long numbers.
 
 ### Private appointments
 

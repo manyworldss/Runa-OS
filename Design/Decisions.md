@@ -10,6 +10,20 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Gemini, as a trial in the owner's own build · Dec 23
+
+- **The owner:** "since we're going to be using an AI anyway... does it make sense to plug in like a Gemini API or something now, just on this build, like this internal build", then "Okay we will use Gemini."
+- **What it's for:** finding out whether a bigger model notices what Runa's rules can't, before Apple answers about its private cloud. Apple's is still the plan for everyone else. This one is only for the owner.
+- **What it does:** one question, "What am I forgetting?", asked only when you tap. It picks up to three things to do and says which event each is for. Runa checks them, works out the day itself, and writes the words around them. You add one or skip it.
+- **What the rules check:** the event has to be on your calendar, the thing can't already be on your list in other words, nothing medical, no links, and the day can't be past or after the event. An idea that fails is dropped without a word.
+- **What's sent:** the next two weeks of event names, days and times, and the names and days of your open to-dos. Links, email addresses and long numbers are taken out first. Private events, medicine, events you've hidden, calendars you've turned off and Apple's Reminders are never sent. You see all of it, word for word, before the first time it goes.
+- **Whose key:** the owner's, with billing on. It stays in the phone's Keychain, on that phone only. On a paid key Google says it doesn't use what's sent to improve its products and keeps it up to 55 days to check for misuse. On a free key it can use it, so Settings says so.
+- **Who can see it:** nobody by accident. It's hidden until the version in Settings is tapped five times, and does nothing without a key. It comes out altogether before testers get a build (`OutsideTrial.isIncluded`).
+- **A small model on purpose** (Gemini 3.5 Flash-Lite). If a small one is good enough, Apple's may be too. If only a big one is, that's worth knowing before we promise anything.
+- **Why it names where it looked:** when it finds nothing it says "Nothing else in the next two weeks of your calendar," not "you're all set". People take a helper's silence as "you're fine" (Parasuraman & Manzey, 2010).
+- **It's working if:** over two weeks of the owner's real use, at least one in three ideas gets added, and one or more is something they'd truly forgotten. Those numbers are ours, a guess to start from.
+- **Would change our mind:** ideas that are obvious, wrong or about things already handled. Then the model isn't the missing piece, and Runa's own rules are where to work.
+
 ### Things go where people already look · Dec 23
 
 - **The owner:** "I love to make things that feel easy to use, like where everything is in places where it should be... I don't want to reinvent the wheel. We should just make it very intuitive and very easy to use. That's the whole point of the app."
@@ -67,6 +81,8 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **The rule from here:** before adding a new interaction, check that the plain ones all answer. Special touches come second.
 
 ### Apple's private cloud AI is enough for now · Dec 23
+
+*Still the plan for everyone. Gemini is being tried in the owner's own build in the meantime (above).*
 
 - **The owner:** Apple's private cloud AI "will be good for now... if we design the app the right way, we will only need to use the cloud AI." Gemini or Claude only if Runa needs something stronger later.
 - **What that asks of the design:** Runa's own rules do the planning, and the AI only gets small jobs with a clear answer. A job that needs a bigger model is a sign to rethink the job first.
