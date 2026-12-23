@@ -10,6 +10,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Apple's private cloud AI is enough for now · Dec 23
+
+- **The owner:** Apple's private cloud AI "will be good for now... if we design the app the right way, we will only need to use the cloud AI." Gemini or Claude only if Runa needs something stronger later.
+- **What that asks of the design:** Runa's own rules do the planning, and the AI only gets small jobs with a clear answer. A job that needs a bigger model is a sign to rethink the job first.
+- **What doesn't change:** off until you turn it on, Runa says what it sends, and private events and medicine are never sent (Dec 22).
+- **Waiting on:** Apple. We applied to the Small Business Program on Dec 22, and the request for the private cloud comes after that.
+- **Would change our mind:** testers wanting something the small jobs can't do, shown with real examples.
+
 ### Runa looks like an almanac · Dec 23
 
 - **The owner:** Runa's look "kind of reminds me of Headspace". They wanted something "a little bit more serious", not more techie, with a vibe of its own. Shown the same screen four ways, they picked the almanac: "Almanac is clean."
