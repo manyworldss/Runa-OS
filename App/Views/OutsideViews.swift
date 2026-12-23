@@ -1,0 +1,228 @@
+#if os(iOS)
+import SwiftUI
+
+/// The trial's question on Today: ask, and answer what comes back. Laid out like Worth
+/// knowing, since it's the same kind of thing from somewhere else, and it says where.
+struct OutsideCard: View {
+    let model: RunaModel
+    @State private var showingWhatsSent = false
+
+    var body: some View {
+        let trial = model.outside
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "What am I forgetting?", trailing: "Gemini")
+            content(shown(trial.state))
+                .transition(.opacity)
+        }
+        .animation(.snappy, value: trial.state)
+        .cardFrame()
+        .sheet(isPresented: $showingWhatsSent) {
+            WhatsSent(model: model) {
+                trial.agree()
+                showingWhatsSent = false
+                model.askOutside()
+            }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaOpen outside:list|ask|add`: what a tap would do.
+        .task {
+            guard let step = DebugTour.argument("outside") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if step == "list" { showingWhatsSent = true; return }
+            model.askOutside()
+            guard step == "add" else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if case .answered(let ideas, _) = trial.state, let first = ideas.first { model.accept(first) }
+        }
+        #endif
+    }
+
+    /// Yesterday's answer is about yesterday.
+    private func shown(_ state: OutsideTrial.State) -> OutsideTrial.State {
+        if case .answered(_, let at) = state, !Calendar.current.isDate(at, inSameDayAs: model.now) { return .idle }
+        return state
+    }
+
+    @ViewBuilder private func content(_ state: OutsideTrial.State) -> some View {
+        switch state {
+        case .idle:
+            row { ask("Ask") }
+        case .asking:
+            row {
+                HStack(spacing: Space.s) {
+                    ProgressView().controlSize(.small)
+                    Text("Asking").foregroundStyle(Theme.muted)
+                }
+                .frame(minHeight: Metrics.target)
+                .accessibilityElement(children: .combine)
+            }
+        case .failed(let words):
+            row {
+                Text(words).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                ask("Try again")
+            }
+        case .answered(let ideas, _):
+            if ideas.isEmpty {
+                // Where it looked, not "you're all set": nothing from a helper is heard as
+                // "you're fine" (Parasuraman & Manzey, 2010).
+                row {
+                    Text("Nothing else in the next two weeks of your calendar.")
+                        .foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    ask("Ask again")
+                }
+            }
+            ForEach(ideas) { idea in
+                row {
+                    Text(idea.name).font(Theme.sans(.body, .medium)).fixedSize(horizontal: false, vertical: true)
+                    Text("For “\(idea.event)” · \(TodoLoad.duePhrase(idea.by, now: model.now, calendar: .current))")
+                        .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: Space.m) {
+                        PillButton(title: "Add") { Haptic.success.play(); model.accept(idea) }
+                        QuietPillButton(title: "Skip") { Haptic.soft.play(); model.skip(idea) }
+                            .accessibilityHint("Won't come up again for this event.")
+                    }
+                    .padding(.top, Space.xs)
+                }
+            }
+        }
+    }
+
+    private func row(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) { content() }
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
+    }
+
+    private func ask(_ title: String) -> some View {
+        HStack(spacing: Space.m) {
+            PillButton(title: title) {
+                Haptic.choice.play()
+                // The first time, you see all of it before any of it goes.
+                if model.outside.hasSeenWhatsSent { model.askOutside() } else { showingWhatsSent = true }
+            }
+            QuietPillButton(title: "See what's sent") { Haptic.choice.play(); showingWhatsSent = true }
+        }
+    }
+}
+
+/// Everything that goes to Google, word for word, before it goes.
+struct WhatsSent: View {
+    let model: RunaModel
+    /// Sends it. Nil in Settings, where there's nothing to send.
+    var send: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingInstructions = false
+
+    var body: some View {
+        // Read once as it opens, so what you're reading doesn't change under you.
+        let ask = model.outsideAsk
+        VerticalPage {
+            VStack(alignment: .leading, spacing: Space.l) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("What's sent to Google").font(Theme.said(.title2)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("Close") { dismiss() }
+                        .buttonStyle(.press)
+                        .font(Theme.sans(.body, .semibold))
+                        .foregroundStyle(Theme.accentText)
+                }
+                Text(ask.text)
+                    .font(Theme.sans(.subheadline))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardFrame()
+                if ask.keptBack > 0 {
+                    Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
+                        .font(Theme.sans(.subheadline, .medium))
+                }
+                Text("See something you'd rather keep? Mark that event private and it's left out. With a paid key, Google doesn't train on this, and keeps it for up to 55 days to check for misuse.")
+                    .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let send {
+                    PillButton(title: "Send and ask") { Haptic.choice.play(); send() }
+                }
+                Button(showingInstructions ? "Hide the instructions" : "Show the instructions sent with it") {
+                    Haptic.choice.play()
+                    withAnimation(.snappy) { showingInstructions.toggle() }
+                }
+                .buttonStyle(.press)
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(Theme.accentText)
+                if showingInstructions {
+                    Text(OutsideAsk.instructions)
+                        .font(Theme.sans(.footnote)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(Space.words)
+        }
+        .runaSurface()
+    }
+}
+
+/// The trial in Settings: a switch, your key, and what's sent.
+struct OutsideSetting: View {
+    let model: RunaModel
+    @State private var key = ""
+    @State private var couldntSave = false
+    @State private var showingWhatsSent = false
+
+    var body: some View {
+        @Bindable var trial = model.outside
+        Toggle(isOn: $trial.isOn) {
+            VStack(alignment: .leading, spacing: Space.hair) {
+                Text("Ask Gemini what I'm forgetting")
+                Text("Adds the question to Today. Only when you tap Ask.")
+                    .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if trial.isOn {
+            if trial.hasKey {
+                HStack {
+                    Text("Your key is on this phone")
+                    Spacer()
+                    Button("Remove") { Haptic.soft.play(); trial.removeKey() }
+                        .buttonStyle(.press)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.accentText)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HStack(spacing: Space.s) {
+                        SecureField("Your Gemini key", text: $key)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                            .onSubmit(save)
+                            .frame(minHeight: Metrics.target)
+                        Button("Save", action: save)
+                            .buttonStyle(.press)
+                            .font(Theme.sans(.subheadline, .medium))
+                            .foregroundStyle(Theme.accentText)
+                            .disabled(key.isEmpty)
+                    }
+                    Text(couldntSave ? "This phone wouldn't keep the key. Try again."
+                         : "Use a key with billing turned on. With a free one, Google can use what you send to improve its products.")
+                        .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Button("See what's sent") { Haptic.choice.play(); showingWhatsSent = true }
+                .buttonStyle(.press)
+                .font(Theme.sans(.subheadline))
+                .foregroundStyle(Theme.accentText)
+                .sheet(isPresented: $showingWhatsSent) { WhatsSent(model: model) }
+        }
+    }
+
+    private func save() {
+        guard !key.isEmpty else { return }
+        couldntSave = !model.outside.save(key: key)
+        if !couldntSave { key = ""; Haptic.success.play() }
+    }
+}
+#endif

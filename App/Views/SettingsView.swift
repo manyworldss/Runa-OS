@@ -139,6 +139,12 @@ struct SettingsView: View {
                     IntelligenceToggle(model: model, settings: settings)
                 }
 
+                #if os(iOS)
+                if OutsideTrial.isIncluded, model.outside.isRevealed {
+                    SettingsGroup("Trial", .chip) { OutsideSetting(model: model) }
+                }
+                #endif
+
                 // How much Home shows, then looks last (Dec 17 UX pass): Settings opened on
                 // looks and colours, with the calendars and your day a long scroll below.
                 SettingsGroup("Home", .home) {
@@ -163,13 +169,18 @@ struct SettingsView: View {
                 }
 
                 SettingsGroup("About", .info) {
-                    Text("Nothing leaves your devices except iCloud sync to your own account.")
+                    Text(model.outside.isReady
+                         ? "When you ask Gemini, the list under Trial goes to Google. Nothing else leaves your devices except iCloud sync to your own account."
+                         : "Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
                         Text("Version \(version) (\(build))")
                             .font(Theme.mono(.caption2)).foregroundStyle(Theme.muted)
+                            .contentShape(Rectangle())
+                            // The way to the trial, for whoever has a key (`OutsideTrial`).
+                            .onTapGesture(count: 5) { Haptic.success.play(); withAnimation(.snappy) { model.outside.reveal() } }
                     }
                     Text("Icons from Phosphor. Type set in Inter and Martian Mono.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)

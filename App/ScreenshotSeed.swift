@@ -39,6 +39,8 @@ extension RunaModel {
                 try await tryReminders(say)
             case "reminders": tryBothPlaces(say)
             case "dates": tryDates(say)
+            case "key": say(OutsideTrial.tryKey())
+            case "outside": say(outsideAsk.text + "\n\(outsideAsk.keptBack) kept back")
             default: say("doesn't know “\(ask)”")
             }
         } catch { say("failed: \(error)") }

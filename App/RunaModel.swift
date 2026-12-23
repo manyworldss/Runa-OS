@@ -73,6 +73,8 @@ final class RunaModel {
     /// The insight you just answered, while it can still be undone.
     var recentInsight: RecentInsight?
     let intelligence = Intelligence()
+    /// The trial of a bigger model, off the phone (`OutsideTrial`). The owner's own build.
+    let outside = OutsideTrial()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
     /// The slower half of the week, waiting for a pause in your taps (see `updateInsights`).

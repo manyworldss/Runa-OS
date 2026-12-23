@@ -122,6 +122,7 @@ struct TodayView: View {
     /// Below the day: only what you've left switched on (Settings → Home).
     @ViewBuilder private var more: some View {
         let settings = model.settings
+        if model.outside.isReady { OutsideCard(model: model) }
         // Tonight in the evening, Your week on the day your week starts.
         if settings.shows(.wrap) { WrapCard(model: model, openWeek: openWeek) }
         if settings.shows(.worth) {
