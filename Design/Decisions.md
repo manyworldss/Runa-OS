@@ -10,6 +10,54 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Things go where people already look · Dec 23
+
+- **The owner:** "I love to make things that feel easy to use, like where everything is in places where it should be... I don't want to reinvent the wheel. We should just make it very intuitive and very easy to use. That's the whole point of the app."
+- **The rule:** use the way iPhone apps already do it, unless Runa has a reason not to. The menu is at the bottom, Back is at the top left, a tap opens something, and a change happens when you make it. Runa can look and sound like itself. How it works shouldn't need learning.
+- **Why:** people spend most of their time in other apps, so they arrive already knowing how apps work and expect yours to be the same (Jakob Nielsen's rule of thumb, known as Jakob's law; it's from his experience, not one study).
+- **The test for a new screen:** can someone who has never seen it do the main thing without being told how?
+- **Would change our mind:** watching testers get it faster some other way.
+
+### One place for a to-do's day and time · Dec 23
+
+- **What set it off:** the owner gave an old to-do a new time and the app didn't change: "it is saving, but like it's not changing in the app." Then: "It feels like we have a bunch of different modules that are just plugged into different brains... We need the app to have like a nucleus, a singular source of truth."
+- **What we found:** the day, the time and the calendar were changed in three separate places. Runa also only looked for its own times seven days ahead, so one set for ten days out was on the calendar and nowhere in the app.
+- **What changed:** every change goes through one place. A time later than its day moves the day. A new day moves the time, or takes it off if nothing is free. One Undo puts both back. Runa knows its own times up to a year ahead.
+- **A to-do's page has no Save.** Each tap happens at once. The day used to wait for Save while the time didn't, so a new day got lost if you went on to pick a time.
+- **How we know:** a check changes one to-do eleven ways (`-RunaAsk dates`) and after each one asks Today, Week, the calendar, the top card and Worth knowing. If any of them disagree, the build isn't ready.
+- **Why:** if two screens say different things, people stop believing both (consistency; Nielsen, 1994).
+
+### Runa doesn't guess how long things take · Dec 23
+
+- **The owner:** "we just need to stop trying to predict how long something's gonna take... I don't know if we can do that without having an AI."
+- **What it broke:** three to-dos were each guessed at half a day, so Runa said there wasn't enough time on a day with seven free hours.
+- **What changed:** "How big" is gone. Runa sets aside an hour unless you say a length ("essay fri 2h") or pick your own times.
+- **"Not enough free time" has to be true.** It counts the length you said, or half an hour each, the shortest time Runa sets aside. The day itself counts, since "by tomorrow" can be done tomorrow. What already has a time doesn't count again.
+- **The trade-off:** an hour is wrong for plenty of things. But it's plain to see and easy to change, and it doesn't pretend to know you.
+- **Rests on:** the owner's own use. People guess badly how long their own work takes (Buehler, Griffin & Ross, 1994), and Runa was guessing with less to go on.
+- **Would change our mind:** an AI, or your own history, that guesses well enough to be worth showing.
+
+### A to-do is a name and one line · Dec 23
+
+- **The owner:** "the information is very scattered." A row had up to four lines, in different sizes and colours.
+- **What changed:** the name, then one line: when it's for, and the one thing to do about it ("From 16 Dec  New date"). Facts are quiet. Only what you can tap has the theme's colour.
+- **What it gives up:** at the largest text sizes the line breaks in two, so nothing is cut off.
+
+### One set of gaps, two left edges · Dec 23
+
+- **The owner:** "the biggest issue with this app is spacing."
+- **What we found:** the app had a set of sizes for gaps and dozens of places that ignored it by a point or two. Titles, cards and words each started in a slightly different place.
+- **What changed:** a page has two left edges, one where cards start and one where words start. Every gap comes from the same short list, and gaps inside a group are smaller than gaps between groups. A test fails if a new screen uses any other number.
+- **Why:** things close together read as belonging together (proximity, one of the Gestalt principles; Wertheimer, 1923).
+- **More room:** the bottom menu is 24 points shorter and the top of Today is smaller, with the same look ("it kind of tightens the screen").
+
+### A day's fill you can see, and a sun that moves · Dec 23
+
+- **The day strip:** "you can barely see that gray." It now fills in the theme's own ink, at the lightest strength that still stands out from the page (3 to 1, the accessibility guideline for graphics; WCAG 2.1). It counts things to do as well as events.
+- **The voice picture:** "the reflection onto the water with the sun looks a little cheap." It's gone. The sun's rays turn slowly while Runa listens. With Reduce Motion they stay still.
+- **When it stops listening:** "it stops really, really fast." It waited for words to stop arriving, and words arrive late. Now it waits for four and a half seconds of real quiet, or nine before your first word. It also carries on when the microphone changes, like when headphones connect, which used to end it.
+- **Not known yet:** the times are our guess. Only a real phone in a real room can check them.
+
 ### Every tap shows it registered · Dec 23
 
 - **What set it off:** a line the owner passed on as good feedback: tiny interactions mean "consistent spacing, clear feedback, and states that don't leave you wondering whether a tap registered."
@@ -353,6 +401,19 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### Waiting for the AI
+
+From the owner, Dec 23. Each needs something that can understand a week, not just add it up.
+
+- **Ideas for an empty day.** "If we see somebody has nothing to do on a Sunday, maybe we should suggest certain things."
+- **Worth knowing, written by the AI.** Things that are "actually insightful based on what it's seeing." Until then it only says what the calendar can prove, and it goes if that isn't useful.
+- **A runway by voice.** "I'm at the grocery store really quick... Make a runway of this."
+- **How long things take.** Only if it can do better than an hour.
+
+### See your runway after you add it
+
+The owner, Dec 23: "when we get done with it, where is it going?" Its times go on your calendar and show on Today and Week, and they're the same to-dos, not copies. Runa doesn't show you that well. Proposed: after **Add all**, show the finished runway in one view, and a way back to it.
+
 ### What else Apple has that Runa could use
 
 The owner, Dec 22: look at "what other apps or services Apple has" that could help guide someone. Each one asked for on its own, and off until turned on.
@@ -418,4 +479,10 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
-| | | | | |
+| Dec 23 | 32 | Said (the owner) | "It is saving, but like it's not changing in the app." | One place for a to-do's day and time |
+| Dec 23 | 32 | Said (the owner) | "It says I have 7 hours free for 3 to-dos. Like, why is it saying I don't have enough time?" | Runa doesn't guess how long things take |
+| Dec 23 | 32 | Said (the owner) | "The information is very scattered... I think the biggest issue with this app is spacing." | One line per to-do; one set of gaps |
+| Dec 23 | 32 | Said (the owner) | "It turns off really fast." | It waits for real quiet |
+| Dec 23 | 32 | Said (the owner) | "You can barely see that gray." | A day's fill in the theme's ink |
+| Dec 23 | 32 | Said (the owner) | "It's kind of taking up a lot of space, and it kind of tightens the screen a bit." | Shorter bottom menu and top |
+| Dec 23 | 32 | Said (the owner) | "Runway is cool... when we get done with it, where is it going?" | Parked: see your runway after you add it |
