@@ -22,7 +22,7 @@ extension RunaModel {
         }
     }
 
-    /// `-RunaAsk next|forgetting|time|todos` runs what Siri would, through the real actions,
+    /// `-RunaAsk next|forgetting|time|todos|dates` runs what Siri would, through the real actions,
     /// and prints the answer as "ASK …" (read it with `simctl launch --console-pty`).
     func answerIfAsked() async {
         guard let ask = UserDefaults.standard.string(forKey: "RunaAsk") else { return }
@@ -38,6 +38,7 @@ extension RunaModel {
                 guard #available(iOS 27.0, *) else { return say("needs iOS 27") }
                 try await tryReminders(say)
             case "reminders": tryBothPlaces(say)
+            case "dates": tryDates(say)
             default: say("doesn't know “\(ask)”")
             }
         } catch { say("failed: \(error)") }
@@ -65,6 +66,28 @@ extension RunaModel {
         say("finished a repeating one: \(state()), undo \(receipt?.undo != nil)")
         addGroceries("milk, eggs, and bread")
         say("groceries: \(groceries), \(groceryLine(for: "Groceries") ?? "no line"), said \(receipt?.text ?? "nothing")")
+    }
+
+    /// `-RunaAsk dates`: the ways to give a to-do another day, and what the list says after
+    /// each. The first is the owner's, Dec 23: one whose date went by, given a time ten days out.
+    private func tryDates(_ say: (String) -> Void) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        func day(_ n: Int, hour: Int = 0) -> Date { calendar.date(byAdding: DateComponents(day: n, hour: hour), to: today) ?? today }
+        func blocks() -> Int {
+            calendarService.items(from: day(-1), to: day(40), excluding: []).filter { $0.title == "Focus · Start the paperwork" }.count
+        }
+        guard let made = addTodo(name: "Start the paperwork", size: .medium, due: day(-7)) else { return }
+        func state() -> String {
+            guard let todo = todos.first(where: { $0.id == made.id }) else { return "gone" }
+            return "by \(todo.due.map { Formats.day($0, calendar: calendar) } ?? "no day"), time \(plannedTodos[todo.name].map(whenText) ?? "none"), \(blocks()) on the calendar"
+        }
+        func now() -> Todo { todos.first { $0.id == made.id } ?? made }
+        say("start: \(state())")
+        _ = place(now(), at: DateInterval(start: day(10, hour: 10), duration: 3600))
+        say("a time ten days out: \(state())")
+        redate(now(), to: day(3))
+        say("then a new date in three days: \(state())")
     }
 
     /// Adds, finds, renames, moves, ticks off and deletes a to-do through the iOS 27 actions.
