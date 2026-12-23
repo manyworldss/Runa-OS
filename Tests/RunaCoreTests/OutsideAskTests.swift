@@ -79,6 +79,8 @@ import Testing
     @Test func onlyTheNextTwoWeeksAndOneOfEachKind() {
         let ask = ask([event("Stats lecture", 28), event("Stats lecture", 30), event("Yesterday", 22), event("Focus · Slides", 24),
                        CalendarItem(title: "Far off", start: at(23 + 20, 9), end: at(23 + 20, 10))], [todo("Old one", done: true)])
+        // One name is one line, however many times it's on your list.
+        #expect(self.ask([], [todo("Essay", by: 24), todo("Essay", by: 25)]).text.hasSuffix("Already on my list:\n- Essay (by Thu, Dec 24)"))
         #expect(ask.events.map(\.title) == ["Stats lecture"])
         #expect(!ask.text.contains("Slides") && !ask.text.contains("Far off") && !ask.text.contains("Yesterday") && !ask.text.contains("Old one"))
         #expect(ask.text.hasSuffix("Already on my list:\nNothing."))

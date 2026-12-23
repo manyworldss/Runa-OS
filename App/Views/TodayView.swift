@@ -88,7 +88,7 @@ struct TodayView: View {
                     }
                 }
                 #if DEBUG && targetEnvironment(simulator)
-                .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
+                .defaultScrollAnchor(DebugTour.open == "bottom" || DebugTour.argument("outside") != nil ? .bottom : .top)
                 #endif
             }
         }

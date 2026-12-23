@@ -178,9 +178,12 @@ struct SettingsView: View {
                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
                         Text("Version \(version) (\(build))")
                             .font(Theme.mono(.caption2)).foregroundStyle(Theme.muted)
-                            .contentShape(Rectangle())
                             // The way to the trial, for whoever has a key (`OutsideTrial`).
+                            // A finger's height to tap, and no more room on the page.
+                            .padding(.vertical, Space.m)
+                            .contentShape(Rectangle())
                             .onTapGesture(count: 5) { Haptic.success.play(); withAnimation(.snappy) { model.outside.reveal() } }
+                            .padding(.vertical, -Space.m)
                     }
                     Text("Icons from Phosphor. Type set in Inter and Martian Mono.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)

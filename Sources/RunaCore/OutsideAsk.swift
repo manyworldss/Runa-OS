@@ -90,7 +90,8 @@ public struct OutsideAsk: Equatable, Sendable {
         }
 
         var list: [String] = []
-        for todo in todos where !todo.done {
+        var names = Set<String>()
+        for todo in todos where !todo.done && names.insert(todo.name.lowercased()).inserted {
             let words = TitleWords.reading(todo.name), name = sendable(todo.name)
             guard !words.personal, !words.medicine, !readsPrivate(todo.name), !name.isEmpty else {
                 keptBack += 1
