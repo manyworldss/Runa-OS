@@ -12,6 +12,7 @@ final class TodoEntry {
     var difficulty: Int = 2
     /// 30, 90 or 240 (`Todo.Size`).
     var sizeMinutes: Int = 90
+    /// As saved (`DayStamp`). Read and write `day` instead.
     var due: Date?
     var done: Bool = false
     var doneAt: Date?
@@ -21,8 +22,14 @@ final class TodoEntry {
         uuid = todo.id
         name = todo.name
         sizeMinutes = todo.size.minutes
-        due = todo.due
+        day = todo.due
         done = todo.done
+    }
+
+    /// The day it's needed by, still the same day in another time zone.
+    var day: Date? {
+        get { due.map { DayStamp.read($0, calendar: .current) } }
+        set { due = newValue.map { DayStamp.saved($0, calendar: .current) } }
     }
 
     var todo: Todo {
@@ -31,7 +38,7 @@ final class TodoEntry {
             name: name,
             difficulty: .medium,
             size: Todo.Size(minutes: sizeMinutes),
-            due: due,
+            due: day,
             done: done
         )
     }
@@ -43,7 +50,7 @@ extension RunaModel {
         let entries = (try? context.fetch(FetchDescriptor<TodoEntry>())) ?? []
         let calendar = Calendar.current
         let open = entries.filter { !$0.done }.sorted { a, b in
-            switch (a.due, b.due) {
+            switch (a.day, b.day) {
             case let (x?, y?): return x != y ? x < y : a.createdAt < b.createdAt
             case (.some, nil): return true
             case (nil, .some): return false
@@ -95,7 +102,7 @@ extension RunaModel {
     /// One you added again: a due day said this time is kept if it had none.
     private func keep(_ known: Todo, due: Date?) -> Todo {
         guard known.due == nil, let due else { return known }
-        todoEntry(known.id)?.due = due
+        todoEntry(known.id)?.day = due
         var changed = known
         changed.due = due
         return changed
@@ -117,8 +124,8 @@ extension RunaModel {
         var before: [UUID: Date?] = [:]
         for todo in moving {
             guard let entry = todoEntry(todo.id) else { continue }
-            before[todo.id] = entry.due
-            entry.due = entry.due.map { TodoLoad.moved($0, to: tomorrow, calendar: calendar) } ?? tomorrow
+            before[todo.id] = entry.day
+            entry.day = entry.day.map { TodoLoad.moved($0, to: tomorrow, calendar: calendar) } ?? tomorrow
         }
         guard !before.isEmpty else { return }
         saveTodos()
@@ -254,7 +261,7 @@ extension RunaModel {
             }
         case .redated(let before):
             for (id, due) in before {
-                if let entry = todoEntry(id) { entry.due = due }
+                if let entry = todoEntry(id) { entry.day = due }
             }
         }
         saveTodos()
@@ -291,7 +298,7 @@ extension RunaModel {
         let trimmed = todo.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { entry.name = trimmed }
         entry.sizeMinutes = todo.size.minutes
-        entry.due = todo.due
+        entry.day = todo.due
         saveTodos()
         // Renamed: its time on your calendar ("Focus · old name") follows, or the plan
         // would come loose and the to-do would read as unplanned. Before Dec 17 it did.
