@@ -51,13 +51,16 @@ struct RunaIcon: View {
     /// - Parameters:
     ///   - tint: the soft fill; your accent unless it sits on a colour of its own.
     ///   - strength: how much of it shows.
-    init(_ glyph: Glyph, size: CGFloat = 22, tint: Color? = nil, strength: Double = 0.42) {
+    ///   - slip: how far the second colour is off its place, 0 to 1 (`LandingIcon`).
+    init(_ glyph: Glyph, size: CGFloat = 22, tint: Color? = nil, strength: Double = 0.42, slip: Double = 0) {
+        self.slip = slip
         self.glyph = glyph
         self.size = size
         self.tint = tint
         self.strength = strength
     }
 
+    private let slip: Double
     @Environment(\.colorScheme) private var scheme
 
     /// A theme's light has to be nearly solid at night: at half strength over purple, amber
@@ -67,9 +70,36 @@ struct RunaIcon: View {
     var body: some View {
         ZStack {
             glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(moonlit ? max(strength, 0.88) : strength)
+                .offset(x: size * 0.16 * slip, y: size * 0.13 * slip)
             glyph.line.resizable()
         }
         .frame(width: size * scale, height: size * scale)
         .accessibilityHidden(true)
     }
 }
+
+#if os(iOS)
+/// An icon whose second colour lands when you pick it. Old almanacs were printed one ink at a
+/// time, and the second had to come down exactly on the first. So the colour arrives a little
+/// off its place and settles into it (owner, Dec 21 and 23: micro interactions of Runa's
+/// own). It says "this one, now" where you're already looking. Nothing moves with Reduce Motion.
+struct LandingIcon: View {
+    let glyph: Glyph
+    let size: CGFloat
+    let picked: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let moves = picked && !reduceMotion
+        KeyframeAnimator(initialValue: 0.0, trigger: picked) { slip in
+            RunaIcon(glyph, size: size, tint: picked ? nil : Theme.muted, strength: picked ? 0.42 : 0.18, slip: slip)
+        } keyframes: { _ in
+            KeyframeTrack {
+                MoveKeyframe(moves ? 1.0 : 0.0)
+                LinearKeyframe(moves ? 1.0 : 0.0, duration: 0.05)
+                SpringKeyframe(0.0, duration: 0.5, spring: Spring(response: 0.3, dampingRatio: 0.5))
+            }
+        }
+    }
+}
+#endif

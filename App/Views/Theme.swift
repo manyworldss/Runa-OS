@@ -26,8 +26,8 @@ enum Theme {
     /// Filled controls (Plan it, Continue): the accent, solid, never tinted glass.
     static var accentFill: Color { Color(AccentStore.shared.accent.fill) }
 
-    /// The second tone inside an icon (`Accent.glow`).
-    static var iconGlow: Color { Color(AccentStore.shared.accent.glow) }
+    /// The second tone inside an icon (`Accent.lamp`).
+    static var iconGlow: Color { Color(AccentStore.shared.accent.lamp) }
 
     /// The most pressing to-do's day (`Accent.soon`).
     static var soon: Color { Color(AccentStore.shared.accent.soon(on: look)) }

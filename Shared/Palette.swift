@@ -416,16 +416,31 @@ enum Accent: String, CaseIterable, Identifiable {
     /// read as words. nil for the older accents, whose icons use the accent itself.
     private var light: Shade? {
         switch self {
-        case .iris: Shade(0x8A5000, 0xF2BE6E)
+        case .iris: Shade(0xA75400, 0xF2BE6E)
         case .tide: Shade(0xAC4029, 0xF4A78E)
-        case .fern: Shade(0x875400, 0xE9BE62)
-        case .rose: Shade(0x8A4F00, 0xF2C66B)
-        case .slate: Shade(0x7A5600, 0xF0CB7A)
+        case .fern: Shade(0xA75400, 0xE9BE62)
+        case .rose: Shade(0xA65300, 0xF2C66B)
+        case .slate: Shade(0xA75400, 0xF0CB7A)
         default: nil
         }
     }
 
     var glow: Shade { light ?? fill }
+
+    /// The second ink where it fills a shape and isn't a line or a word: the soft part of an
+    /// icon, New Moon's moon. By day it can be real gold there. At the strength words need,
+    /// gold on a light page is burnt orange, and a patch of anything darker looks brown.
+    var lamp: Shade {
+        guard let light else { return fill }
+        let day = switch self {
+        case .tide: 0xFF8A66
+        case .fern: 0xE9AE2C
+        case .rose: 0xF39A35
+        case .slate: 0xEDB440
+        default: 0xF0A63A
+        }
+        return Shade(Shade(day, day).light, light.dark)
+    }
 
     /// Has a second ink of its own: the five themes.
     var isLit: Bool { light != nil }

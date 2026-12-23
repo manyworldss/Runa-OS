@@ -37,7 +37,7 @@ struct VoiceSky: View {
 
     var body: some View {
         let picture = AccentStore.shared.accent.picture
-        let ink = Theme.accentText, light = Theme.soon, paper = Theme.cardBackground
+        let ink = Theme.accentText, light = Theme.soon, lamp = Theme.iconGlow, paper = Theme.cardBackground
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 / 20 : 1 / 60)) { context in
             let now = context.date
             Canvas { canvas, size in
@@ -46,7 +46,7 @@ struct VoiceSky: View {
                 let time = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
                 let plate = Plate(width: width, height: height, lightAt: width / 2,
                                   up: Self.ease(progress(listeningAt, now, over: 0.9)) * (0.62 + 0.38 * Self.ease(progress(finishedAt, now, over: 0.45))),
-                                  ink: ink, light: light, paper: paper,
+                                  ink: ink, light: light, lamp: lamp, paper: paper,
                                   voice: dictation.energy * (0.85 + 0.15 * sin(time * 7.3)), time: time)
                 drawStars(in: &canvas, plate: plate, picture: picture, now: now, time: time)
                 plate.draw(picture, in: &canvas)

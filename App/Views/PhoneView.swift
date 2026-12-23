@@ -302,7 +302,7 @@ private struct BottomBar: View {
         let chosen = selection == tab
         return Button { choose(tab) } label: {
             VStack(spacing: 3) {
-                RunaIcon(tab.glyph, size: 26, tint: chosen ? nil : Theme.muted, strength: chosen ? 0.42 : 0.18)
+                LandingIcon(glyph: tab.glyph, size: 26, picked: chosen)
                 Text(tab.title).font(Theme.sans(.caption2, chosen ? .semibold : .medium))
             }
             .foregroundStyle(chosen ? Theme.accentText : Theme.muted)

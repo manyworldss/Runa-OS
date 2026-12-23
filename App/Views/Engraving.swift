@@ -15,6 +15,7 @@ struct Engraving: View, Animatable {
     let picture: Accent.Picture
     let ink: Color
     let light: Color
+    let lamp: Color
     let paper: Color
 
     /// In the theme you have on, or another one for its tile.
@@ -25,6 +26,7 @@ struct Engraving: View, Animatable {
         picture = accent.picture
         ink = Color(accent.words(on: look))
         light = Color(accent.soon(on: look))
+        lamp = Color(accent.lamp)
         paper = Color(look.cardSurface)
     }
 
@@ -36,7 +38,7 @@ struct Engraving: View, Animatable {
     var body: some View {
         Canvas { canvas, size in
             var plate = Plate(width: Double(size.width), height: Double(size.height), lightAt: Double(size.width) * Self.place(picture),
-                              up: min(max(up, 0), 1), ink: ink, light: light, paper: paper)
+                              up: min(max(up, 0), 1), ink: ink, light: light, lamp: lamp, paper: paper)
             plate.still = true
             plate.draw(picture, in: &canvas)
         }
@@ -83,7 +85,8 @@ struct Plate {
     let lightAt: Double
     /// How far up it is, 0 to 1.
     let up: Double
-    let ink: Color, light: Color, paper: Color
+    /// `light` draws lines; `lamp` fills.
+    let ink: Color, light: Color, lamp: Color, paper: Color
     /// How loud you are, 0 to 1, and the time, on the voice panel.
     var voice = 0.0, time = 0.0
     /// Today's: with its own few stars. On the voice panel stars count your to-dos.
@@ -249,7 +252,7 @@ struct Plate {
             face.addLine(to: CGPoint(x: at.x + inner * cos(turn), y: at.y + radius * sin(turn)))
         }
         face.closeSubpath()
-        canvas.fill(face, with: .color(light))
+        canvas.fill(face, with: .color(lamp))
         land(&canvas, base: height - 13) { 3 * sin($0 / 40) }
     }
 
