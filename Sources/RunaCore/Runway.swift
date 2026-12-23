@@ -312,6 +312,39 @@ public enum Runway {
         return result
     }
 
+    /// The runway as it is on your calendar: every time ahead this week that one of your open
+    /// to-dos has. Read from the calendar each time and never kept, so moving one, finishing
+    /// it or taking it off shows here too (the owner, Dec 23: "when we get done with it, where
+    /// is it going?").
+    public static func laidOut(week: Insights.Week, todos: [Todo], now: Date) -> [Leg] {
+        let open = Dictionary(todos.filter { !$0.done }.map { (Todo.blockTitle(for: $0.name), $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<Leg.ID>()
+        return week.itemsByDay.flatMap { $0 }
+            .filter { !$0.isAllDay && $0.end > now }
+            .sorted { $0.start < $1.start }
+            .compactMap { item in
+                guard let todo = open[item.title] else { return nil }
+                let leg = Leg(todo: todo, slot: DateInterval(start: item.start, end: max(item.start, item.end)))
+                return seen.insert(leg.id).inserted ? leg : nil
+            }
+    }
+
+    /// What "Add all" did, in one line.
+    /// - Parameters:
+    ///   - placed: to-dos that got a time.
+    ///   - left: to-dos that got none, because every time in the draft had gone.
+    ///   - lost: times that had gone, those of `left` included.
+    public static func receipt(placed: Int, left: Int, lost: Int) -> String {
+        if placed == 0 {
+            return lost == 1 ? "That time isn't free any more, so nothing was added."
+                : "Those times aren't free any more, so nothing was added."
+        }
+        let have = placed == 1 ? "1 has a time now." : "\(placed) have a time now."
+        if left > 0 { return have + (left == 1 ? " 1 didn't fit any more. It's still in To-dos." : " \(left) didn't fit any more. They're still in To-dos.") }
+        let all = placed == 1 ? "That one has a time now." : "All \(placed) have a time now."
+        return lost == 0 ? all : all + (lost == 1 ? " One of the times wasn't free any more." : " \(lost) of the times weren't free any more.")
+    }
+
     /// The draft in one line, for the top of the card: "5 to-dos over 4 days. The hard
     /// ones are on Thu and Sat, lighter days." It only says "lighter" when it's true:
     /// each of those days carries no more than the middle day of the week.

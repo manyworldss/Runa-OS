@@ -219,7 +219,7 @@ extension RunaModel {
 /// every screen from the terminal without tapping (Testing/SpacingCheck.md):
 ///
 ///     bottom (Home scrolled to the end) · week · settings (settings:look for the end, with the app icon; settings:0.8 for that far down, near the themes; settings:work for Work hours) · peek (tomorrow's Day peek) · pick:<to-do name> (Week, planning)
-///     runway (Week with a Runway draft open) · tick:all or tick:<to-do name> (ticks them off one by one after 3 s) · close:<to-do name> (ticks one off from its row after 3 s, with the motion) · editor:<to-do name> · time:<to-do name> (its editor, then Another time) · compose:<text> (the add bar, typed) · voice (listening,
+///     runway (Week with a Runway draft open), runway:add (then all of it added) · tick:all or tick:<to-do name> (ticks them off one by one after 3 s) · close:<to-do name> (ticks one off from its row after 3 s, with the motion) · editor:<to-do name> · time:<to-do name> (its editor, then Another time) · compose:<text> (the add bar, typed) · voice (listening,
 ///     with a fake voice), voice:close (then closed with ✕), voice:add (then everything heard is added), voice:plan (and planned). need:plan, need:skip, need:undo or need:skipundo (answers what an event calls for; `-RunaNeed trip|weekend|gift|interview` puts one on the calendar). `-RunaPlan <name>` plans a to-do after 4 s on any screen; `-RunaSpeed YES` runs `SpeedCheck`, `-RunaSpeedPart switch` or `add` one part of it over and over, to record. For setup, launch with `-onboarded NO`, plus `-RunaOpen setup:<step>` (0–5) or `setup:<look>` (the look step with that look picked).
 ///
 /// Debug builds in the simulator only, like the seed.
@@ -231,7 +231,7 @@ enum DebugTour {
         open.hasPrefix(key + ":") ? String(open.dropFirst(key.count + 1)) : nil
     }
 
-    static var opensWeek: Bool { open == "week" || open == "peek" || open == "runway" || argument("pick") != nil }
+    static var opensWeek: Bool { open == "week" || open == "peek" || open == "runway" || argument("runway") != nil || argument("pick") != nil }
 }
 
 #endif

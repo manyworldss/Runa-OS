@@ -69,6 +69,7 @@ As an individual, the App Store shows the owner's legal name as the seller. To s
 
 ## Rules to keep while building
 
+- No build goes out with something we know is broken (the owner, Dec 23). The list is "Before the next build" in `Testing/Plan.md`.
 - Ask for a permission when it's needed, and let Runa work without it.
 - Anything that leaves the phone is off until you turn it on, and named.
 - No health claims.

@@ -60,19 +60,19 @@ struct WeekView: View {
                         // The hours are in the title's figures; the Runway offer is its
                         // own one-line card.
                         if !runwayBusy {
-                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, framed: true)
+                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, framed: true, openDay: { peek = PeekDay(day: $0) })
                         }
                     } else {
                         VStack(alignment: .leading, spacing: Space.m) {
                             WeekPill(week: week)
                             if !runwayBusy {
-                                RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded)
+                                RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, openDay: { peek = PeekDay(day: $0) })
                             }
                         }
                         .cardFrame()
                     }
                     if runwayBusy {
-                        RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded)
+                        RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, openDay: { peek = PeekDay(day: $0) })
                     }
                     // One way to place things at a time: while a runway draft is open, the
                     // one-at-a-time picker waits.
@@ -142,6 +142,11 @@ struct WeekView: View {
             if DebugTour.open == "runway" {
                 try? await Task.sleep(for: .seconds(1))
                 runway = model.runwayDraft()
+            }
+            // `-RunaOpen runway:add`: builds one and adds it all, as the two taps would.
+            if DebugTour.argument("runway") == "add" {
+                try? await Task.sleep(for: .seconds(1))
+                if let draft = model.runwayDraft() { runwayTaken = model.takeRunway(draft.legs) }
             }
         }
         #endif

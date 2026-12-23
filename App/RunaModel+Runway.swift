@@ -16,6 +16,11 @@ extension RunaModel {
                             stillOpen: stillOpenTodos, hours: learnedHours(), now: Date(), calendar: .current)
     }
 
+    /// The runway as it is on your calendar now.
+    var runwayLaid: [Runway.Leg] {
+        week.map { Runway.laidOut(week: $0, todos: todos, now: now) } ?? []
+    }
+
     /// The draft in one line ("5 to-dos over 4 days. …").
     func runwaySentence(_ draft: Runway.Draft) -> String {
         guard let week else { return "" }
@@ -30,14 +35,15 @@ extension RunaModel {
         let now = Date()
         let busy = (week?.itemsByDay.flatMap { $0 } ?? []).filter { !$0.isAllDay && !$0.isMedicine }
         var taken = RunwayTaken()
-        var names = Set<String>()
+        var names = Set<String>(), missed = Set<String>()
         together {
             for leg in legs {
                 let clashes = busy.contains { $0.start < leg.slot.end && $0.end > leg.slot.start }
                 guard leg.slot.start >= now.addingTimeInterval(-5 * 60), !clashes,
                       plannedTodos[leg.todo.name] == nil,
                       let eventID = place(leg.todo, at: leg.slot) else {
-                    taken.skipped += 1
+                    taken.lost += 1
+                    missed.insert(leg.todo.name)
                     continue
                 }
                 names.insert(leg.todo.name)
@@ -53,6 +59,8 @@ extension RunaModel {
         // The panel says it, with one Undo for all of it.
         recentTodo = nil
         taken.count = names.count
+        taken.left = missed.subtracting(names).count
+        taken.plans = plannedTodos
         return taken
     }
 

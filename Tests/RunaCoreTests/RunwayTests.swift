@@ -334,4 +334,39 @@ final class RunwayTests: XCTestCase {
         XCTAssertEqual(sentence([], [todo("A", .easy, 45, due: 1), todo("B", .easy, 45, due: 1)]),
                        "2 to-dos, all today.")
     }
+
+    // MARK: After "Add all"
+
+    /// What you see afterwards is the calendar, not a copy of the draft.
+    func testTheRunwayAfterwardsIsWhatIsOnTheCalendar() {
+        let todos = [todo("Essay", .medium, due: 5), todo("Groceries", .easy, due: 2), todo("Call the bank", .easy, due: 1, done: true), todo("Laundry", .easy, due: nil)]
+        let items = [event("Focus · Essay", day: 3, 10, 12), event("Focus · Essay", day: 1, 10, 12), event("Focus · Groceries", day: 1, 17, 18),
+                     event("Focus · Call the bank", day: 1, 9, 10), event("Focus · Old name", day: 1, 13, 14), event("Focus · protected with Runa", day: 2, 9, 10),
+                     event("Lecture", day: 1, 14, 15)]
+        let legs = Runway.laidOut(week: week(items, todos: todos), todos: todos, now: now)
+        XCTAssertEqual(legs.map(\.todo.name), ["Essay", "Groceries", "Essay"], "open to-dos only, soonest first, and both sittings of a big one")
+        XCTAssertEqual(legs.map(\.slot.start), [at(1, 10), at(1, 17), at(3, 10)])
+        XCTAssertEqual(Set(legs.map(\.id)).count, legs.count)
+    }
+
+    func testATimeThatHasPassedIsNotOnTheRunway() {
+        let todos = [todo("Essay", .medium, due: 5)]
+        let items = [event("Focus · Essay", day: 0, 9, 10), event("Focus · Essay", day: 0, 12, 13)]
+        let legs = Runway.laidOut(week: week(items, todos: todos), todos: todos, now: at(0, 11))
+        XCTAssertEqual(legs.map(\.slot.start), [at(0, 12)])
+    }
+
+    /// It said "All 0 have a time now." when every time in the draft had gone (found Dec 23).
+    func testTheReceiptIsTrueWhateverHappened() {
+        XCTAssertEqual(Runway.receipt(placed: 1, left: 0, lost: 0), "That one has a time now.")
+        XCTAssertEqual(Runway.receipt(placed: 4, left: 0, lost: 0), "All 4 have a time now.")
+        XCTAssertEqual(Runway.receipt(placed: 0, left: 1, lost: 1), "That time isn't free any more, so nothing was added.")
+        XCTAssertEqual(Runway.receipt(placed: 0, left: 2, lost: 3), "Those times aren't free any more, so nothing was added.")
+        XCTAssertEqual(Runway.receipt(placed: 3, left: 1, lost: 1), "3 have a time now. 1 didn't fit any more. It's still in To-dos.")
+        XCTAssertEqual(Runway.receipt(placed: 1, left: 2, lost: 2), "1 has a time now. 2 didn't fit any more. They're still in To-dos.")
+        XCTAssertEqual(Runway.receipt(placed: 2, left: 0, lost: 1), "All 2 have a time now. One of the times wasn't free any more.")
+        for placed in 0...3 { for left in 0...3 where placed + left > 0 {
+            XCTAssertFalse(Runway.receipt(placed: placed, left: left, lost: left).contains("All 0"))
+        } }
+    }
 }

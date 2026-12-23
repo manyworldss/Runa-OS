@@ -10,6 +10,24 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### No build goes out with something we know is broken · Dec 23
+
+- **The owner:** "Let's stop rushing builds when we know things are broken."
+- **What happened:** build 33 was ready to upload while Runway was known to be unfinished, and the walk through every screen had never been completed.
+- **The rule:** a build goes out when everything on the "Before the next build" list in `Testing/Plan.md` is fixed or checked. What only a real phone can show is listed there too, so it's known and not a surprise.
+- **Why:** each build costs the people testing it some patience, and a first try only happens once.
+- **Would change our mind:** something that can only be found out by using it. That's a reason to send a build, with the question written down first.
+
+### You can see your runway after you add it · Dec 23
+
+- **The owner:** "when we get done with it, where is it going?"
+- **What it did:** one sentence, gone after eight seconds, with Undo.
+- **Now:** the same list stays, with solid marks where the draft's were dashed, until you tap Done. Tap one to open its day. Afterwards one line on Week, "4 to-dos have a time this week", opens it again.
+- **One source of truth:** it's read from your calendar each time, not kept as a list of its own, so moving or finishing something shows there too.
+- **Also wrong, and fixed:** it said "All 0 have a time now" if every time had gone, and "give it a time below" where there was nothing below. Undo now goes away once you've moved or finished something, because it would have taken that back too.
+- **Why:** people should always be able to see what the system just did (visibility of system status; Nielsen, 1994).
+- **Would change our mind:** people who tap Done straight away every time. Then a sentence was enough.
+
 ### What Runa is, settled · Dec 23
 
 - **The owner:** "I think we have a good product direction... It's supposed to help you not forget things. It's supposed to make your phone smarter."
@@ -434,10 +452,6 @@ From the owner, Dec 23. Each needs something that can understand a week, not jus
 - **A runway by voice.** "I'm at the grocery store really quick... Make a runway of this."
 - **How long things take.** Only if it can do better than an hour.
 
-### See your runway after you add it
-
-The owner, Dec 23: "when we get done with it, where is it going?" Its times go on your calendar and show on Today and Week, and they're the same to-dos, not copies. Runa doesn't show you that well. Proposed: after **Add all**, show the finished runway in one view, and a way back to it.
-
 ### What else Apple has that Runa could use
 
 The owner, Dec 22: look at "what other apps or services Apple has" that could help guide someone. Each one asked for on its own, and off until turned on.
@@ -509,4 +523,4 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 | Dec 23 | 32 | Said (the owner) | "It turns off really fast." | It waits for real quiet |
 | Dec 23 | 32 | Said (the owner) | "You can barely see that gray." | A day's fill in the theme's ink |
 | Dec 23 | 32 | Said (the owner) | "It's kind of taking up a lot of space, and it kind of tightens the screen a bit." | Shorter bottom menu and top |
-| Dec 23 | 32 | Said (the owner) | "Runway is cool... when we get done with it, where is it going?" | Parked: see your runway after you add it |
+| Dec 23 | 32 | Said (the owner) | "Runway is cool... when we get done with it, where is it going?" | You can see your runway after you add it |

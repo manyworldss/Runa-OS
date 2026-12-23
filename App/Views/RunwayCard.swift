@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// What was just added from a runway, while it can be undone.
+/// The runway you're looking at after it's on your calendar. One you came back to ("See it")
+/// has nothing in it but the fact that it's open.
 struct RunwayTaken: Equatable, Identifiable {
     let id = UUID()
     var eventIDs: [String] = []
     /// To-dos, not blocks: a big one has several.
     var count = 0
-    var skipped = 0
+    /// To-dos that got no time, and times that had gone since the draft was made.
+    var left = 0
+    var lost = 0
+    /// Everything that had a time right after adding. Undo is offered while that's still so:
+    /// once you've moved or finished something, taking it all back would undo that too.
+    var plans: [String: Date] = [:]
     /// What an event called for, written down with it.
     var made: [Todo] = []
     var needs: [EventNeed] = []
@@ -17,7 +23,9 @@ struct RunwayTaken: Equatable, Identifiable {
 /// - **The offer**: what Runway does, in one line, and one button.
 /// - **The draft**: one sentence, then each to-do under its day with its time. × takes
 ///   one off; Add puts the rest on your calendar. The grid draws them dashed meanwhile.
-/// - **Added**: how many went on, with Undo for a few seconds.
+/// - **On your calendar**: the same list, now real, until you tap Done. Tap one to see its
+///   day. Afterwards one line on Week opens it again. It was a sentence that left after
+///   eight seconds (the owner, Dec 23: "when we get done with it, where is it going?").
 ///
 /// The offer says what will happen before it happens, and the draft is shown in full
 /// before anything changes: people trust automation they can see into and overrule
@@ -34,35 +42,62 @@ struct RunwayCard: View {
     /// The one-line offer in a card of its own (iPhone Week, where the week's hours are
     /// in the title). Without it, a row inside the Mac's week card, under a rule.
     var framed = false
+    let openDay: (Date) -> Void
 
     var body: some View {
         if let taken {
-            added(taken)
+            onCalendar(taken)
         } else if let draft {
             drafting(draft)
-        } else if offers {
+        } else if offers || laidCount >= 2 {
             if framed { offer.cardFrame() } else { offer }
         }
     }
 
+    /// To-dos with a time this week.
+    private var laidCount: Int { Set(model.runwayLaid.map(\.todo.id)).count }
+
     /// One line and the button.
     private var offer: some View {
         let open = model.runwayOpen
+        let laid = laidCount
+        let placed = "\(laid) to-dos have a time this week."
         return VStack(alignment: .leading, spacing: Space.m) {
             if !framed { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Runway").font(Theme.said(.headline))
-                    Text(stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week.")
+                    Text(offers ? stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week." : placed)
                         .font(Theme.sans(.caption))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Space.s)
-                PillButton(title: "Build") { build() }
-                    .accessibilityLabel("Build my runway")
+                if offers {
+                    PillButton(title: "Build") { build() }
+                        .accessibilityLabel("Build my runway")
+                } else {
+                    QuietPillButton(title: "See it") { see() }
+                        .accessibilityLabel("See my runway")
+                }
+            }
+            // Some have a time already and more are waiting: both, the older one quieter.
+            if offers, laid >= 2 {
+                Button { see() } label: {
+                    Text("See the \(laid) that have a time")
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.accentText)
+                        .frame(minHeight: Metrics.target, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
             }
         }
+    }
+
+    private func see() {
+        Haptic.choice.play()
+        withAnimation(.snappy) { taken = RunwayTaken() }
     }
 
     private func build() {
@@ -179,42 +214,91 @@ struct RunwayCard: View {
 
     private func add(_ draft: Runway.Draft) {
         let result = model.takeRunway(draft.legs)
-        if result.eventIDs.isEmpty && result.skipped == 0 { return }
-        Haptic.success.play()
+        if result.count == 0 && result.lost == 0 { return }
+        if result.count > 0 { Haptic.success.play() } else { Haptic.soft.play() }
         withAnimation(.snappy) {
             self.draft = nil
             taken = result
         }
     }
 
-    // MARK: Added
+    // MARK: On your calendar
 
-    private func added(_ taken: RunwayTaken) -> some View {
-        let what = taken.count == 1 ? "That one has a time now." : "All \(taken.count) have a time now."
-        let skipped = taken.skipped == 0 ? ""
-            : taken.skipped == 1 ? " 1 didn't fit any more; give it a time below."
-            : " \(taken.skipped) didn't fit any more; give them a time below."
-        return HStack(alignment: .firstTextBaseline) {
-            Text(what + skipped)
-                .font(Theme.sans(.subheadline))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Space.s)
-            if !taken.eventIDs.isEmpty {
-                Button("Undo") {
+    private func onCalendar(_ taken: RunwayTaken) -> some View {
+        let calendar = Calendar.current
+        let legs = model.runwayLaid
+        let days = Dictionary(grouping: legs) { calendar.startOfDay(for: $0.slot.start) }
+            .sorted { $0.key < $1.key }
+        let justAdded = taken.count + taken.lost > 0
+        return VStack(alignment: .leading, spacing: Space.m) {
+            SectionHeader(title: "Runway", trailing: legs.isEmpty ? nil : "on your calendar")
+            if justAdded || legs.isEmpty {
+                Text(justAdded ? Runway.receipt(placed: taken.count, left: taken.left, lost: taken.lost) : "Nothing has a time this week.")
+                    .font(Theme.aside(.body))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(days, id: \.key) { day, legs in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Theme.label(dayTitle(day, calendar: calendar))
+                    ForEach(legs) { leg in
+                        PlacedRow(leg: leg) { Haptic.choice.play(); openDay(day) }
+                    }
+                }
+            }
+            HStack(spacing: Space.m) {
+                PillButton(title: "Done") {
                     Haptic.soft.play()
-                    model.undoRunway(taken)
                     withAnimation(.snappy) { self.taken = nil }
                 }
-                .buttonStyle(.press)
-                .font(Theme.sans(.subheadline, .semibold))
-                .foregroundStyle(Theme.accentText)
+                if !taken.eventIDs.isEmpty, model.plannedTodos == taken.plans {
+                    Button("Undo") {
+                        Haptic.soft.play()
+                        model.undoRunway(taken)
+                        withAnimation(.snappy) { self.taken = nil }
+                    }
+                    .buttonStyle(.press)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .foregroundStyle(Theme.muted)
+                    .frame(minHeight: Metrics.target)
+                    .accessibilityLabel("Undo, take them all off your calendar")
+                }
+                Spacer(minLength: 0)
             }
         }
         .cardFrame()
-        .task(id: taken.id) {
-            try? await Task.sleep(for: .seconds(taken.skipped > 0 ? 12 : 8))
-            if self.taken?.id == taken.id { withAnimation(.snappy) { self.taken = nil } }
+    }
+}
+
+/// One that's on your calendar: a solid mark where the draft's was dashed, its name and its
+/// time. Tapping it opens that day.
+private struct PlacedRow: View {
+    let leg: Runway.Leg
+    let open: () -> Void
+
+    var body: some View {
+        let time = Formats.range(leg.slot.start, leg.slot.end, calendar: .current)
+        Button(action: open) {
+            HStack(alignment: .center, spacing: Space.s) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(Theme.accentFill)
+                    .frame(width: 5, height: 32)
+                VStack(alignment: .leading, spacing: Space.hair) {
+                    Text(leg.todo.name)
+                        .font(Theme.sans(.subheadline, .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(2)
+                    Text(time)
+                        .font(Theme.mono(.caption2))
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: Space.s)
+            }
+            .frame(minHeight: Metrics.target)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.press)
+        .accessibilityLabel("\(leg.todo.name), \(time)")
+        .accessibilityHint("Opens that day.")
     }
 }
 
