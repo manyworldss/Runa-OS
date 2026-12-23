@@ -18,7 +18,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **What the mock-up showed:** changing only the font still felt like the old look. The round sun, soft hills and pill buttons did most of it, so the pictures change too.
 - **One ink, and a second for what's soon.** Old calendars printed the days that mattered in red (a "red-letter day"). It's the rule we already had: gold means soon (Dec 22).
 - **What it isn't:** Sunflower also uses a book font. Theirs is thin and delicate. Ours is a Clarendon, the thick kind made for posters and timetables. No fake paper, stains or handwriting.
-- **Rests on:** the owner's eye. Small font studies find little difference in how easily people read letters with and without serifs (Arditi & Cho, 2005, four people), so this is about feel and not about reading better.
+- **Rests on:** the owner's eye. Small font studies find little difference in how easily people read letters with and without serifs (Arditi & Cho, 2005; six people, two of them with low vision), so this is about feel and not about reading better.
 - **Would change our mind:** testers calling it old-fashioned or hard to read, or it failing at the largest text sizes.
 - **Seen on all five themes and the busier screens, the owner:** "exactly what I was looking for... really creative and nice, and yeah, it just looks unique."
 - **Built Dec 23:** Today, Week, adding by voice or typing, a to-do's page, Settings and the theme list. **Still in the old style:** the app icon, the widget and setup's example.
