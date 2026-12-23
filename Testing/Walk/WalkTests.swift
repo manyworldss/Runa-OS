@@ -32,9 +32,15 @@ final class WalkTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
 
+    /// Looks one way and then the other, a little at a time: a full swipe can go past a row.
     @discardableResult
-    func find(_ element: XCUIElement, up: Bool = false, tries: Int = 10) -> Bool {
-        for _ in 0..<tries { if element.exists && element.isHittable { return true }; up ? app.swipeDown() : app.swipeUp() }
+    func find(_ element: XCUIElement, up: Bool = false, tries: Int = 12) -> Bool {
+        for way in [up, !up] {
+            for _ in 0..<tries {
+                if element.exists && element.isHittable { return true }
+                way ? app.swipeDown(velocity: .slow) : app.swipeUp(velocity: .slow)
+            }
+        }
         return element.exists && element.isHittable
     }
 
@@ -281,6 +287,22 @@ final class WalkTests: XCTestCase {
             shot("n2-\(n)")
             XCTAssertEqual(app.state, .runningForeground, "“\(choice)” closed the app")
             if app.buttons["Undo"].firstMatch.exists { app.buttons["Undo"].firstMatch.tap() }
+        }
+    }
+
+    /// The mic, then Type, from a fresh start each time. The line has to be there and stay
+    /// (Dec 23: about one time in five it closed itself before the keyboard came).
+    func testTypeStays() {
+        for n in 1...6 {
+            app.terminate()
+            open()
+            guard tap(app.buttons["Add"].firstMatch, "the mic"), tap(app.buttons["Type"].firstMatch, "Type") else { continue }
+            let there = app.textFields.firstMatch.waitForExistence(timeout: 6)
+            sleep(2)
+            let stayed = app.textFields.firstMatch.exists
+            print("WALK type \(n): there \(there), stayed \(stayed), keyboard \(app.keyboards.firstMatch.exists)")
+            if !stayed { shot("type-\(n)") }
+            XCTAssertTrue(there && stayed, "the line closed itself, time \(n)")
         }
     }
 
