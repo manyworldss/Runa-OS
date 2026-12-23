@@ -56,7 +56,6 @@ extension RunaModel {
         guard let name = Todo.orderInstead(todo.name) else { return }
         var smaller = todo
         smaller.name = name
-        smaller.size = .small
         updateTodo(smaller)
         say("Now it's “\(name)”", undo: { [weak self] in self?.updateTodo(todo) })
     }

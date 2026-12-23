@@ -17,9 +17,9 @@ final class WorkHoursTests: XCTestCase {
 
     private let office = WorkHours()
     private let todos = [
-        Todo(name: "Renew passport", difficulty: .medium, size: .small, due: nil),
-        Todo(name: "Taxes", difficulty: .hard, size: .medium, due: nil),
-        Todo(name: "Gift", difficulty: .easy, size: .small, due: nil),
+        Todo(name: "Renew passport", difficulty: .medium, minutes: 45, due: nil),
+        Todo(name: "Taxes", difficulty: .hard, minutes: 120, due: nil),
+        Todo(name: "Gift", difficulty: .easy, minutes: 45, due: nil),
     ]
 
     private func week(_ work: WorkHours?, now: Date, items: [CalendarItem] = [], todos: [Todo] = []) -> Insights.Week {

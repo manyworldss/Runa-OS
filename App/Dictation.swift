@@ -48,7 +48,10 @@ final class Dictation {
     /// said, which it did 50 times a second until Dec 18 (the owner: the voice box
     /// "feels weird" and slow).
     @ObservationIgnored private(set) var level: Double = 0 {
-        didSet { energy = Self.smoothed(energy, toward: level) }
+        didSet {
+            energy = Self.smoothed(energy, toward: level)
+            speech.hear(level, at: Date())
+        }
     }
     /// Loudness, smoothed: rises fast when you speak, falls slowly when you stop, so the
     /// orb moves like breath rather than flickering with every syllable.
@@ -63,10 +66,10 @@ final class Dictation {
     }
     private(set) var heard: Heard?
 
-    /// How long a pause ends the list. Long enough to think of the next item: 2.2
-    /// seconds cut people off mid-thought (Dec 17), so it's longer now, and the panel
-    /// says "pause to finish" so the rule is visible.
-    static let pause: Duration = .seconds(3)
+    /// Decides when you've finished: a real silence, not the transcriber falling behind.
+    @ObservationIgnored private var speech = SpeechPause(now: Date())
+    /// Times the microphone changed while listening (`carryOn`).
+    @ObservationIgnored private var switches = 0
 
     /// Words this person actually uses: their to-do names and calendar titles. Passed
     /// to the recogniser as `contextualStrings`, which biases it toward these phrases,
@@ -130,12 +133,7 @@ final class Dictation {
             request.contextualStrings = Array(vocabulary.prefix(100))
             self.request = request
 
-            Self.installTap(on: engine.inputNode, feeding: request) { [weak self] level in
-                Task { @MainActor in self?.level = level }
-            }
-            engine.prepare()
-            try engine.start()
-
+            try openMicrophone()
             task = Self.recognize(with: recognizer, request: request) { [weak self] text, final in
                 Task { @MainActor in self?.received(text, final: final) }
             }
@@ -175,11 +173,7 @@ final class Dictation {
             try await listener.begin { [weak self] text, final in
                 Task { @MainActor in self?.received(text, final: final) }
             }
-            try Self.installTap(on: engine.inputNode, converting: listener.format, into: listener.input) { [weak self] level in
-                Task { @MainActor in self?.level = level }
-            }
-            engine.prepare()
-            try engine.start()
+            try openMicrophone()
             state = .listening
             waitForPause()
         } catch {
@@ -235,22 +229,46 @@ final class Dictation {
     private func received(_ text: String?, final: Bool) {
         if let text, !text.isEmpty, text != transcript {
             transcript = text
-            if state == .listening { waitForPause() }
+            speech.word(at: Date())
         }
         if final { deliver() }
     }
 
+    /// The microphone, into whichever recogniser is in use.
+    private func openMicrophone() throws {
+        let heard: @Sendable (Double) -> Void = { [weak self] level in
+            Task { @MainActor in self?.level = level }
+        }
+        if #available(iOS 26, *), let listener = modern as? ModernListener {
+            try Self.installTap(on: engine.inputNode, converting: listener.format, into: listener.input, level: heard)
+        } else if let request {
+            Self.installTap(on: engine.inputNode, feeding: request, level: heard)
+        }
+        engine.prepare()
+        try engine.start()
+    }
+
+    /// The microphone changed: headphones, a car, or the phone settling on one just after it
+    /// starts. The system stops the audio when that happens, and until Dec 23 Runa took it as the
+    /// end of what you were saying. Now it carries on with the new one.
+    private func carryOn() {
+        guard state == .listening else { return }
+        switches += 1
+        guard switches <= 5 else { return stop() }
+        do { try openMicrophone() } catch { stop() }
+    }
+
+    /// Looks a few times a second for the silence that ends the list (`SpeechPause`).
     private func waitForPause() {
+        speech = SpeechPause(now: Date())
+        switches = 0
         quiet?.cancel()
         quiet = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.pause)
-            guard !Task.isCancelled, let self, self.state == .listening else { return }
-            // Nothing said at all yet: keep waiting a little longer before giving up.
-            if self.transcript.isEmpty {
-                try? await Task.sleep(for: .seconds(4))
-                guard !Task.isCancelled, self.state == .listening else { return }
+            while true {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, let self, self.state == .listening else { return }
+                if self.speech.isOver(at: Date()) { return self.stop() }
             }
-            self.stop()
         }
     }
 
@@ -286,14 +304,7 @@ final class Dictation {
             }
         }
         routeObserver = center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self, self.state == .listening else { return }
-                if self.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    self.cancel()
-                } else {
-                    self.stop()
-                }
-            }
+            Task { @MainActor [weak self] in self?.carryOn() }
         }
     }
 

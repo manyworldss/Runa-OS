@@ -68,7 +68,7 @@ private struct WrapDayPart: View {
                             Text(expanded ? "Show fewer" : "Show all \(rows.count)")
                                 .font(Theme.sans(.caption, .medium))
                                 .foregroundStyle(Theme.accentText)
-                                .padding(.vertical, 2)
+                                .padding(.vertical, Space.hair)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.press)
@@ -88,7 +88,7 @@ private struct WrapDayPart: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if stillOpen {
-                HStack(spacing: Space.s + 2) {
+                HStack(spacing: Space.s) {
                     if !wrap.leftOver.isEmpty {
                         PillButton(title: wrap.leftOver.count == 1 ? "Move to tomorrow" : "Move \(wrap.leftOver.count) to tomorrow") {
                             Haptic.success.play()

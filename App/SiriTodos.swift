@@ -232,7 +232,7 @@ extension RunaModel {
         let when = due.flatMap { calendar.date(from: $0) }
         let day = when.map { calendar.startOfDay(for: $0) }
         let known = Set(todos.map(\.id))
-        guard let todo = addTodo(name: name, size: .usual(for: name), due: day) else { throw SiriProblem.notSaved }
+        guard let todo = addTodo(name: name, due: day) else { throw SiriProblem.notSaved }
         var said = known.contains(todo.id) ? "\(todo.name) was already on your list." : "\(todo.name) is on your list."
         if due?.hour != nil, let when, when > now {
             said = give(todo, timeAt: when)

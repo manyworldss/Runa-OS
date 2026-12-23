@@ -60,7 +60,7 @@ struct ModelMark: View {
 
 extension ModelMark {
     static let daySentence = "Wrote this sentence from what's on this card. Runa checks every time, length and name in it first."
-    static let readLine = "Filled in what you left out, like the day or how long it takes."
+    static let readLine = "Filled in what you left out, like the day."
 
     static func privateEvent(_ title: String) -> String {
         "Read “\(title)” as private, so Runa hides the name. Its time still counts."

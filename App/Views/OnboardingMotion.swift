@@ -206,7 +206,7 @@ struct PrivacyPromises: View {
                     RunaIcon(promise.icon, size: 26)
                         .foregroundStyle(Theme.accentText)
                         .scaleEffect(visible || reduceMotion ? 1 : 0.5)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.hair) {
                         Text(promise.title).font(Theme.sans(.body, .medium))
                         Text(promise.text)
                             .font(Theme.sans(.subheadline))

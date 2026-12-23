@@ -171,8 +171,8 @@ final class ForecastTests: XCTestCase {
                           dayStartHour: 8, dayEndHour: 22, calendar: calendar)
                 .facts.first { $0.label == "TO DO" }?.text
         }
-        let today = Todo(name: "Groceries", difficulty: .easy, size: .small, due: at(18))
-        let dayAfter = Todo(name: "Essay", difficulty: .hard, size: .large, due: at(18).addingTimeInterval(86_400))
+        let today = Todo(name: "Groceries", difficulty: .easy, minutes: 45, due: at(18))
+        let dayAfter = Todo(name: "Essay", difficulty: .hard, minutes: 300, due: at(18).addingTimeInterval(86_400))
         // Today's card (Dec 9, seen that morning).
         XCTAssertEqual(due([today, dayAfter], now: at(7)), "Groceries · today · 1 more to do")
         // Tomorrow's card (Dec 9, seen the evening before): the day after is Thursday, not "tomorrow".
@@ -452,12 +452,12 @@ final class InsightTests: XCTestCase {
 
     // MARK: To-dos
 
-    private func todo(_ name: String, _ difficulty: Todo.Difficulty, _ size: Todo.Size, dueDay: Int?, done: Bool = false) -> Todo {
-        Todo(name: name, difficulty: difficulty, size: size, due: dueDay.map { at($0, 0) }, done: done)
+    private func todo(_ name: String, _ difficulty: Todo.Difficulty, _ minutes: Int?, dueDay: Int?, done: Bool = false) -> Todo {
+        Todo(name: name, difficulty: difficulty, minutes: minutes, due: dueDay.map { at($0, 0) }, done: done)
     }
 
     func testATodoSpreadsOverTheDaysBeforeItsDue() {
-        let report = todo("Report", .hard, .medium, dueDay: 3)
+        let report = todo("Report", .hard, 120, dueDay: 3)
         let now = at(0, 7)
         XCTAssertEqual(TodoLoad.days(for: report, now: now, calendar: calendar).count, 3)
         let perDay = report.effortMinutes / 3
@@ -466,22 +466,22 @@ final class InsightTests: XCTestCase {
     }
 
     func testHardCountsForMoreAndSizeIsPadded() {
-        let easy = todo("A", .easy, .medium, dueDay: 1), hard = todo("B", .hard, .medium, dueDay: 1)
+        let easy = todo("A", .easy, 120, dueDay: 1), hard = todo("B", .hard, 120, dueDay: 1)
         XCTAssertGreaterThan(hard.effortMinutes, easy.effortMinutes)
-        XCTAssertGreaterThan(hard.plannedMinutes, Double(Todo.Size.medium.minutes))
+        XCTAssertEqual(hard.blockMinutes, 120, "What was said, with nothing added")
     }
 
     func testDueTodayOrOverdueLandsOnToday() {
         let now = at(2, 9)
         for dueDay in [2, 0] {
-            let item = todo("Form", .easy, .small, dueDay: dueDay)
+            let item = todo("Form", .easy, 45, dueDay: dueDay)
             XCTAssertEqual(TodoLoad.days(for: item, now: now, calendar: calendar).count, 1)
             XCTAssertEqual(TodoLoad.minutes(on: now, todos: [item], now: now, calendar: calendar), item.effortMinutes, accuracy: 0.01)
         }
     }
 
     func testUndatedAndDoneTodosAddNothing() {
-        let todos = [todo("Someday", .hard, .large, dueDay: nil), todo("Finished", .hard, .large, dueDay: 2, done: true)]
+        let todos = [todo("Someday", .hard, 300, dueDay: nil), todo("Finished", .hard, 300, dueDay: 2, done: true)]
         XCTAssertEqual(TodoLoad.minutes(on: at(0, 0), todos: todos, now: at(0, 7), calendar: calendar), 0)
     }
 
@@ -501,13 +501,13 @@ final class InsightTests: XCTestCase {
             (8..<22).map { hour in CalendarItem(title: "Call", start: at(day, hour), end: at(day, hour, 50)) }
         }
         let insights = Insights.find(upcoming: packed, past: [], now: at(0, 7), window: window,
-                                     todos: [todo("Proposal", .hard, .large, dueDay: 2)], calendar: calendar)
+                                     todos: [todo("Proposal", .hard, 300, dueDay: 2)], calendar: calendar)
         XCTAssertEqual(insights.first?.kind, .todoCrunch)
         XCTAssertTrue(insights.first!.detail.contains("Proposal"))
     }
 
     func testRunaSuggestsWhenToDoATodoAndStopsOnceItsBlocked() {
-        let essay = todo("Essay", .hard, .medium, dueDay: 2)
+        let essay = todo("Essay", .hard, 120, dueDay: 2)
         let insights = Insights.find(upcoming: [], past: [], now: at(0, 7), window: window,
                                      todos: [essay], calendar: calendar, limit: 10)
         let suggestion = insights.first { $0.kind == .todoBestTime }
@@ -533,7 +533,7 @@ final class InsightTests: XCTestCase {
         let now = at(0, 9, 7)
         let week = Insights.week(upcoming: items, past: [], now: now, window: window, profile: .general,
                                  todos: [], calendar: calendar)
-        let laundry = todo("Laundry", .easy, .small, dueDay: nil)
+        let laundry = todo("Laundry", .easy, 45, dueDay: nil)
         let slots = Insights.slots(for: laundry, in: week, now: now, calendar: calendar)
         XCTAssertEqual(slots.count, 3)
         XCTAssertEqual(slots.first?.start, at(0, 11))
@@ -545,7 +545,7 @@ final class InsightTests: XCTestCase {
         XCTAssertFalse(next.contains { $0.start < slots[0].end && $0.end > slots[0].start })
         XCTAssertEqual(next.first?.start, at(0, 12), "11–11:45 is taken: the next half hour")
         // Due tomorrow: only today counts.
-        let essay = todo("Essay", .hard, .medium, dueDay: 1)
+        let essay = todo("Essay", .hard, 120, dueDay: 1)
         XCTAssertTrue(Insights.slots(for: essay, in: week, now: now, calendar: calendar)
             .allSatisfy { calendar.isDate($0.start, inSameDayAs: now) })
     }
@@ -556,7 +556,7 @@ final class InsightTests: XCTestCase {
         let now = at(0, 9, 7)
         let week = Insights.week(upcoming: items, past: [], now: now, window: window, profile: .general,
                                  todos: [], calendar: calendar)
-        let laundry = todo("Laundry", .easy, .small, dueDay: nil)
+        let laundry = todo("Laundry", .easy, 45, dueDay: nil)
         let few = Insights.slots(for: laundry, in: week, now: now, calendar: calendar)
         let more = Insights.slots(for: laundry, in: week, now: now, calendar: calendar, limit: 8)
         XCTAssertEqual(more.count, 8)
@@ -660,8 +660,8 @@ final class InsightTests: XCTestCase {
 
     func testThePlanPutsTheMostPressingTodoInTheLongestFreeStretch() {
         let items = [event("Stats lecture", day: 1, 9, 12)]
-        let essay = todo("Essay", .hard, .medium, dueDay: 3)
-        let laundry = todo("Laundry", .easy, .small, dueDay: nil)
+        let essay = todo("Essay", .hard, 120, dueDay: 3)
+        let laundry = todo("Laundry", .easy, 45, dueDay: nil)
         let plan = brief(day: 1, now: at(0, 20), items: items, todos: [laundry, essay]).plan
         XCTAssertEqual(plan?.todo?.name, "Essay")
         XCTAssertEqual(plan?.slot.start, at(1, 12))
@@ -696,7 +696,7 @@ final class InsightTests: XCTestCase {
         // Day 0 is a Wednesday, so "fri" is two days later.
         let parsed = QuickAdd.parse("econ essay due fri, hard, big", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(parsed.name, "econ essay")
-        XCTAssertEqual(parsed.size, .large)
+        XCTAssertNil(parsed.minutes, "Big isn't a length")
         XCTAssertEqual(parsed.due, at(2, 0))
     }
 
@@ -707,7 +707,7 @@ final class InsightTests: XCTestCase {
         let sat = QuickAdd.parse("SAT prep 2h", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(sat.name, "SAT prep")
         XCTAssertNil(sat.due)
-        XCTAssertEqual(sat.size, .medium)
+        XCTAssertEqual(sat.minutes, 120)
     }
 
     func testLooserWaysOfSayingWhenAndHowLong() {
@@ -720,7 +720,7 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(next.due, at(9, 0), "next Friday from a Wednesday is the Friday of next week")
         let gym = QuickAdd.parse("gym a couple hours tomorrow morning", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(gym.name, "gym")
-        XCTAssertEqual(gym.size, .medium)
+        XCTAssertEqual(gym.minutes, 120)
         XCTAssertEqual(gym.due, at(1, 0))
         let taxes = QuickAdd.parse("taxes in two weeks", now: at(0, 9), calendar: calendar)
         XCTAssertEqual(taxes.name, "taxes")
@@ -851,21 +851,30 @@ final class InsightTests: XCTestCase {
         XCTAssertTrue(best?.detail.contains("10 AM–5 PM") ?? false, "cut off at the deadline")
     }
 
+    /// The owner, Dec 23: "it says I have 7 hours free for 3 to-dos… why is it saying I don't
+    /// have enough time?" Each was guessed to be half a day. Now it's an hour unless you say.
+    func testThreeThingsFitInSevenFreeHours() {
+        let items = [event("Shift", day: 0, 8, 15)]
+        let todos = ["Apply for the job", "Start the paperwork", "Fix the bike"].map { Todo(name: $0, difficulty: .medium, due: at(0, 0)) }
+        let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: todos, calendar: calendar, limit: 10)
+        XCTAssertFalse(found.contains { $0.kind == .todoCrunch }, "\(found.map(\.title))")
+    }
+
     func testOverdueIsNeverDueOnAPastDay() {
         // Due yesterday, nothing free today. It said "what's due Sunday ... before then".
         let items = [event("Shift", day: 0, 8, 22)]
-        let late = todo("Taxes", .hard, .medium, dueDay: -1)
+        let late = todo("Taxes", .hard, 120, dueDay: -1)
         let found = Insights.find(upcoming: items, past: [], now: at(0, 7), window: window, todos: [late], calendar: calendar, limit: 10)
         let crunch = found.first { $0.kind == .todoCrunch }
         XCTAssertEqual(crunch?.title, "Not enough free time today for what's left from before")
         XCTAssertTrue(crunch?.detail.hasSuffix("for “Taxes”.") ?? false)
         XCTAssertTrue(crunch?.detail.contains("There's no free time today") ?? false)
-        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "1–2h · from yesterday")
+        XCTAssertEqual(late.summary(now: at(0, 7), calendar: calendar), "From yesterday · 2h")
     }
 
     func testOneLongFreeStretchIsntCalledYourOnlyOne() {
         let week = Insights.week(upcoming: [], past: [], now: at(0, 9), window: window,
-                                 todos: [todo("Groceries", .easy, .small, dueDay: 1), todo("Essay", .hard, .large, dueDay: 2)],
+                                 todos: [todo("Groceries", .easy, 45, dueDay: 1), todo("Essay", .hard, 300, dueDay: 2)],
                                  calendar: calendar)
         let found = Insights.find(in: week, upcoming: [], now: at(0, 9), calendar: calendar, limit: 10)
         XCTAssertFalse(found.contains { $0.detail.contains("only") })
@@ -920,19 +929,19 @@ final class InsightTests: XCTestCase {
 
     func testTheCardNeverPlansSomethingAfterItsDue() {
         // Tomorrow's card: exam at 9 AM tomorrow, free only in the evening after it.
-        let examPrep = Todo(name: "Study for exam", difficulty: .hard, size: .medium, due: at(1, 9))
+        let examPrep = Todo(name: "Study for exam", difficulty: .hard, minutes: 120, due: at(1, 9))
         let items = [event("Exam", day: 1, 9, 11), event("Shift", day: 1, 11, 19)]
         let card = brief(day: 1, now: at(0, 20), items: items, todos: [examPrep])
         XCTAssertNotEqual(card.plan?.todo?.name, "Study for exam")
         // An overdue to-do is the one offered today, said with the day it was due.
-        let taxes = todo("Taxes", .hard, .medium, dueDay: -2)
-        let chore = todo("Clean room", .easy, .small, dueDay: nil)
+        let taxes = todo("Taxes", .hard, 120, dueDay: -2)
+        let chore = todo("Clean room", .easy, 45, dueDay: nil)
         let today = brief(day: 0, now: at(0, 10), items: [event("Class", day: 0, 13, 14)], todos: [chore, taxes])
         XCTAssertEqual(today.plan?.todo?.name, "Taxes")
         XCTAssertTrue(today.plan?.question.contains(" From ") ?? false, today.plan?.question ?? "")
         XCTAssertFalse(today.plan?.question.contains("overdue") ?? true)
         // Said from where you are: due tomorrow on tomorrow's card is "due tomorrow".
-        let essay = todo("Essay", .medium, .small, dueDay: 2)
+        let essay = todo("Essay", .medium, 45, dueDay: 2)
         let next = brief(day: 1, now: at(0, 20), items: [event("Lecture", day: 1, 9, 10)], todos: [essay])
         XCTAssertTrue(next.plan?.question.hasSuffix("To finish by Fri.") ?? false, next.plan?.question ?? "")
     }
@@ -950,7 +959,7 @@ final class InsightTests: XCTestCase {
     /// A to-do with a focus block is booked time already. Its effort used to be added
     /// on top, so a planned evening read twice as heavy (Dec 12).
     func testAPlannedToDoCountsOnceAsItsBlock() {
-        let essay = Todo(name: "Essay", difficulty: .hard, size: .large, due: at(0, 18))
+        let essay = Todo(name: "Essay", difficulty: .hard, minutes: 300, due: at(0, 18))
         XCTAssertGreaterThan(TodoLoad.minutes(on: at(0, 0), todos: [essay], now: at(0, 7), calendar: calendar), 0)
         XCTAssertEqual(TodoLoad.minutes(on: at(0, 0), todos: [essay], planned: ["Essay"], now: at(0, 7), calendar: calendar), 0)
         let block = CalendarItem(title: Todo.blockTitle(for: "Essay"), start: at(0, 14), end: at(0, 16))
@@ -1094,7 +1103,7 @@ final class AheadTests: XCTestCase {
     }
 
     func testThreeThingsDueInOneWeekIsACrunch() {
-        let todos = (15..<18).map { Todo(name: "Paper \($0)", difficulty: .hard, size: .medium, due: at($0, 17)) }
+        let todos = (15..<18).map { Todo(name: "Paper \($0)", difficulty: .hard, minutes: 120, due: at($0, 17)) }
         let crunch = Insights.crunch(later: [], todos: todos, usualHours: nil, now: at(0, 12), calendar: calendar)
         XCTAssertEqual(crunch?.start, calendar.startOfDay(for: at(14, 0)))
         XCTAssertEqual(crunch?.due.count, 3)
@@ -1104,17 +1113,17 @@ final class AheadTests: XCTestCase {
 
     func testSlackIsFreeTimeBeforeItsDueMinusWhatItNeeds() {
         let now = at(0, 12)
-        let todo = Todo(name: "Essay", difficulty: .medium, size: .medium, due: at(2, 17))
+        let todo = Todo(name: "Essay", difficulty: .medium, minutes: 120, due: at(2, 17))
         let week = Insights.week(upcoming: [], past: [], now: now, window: window, todos: [todo], calendar: calendar)
-        // Free: today 12–22 (10h) and tomorrow 8–22 (14h). Needs 90 min × 1.25.
+        // Free: today 12–22 (10h) and tomorrow 8–22 (14h). It said two hours.
         let slack = Insights.slack(for: todo, in: week, now: now, calendar: calendar)
-        XCTAssertEqual(slack ?? 0, 24 - 1.875, accuracy: 0.01)
+        XCTAssertEqual(slack ?? 0, 24 - 2, accuracy: 0.01)
         XCTAssertFalse(Insights.isTight(todo, slack: slack ?? 0))
     }
 
     func testAPackedRunUpMakesAToDoTight() {
         let now = at(0, 8)
-        let todo = Todo(name: "Essay", difficulty: .hard, size: .medium, due: at(1, 17))
+        let todo = Todo(name: "Essay", difficulty: .hard, minutes: 120, due: at(1, 17))
         // Today booked 8–21: one free hour, less than twice what the essay needs.
         let busy = [CalendarItem(title: "Shift", start: at(0, 8), end: at(0, 21))]
         let week = Insights.week(upcoming: busy, past: [], now: now, window: window, todos: [todo], calendar: calendar)
@@ -1127,8 +1136,8 @@ final class AheadTests: XCTestCase {
         // Tomorrow: free 9–10 (a short gap) and 14–22 (a long stretch).
         let busy = [CalendarItem(title: "A", start: at(1, 8), end: at(1, 9)),
                     CalendarItem(title: "B", start: at(1, 10), end: at(1, 14))]
-        let easy = Todo(name: "Email", difficulty: .easy, size: .small, due: at(2, 17))
-        let hard = Todo(name: "Proof", difficulty: .hard, size: .small, due: at(2, 17))
+        let easy = Todo(name: "Email", difficulty: .easy, minutes: 45, due: at(2, 17))
+        let hard = Todo(name: "Proof", difficulty: .hard, minutes: 45, due: at(2, 17))
         let week = Insights.week(upcoming: busy, past: [], now: now, window: window, todos: [easy, hard], calendar: calendar)
         XCTAssertEqual(Insights.slots(for: easy, in: week, now: now, calendar: calendar).first?.start, at(1, 9))
         XCTAssertEqual(Insights.slots(for: hard, in: week, now: now, calendar: calendar).first?.start, at(1, 14))
@@ -1138,15 +1147,15 @@ final class AheadTests: XCTestCase {
 
     func testAToDoCoversItsCalendarDeadline() {
         let essay = CalendarItem(title: "Econ essay due", start: at(2, 17), end: at(2, 18))
-        XCTAssertTrue(Insights.covers(Todo(name: "econ essay", difficulty: .hard, size: .large, due: at(2, 0)), deadline: essay, calendar: calendar))
-        XCTAssertTrue(Insights.covers(Todo(name: "finish the essay", difficulty: .hard, size: .large, due: nil), deadline: essay, calendar: calendar))
-        XCTAssertFalse(Insights.covers(Todo(name: "econ essay", difficulty: .hard, size: .large, due: at(6, 0)), deadline: essay, calendar: calendar),
+        XCTAssertTrue(Insights.covers(Todo(name: "econ essay", difficulty: .hard, minutes: 300, due: at(2, 0)), deadline: essay, calendar: calendar))
+        XCTAssertTrue(Insights.covers(Todo(name: "finish the essay", difficulty: .hard, minutes: 300, due: nil), deadline: essay, calendar: calendar))
+        XCTAssertFalse(Insights.covers(Todo(name: "econ essay", difficulty: .hard, minutes: 300, due: at(6, 0)), deadline: essay, calendar: calendar),
                        "an essay due a different day is a different essay")
-        XCTAssertFalse(Insights.covers(Todo(name: "groceries", difficulty: .easy, size: .small, due: at(2, 0)), deadline: essay, calendar: calendar))
+        XCTAssertFalse(Insights.covers(Todo(name: "groceries", difficulty: .easy, minutes: 45, due: at(2, 0)), deadline: essay, calendar: calendar))
 
         let homework = CalendarItem(title: "HW 3 due", start: at(1, 23), end: at(1, 23, 59))
-        XCTAssertTrue(Insights.covers(Todo(name: "hw 3", difficulty: .medium, size: .medium, due: nil), deadline: homework, calendar: calendar))
-        XCTAssertFalse(Insights.covers(Todo(name: "read ch 3", difficulty: .medium, size: .medium, due: nil), deadline: homework, calendar: calendar),
+        XCTAssertTrue(Insights.covers(Todo(name: "hw 3", difficulty: .medium, minutes: 120, due: nil), deadline: homework, calendar: calendar))
+        XCTAssertFalse(Insights.covers(Todo(name: "read ch 3", difficulty: .medium, minutes: 120, due: nil), deadline: homework, calendar: calendar),
                        "a shared number alone isn't a match")
 
         XCTAssertEqual(Insights.deadlineName("Problem set due"), "Problem set")
@@ -1160,7 +1169,7 @@ final class AheadTests: XCTestCase {
         let before = Insights.find(in: week, upcoming: [deadline], now: now, calendar: calendar, limit: 10)
         XCTAssertTrue(before.contains { $0.kind == .deadlineBestTime })
 
-        let finished = Todo(name: "econ essay", difficulty: .hard, size: .large, due: at(2, 0), done: true)
+        let finished = Todo(name: "econ essay", difficulty: .hard, minutes: 300, due: at(2, 0), done: true)
         let after = Insights.find(in: week, upcoming: [deadline], now: now, calendar: calendar, limit: 10, finished: [finished])
         XCTAssertFalse(after.contains { $0.kind == .deadlineBestTime || $0.kind == .deadlineNoTime })
     }
@@ -1194,9 +1203,9 @@ final class AheadTests: XCTestCase {
     }
 
     func testFollowThroughOnlyCountsSettledToDos() {
-        let done = Todo(name: "a", difficulty: .easy, size: .small, due: nil, done: true)
-        let missed = Todo(name: "b", difficulty: .easy, size: .small, due: at(-1, 17))
-        let notYet = Todo(name: "c", difficulty: .easy, size: .small, due: at(3, 17))
+        let done = Todo(name: "a", difficulty: .easy, minutes: 45, due: nil, done: true)
+        let missed = Todo(name: "b", difficulty: .easy, minutes: 45, due: at(-1, 17))
+        let notYet = Todo(name: "c", difficulty: .easy, minutes: 45, due: at(3, 17))
         let result = FollowThrough.count([(done, true), (missed, true), (notYet, false), (done, false)], now: at(0, 12))
         XCTAssertEqual(result.planned, 2)
         XCTAssertEqual(result.plannedDone, 1)

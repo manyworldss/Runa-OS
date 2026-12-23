@@ -65,7 +65,7 @@ extension Insights {
             let due = todos
                 .filter { !$0.done && ($0.due.map { window.contains($0) && $0 < end } ?? false) }
                 .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
-            let todoHours = due.reduce(0.0) { $0 + $1.plannedMinutes } / 60
+            let todoHours = due.reduce(0.0) { $0 + $1.blockMinutes } / 60
             let total = booked + todoHours
             let heavy = usualHours.map { total >= $0 * 1.3 && total >= $0 + 4 } ?? false
             if heavy || due.count >= 3 {
@@ -78,7 +78,7 @@ extension Insights {
 }
 
 extension Insights {
-    /// Slack: hours free before a to-do is due, minus the hours it needs (padded).
+    /// Slack: hours free before a to-do is due, minus the hour set aside for it (or what you said).
     /// Runa's measure of urgency, worked out instead of asked: a due date alone says
     /// little ("Friday" is relaxed on an empty week and tight on a packed one), and
     /// asking people how urgent things are gets "very" for almost everything.
@@ -96,13 +96,12 @@ extension Insights {
             .filter { dueDay <= today ? calendar.isDate($0.day, inSameDayAs: today) : $0.day < dueDay }
             .flatMap(\.freeBlocks)
             .reduce(0.0) { $0 + $1.duration }
-        return (free / 60 - todo.plannedMinutes) / 60
+        return (free / 60 - todo.blockMinutes) / 60
     }
 
-    /// Tight: less than twice the time it needs is free before it's due (slack under
-    /// the to-do's own length). Our cut-off.
+    /// Tight: less than twice the time set aside for it is free before it's due. Our cut-off.
     public static func isTight(_ todo: Todo, slack: Double) -> Bool {
-        slack < todo.plannedMinutes / 60
+        slack < todo.blockMinutes / 60
     }
 }
 

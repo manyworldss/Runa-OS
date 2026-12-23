@@ -35,7 +35,7 @@ struct PickTimeSheet: View {
     ///   - chosen: the to-do it starts with (nil: plain focus time, if allowed).
     ///   - suggested: Runa's time, if it found one; otherwise the next quarter hour.
     ///   - day: the day it's for.
-    ///   - minutes: how long, if Runa has a better idea than the to-do's size.
+    ///   - minutes: how long, if not the length you said, or an hour.
     init(model: RunaModel, choices: [Todo], allowsFocus: Bool = false, chosen: Todo?, suggested: Date?, day: Date,
          minutes: Int? = nil, moving: String? = nil, confirmTitle: String = "Put it on my calendar",
          confirm: @escaping (Todo?, DateInterval) -> Void) {
@@ -112,7 +112,9 @@ struct PickTimeSheet: View {
                 }
 
                 VStack(spacing: 0) {
-                    DatePicker("Starts", selection: $start, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                    // As far as Runa keeps track of the times it puts on your calendar.
+                    DatePicker("Starts", selection: $start, in: Date()...Date().addingTimeInterval(CalendarService.plansAhead - 86_400),
+                               displayedComponents: [.date, .hourAndMinute])
                         .font(Theme.sans(.body))
                         .frame(minHeight: 44)
                     Rectangle().fill(Theme.muted.opacity(0.3)).frame(height: 1)
@@ -159,7 +161,7 @@ struct PickTimeSheet: View {
                         }
                 }
             }
-            .padding(Space.l + Space.xs)
+            .padding(Space.words)
         }
         .runaSurface()
         .presentationDetents([.medium, .large])
@@ -195,7 +197,7 @@ private struct WorkHoursSheet: View {
                     PillButton(title: "Done") { dismiss() }
                 }
             }
-            .padding(Space.l + Space.xs)
+            .padding(Space.words)
         }
         .runaSurface()
         .onChange(of: model.settings.workHours, initial: true) { _, _ in model.updateInsights() }

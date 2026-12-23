@@ -38,16 +38,16 @@ final class DueLabelTests: XCTestCase {
     }
 
     func testOnlyTheLeastSlackUrgentOneIsPressing() {
-        let essay = Todo(name: "Econ essay", difficulty: .hard, size: .medium, due: day(0))
-        let groceries = Todo(name: "Groceries", difficulty: .easy, size: .small, due: day(-2))
-        let reading = Todo(name: "Read chapter 4", difficulty: .medium, size: .small, due: day(5))
+        let essay = Todo(name: "Econ essay", difficulty: .hard, minutes: 120, due: day(0))
+        let groceries = Todo(name: "Groceries", difficulty: .easy, minutes: 45, due: day(-2))
+        let reading = Todo(name: "Read chapter 4", difficulty: .medium, minutes: 45, due: day(5))
         let slack: [UUID: Double] = [essay.id: 1, groceries.id: 5, reading.id: 20]
         XCTAssertEqual(TodoLoad.mostPressing([groceries, reading, essay], slack: slack, now: now, calendar: calendar), essay.id)
     }
 
     func testNothingPressingWhenNothingIsSoon() {
-        let reading = Todo(name: "Read chapter 4", difficulty: .medium, size: .small, due: day(5))
-        let noDate = Todo(name: "Call home", difficulty: .easy, size: .small, due: nil)
+        let reading = Todo(name: "Read chapter 4", difficulty: .medium, minutes: 45, due: day(5))
+        let noDate = Todo(name: "Call home", difficulty: .easy, minutes: 45, due: nil)
         XCTAssertNil(TodoLoad.mostPressing([reading, noDate], slack: [reading.id: 20], now: now, calendar: calendar))
     }
 }

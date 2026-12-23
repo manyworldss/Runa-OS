@@ -82,7 +82,7 @@ struct OnboardingView: View {
                 Spacer()
                 SetupLine(step: step, count: lastStep)
             }
-            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.horizontal, Space.words)
             .padding(.top, Space.m)
             .padding(.bottom, Space.s)
 
@@ -104,7 +104,7 @@ struct OnboardingView: View {
                 .transition(reduceMotion ? .opacity : .asymmetric(
                     insertion: .offset(y: forward ? 18 : -18).combined(with: .opacity),
                     removal: .opacity))
-                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.horizontal, Space.words)
                 .padding(.top, Space.s)
                 .padding(.bottom, Space.xl)
             }
@@ -124,7 +124,7 @@ struct OnboardingView: View {
                     .opacity(waiting ? 0.35 : 1)
                     .accessibilityHint(waiting ? "Pick a look first." : "")
             }
-            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.horizontal, Space.words)
             .padding(.vertical, Space.m)
             .background(Theme.background.opacity(0.96))
             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
@@ -204,7 +204,7 @@ private struct WelcomeStep: View {
                     }
                     .buttonStyle(.press)
 
-                    HStack(spacing: Space.xs + 2) {
+                    HStack(spacing: Space.s) {
                         RunaIcon(.lock, size: 16)
                             .foregroundStyle(Theme.accentText)
                         Text("No account. Your calendar stays on your \(PrivacyPromises.device).")
@@ -216,7 +216,7 @@ private struct WelcomeStep: View {
                 .opacity(shown ? 1 : 0)
                 .offset(y: shown || reduceMotion ? 0 : 14)
                 .animation(.easeOut(duration: 0.6).delay(reduceMotion ? 0 : 1.6), value: shown)
-                .padding(.horizontal, Space.l + Space.xs)
+                .padding(.horizontal, Space.words)
                 .padding(.bottom, Space.xl)
             }
         }
@@ -301,7 +301,7 @@ struct IntroStep: View {
                 run += 1
             })
 
-            VStack(alignment: .leading, spacing: Space.s + 2) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 BeatRow(number: 1, title: "It reads your calendar",
                         reached: beat >= 1, active: beat == 1)
                 BeatRow(number: 2, title: "It says what's coming",
@@ -381,14 +381,14 @@ private struct ExampleCard: View {
 
             ZStack(alignment: .topLeading) {
                 // Holds the space for the longest version, so nothing below moves.
-                VStack(alignment: .leading, spacing: Space.xs + 2) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Text(sentence).font(Theme.said(.title3)).tracking(Theme.titleTracking / 2)
                     figures(planned: true)
                 }
                 .hidden()
 
                 if beat >= 2 {
-                    VStack(alignment: .leading, spacing: Space.xs + 2) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         WordReveal(text: sentence, font: Theme.said(.title3), tracking: Theme.titleTracking / 2, spacing: 5)
                         figures(planned: beat >= 4)
                             .animation(.snappy(duration: 0.45), value: beat >= 4)
@@ -409,8 +409,8 @@ private struct ExampleCard: View {
                 Text("Today 4 PM")
                     .font(Theme.instrument(.footnote, .medium))
                     .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, Space.s + 2)
-                    .padding(.vertical, Space.xs + 1)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, Space.xs)
                     .background(Capsule().fill(Theme.accentFill))
                     .opacity(beat >= 4 ? 1 : 0)
                     .offset(x: beat >= 4 ? 0 : 24)
@@ -529,7 +529,7 @@ private struct CalendarStep: View {
 
     var body: some View {
         let service = model.calendarService
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             if service.hasAccess {
                 StepTitle(text: "Here's your day.")
                 YourDayPreview(model: model)
@@ -628,7 +628,7 @@ private struct DayStep: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Your waking hours")
             DayHours(settings: settings)
         }
@@ -644,7 +644,7 @@ private struct LookStep: View {
     @Binding var picked: Look?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Make it yours")
             LookPicker(selection: picked) { look in
                 picked = look
@@ -675,13 +675,13 @@ private struct NudgeStep: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Notifications, as many as you want")
             Text("None of them names an event from your calendar.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(isOn: $settings.eveningNudge) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Evening note, at \(Formats.hour(settings.eveningHour, calendar: .current))")
                     Text("“Tomorrow: packed morning, light afternoon. First break 12:30 PM.”")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
@@ -689,14 +689,14 @@ private struct NudgeStep: View {
                 }
             }
             Toggle(isOn: $settings.morningNote) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Morning note")
                     Text("Only on days you have something to do.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)
                 }
             }
             Toggle(isOn: Binding(get: { settings.blockReminder > 0 }, set: { settings.blockReminder = $0 ? 10 : 0 })) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Before a planned block")
                     Text("“Essay in 10 min.”")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)

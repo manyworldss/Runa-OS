@@ -77,7 +77,7 @@ extension RunaModel {
     func planFromNotification(_ name: String, at start: Date) {
         guard let todo = todos.first(where: { $0.name == name && !$0.done }),
               plannedTodos[name] == nil, start > Date() else { return }
-        let slot = DateInterval(start: start, duration: max(30, min(todo.plannedMinutes, 120)) * 60)
+        let slot = DateInterval(start: start, duration: max(30, min(todo.blockMinutes, 120)) * 60)
         let busy = (week?.itemsByDay.flatMap { $0 } ?? []).filter { !$0.isAllDay && !$0.isMedicine }
         guard !busy.contains(where: { $0.start < slot.end && $0.end > slot.start }) else { return }
         planTodo(todo, at: slot.start)

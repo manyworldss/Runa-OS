@@ -68,26 +68,67 @@ extension RunaModel {
         say("groceries: \(groceries), \(groceryLine(for: "Groceries") ?? "no line"), said \(receipt?.text ?? "nothing")")
     }
 
-    /// `-RunaAsk dates`: the ways to give a to-do another day, and what the list says after
-    /// each. The first is the owner's, Dec 23: one whose date went by, given a time ten days out.
+    /// `-RunaAsk dates`: changes one to-do in every way there is, and after each asks every part
+    /// of Runa what it thinks. They have to agree (the owner, Dec 23: "it's not changing in the
+    /// app", and "we need… a single source of truth for all the other parts"). The first change
+    /// is theirs: one whose date went by, given a time ten days out.
     private func tryDates(_ say: (String) -> Void) {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         func day(_ n: Int, hour: Int = 0) -> Date { calendar.date(byAdding: DateComponents(day: n, hour: hour), to: today) ?? today }
-        func blocks() -> Int {
-            calendarService.items(from: day(-1), to: day(40), excluding: []).filter { $0.title == "Focus · Start the paperwork" }.count
+        func slot(_ n: Int, _ hour: Int) -> DateInterval { DateInterval(start: day(n, hour: hour), duration: 3600) }
+        for old in todos where old.name.hasPrefix("Start the paperwork") {
+            if let start = plannedTodos[old.name] { freeUp(FreeUp(title: Todo.blockTitle(for: old.name), start: start)) }
+            deleteTodo(old, offeringUndo: false)
         }
-        guard let made = addTodo(name: "Start the paperwork", size: .medium, due: day(-7)) else { return }
-        func state() -> String {
-            guard let todo = todos.first(where: { $0.id == made.id }) else { return "gone" }
-            return "by \(todo.due.map { Formats.day($0, calendar: calendar) } ?? "no day"), time \(plannedTodos[todo.name].map(whenText) ?? "none"), \(blocks()) on the calendar"
-        }
+        guard let made = addTodo(name: "Start the paperwork", due: day(-7)) else { return }
         func now() -> Todo { todos.first { $0.id == made.id } ?? made }
-        say("start: \(state())")
-        _ = place(now(), at: DateInterval(start: day(10, hour: 10), duration: 3600))
-        say("a time ten days out: \(state())")
+
+        func check(_ step: String) {
+            let todo = now(), title = Todo.blockTitle(for: todo.name), planned = plannedTodos[todo.name]
+            let events = calendarService.items(from: day(-30), to: day(200), excluding: []).filter { $0.title == title && $0.end > Date() }
+            var wrong: [String] = []
+            func expect(_ right: Bool, _ what: String) { if !right { wrong.append(what) } }
+            expect(events.map(\.start) == [planned].compactMap { $0 }, "calendar has \(events.map { whenText($0.start) })")
+            if let planned {
+                expect(todo.due.map { calendar.startOfDay(for: $0) >= calendar.startOfDay(for: planned) } ?? false, "its day is before its time")
+                expect(todoTimes[todo.id] == nil, "still offered a time")
+            }
+            for n in 0..<7 {
+                let agenda = agenda(for: day(n)), name = Todo.shownName(todo.name)
+                let timed = (agenda.rows + agenda.earlier).filter { $0.todo?.id == todo.id || $0.name == name }.count
+                expect(timed == (planned.map { calendar.isDate($0, inSameDayAs: day(n)) } == true ? 1 : 0), "day \(n) lists it \(timed) times")
+                if planned != nil { expect(!agenda.todos.contains { $0.id == todo.id }, "day \(n) still says it needs a time") }
+            }
+            expect(week?.todos.first { $0.id == todo.id }?.due == todo.due, "Week has another day")
+            if planned != nil { expect(!insights.contains { $0.blockTitle == todo.name }, "Worth knowing still asks about it") }
+            say("\(step): by \(todo.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar) } ?? "no day"), time \(planned.map(whenText) ?? "none"). \(wrong.isEmpty ? "ALL AGREE" : "WRONG: " + wrong.joined(separator: "; "))")
+        }
+        check("from last week")
+        _ = place(now(), at: slot(10, 10))
+        check("a time ten days out")
         redate(now(), to: day(3))
-        say("then a new date in three days: \(state())")
+        check("a new day, in three days")
+        undoReceipt()
+        check("undone")
+        push(now(), to: slot(60, 9))
+        check("moved two months out")
+        push(now(), to: slot(1, 20))
+        check("moved to tomorrow")
+        redate(now(), to: nil)
+        check("no date")
+        if let start = plannedTodos[now().name] { freeUp(FreeUp(title: Todo.blockTitle(for: now().name), start: start)) }
+        check("time taken off")
+        redate(now(), to: day(1))
+        planTodo(now())
+        check("Runa's own time")
+        var renamed = now()
+        renamed.name = "Start the paperwork again"
+        updateTodo(renamed)
+        check("renamed")
+        moveToTomorrow([now()])
+        check("moved to tomorrow from Tonight")
+        say("worth knowing now: \(insights.map(\.title))")
     }
 
     /// Adds, finds, renames, moves, ticks off and deletes a to-do through the iOS 27 actions.
@@ -141,7 +182,7 @@ extension RunaModel {
         if let kind = defaults.string(forKey: "RunaReminders") {
             reminders.showSample(groceries: kind == "some" ? ["Milk", "Eggs", "Oat bars"] : [])
             for name in ["Groceries", "Call the bank"] where !todos.contains(where: { $0.name == name && !$0.done }) {
-                addTodo(name: name, size: .small, due: name == "Groceries" ? Calendar.current.startOfDay(for: Date()) : nil)
+                addTodo(name: name, due: name == "Groceries" ? Calendar.current.startOfDay(for: Date()) : nil)
             }
             if kind == "next", plannedTodos["Groceries"] == nil, let trip = todos.first(where: { $0.name == "Groceries" && !$0.done }) {
                 _ = place(trip, at: DateInterval(start: Date().addingTimeInterval(15 * 60), duration: 45 * 60))
@@ -156,11 +197,11 @@ extension RunaModel {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         func day(_ n: Int) -> Date? { calendar.date(byAdding: .day, value: n, to: today) }
-        addTodo(name: "Econ essay", size: .large, due: day(3))
-        addTodo(name: "Groceries", size: .small, due: day(1))
-        addTodo(name: "Read chapter 4", size: .medium, due: day(2))
-        addTodo(name: "Apply for the summer research programme", size: .medium, due: day(5))
-        addTodo(name: "Call the bank", size: .small, due: nil)
+        addTodo(name: "Econ essay", due: day(3))
+        addTodo(name: "Groceries", due: day(1))
+        addTodo(name: "Read chapter 4", due: day(2))
+        addTodo(name: "Apply for the summer research programme", due: day(5))
+        addTodo(name: "Call the bank", due: nil)
         recentTodo = nil
         settings.onboarded = true
         defaults.set(true, forKey: "RunaSeeded")

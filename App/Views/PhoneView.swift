@@ -239,7 +239,7 @@ struct ScreenHeader: View {
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.hair) {
             Text(eyebrow)
                 .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.muted)
@@ -261,6 +261,10 @@ struct ScreenHeader: View {
 
 /// Today, the mic, Week. A flat strip of the page's own paper with a thin line on top: it
 /// ends the page instead of floating over it.
+///
+/// Lower and shorter since Dec 23 (the owner: "it kind of tightens the screen"): 24 points more
+/// for the page, from smaller gaps and by sitting partly beside the phone's home bar, as
+/// Apple's own does. What you press is still 44 points.
 private struct BottomBar: View {
     let selection: AppTab
     let choose: (AppTab) -> Void
@@ -277,9 +281,9 @@ private struct BottomBar: View {
                 Haptic.firm.play()
                 openVoice()
             } label: {
-                RunaIcon(.mic, size: 27, tint: Theme.onAccent)
+                RunaIcon(.mic, size: 24, tint: Theme.onAccent)
                     .foregroundStyle(Theme.onAccent)
-                    .frame(width: 54, height: 54)
+                    .frame(width: 46, height: 46)
                     .background(Circle().fill(Theme.accentFill))
                     .frame(width: 88)
                     .contentShape(Rectangle())
@@ -290,23 +294,29 @@ private struct BottomBar: View {
             item(.week)
         }
         .opacity(hidden ? 0 : 1)
-        .padding(.top, Space.s)
-        .padding(.bottom, Space.xs)
+        .padding(.top, Space.xs)
+        .padding(.bottom, Self.sink)
         .padding(.horizontal, Space.l)
         .background(Theme.look.isAlmanac ? Theme.background : Theme.cardBackground, ignoresSafeAreaEdges: .bottom)
         .overlay(alignment: .top) { Rectangle().fill(Theme.look.isAlmanac ? Theme.rule : Theme.text.opacity(0.08)).frame(height: Theme.look.isAlmanac ? 1 : 1 / 3) }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
+    /// Into the space beside the home bar, on phones that have one.
+    @MainActor private static var sink: CGFloat {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        return (window?.safeAreaInsets.bottom ?? 0) > 20 ? -Space.s : Space.xs
+    }
+
     private func item(_ tab: AppTab) -> some View {
         let chosen = selection == tab
         return Button { choose(tab) } label: {
-            VStack(spacing: 3) {
-                LandingIcon(glyph: tab.glyph, size: 26, picked: chosen)
+            VStack(spacing: Space.hair) {
+                LandingIcon(glyph: tab.glyph, size: 24, picked: chosen)
                 Text(tab.title).font(Theme.sans(.caption2, chosen ? .semibold : .medium))
             }
             .foregroundStyle(chosen ? Theme.accentText : Theme.muted)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: Metrics.target)
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)

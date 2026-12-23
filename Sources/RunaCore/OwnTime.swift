@@ -36,7 +36,7 @@ public enum OwnTime {
         return "“\(item.title)”"
     }
 
-    /// A length to start from: the to-do's block (its padded time, to the quarter hour,
+    /// A length to start from: the to-do's block (what you said, or an hour;
     /// 2 hours at most), or an hour for plain focus time. Always one of `lengths`.
     public static func startingLength(for todo: Todo?) -> Int {
         let minutes = todo.map { Int(min($0.blockMinutes, 120)) } ?? 60

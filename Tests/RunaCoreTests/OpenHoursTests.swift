@@ -13,8 +13,8 @@ final class OpenHoursTests: XCTestCase {
     private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 7 + day, hour: hour, minute: minute))!
     }
-    private func todo(_ name: String, _ difficulty: Todo.Difficulty = .easy, _ size: Todo.Size = .small, due: Int? = nil) -> Todo {
-        Todo(name: name, difficulty: difficulty, size: size, due: due.map { at($0, 17) })
+    private func todo(_ name: String, _ difficulty: Todo.Difficulty = .easy, _ minutes: Int? = 45, due: Int? = nil) -> Todo {
+        Todo(name: name, difficulty: difficulty, minutes: minutes, due: due.map { at($0, 17) })
     }
     private func week(_ items: [CalendarItem] = [], now: Date, work: WorkHours? = nil) -> Insights.Week {
         Insights.week(upcoming: items, past: [], now: now, window: .init(dayStartHour: 8, dayEndHour: 22, work: work), calendar: calendar)
@@ -62,11 +62,11 @@ final class OpenHoursTests: XCTestCase {
     func testLateHoursWhenNothingElseIsLeftBeforeItsDue() {
         // Free only from 7:30 PM on Tuesday; hard work normally stops at 8.
         let busy = [event(0, 8, 22), event(1, 8, 19)]
-        let essay = todo("Essay", .hard, .medium, due: 2)
+        let essay = todo("Essay", .hard, 120, due: 2)
         let now = at(0, 9)
         XCTAssertEqual(Insights.slots(for: essay, in: week(busy, now: now), now: now, calendar: calendar).first?.start, at(1, 19))
         // With no date it waits for a better day instead.
-        let someday = todo("Essay", .hard, .medium)
+        let someday = todo("Essay", .hard, 120)
         XCTAssertGreaterThanOrEqual(Insights.slots(for: someday, in: week(busy, now: now), now: now, calendar: calendar)[0].start, at(2, 0))
     }
 
@@ -92,11 +92,6 @@ final class OpenHoursTests: XCTestCase {
         XCTAssertEqual(again("laundry"), "Laundry")
         XCTAssertNil(again("Essay", 11), "two essays, two dates")
         XCTAssertNil(again("Grocery list"))
-        XCTAssertNil(Todo.repeated("Gym", due: nil, in: [Todo(name: "Gym", difficulty: .easy, size: .small, due: nil, done: true)], calendar: calendar))
-    }
-
-    func testUsualSizes() {
-        for name in ["Call the bank", "Email Sam", "Reply to the landlord", "Pay rent", "Pick up the mail", "Pick up package", "Drop off laundry"] { XCTAssertEqual(Todo.Size.usual(for: name), .small, name) }
-        for name in ["Essay", "Groceries", "Callback design", "Pick up where I left off", ""] { XCTAssertEqual(Todo.Size.usual(for: name), .medium, name) }
+        XCTAssertNil(Todo.repeated("Gym", due: nil, in: [Todo(name: "Gym", difficulty: .easy, minutes: 45, due: nil, done: true)], calendar: calendar))
     }
 }

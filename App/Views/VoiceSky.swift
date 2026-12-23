@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// Three things move, and each means one thing:
 /// - the sun or moon comes up once Runa can hear you, and not before;
-/// - its rays, the water or the hills follow your voice, so you can see you're being heard;
+/// - its rays turn while it listens, and they, the water or the hills follow your voice, so you
+///   can see you're being heard;
 /// - each to-do it understands leaves the light and stays as a star, so the stars count what
 ///   it has caught (visibility of system status; Nielsen, 1994).
 ///

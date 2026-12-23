@@ -34,8 +34,8 @@ func ev(_ t: String, _ d: Int, _ h1: Double, _ h2: Double, priv: Bool = false, d
     return CalendarItem(title: t, start: midnight.addingTimeInterval(h1 * 3600), end: midnight.addingTimeInterval(h2 * 3600),
                         isAllDay: allDay, flaggedPrivate: priv, flaggedDeadline: deadline, flaggedMedicine: meds)
 }
-func todo(_ n: String, _ d: Todo.Difficulty, _ s: Todo.Size, due: Date?) -> Todo {
-    Todo(name: n, difficulty: d, size: s, due: due)
+func todo(_ n: String, _ d: Todo.Difficulty, _ s: Int?, due: Date?) -> Todo {
+    Todo(name: n, difficulty: d, minutes: s, due: due)
 }
 func clock(_ d: Date) -> String {
     let f = DateFormatter(); f.calendar = cal; f.timeZone = cal.timeZone; f.locale = cal.locale
@@ -124,22 +124,22 @@ all.append(Scenario(name: "1 Tester's evening (screenshot)", now: at(-2, 16, 51)
     items: [ev("Work Out", -2, 16.5, 17), ev("Dinner with Sam", -2, 17, 19),
             ev("Focus · protected with Runa", -2, 19, 21), ev("Focus · Test Runa and Make sure its functional", -2, 21, 22 + 52.0 / 60)],
     past: past,
-    todos: [todo("add QWEN to my OLLAMA", .medium, .small, due: at(-3, 23)),
-            todo("Study for lumen interview", .hard, .medium, due: at(-2, 23, 59)),
-            todo("Test Runa and Make sure its functional", .medium, .medium, due: at(-2, 23, 59)),
-            todo("Laundry", .easy, .small, due: at(-1, 12))]))
+    todos: [todo("add QWEN to my OLLAMA", .medium, 45, due: at(-3, 23)),
+            todo("Study for lumen interview", .hard, 120, due: at(-2, 23, 59)),
+            todo("Test Runa and Make sure its functional", .medium, 120, due: at(-2, 23, 59)),
+            todo("Laundry", .easy, 45, due: at(-1, 12))]))
 
 // 2. Nothing at all, first launch.
 all.append(Scenario(name: "2 Empty calendar, no history, morning", now: at(0, 9)))
 // 3. Empty calendar with to-dos.
 all.append(Scenario(name: "3 Empty calendar, to-dos due", now: at(0, 9), past: past,
-    todos: [todo("Essay", .hard, .large, due: at(2, 17)), todo("Groceries", .easy, .small, due: at(1, 18))]))
+    todos: [todo("Essay", .hard, 300, due: at(2, 17)), todo("Groceries", .easy, 45, due: at(1, 18))]))
 // 4. One class, early.
 all.append(Scenario(name: "4 One class, 7 AM", now: at(0, 7), items: [ev("Stats lecture", 0, 10, 11)], past: past))
 // 5. Student and worker.
 all.append(Scenario(name: "5 Classes then a shift, 7 AM", now: at(0, 7),
     items: [ev("HF 310", 0, 9, 10.25), ev("PSY 220", 0, 10.5, 11.75), ev("Work shift", 0, 13, 17), ev("Gym", 0, 18, 19)], past: past,
-    todos: [todo("Lab report", .hard, .medium, due: at(1, 23, 59))]))
+    todos: [todo("Lab report", .hard, 120, due: at(1, 23, 59))]))
 // 6. Packed solid.
 all.append(Scenario(name: "6 Back to back all day, 7:30 AM", now: at(0, 7, 30),
     items: [ev("Shift", 0, 8, 12), ev("Class", 0, 12, 14), ev("Shift", 0, 14, 18), ev("Study group", 0, 18, 21), ev("Call", 0, 21, 23)], past: past))
@@ -176,7 +176,7 @@ all.append(Scenario(name: "16 8:30 AM inside a 7–9 AM event", now: at(0, 8, 30
 // 17. Tomorrow card from the evening, busy tomorrow.
 all.append(Scenario(name: "17 Evening 8 PM, packed tomorrow", now: at(0, 20),
     items: [ev("Exam", 1, 9, 11, deadline: true), ev("Work shift", 1, 12, 18), ev("Club", 1, 19, 21)], past: past,
-    todos: [todo("Study for exam", .hard, .medium, due: at(1, 9))]))
+    todos: [todo("Study for exam", .hard, 120, due: at(1, 9))]))
 // 18. Day ends at 2 AM, events after midnight.
 all.append(Scenario(name: "18 Day ends 2 AM, late events", now: at(0, 21),
     items: [ev("Band practice", 0, 22, 23.5), ev("Gaming with friends", 1, 0.5, 1.75)], past: past, end: 26, evening: 23))
@@ -186,17 +186,17 @@ all.append(Scenario(name: "19 Ten 15-minute meetings", now: at(0, 9),
 // 20. Packed morning, free afternoon, at 11.
 all.append(Scenario(name: "20 Packed morning done, free afternoon, 11 AM", now: at(0, 11),
     items: [ev("Lecture", 0, 8, 10), ev("Lab", 0, 10, 12)], past: past,
-    todos: [todo("Read chapter 5", .medium, .medium, due: at(1, 9)), todo("Call bank", .easy, .small, due: nil)]))
+    todos: [todo("Read chapter 5", .medium, 120, due: at(1, 9)), todo("Call bank", .easy, 45, due: nil)]))
 // 21. A heavy week vs a light usual.
 all.append(Scenario(name: "21 Heavy week ahead, light usual, Monday 8 AM", now: at(0, 8),
     items: (0..<5).flatMap { d in [ev("Shift", d, 9, 17), ev("Class", d, 18, 21)] } + [ev("Late study", 2, 23, 24.5), ev("Early lab", 3, 7, 9)],
     past: usualPast(hoursPerWeekday: 1),
-    todos: [todo("Project", .hard, .large, due: at(3, 17))]))
+    todos: [todo("Project", .hard, 300, due: at(3, 17))]))
 // 22. Crunch two weeks out.
 all.append(Scenario(name: "22 Crunch in two weeks", now: at(0, 9),
     items: [ev("Class", 0, 10, 11)] + (14..<19).flatMap { d in [ev("Finals review", d, 9, 17), ev("Exam", d, 18, 20, deadline: true)] },
     past: past,
-    todos: [todo("Final paper", .hard, .large, due: at(16, 17)), todo("Final project", .hard, .large, due: at(17, 17))]))
+    todos: [todo("Final paper", .hard, 300, due: at(16, 17)), todo("Final project", .hard, 300, due: at(17, 17))]))
 // 23. Deadline on the calendar, no to-do.
 all.append(Scenario(name: "23 Calendar deadline Thursday, nothing planned", now: at(0, 9),
     items: [ev("Class", 0, 10, 12), ev("Class", 1, 10, 12), ev("Lab report due", 3, 17, 17.25, deadline: true)], past: past))
@@ -204,7 +204,7 @@ all.append(Scenario(name: "23 Calendar deadline Thursday, nothing planned", now:
 all.append(Scenario(name: "24 Saturday 10 AM, a wedding 2–11 PM", now: at(5, 10), items: [ev("Wedding", 5, 14, 23)], past: past))
 // 25. Overdue and undated to-dos only.
 all.append(Scenario(name: "25 Overdue and undated to-dos", now: at(0, 10), items: [ev("Class", 0, 13, 14)], past: past,
-    todos: [todo("Taxes", .hard, .large, due: at(-5, 17)), todo("Email advisor", .easy, .small, due: at(-1, 17)), todo("Clean room", .easy, .small, due: nil)]))
+    todos: [todo("Taxes", .hard, 300, due: at(-5, 17)), todo("Email advisor", .easy, 45, due: at(-1, 17)), todo("Clean room", .easy, 45, due: nil)]))
 // 26. Exactly at an event's end.
 all.append(Scenario(name: "26 Exactly 5:00 PM as Work Out ends", now: at(0, 17),
     items: [ev("Work Out", 0, 16, 17), ev("Dinner", 0, 18, 19)], past: past))
@@ -213,6 +213,6 @@ all.append(Scenario(name: "27 2:50 PM, last event ends 3 PM", now: at(0, 14, 50)
 // 28. Planned focus block with no to-do and a planned to-do tomorrow.
 all.append(Scenario(name: "28 Plans on the calendar, 9 AM", now: at(0, 9),
     items: [ev("Focus · protected with Runa", 0, 14, 16), ev("Focus · Essay", 1, 10, 12), ev("Class", 0, 10, 11)], past: past,
-    todos: [todo("Essay", .hard, .large, due: at(2, 17))]))
+    todos: [todo("Essay", .hard, 300, due: at(2, 17))]))
 
 for s in all { run(s) }

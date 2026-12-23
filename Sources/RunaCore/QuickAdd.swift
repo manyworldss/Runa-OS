@@ -1,7 +1,7 @@
 import Foundation
 
 /// Turns one typed (or dictated) line into a to-do's fields:
-/// "econ essay due fri, big" → name "econ essay", half a day, due Friday.
+/// "econ essay due fri, 2 hours" → name "econ essay", two hours, due Friday.
 ///
 /// Rules first, so it works on every phone and is testable. On phones with Apple
 /// Intelligence the app can also ask the on-device model to read messier lines, and
@@ -9,10 +9,12 @@ import Foundation
 /// sees the fields before anything is saved.
 ///
 /// Runa doesn't ask or keep how hard something is (the owner, Dec 23): a word picked before
-/// starting isn't a measurement. People still say it, so "it's hard" is dropped from the name.
+/// starting isn't a measurement. "Big" and "quick" went the same day, for the same reason.
+/// People still say them, so "it's hard" is dropped from the name.
 public struct QuickAdd: Equatable, Sendable {
     public var name: String
-    public var size: Todo.Size?
+    /// How long, if the line said: "2 hours", "20 min".
+    public var minutes: Int?
     public var due: Date?
     /// A time of day said in the line ("3pm", "at 10:30", "noon"). A line with one is
     /// usually an appointment, not a to-do, so the composer offers to put it on your
@@ -28,9 +30,9 @@ public struct QuickAdd: Equatable, Sendable {
         }
     }
 
-    public init(name: String, size: Todo.Size? = nil, due: Date? = nil, time: Clock? = nil) {
+    public init(name: String, minutes: Int? = nil, due: Date? = nil, time: Clock? = nil) {
         self.name = name
-        self.size = size
+        self.minutes = minutes
         self.due = due
         self.time = time
     }
@@ -48,7 +50,7 @@ public struct QuickAdd: Equatable, Sendable {
     /// "…, hard", "…, it's pretty easy": said about the task, so not part of its name. Only
     /// after a comma, a day or "it's", so "Buy a hard drive" and "Find something easy" stay whole.
     static let asides: [String] = {
-        let word = #"(?:(?:pretty|very|really|quite|kinda)\s+)?(?:easy|simple|medium|moderate|hard|tough|difficult)\s*(?=[,;.]|$)"#
+        let word = #"(?:(?:pretty|very|really|quite|kinda)\s+)?(?:easy|simple|medium|moderate|hard|tough|difficult|big|small|huge|tiny|quick)\s*(?=[,;.]|$)"#
         return [#"(?i)(?:^|[,;.])\s*(?:and\s+)?(?:it['\u2019]?s\s+)?"# + word, #"(?i)\s+it['\u2019]?s\s+"# + word,
                 #"(?i)(?<=day|tomorrow|tonight|week)\s+"# + word]
     }()
@@ -56,11 +58,6 @@ public struct QuickAdd: Equatable, Sendable {
     static func withoutAsides(_ line: String) -> String {
         asides.reduce(line) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
     }
-
-    static let sizeWords: [String: Todo.Size] = [
-        "small": .small, "quick": .small, "short": .small, "tiny": .small,
-        "big": .large, "large": .large, "long": .large, "huge": .large,
-    ]
 
     /// Words that only introduce a date: dropped when a date follows.
     static let dateLeadIns: Set<String> = ["due", "by", "on", "for", "before", "this"]
@@ -71,10 +68,10 @@ public struct QuickAdd: Equatable, Sendable {
         // ("end of the week", "a couple hours", "next friday"), then single words, then
         // Apple's date reader for anything else that looks like a date.
         let (timeless, time) = clock(in: withoutAsides(line))
-        let (rest, phraseSize, phraseDue) = phrases(in: timeless, today: today, calendar: calendar)
+        let (rest, phraseMinutes, phraseDue) = phrases(in: timeless, today: today, calendar: calendar)
         var result = words(in: rest, today: today, calendar: calendar)
         result.time = time
-        if result.size == nil { result.size = phraseSize }
+        if result.minutes == nil { result.minutes = phraseMinutes }
         if result.due == nil { result.due = phraseDue }
         if result.due == nil, let (date, remaining) = detectedDate(in: result.name, calendar: calendar) {
             result.due = date
@@ -91,14 +88,11 @@ public struct QuickAdd: Equatable, Sendable {
         var result = QuickAdd(name: "")
 
         for (index, key) in keys.enumerated() where !used.contains(index) {
-            if result.size == nil, let size = sizeWords[key] {
-                result.size = size
-                used.insert(index)
-            } else if result.size == nil, key == "half", index + 1 < keys.count, keys[index + 1] == "day" {
-                result.size = .large
+            if result.minutes == nil, key == "half", index + 1 < keys.count, keys[index + 1] == "day" {
+                result.minutes = 240
                 used.formUnion([index, index + 1])
-            } else if result.size == nil, let hours = Self.hours(key) {
-                result.size = hours < 1 ? .small : hours <= 2 ? .medium : .large
+            } else if result.minutes == nil, let hours = Self.hours(key) {
+                result.minutes = Self.minutes(hours * 60)
                 used.insert(index)
             } else if result.due == nil, let date = Self.date(key, today: today, calendar: calendar) {
                 result.due = date
@@ -290,9 +284,9 @@ public struct QuickAdd: Equatable, Sendable {
 
     /// Multi-word ways people say when and how long. Each match is cut out of the line
     /// (with a lead-in like "due" or "by"), so it doesn't end up in the name.
-    static func phrases(in line: String, today: Date, calendar: Calendar) -> (rest: String, size: Todo.Size?, due: Date?) {
+    static func phrases(in line: String, today: Date, calendar: Calendar) -> (rest: String, minutes: Int?, due: Date?) {
         var text = line
-        var size: Todo.Size?
+        var length: Int?
         var due: Date?
         let lead = #"(?:(?:due|by|on|for|before)\s+)?"#
         let weekday = #"(sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)"#
@@ -356,21 +350,21 @@ public struct QuickAdd: Equatable, Sendable {
         // How long. The words before a length go with it ("for an hour", "takes about
         // 2 hours"), or "review notes for 1 hour" became "review notes for" (Dec 17).
         let span = #"(?:(?:for|takes?|about|around|roughly)\s+){0,2}"#
-        take(span + #"(?:a\s+)?couple\s+(?:of\s+)?hours"#) { _ in size = size ?? .medium }
-        take(span + #"(?:a\s+)?few\s+hours|all\s+(?:day|morning|afternoon|evening)"#) { _ in size = size ?? .large }
-        take(span + #"half\s+an?\s+hour|"# + span + #"(?:a\s+)?few\s+min(?:ute)?s"#) { _ in size = size ?? .small }
+        take(span + #"(?:a\s+)?couple\s+(?:of\s+)?hours"#) { _ in length = length ?? 120 }
+        take(span + #"(?:a\s+)?few\s+hours|all\s+(?:day|morning|afternoon|evening)"#) { _ in length = length ?? 180 }
+        take(span + #"half\s+an?\s+hour|"# + span + #"(?:a\s+)?few\s+min(?:ute)?s"#) { _ in length = length ?? 30 }
         take(span + #"(\d+(?:\.\d+)?)\s*(?:hours|hour|hrs|hr)"#) { groups in
-            guard size == nil, let hours = Double(groups[1]) else { return }
-            size = hours < 1 ? .small : hours <= 2 ? .medium : .large
+            guard length == nil, let hours = Double(groups[1]) else { return }
+            length = minutes(hours * 60)
         }
-        take(span + #"(?:an|one)\s+hour"#) { _ in size = size ?? .medium }
+        take(span + #"(?:an|one)\s+hour"#) { _ in length = length ?? 60 }
         take(span + #"(\d+)\s*(?:minutes|minute|mins|min)"#) { groups in
-            guard size == nil, let minutes = Double(groups[1]) else { return }
-            size = minutes < 60 ? .small : minutes <= 120 ? .medium : .large
+            guard length == nil, let said = Double(groups[1]) else { return }
+            length = minutes(said)
         }
 
         let rest = text.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
-        return (rest, size, due)
+        return (rest, length, due)
     }
 
     static func weekdayNumber(_ word: String) -> Int? {
@@ -405,6 +399,11 @@ public struct QuickAdd: Equatable, Sendable {
     }
 
     /// "1h", "2h", "90m", "30min" → hours.
+    /// A length as said, whole and within a day; "0 hours" and "400 hours" aren't one.
+    static func minutes(_ said: Double) -> Int? {
+        said >= 1 && said <= 24 * 60 ? Int(said.rounded()) : nil
+    }
+
     static func hours(_ key: String) -> Double? {
         if key.hasSuffix("h"), let value = Double(key.dropLast()) { return value }
         for suffix in ["min", "mins", "m"] where key.hasSuffix(suffix) {

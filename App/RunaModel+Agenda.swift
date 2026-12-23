@@ -23,14 +23,14 @@ extension RunaModel {
         }
     }
 
-    /// How much of a day has something in it (0…1), for the strip.
+    /// How much of a day is spoken for (0…1), things to do included, for the strip.
     func share(of day: Date) -> Double {
         kept("share|\(Formats.day(day, calendar: .current))") {
             let calendar = Calendar.current
             let midnight = calendar.startOfDay(for: day)
             guard let start = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: midnight),
                   let end = calendar.date(byAdding: .hour, value: settings.dayEndHour, to: midnight) else { return 0 }
-            return Agenda.share(of: everything(on: day), from: start, to: end)
+            return Agenda.share(of: everything(on: day), todos: todos, planned: Set(plannedTodos.keys), on: day, from: start, to: end, calendar: calendar)
         }
     }
 

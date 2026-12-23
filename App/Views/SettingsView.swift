@@ -47,6 +47,7 @@ struct SettingsView: View {
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                 }
+                .padding(.horizontal, Space.inside)
                 #else
                 Text("Settings")
                     .font(Theme.sans(.largeTitle))
@@ -104,7 +105,7 @@ struct SettingsView: View {
                 SettingsGroup("Notifications", .bell) {
                     Toggle("Evening note, at \(Formats.hour(settings.eveningHour, calendar: .current))", isOn: $settings.eveningNudge)
                     Toggle(isOn: $settings.morningNote) {
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Space.hair) {
                             Text("Morning note, at \(Formats.hour(settings.dayStartHour, calendar: .current))")
                             Text("Only on days you have something to do.")
                                 .font(Theme.sans(.caption)).foregroundStyle(.secondary)
@@ -180,7 +181,8 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.accentText)
                 }
             }
-            .padding(.horizontal, Space.l + Space.xs)
+            // Cards and words start where they do on Today and Week.
+            .padding(.horizontal, Space.edge)
             .padding(.top, Space.xs)
             .padding(.bottom, Space.xxl)
         }
@@ -204,7 +206,7 @@ struct SettingsView: View {
                     }
                     IntroStep(withPromises: true)
                 }
-                .padding(Space.l + Space.xs)
+                .padding(Space.words)
             }
             .runaSurface()
             #if os(macOS)
@@ -282,7 +284,7 @@ struct HomeChoice: View {
                 if open {
                     ForEach(HomeSection.offered) { section in
                         Toggle(isOn: Binding(get: { settings.shows(section) }, set: { settings.setShows(section, $0) })) {
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: Space.hair) {
                                 Text(section.title)
                                 Text(section.detail)
                                     .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
@@ -291,9 +293,9 @@ struct HomeChoice: View {
                         }
                     }
                     Toggle(isOn: $settings.moreDetail) {
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Space.hair) {
                             Text("More detail")
-                            Text("How big each to-do is, and when it could fit.")
+                            Text("When each to-do could fit.")
                                 .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -322,7 +324,7 @@ private struct SettingsGroup<Content: View>: View {
                 RunaIcon(glyph, size: 20).foregroundStyle(Theme.text)
                 Theme.label(title)
             }
-            .padding(.horizontal, Space.xs)
+            .padding(.horizontal, Space.inside)
             VStack(alignment: .leading, spacing: Space.m) {
                 content
             }
@@ -350,10 +352,10 @@ struct CalendarToggles: View {
     #endif
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             ForEach(model.calendarService.calendars, id: \.calendarIdentifier) { calendar in
                 Toggle(isOn: binding(for: calendar.calendarIdentifier)) {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: Space.hair) {
                         Text(calendar.title)
                         // Which account it's from, since several can be called "Calendar".
                         Text(calendar.source.title).font(Theme.sans(.caption)).foregroundStyle(.secondary)
@@ -492,7 +494,7 @@ struct WorkHoursSetting: View {
         let calendar = Calendar.current
         VStack(alignment: .leading, spacing: Space.m) {
             Toggle(isOn: on) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Work hours")
                         .font(Theme.sans(.body))
                     Text("Include the trip there and back.")
@@ -581,7 +583,7 @@ struct InsightToggles: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             ForEach(Insight.groups, id: \.id) { group in
                 Toggle(group.title, isOn: binding(for: group.id))
             }
@@ -604,7 +606,7 @@ struct IntelligenceToggle: View {
 
     var body: some View {
         Toggle(isOn: $settings.useIntelligence) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text("On-device intelligence")
                 Text("Helps read event titles and to-dos. \(model.intelligence.note)")
                     .font(Theme.sans(.caption)).foregroundStyle(.secondary)
@@ -621,7 +623,7 @@ struct AppearancePicker: View {
     @Bindable var settings: RunaSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs + 2) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Theme.label("Appearance")
             HStack(spacing: Space.s) {
                 ForEach([("system", "Automatic"), ("light", "Day"), ("dark", "Night")], id: \.0) { option in
@@ -678,8 +680,8 @@ private struct LookTile: View {
                 Engraving(up: 0.7, look: look)
                     .frame(height: 76)
                     .overlay(alignment: .bottom) { Rectangle().fill(ink.opacity(0.3)).frame(height: 1) }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: Space.xs + 2) {
+                VStack(alignment: .leading, spacing: Space.hair) {
+                    HStack(spacing: Space.s) {
                         Text(look.name).font(Theme.said(.subheadline))
                         if selected {
                             Image(systemName: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(ink)
@@ -724,13 +726,13 @@ private struct AppIconPicker: View {
                 ForEach(Self.icons, id: \.title) { icon in
                     let selected = current == icon.set
                     Button { choose(icon.set) } label: {
-                        VStack(spacing: Space.xs + 2) {
+                        VStack(spacing: Space.s) {
                             Image("IconPreview\(icon.title)")
                                 .resizable()
                                 .aspectRatio(1, contentMode: .fit)
                                 .frame(maxWidth: 60)
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .padding(4)
+                                .padding(Space.xs)
                                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2))
                             Text(icon.title)

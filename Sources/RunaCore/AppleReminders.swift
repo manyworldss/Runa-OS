@@ -109,7 +109,7 @@ public enum AppleReminders {
             guard reminder.completed == nil, let due = reminder.due, due >= limit else { return false }
             if reminder.hasTime, due >= today { return false }
             return !todos.contains { !$0.done && same(reminder, $0, now: now, calendar: calendar) }
-        }.map { Todo(name: Todo.titled($0.name), difficulty: .medium, size: .usual(for: $0.name), due: $0.due) }
+        }.map { Todo(name: Todo.titled($0.name), difficulty: .medium, due: $0.due) }
     }
 
     private static func plain(_ name: String) -> String {

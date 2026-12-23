@@ -111,7 +111,7 @@ extension RunaModel {
         }
     }
 
-    /// The block for a to-do at the start of a free stretch: its padded size, at least
+    /// The block for a to-do at the start of a free stretch: an hour or what you said, at least
     /// 30 minutes and at most 2 hours, never longer than the stretch.
     func block(for todo: Todo, in stretch: DateInterval) -> DateInterval {
         let wanted = max(30, min(todo.blockMinutes, 120)) * 60

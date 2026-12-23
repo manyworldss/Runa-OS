@@ -25,13 +25,13 @@ enum Juggling {
             CalendarItem(title: "White elephant at work ($20)", start: at(3, 15), end: at(3, 16)),
             CalendarItem(title: "Trip to Asheville", start: at(10, 0), end: at(13, 0).addingTimeInterval(-1), isAllDay: true),
         ]
-        func todo(_ name: String, _ difficulty: Todo.Difficulty, _ size: Todo.Size, _ due: Int?) -> Todo {
-            Todo(name: name, difficulty: difficulty, size: size, due: due.map { at($0, 0) })
+        func todo(_ name: String, _ difficulty: Todo.Difficulty, _ minutes: Int?, _ due: Int?) -> Todo {
+            Todo(name: name, difficulty: difficulty, minutes: minutes, due: due.map { at($0, 0) })
         }
         let todos = [
-            todo("Discussion post", .easy, .small, 2), todo("Stats problem set", .hard, .medium, 3), todo("Reading response", .medium, .medium, 4),
-            todo("Research paper", .hard, .large, 6), todo("Quiz 5", .medium, .small, 6), todo("Lab write-up", .medium, .medium, 6),
-            todo("Groceries", .easy, .small, nil), todo("Send Mom a postcard", .easy, .small, nil), todo("Plan the Asheville trip", .medium, .medium, nil),
+            todo("Discussion post", .easy, 45, 2), todo("Stats problem set", .hard, 120, 3), todo("Reading response", .medium, 120, 4),
+            todo("Research paper", .hard, 300, 6), todo("Quiz 5", .medium, 45, 6), todo("Lab write-up", .medium, 120, 6),
+            todo("Groceries", .easy, 45, nil), todo("Send Mom a postcard", .easy, 45, nil), todo("Plan the Asheville trip", .medium, 120, nil),
         ]
         let work = WorkHours(days: [2, 3, 4, 5, 6], start: 8 * 60 + 30, end: 17 * 60 + 30)
         let window = Insights.Window(dayStartHour: 7, dayEndHour: 23, work: work,

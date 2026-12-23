@@ -17,7 +17,7 @@ final class AppleRemindersTests: XCTestCase {
     private var now: Date { at(0, 12) }
 
     private func todo(_ name: String, by day: Int? = nil, done: Bool = false) -> Todo {
-        Todo(name: name, difficulty: .medium, size: .medium, due: day.map { at($0) }, done: done)
+        Todo(name: name, difficulty: .medium, minutes: 120, due: day.map { at($0) }, done: done)
     }
 
     private func reminder(_ name: String, _ day: Int? = nil, hour: Int? = nil, repeats: Bool = false, completed: Date? = nil) -> AppleReminder {

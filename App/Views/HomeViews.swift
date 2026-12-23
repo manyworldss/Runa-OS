@@ -301,7 +301,7 @@ struct TodoListView: View {
                 TipView(HoldTodoTip()).runaTip()
             }
             VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open · \(Insights.hours(open.reduce(0) { $0 + $1.plannedMinutes } / 60))",
+                SectionHeader(title: "To-dos", trailing: open.isEmpty ? nil : "\(open.count) open",
                               send: SharedList.text(open, calendar: .current))
                 #if os(macOS)
                 QuickAddField(model: model)
@@ -406,9 +406,9 @@ private struct TodoGroups {
     }
 }
 
-/// A to-do as a row in the To-dos card, read left to right like a line in a timetable:
-/// when it's due, the name (with how heavy it is and its time, if it has one), a hairline
-/// leader, and the circle to tick it off.
+/// A to-do as a row in the To-dos card. On the iPhone: the name, one line under it, and the
+/// circle to tick it off. On the Mac it reads left to right like a line in a timetable: when
+/// it's due, the name, a hairline leader, and the circle.
 ///
 /// Identity pass, Dec 18: the circle moved from the left to the end of the line. A
 /// checkbox column down the left edge is the look of every to-do app, and it put the
@@ -419,8 +419,7 @@ private struct TodoGroups {
 struct TodoCard: View {
     let model: RunaModel
     let todo: Todo
-    /// The iPhone's lists: the name, the day under it, and the tick. How hard it is and
-    /// where it would fit are one tap away in the editor (Dec 21).
+    /// The iPhone's lists: the name, one line under it (`line`), and the tick.
     ///
     /// The day sat in the column where events have their time until Dec 22, so "Tomorrow"
     /// next to "Read chapter 4" read as when you'd do it, not by when (owner: "it just
@@ -429,7 +428,7 @@ struct TodoCard: View {
     var quiet = false
     /// Off where the heading already says the day: a day's own page, Week's "Today".
     var saysDay = true
-    /// Week's to-dos: Runa's time for it under the name, one tap to put it on the calendar.
+    /// Week's to-dos: Runa's time for it on that line, one tap to put it on the calendar.
     var planning = false
     /// The one most pressing to-do: its date outlined in the accent. Every other date is
     /// plain text (owner's call, Dec 18).
@@ -452,34 +451,27 @@ struct TodoCard: View {
                     .frame(minWidth: dateColumn, alignment: .leading)
             }
 
-            VStack(alignment: .leading, spacing: quiet ? 5 : 3) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(todo.name)
                     .font(Theme.sans(.body, .medium))
                     .strikethrough(todo.done, color: Theme.muted)
                     .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityValue(todo.size.label)
-                if quiet { dayLine(calendar) }
+                if quiet, !todo.done { line(calendar) }
                 if !todo.done { GroceryLine(model: model, name: todo.name) }
-                // How big it is shows only with More detail (testers found the list busy,
-                // Dec 15). VoiceOver always hears it.
-                HStack(spacing: Space.s) {
-                    // A date that went by is said here, under the name, so "New date" in
-                    // the date column stays short.
-                    if !quiet, let dueDate = todo.due, !todo.done, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
-                        Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
-                            .font(Theme.sans(.caption))
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
+                if !quiet, !todo.done {
+                    HStack(spacing: Space.s) {
+                        // A date that went by is said here, under the name, so "New date" in
+                        // the date column stays short.
+                        if let dueDate = todo.due, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                            Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
+                                .font(Theme.sans(.caption))
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                        }
+                        PlanStatus(model: model, todo: todo)
                     }
-                    if model.settings.moreDetail {
-                        Text(todo.size.label)
-                            .font(Theme.mono(.caption2))
-                            .foregroundStyle(.secondary)
-                    }
-                    if !todo.done, !planning, !quiet || model.settings.moreDetail { PlanStatus(model: model, todo: todo) }
                 }
-                if planning, !todo.done { PlanTap(model: model, todo: todo) }
             }
             .layoutPriority(1)
 
@@ -518,8 +510,9 @@ struct TodoCard: View {
             .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 6 }
             .accessibilityLabel(todo.done ? "Mark \(todo.name) not done" : "Mark \(todo.name) done")
         }
-        .padding(.vertical, Space.s + 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, Space.s)
+        // As tall as an event's row when there's only a name, so a list keeps one rhythm.
+        .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
         .opacity(todo.done ? 0.6 : 1)
         .contentShape(Rectangle())
         #if os(iOS)
@@ -596,31 +589,97 @@ extension TodoCard {
         }
     }
 
-    /// Under the name: "By tomorrow", "Today". One that went by says from when, and offers a
-    /// new date. No date, nothing to say; and once Week shows when you'll do it, that's
-    /// the time that matters.
+    /// Under the name, one line in one size: when it's for, then the one thing there is to do
+    /// about it. Facts are grey; the only colour is on what you can tap.
+    ///
+    /// It was up to four lines until Dec 23 (the day it was from, "New date" in another size and
+    /// colour, how long, then a time). The owner: "the information is very scattered."
     @ViewBuilder
-    fileprivate func dayLine(_ calendar: Calendar) -> some View {
-        if let dueDate = todo.due, !todo.done,
-           TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) || (saysDay && !(planning && model.plannedTodos[todo.name] != nil)) {
-            if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
-                HStack(spacing: Space.s) {
-                    Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
-                        .font(Theme.sans(.subheadline))
-                        .foregroundStyle(Theme.muted)
-                    dateCell(calendar)
+    fileprivate func line(_ calendar: Calendar) -> some View {
+        let now = model.now
+        if let start = model.plannedTodos[todo.name] {
+            fact(PlanTap.when(start, now: now).capitalizedFirst, .calendar)
+                .accessibilityLabel("On your calendar \(PlanTap.when(start, now: now))")
+        } else {
+            let wentBy = todo.due.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) } ?? false
+            let finding = (planning || model.settings.moreDetail) && model.week != nil
+            let time = finding ? model.todoTimes[todo.id] : nil
+            let day: String? = todo.due.flatMap { due in
+                wentBy ? TodoLoad.dueLabel(due, now: now, calendar: calendar)
+                    : saysDay ? TodoLoad.duePhrase(due, now: now, calendar: calendar) : nil
+            }
+            let why = finding && time == nil ? PlanTap.noRoom(for: todo, now: now) : nil
+            let words = [day, why].compactMap { $0 }.joined(separator: ", ").capitalizedFirst
+            let act = time != nil || wentBy || why != nil
+            if !words.isEmpty || act {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.m) { parts(words, time, act) }
+                    VStack(alignment: .leading, spacing: Space.s) { parts(words, time, act) }
                 }
-            } else {
-                // A clock on the soonest one only: a second sign besides the colour (WCAG
-                // 1.4.1), and on every row it would say nothing.
-                HStack(spacing: Space.xs + 2) {
-                    if highlighted { RunaIcon(.clock, size: 16, strength: 0.9) }
-                    Text(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar).capitalizedFirst)
-                        .font(Theme.sans(.subheadline, highlighted ? .medium : .regular))
-                }
-                .foregroundStyle(highlighted ? Theme.soon : Theme.muted)
             }
         }
+    }
+
+    @ViewBuilder
+    private func parts(_ words: String, _ time: DateInterval?, _ act: Bool) -> some View {
+        if !words.isEmpty {
+            // A clock on the soonest one only: a second sign besides the colour (WCAG 1.4.1),
+            // and on every row it would say nothing.
+            fact(words, highlighted ? .clock : nil, soon: highlighted)
+        }
+        if let time {
+            Button {
+                Haptic.success.play()
+                withAnimation(.snappy) { model.planTodo(todo) }
+            } label: { tappable("Plan \(PlanTap.when(time.start, now: model.now))") }
+                .buttonStyle(.press)
+                .accessibilityLabel("Plan \(todo.name) \(PlanTap.when(time.start, now: model.now))")
+        } else if act {
+            newDate(.current) { tappable("New date") }
+        }
+    }
+
+    private func fact(_ text: String, _ glyph: Glyph? = nil, soon: Bool = false) -> some View {
+        HStack(spacing: Space.xs) {
+            if let glyph { RunaIcon(glyph, size: 16) }
+            Text(text).font(Theme.sans(.subheadline)).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(soon ? Theme.soon : Theme.muted)
+    }
+
+    /// 44 points to press, without making the line taller.
+    private func tappable(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.sans(.subheadline, .medium))
+            .foregroundStyle(Theme.accentText)
+            .fixedSize()
+            .padding(.vertical, Space.m)
+            .contentShape(Rectangle())
+            .padding(.vertical, -Space.m)
+    }
+
+    /// The days to pick from.
+    private func newDate(_ calendar: Calendar, @ViewBuilder label: () -> some View) -> some View {
+        Menu {
+            Section("New date") {
+                Button("Today") { redate(model.now) }
+                if let tomorrow = calendar.date(byAdding: .day, value: 1, to: model.now) {
+                    Button("Tomorrow") { redate(tomorrow) }
+                }
+                if let week = calendar.date(byAdding: .day, value: 7, to: model.now) {
+                    Button("In a week") { redate(week) }
+                }
+                #if os(iOS)
+                Button("Pick a day…") { renaming = false; editing = true }
+                #endif
+                Button("No date") { redate(nil) }
+            }
+        } label: { label() }
+            .menuIndicator(.hidden)
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            #endif
+            .fixedSize()
     }
 
     /// When it's due, plainly ("Today", "Fri"); for one that went by, "New date", which
@@ -633,31 +692,10 @@ extension TodoCard {
             // one is outlined.
             let label = TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar)
             if TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
-                Menu {
-                    Section("New date") {
-                        Button("Today") { redate(model.now) }
-                        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: model.now) {
-                            Button("Tomorrow") { redate(tomorrow) }
-                        }
-                        if let week = calendar.date(byAdding: .day, value: 7, to: model.now) {
-                            Button("In a week") { redate(week) }
-                        }
-                        #if os(iOS)
-                        Button("Pick a day…") { renaming = false; editing = true }
-                        #endif
-                        Button("No date") { redate(nil) }
-                    }
-                } label: {
-                    DueBadge(text: "New date", highlighted: highlighted, actionColour: true, quiet: quiet)
-                }
-                .menuIndicator(.hidden)
-                #if os(macOS)
-                .menuStyle(.borderlessButton)
-                #endif
-                .fixedSize()
+                newDate(calendar) { DueBadge(text: "New date", highlighted: highlighted, actionColour: true) }
                 .accessibilityLabel("\(label). Pick a new date")
             } else {
-                DueBadge(text: label, highlighted: highlighted, quiet: quiet)
+                DueBadge(text: label, highlighted: highlighted)
                     .accessibilityLabel(TodoLoad.duePhrase(dueDate, now: model.now, calendar: calendar))
             }
         } else {
@@ -680,56 +718,25 @@ private struct DueBadge: View {
     let highlighted: Bool
     /// "New date": something to tap, so always in the accent.
     var actionColour = false
-    /// No outline: it sits in the line under the name.
-    var quiet = false
 
     var body: some View {
         Text(text)
             .foregroundStyle(highlighted || actionColour ? Theme.accentText : Theme.muted)
-        .font(Theme.sans(quiet ? .subheadline : .caption, .medium))
-        .padding(.horizontal, quiet ? 0 : Space.s)
-        .padding(.vertical, 3)
-        .overlay(ControlShape().strokeBorder(highlighted && !quiet ? Theme.accent : .clear, lineWidth: 1))
+        .font(Theme.sans(.caption, .medium))
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.hair)
+        .overlay(ControlShape().strokeBorder(highlighted ? Theme.accent : .clear, lineWidth: 1))
         .contentShape(Rectangle())
         .fixedSize()
     }
 }
 
-/// Runa's time for a to-do as one button that says exactly what it does: "Plan Thu, 5:30 PM".
-/// Once it's on the calendar, when; with no time to offer, why.
-///
-/// It was a line of text ("fits Thu 5:30 PM"), a "Pick…" that looked cut off and a solid
-/// "Plan" on every row, so a list of four had nine things to press and none stood out
-/// (Dec 22). Another time is a tap on the row, like everything else about a to-do.
-struct PlanTap: View {
-    let model: RunaModel
-    let todo: Todo
-
+/// How Runa's time for a to-do is said, the same on every screen.
+enum PlanTap {
     /// "today, 7 PM", "Thu, 5:30 PM".
     static func when(_ date: Date, now: Date) -> String {
         let calendar = Calendar.current
         return "\(TodoLoad.dayText(date, now: now, calendar: calendar)), \(Formats.time(date, calendar: calendar))"
-    }
-
-    var body: some View {
-        if let start = model.plannedTodos[todo.name] {
-            Label { Text(Self.when(start, now: model.now).capitalizedFirst) } icon: { RunaIcon(.calendar, size: 17) }
-                .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(Theme.accentText)
-                .accessibilityLabel("On your calendar \(Self.when(start, now: model.now))")
-        } else if let time = model.todoTimes[todo.id] {
-            Button {
-                Haptic.success.play()
-                withAnimation(.snappy) { model.planTodo(todo) }
-            } label: { Self.face("Plan \(Self.when(time.start, now: model.now))") }
-            .buttonStyle(.press)
-            .padding(.vertical, -4)
-            .accessibilityLabel("Plan \(todo.name) \(Self.when(time.start, now: model.now))")
-        } else if model.week != nil {
-            Text(Self.noRoom(for: todo, now: model.now))
-                .font(Theme.sans(.footnote))
-                .foregroundStyle(Theme.muted)
-        }
     }
 
     /// The button's look: a quiet wash of the accent, so a list of them doesn't shout.
@@ -741,19 +748,17 @@ struct PlanTap: View {
             .frame(minHeight: 32)
             .background(ControlShape().fill(Theme.accentFill.opacity(0.12)))
             // A full 44 pt to press without making the row taller.
-            .padding(.vertical, 6)
+            .padding(.vertical, Space.s)
             .contentShape(Rectangle())
     }
 
     /// Why there's no time to offer, for where `Insights.slots` looked: the week (no due
     /// date), today (due today or past due), or the days before it's due.
     static func noRoom(for todo: Todo, now: Date) -> String {
-        if OpenHours.needed(for: todo.name) != nil { return "Likely closed whenever you're free." }
-        guard let due = todo.due else { return "Not enough free time this week." }
+        if OpenHours.needed(for: todo.name) != nil { return "likely closed whenever you're free" }
+        guard let due = todo.due else { return "no free time this week" }
         let calendar = Calendar.current
-        return calendar.startOfDay(for: due) > calendar.startOfDay(for: now)
-            ? "Not enough free time before then."
-            : "Not enough free time left today."
+        return calendar.startOfDay(for: due) > calendar.startOfDay(for: now) ? "no free time before then" : "no free time left today"
     }
 }
 
@@ -777,7 +782,8 @@ private struct PlanStatus: View {
     }
 }
 
-/// One line to add a to-do: "essay due fri, big". Runa reads it (rules, plus the
+#if os(macOS)
+/// One line to add a to-do: "essay due fri". Runa reads it (rules, plus the
 /// on-device model where available) and shows what it understood as chips to confirm
 /// or fix. The keyboard's mic makes this voice entry for free.
 private struct QuickAddField: View {
@@ -807,7 +813,7 @@ private struct QuickAddField: View {
                 }
             }
             .padding(.vertical, Space.m)
-            .padding(.horizontal, Space.m + 2)
+            .padding(.horizontal, Space.m)
             .overlay(RoundedRectangle(cornerRadius: Theme.corner(16), style: .continuous)
                 .strokeBorder(focused ? Theme.accent : Theme.muted.opacity(0.35), lineWidth: 1))
 
@@ -816,7 +822,7 @@ private struct QuickAddField: View {
                     if let confirmed {
                         Haptic.firm.play()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            model.addTodo(name: confirmed.name, size: confirmed.size ?? .usual(for: confirmed.name), due: confirmed.due)
+                            model.addTodo(name: confirmed.name, minutes: confirmed.minutes, due: confirmed.due)
                         }
                         line = ""
                     }
@@ -842,35 +848,11 @@ private struct QuickAddField: View {
 }
 
 /// What Runa understood, as chips to confirm or change.
-private struct ConfirmTodo<Trailing: View>: View {
+private struct ConfirmTodo: View {
     @State var draft: QuickAdd
-    var actionTitle = "Add"
-    /// A card of its own when it sits in a list (the Mac's add field); plain in the
-    /// editor sheet, which is already a surface, so it isn't a box inside a box.
-    var framed = true
-    /// Plan actions and the like, shown above Cancel and the button that finishes:
-    /// people stop at the button that finishes the task, so below it they were missed.
-    @ViewBuilder var trailing: () -> Trailing
     let done: (QuickAdd?) -> Void
-    /// Start in the name field (Rename), keyboard up.
-    var focusName = false
     @State private var picking = false
     @FocusState private var nameFocused: Bool
-
-    init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true,
-         done: @escaping (QuickAdd?) -> Void) where Trailing == EmptyView {
-        self.init(draft: draft, actionTitle: actionTitle, framed: framed, trailing: { EmptyView() }, done: done)
-    }
-
-    init(draft: QuickAdd, actionTitle: String = "Add", framed: Bool = true, focusName: Bool = false,
-         @ViewBuilder trailing: @escaping () -> Trailing, done: @escaping (QuickAdd?) -> Void) {
-        _draft = State(initialValue: draft)
-        self.actionTitle = actionTitle
-        self.framed = framed
-        self.focusName = focusName
-        self.trailing = trailing
-        self.done = done
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -899,14 +881,6 @@ private struct ConfirmTodo<Trailing: View>: View {
             .contentShape(Rectangle())
             .onTapGesture { nameFocused = true }
             .animation(.snappy(duration: 0.2), value: nameFocused)
-            .task {
-                guard focusName else { return }
-                // After the sheet has slid up, so the keyboard doesn't fight it.
-                try? await Task.sleep(for: .milliseconds(350))
-                nameFocused = true
-            }
-            // The day first: it's what changes most. Both were folded away behind "How
-            // hard" until Dec 23; with that gone there's room to show them.
             ChoiceRow(label: "By") {
                 Chip(title: "no date", selected: draft.due == nil && !picking) { draft.due = nil; picking = false }
                 Chip(title: "today", selected: isDay(0)) { draft.due = day(0); picking = false }
@@ -921,26 +895,20 @@ private struct ConfirmTodo<Trailing: View>: View {
                            in: Date()..., displayedComponents: .date)
                     .font(Theme.sans(.callout))
             }
-            ChoiceRow(label: "How big") {
-                ForEach(Todo.Size.allCases, id: \.self) { option in
-                    Chip(title: option.label, selected: (draft.size ?? .usual(for: draft.name)) == option) { draft.size = option }
-                }
-            }
-            trailing()
             HStack {
                 Button("Cancel") { done(nil) }
                     .buttonStyle(.press)
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: Metrics.target)
                 Spacer()
-                PillButton(title: actionTitle) { done(draft) }
+                PillButton(title: "Add") { done(draft) }
                     .disabled(!canAdd)
                     .opacity(canAdd ? 1 : 0.4)
             }
         }
-        .padding(framed ? Space.l : 0)
-        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).fill(Theme.wash(framed ? 0.05 : 0)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).strokeBorder(Theme.text.opacity(framed ? 0.12 : 0), lineWidth: 1))
+        .padding(Space.l)
+        .background(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).fill(Theme.wash(0.05)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner(18), style: .continuous).strokeBorder(Theme.text.opacity(0.12), lineWidth: 1))
     }
 
     private var canAdd: Bool {
@@ -963,96 +931,77 @@ private struct ConfirmTodo<Trailing: View>: View {
     }
 }
 
-#if os(iOS)
-/// Changing a to-do: the same fields as adding, plus plan and delete. A sheet you can
-/// swipe away; nothing changes unless you tap Save.
+#else
+/// A to-do's own page: its name, its day and its time. Each tap happens at once, on your list
+/// and on your calendar, and what you picked is what's filled in.
+///
+/// Until Dec 23 the day waited for Save while a time didn't, so a new day was lost if you went
+/// on to pick a time (the owner: "it's not changing in the app"). There's nothing to save now;
+/// Done closes it, and so does a swipe.
 struct TodoEditor: View {
     let model: RunaModel
     let todo: Todo
     /// Opened with Rename from the long-press menu.
     var focusName = false
     @Environment(\.dismiss) private var dismiss
-    /// Planning it (or moving it) to a time you pick.
+    @State private var name: String
+    @State private var pickingDay = false
+    /// Picking the exact time.
     @State private var choosing = false
+    @State private var height: PresentationDetent = .medium
+    @FocusState private var naming: Bool
+    /// Times to choose from, besides the one it has.
+    private static let offers = 3
+
+    init(model: RunaModel, todo: Todo, focusName: Bool = false) {
+        self.model = model
+        self.todo = todo
+        self.focusName = focusName
+        _name = State(initialValue: todo.name)
+    }
+
+    /// As it is now, not as it was when this opened.
+    private var current: Todo { model.todos.first { $0.id == todo.id } ?? todo }
 
     var body: some View {
+        let todo = current
+        let planned = todo.done ? nil : model.plannedTodos[todo.name]
         VerticalPage {
-            VStack(alignment: .leading, spacing: Space.l) {
-                ConfirmTodo(draft: QuickAdd(name: todo.name, size: todo.size, due: todo.due),
-                            actionTitle: "Save", framed: false, focusName: focusName, trailing: {
-                    // Planned, but the time no longer suits: Runa offers the next free
-                    // times and moves the block in one tap.
-                    if !todo.done, let start = model.plannedTodos[todo.name] {
-                        let options = model.pushOptions(for: todo)
-                        ChoiceRow(label: "Planned \(PushTimes.label(start, now: model.now)) · push to") {
-                            if options.isEmpty {
-                                Text("No other free time before then")
-                                    .font(Theme.sans(.caption)).foregroundStyle(.secondary)
-                            }
-                            ForEach(Array(options), id: \.start) { slot in
-                                Chip(title: PushTimes.label(slot.start, now: model.now), selected: false) {
-                                    Haptic.success.play()
-                                    model.push(todo, to: slot)
-                                    dismiss()
-                                }
-                            }
-                        }
+            VStack(alignment: .leading, spacing: Space.xl) {
+                nameField
+                if !todo.done {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        days(todo)
+                        if pickingDay { dayPicker(todo) }
                     }
-                    // Runa's time first, said in full ("the suggested time" asked you to say yes
-                    // to something you couldn't see; Dec 22), then your own, to the minute.
-                    if !todo.done {
-                        HStack(spacing: Space.l) {
-                            if model.plannedTodos[todo.name] == nil, let time = model.todoTimes[todo.id] {
-                                Button {
-                                    Haptic.success.play()
-                                    model.planTodo(todo)
-                                    dismiss()
-                                } label: { PlanTap.face("Plan \(PlanTap.when(time.start, now: model.now))") }
-                                    .buttonStyle(.press)
-                            }
-                            Button(model.plannedTodos[todo.name] != nil ? "Move it to a time I pick…"
-                                   : model.todoTimes[todo.id] == nil ? "Pick a time…" : "Another time…") {
-                                Haptic.choice.play()
-                                choosing = true
-                            }
-                            .buttonStyle(.press)
-                            .font(Theme.sans(.subheadline, .medium))
-                            .foregroundStyle(Theme.accentText)
-                            .frame(minHeight: Metrics.target)
-                        }
-                    }
-                }) { edited in
-                    if let edited {
-                        Haptic.success.play()
-                        var changed = todo
-                        changed.name = edited.name
-                        changed.size = edited.size ?? todo.size
-                        changed.due = edited.due
-                        model.updateTodo(changed)
-                    }
-                    dismiss()
+                    if model.week != nil { times(todo, planned) }
                 }
-                // Apart from Save, under a line and on the other side (Dec 17 UX pass):
-                // it sat right under Save, the button a thumb reaches for. No "are you
-                // sure?": the receipt after deleting has Undo.
-                Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
-                    .padding(.top, Space.l)
-                Button("Delete to-do", systemImage: "trash", role: .destructive) {
-                    model.deleteTodo(todo)
-                    dismiss()
+                // Apart from Done, on the other side: a thumb reaches for the right one. No "are
+                // you sure?": the receipt after deleting has Undo.
+                HStack {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        name = todo.name
+                        model.deleteTodo(todo)
+                        dismiss()
+                    }
+                    .buttonStyle(.press)
+                    .foregroundStyle(.red)
+                    .font(Theme.sans(.subheadline, .medium))
+                    .frame(minHeight: Metrics.target)
+                    Spacer()
+                    PillButton(title: "Done") { dismiss() }
                 }
-                .buttonStyle(.press)
-                .foregroundStyle(.red)
-                .font(Theme.sans(.subheadline, .medium))
-                .frame(minHeight: Metrics.target)
             }
-            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.horizontal, Space.words)
             .padding(.top, Space.xl)
             .padding(.bottom, Space.l)
+            .animation(.snappy(duration: 0.25), value: todo)
+            .animation(.snappy(duration: 0.25), value: planned)
         }
         .runaSurface()
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $height)
         .presentationDragIndicator(.visible)
+        .onDisappear(perform: rename)
         #if DEBUG && targetEnvironment(simulator)
         .task {
             guard DebugTour.argument("time") == todo.name else { return }
@@ -1061,18 +1010,121 @@ struct TodoEditor: View {
         }
         #endif
         .sheet(isPresented: $choosing) {
-            let planned = model.plannedTodos[todo.name]
             PickTimeSheet(model: model, choices: [todo], chosen: todo,
                           suggested: planned ?? model.todoTimes[todo.id]?.start, day: planned ?? model.now,
                           moving: planned == nil ? nil : Todo.blockTitle(for: todo.name),
-                          confirmTitle: planned == nil ? "Put it on my calendar" : "Move it here") { _, interval in
-                if planned == nil {
-                    _ = model.place(todo, at: interval)
-                } else {
-                    model.push(todo, to: interval)
+                          confirmTitle: planned == nil ? "Put it on my calendar" : "Move it here") { _, interval in give(todo, interval) }
+        }
+    }
+
+    /// Looks like a field you can type in: a pencil while it isn't being edited, and a line
+    /// under it.
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.s) {
+                TextField("Name", text: $name)
+                    .textFieldStyle(.plain)
+                    .font(Theme.said(.title3))
+                    .focused($naming)
+                    .submitLabel(.done)
+                    .onSubmit(rename)
+                if !naming {
+                    Image(systemName: "pencil")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Theme.muted)
+                        .accessibilityHidden(true)
                 }
             }
+            Rectangle()
+                .fill(naming ? Theme.accent : Theme.text.opacity(0.15))
+                .frame(height: naming ? 2 : 1)
         }
+        .frame(minHeight: Metrics.target)
+        .contentShape(Rectangle())
+        .onTapGesture { naming = true }
+        .animation(.snappy(duration: 0.2), value: naming)
+        .task {
+            guard focusName else { return }
+            // After the sheet has slid up, so the keyboard doesn't fight it.
+            try? await Task.sleep(for: .milliseconds(350))
+            naming = true
+        }
+    }
+
+    private func days(_ todo: Todo) -> some View {
+        let calendar = Calendar.current, now = model.now
+        let wentBy = todo.due.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) } ?? false
+        func isDay(_ offset: Int) -> Bool { todo.due.map { calendar.isDate($0, inSameDayAs: day(offset)) } ?? false }
+        let other = todo.due != nil && !wentBy && !isDay(0) && !isDay(1)
+        return ChoiceRow(label: wentBy ? todo.due.map { TodoLoad.dueLabel($0, now: now, calendar: calendar) + ". New date?" } ?? "By" : "By") {
+            Chip(title: "Today", selected: isDay(0)) { move(todo, to: day(0)) }
+            Chip(title: "Tomorrow", selected: isDay(1)) { move(todo, to: day(1)) }
+            Chip(title: other ? todo.due.map { TodoLoad.dayText($0, now: now, calendar: calendar).capitalizedFirst } ?? "Pick a day" : "Pick a day",
+                 selected: other) {
+                withAnimation(.snappy(duration: 0.25)) {
+                    pickingDay.toggle()
+                    if pickingDay { height = .large }
+                }
+            }
+            .accessibilityHint("Opens a calendar")
+            Chip(title: "No date", selected: todo.due == nil) { move(todo, to: nil) }
+        }
+    }
+
+    /// A tap on a day picks it and puts the calendar away.
+    private func dayPicker(_ todo: Todo) -> some View {
+        DatePicker("Day", selection: Binding(get: { max(todo.due ?? day(0), day(0)) }, set: { move(todo, to: $0) }),
+                   in: day(0)..., displayedComponents: .date)
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .tint(Theme.accentFill)
+            .transition(.opacity)
+    }
+
+    /// The time it has, a few it could have, or your own.
+    private func times(_ todo: Todo, _ planned: Date?) -> some View {
+        let offered = model.pushOptions(for: todo).prefix(Self.offers)
+        // In the order they come, the one it has among them, so a pick doesn't shuffle the row.
+        let all = (Array(offered).map { (start: $0.start, slot: Optional($0)) } + (planned.map { [(start: $0, slot: nil)] } ?? []))
+            .sorted { $0.start < $1.start }
+        return ChoiceRow(label: planned == nil ? "Time" : "On your calendar") {
+            ForEach(all, id: \.start) { choice in
+                Chip(title: PlanTap.when(choice.start, now: model.now).capitalizedFirst, selected: choice.slot == nil) {
+                    if let slot = choice.slot { give(todo, slot) }
+                }
+            }
+            Chip(title: all.isEmpty ? "Pick a time" : "Another time", selected: false) { choosing = true }
+            if let planned {
+                Chip(title: "No time", selected: false) { model.freeUp(FreeUp(title: Todo.blockTitle(for: todo.name), start: planned)) }
+                    .accessibilityHint("Takes it off your calendar")
+            }
+        }
+    }
+
+    private func day(_ offset: Int) -> Date {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: model.now)
+        return calendar.date(byAdding: .day, value: offset, to: today) ?? today
+    }
+
+    private func move(_ todo: Todo, to day: Date?) {
+        model.redate(todo, to: day)
+        withAnimation(.snappy(duration: 0.25)) { pickingDay = false }
+    }
+
+    private func give(_ todo: Todo, _ slot: DateInterval) {
+        if model.plannedTodos[todo.name] != nil {
+            model.push(todo, to: slot)
+        } else if let eventID = model.place(todo, at: slot) {
+            model.sayPlanned(todo.name, eventID: eventID, start: slot.start)
+        }
+    }
+
+    private func rename() {
+        let new = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !new.isEmpty, new != current.name else { return }
+        var changed = current
+        changed.name = new
+        model.updateTodo(changed)
     }
 }
 #endif
@@ -1082,7 +1134,7 @@ private struct ChoiceRow<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs + 2) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Theme.label(label)
             WrapRow { content }
         }

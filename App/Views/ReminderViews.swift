@@ -11,7 +11,7 @@ struct GroceryLine: View {
     var body: some View {
         if let line = model.groceryLine(for: name) {
             Button { Haptic.choice.play(); adding = true } label: {
-                HStack(spacing: Space.xs + 1) {
+                HStack(spacing: Space.s) {
                     Text(line).contentTransition(.numericText())
                     Image(systemName: "plus.circle").font(.system(size: 14, weight: .medium))
                 }
@@ -86,7 +86,7 @@ struct GrocerySheet: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.horizontal, Space.words)
             .padding(.top, Space.xl)
             .padding(.bottom, Space.l)
         }
@@ -118,7 +118,7 @@ struct ReminderRow: View {
                         Button("Find a time", systemImage: "calendar.badge.plus") { Haptic.success.play(); model.plan(reminder) }
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(reminder.name)
                             .font(Theme.sans(.body, .medium))
                             .foregroundStyle(Theme.text)
@@ -159,7 +159,7 @@ struct RemindersSetting: View {
         let service = model.reminders
         VStack(alignment: .leading, spacing: Space.m) {
             Toggle(isOn: Binding(get: { service.isOn || service.connecting }, set: turn)) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Use Apple's Reminders")
                     Text("Today's show with your to-dos, and ticking one off here ticks it off there. Runa never sends them anywhere.")
                         .font(Theme.sans(.caption)).foregroundStyle(.secondary)

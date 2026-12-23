@@ -24,7 +24,7 @@ final class ModelFactsTests: XCTestCase {
 
     func testTheSuggestedBlockHoldsStillOnceYouAreFree() {
         let items = [CalendarItem(title: "Lab", start: date(13), end: date(16))]
-        let todos = [Todo(name: "Read chapter", difficulty: .medium, size: .medium, due: nil)]
+        let todos = [Todo(name: "Read chapter", difficulty: .medium, minutes: 120, due: nil)]
         let a = facts(at: date(16, 10), items: items, todos: todos)
         XCTAssertEqual(a, facts(at: date(16, 11), items: items, todos: todos))
         XCTAssertEqual(a, facts(at: date(16, 40), items: items, todos: todos), "past the half hour too")

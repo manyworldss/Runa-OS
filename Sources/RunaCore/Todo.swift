@@ -3,9 +3,10 @@ import Foundation
 /// Something you need to do that isn't on the calendar: the report due Friday, the
 /// proposal between calls. The calendar only shows half your load; to-dos are the rest.
 ///
-/// Size is asked in rough buckets instead of minutes, and padded, because people reliably
-/// underestimate how long their own work takes (the planning fallacy; Buehler, Griffin &
-/// Ross, 1994).
+/// Runa doesn't guess how long one takes (the owner, Dec 23): people are poor at saying it for
+/// their own work (the planning fallacy; Buehler, Griffin & Ross, 1994), and a name alone
+/// tells Runa even less. It sets aside an hour, which is a place to start and not a
+/// prediction, unless you said a length or pick one.
 ///
 /// `difficulty` is always medium in the app since Dec 23. Runa asked how hard each thing was
 /// and planned around the answer, but a word picked before starting isn't a measurement. The
@@ -33,36 +34,6 @@ public struct Todo: Equatable, Sendable, Identifiable {
         }
     }
 
-    public enum Size: Int, Sendable, CaseIterable {
-        case small = 30, medium = 90, large = 240
-
-        public var minutes: Int { rawValue }
-
-        public var label: String {
-            switch self {
-            case .small: return "under 1h"
-            case .medium: return "1–2h"
-            case .large: return "half a day"
-            }
-        }
-
-        /// The size for a to-do you didn't give one: under an hour for a call, an email, a
-        /// reply, a payment or a quick errand ("Call the bank" and "Pick up the mail" were
-        /// down for 1–2h), 1–2h for the rest.
-        public static func usual(for name: String) -> Size {
-            let words = name.lowercased().split { !$0.isLetter }.map(String.init)
-            if ["call", "phone", "email", "reply", "pay", "mail", "collect"].contains(words.first ?? "") { return .small }
-            return ["pick up", "drop off", "get the", "check the"].contains(words.prefix(2).joined(separator: " "))
-                && !Set(words).isDisjoint(with: ["mail", "package", "packages", "parcel", "post", "prescription", "keys", "laundry", "letter"])
-                ? .small : .medium
-        }
-
-        /// The nearest bucket for a stored number of minutes.
-        public init(minutes: Int) {
-            self = Size.allCases.min { abs($0.rawValue - minutes) < abs($1.rawValue - minutes) } ?? .medium
-        }
-    }
-
     /// The same thing without going there: "Groceries" is "Order groceries". Nil when it
     /// isn't that kind of errand, or you're ordering already.
     public static func orderInstead(_ name: String) -> String? {
@@ -72,24 +43,23 @@ public struct Todo: Equatable, Sendable, Identifiable {
         return "Order groceries"
     }
 
-    /// Padding on the size you pick. The general finding that work runs longer than
-    /// planned, as a single number; the value is our choice (the same one the old
-    /// task timer started from), not a figure from the paper.
-    public static let planningPadding = TimeMultiplier.generalAssumption
+    /// The time set aside for a to-do when you haven't said how long it takes.
+    public static let usualMinutes = 60
 
     public let id: UUID
     public var name: String
     public var difficulty: Difficulty
-    public var size: Size
+    /// How long, only if you said ("study 2 hours").
+    public var minutes: Int?
     /// The day it's due, if it has one. Only dated to-dos count toward a day's load.
     public var due: Date?
     public var done: Bool
 
-    public init(id: UUID = UUID(), name: String, difficulty: Difficulty, size: Size, due: Date?, done: Bool = false) {
+    public init(id: UUID = UUID(), name: String, difficulty: Difficulty, minutes: Int? = nil, due: Date?, done: Bool = false) {
         self.id = id
         self.name = name
         self.difficulty = difficulty
-        self.size = size
+        self.minutes = minutes
         self.due = due
         self.done = done
     }
@@ -132,21 +102,35 @@ public struct Todo: Equatable, Sendable, Identifiable {
         Set(items.compactMap { $0.title.hasPrefix("Focus · ") ? String($0.title.dropFirst("Focus · ".count)) : nil })
     }
 
-    /// Time it will probably take: the size, padded.
-    public var plannedMinutes: Double { Double(size.minutes) * Self.planningPadding }
+    /// The time to set aside for it: what you said, or an hour, up to the next quarter hour.
+    public var blockMinutes: Double { (Double(minutes ?? Self.usualMinutes) / 15).rounded(.up) * 15 }
 
-    /// How long a block for it is: the planned time, up to the next quarter hour. Padded
-    /// minutes made blocks like 9–10:52 PM, which read as machine-made.
-    public var blockMinutes: Double { (plannedMinutes / 15).rounded(.up) * 15 }
+    /// What it adds to the days before it's due, weighted by difficulty.
+    public var effortMinutes: Double { blockMinutes * difficulty.weight }
 
-    /// What it adds to the days before it's due: planned time, weighted by difficulty.
-    public var effortMinutes: Double { plannedMinutes * difficulty.weight }
-
-    /// "1–2h · by Fri"
+    /// "By Fri", "By Fri · 2h" when you said how long.
     public func summary(now: Date, calendar: Calendar) -> String {
-        var parts = [size.label]
-        if let due { parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar)) }
-        return parts.joined(separator: " · ")
+        [due.map { TodoLoad.duePhrase($0, now: now, calendar: calendar).capitalizedFirst }, minutes.map { DayForecast.duration($0) }]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// How the length you said is kept. The stored field is from when Runa asked "How big?", and
+/// a synced field can't be taken away: 30, 90 and 240 are that question's answers, most of
+/// them Runa's own guesses, so they read as "not said". Reading them that way, instead of
+/// rewriting everyone's to-dos once, gives the same answer on every device and version.
+public enum SaidLength {
+    static let oldAnswers: Set<Int> = [30, 90, 240]
+
+    public static func stored(_ minutes: Int?) -> Int {
+        guard let minutes, minutes > 0 else { return 90 }
+        // A minute more keeps a half hour you did say apart from the old answer.
+        return oldAnswers.contains(minutes) ? minutes + 1 : minutes
+    }
+
+    public static func read(_ stored: Int) -> Int? {
+        guard stored > 0, !oldAnswers.contains(stored) else { return nil }
+        return oldAnswers.contains(stored - 1) ? stored - 1 : stored
     }
 }
 

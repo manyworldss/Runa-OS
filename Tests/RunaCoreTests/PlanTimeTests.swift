@@ -14,8 +14,8 @@ final class PlanTimeTests: XCTestCase {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 14 + day, hour: hour, minute: minute))!
     }
 
-    private func todo(_ name: String, _ difficulty: Todo.Difficulty = .medium, _ size: Todo.Size = .medium, due: Date? = nil) -> Todo {
-        Todo(name: name, difficulty: difficulty, size: size, due: due)
+    private func todo(_ name: String, _ difficulty: Todo.Difficulty = .medium, _ minutes: Int? = 120, due: Date? = nil) -> Todo {
+        Todo(name: name, difficulty: difficulty, minutes: minutes, due: due)
     }
 
     private func plan(now: Date, items: [CalendarItem] = [], todos: [Todo], start: Int = 8, end: Int = 23) -> DayBrief.Plan? {
@@ -39,13 +39,13 @@ final class PlanTimeTests: XCTestCase {
 
     func testHardWorkIsntSuggestedLateUnlessItsPressing() {
         // 8:40 PM, the day ends at 11: a hard essay due next week waits.
-        let later = todo("Essay", .hard, .medium, due: at(6, 0))
+        let later = todo("Essay", .hard, 120, due: at(6, 0))
         XCTAssertNil(plan(now: at(0, 20, 40), todos: [later]))
         // Due tomorrow, any free time tonight counts.
-        let tomorrow = todo("Essay", .hard, .medium, due: at(1, 0))
+        let tomorrow = todo("Essay", .hard, 120, due: at(1, 0))
         XCTAssertEqual(plan(now: at(0, 20, 40), todos: [tomorrow])?.slot.start, at(0, 21))
         // An easy one still fits before the last hour.
-        XCTAssertEqual(plan(now: at(0, 20, 40), todos: [later, todo("Laundry", .easy, .small)])?.todo?.name, "Laundry")
+        XCTAssertEqual(plan(now: at(0, 20, 40), todos: [later, todo("Laundry", .easy, 45)])?.todo?.name, "Laundry")
     }
 
     func testTheFirstTimeThatFitsWinsNotTheLongest() {
@@ -64,7 +64,7 @@ final class PlanTimeTests: XCTestCase {
     func testTimesOfferedFollowTheSameRules() {
         let now = at(0, 9, 7)
         let week = Insights.week(upcoming: [], past: [], now: now, window: .init(dayStartHour: 8, dayEndHour: 23), calendar: calendar)
-        let slots = Insights.slots(for: todo("Essay", .hard, .medium, due: at(5, 0)), in: week, now: now, calendar: calendar, limit: 12)
+        let slots = Insights.slots(for: todo("Essay", .hard, 120, due: at(5, 0)), in: week, now: now, calendar: calendar, limit: 12)
         XCTAssertFalse(slots.isEmpty)
         for slot in slots {
             XCTAssertTrue([0, 30].contains(calendar.component(.minute, from: slot.start)))

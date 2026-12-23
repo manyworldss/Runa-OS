@@ -110,7 +110,7 @@ final class CalendarService {
     private func connect() async {
         let fresh = EKEventStore()
         let range = Self.keptRange(around: Date())
-        let rows = await Task.detached(priority: .userInitiated) { Self.read(fresh, range) }.value
+        let rows = await Task.detached(priority: .userInitiated) { Self.readWithPlans(fresh, range) }.value
         store = fresh
         observe()
         loaded = Loaded(range: range, rows: rows)
@@ -149,7 +149,9 @@ final class CalendarService {
         }
         let slice = Slice(start: start, end: end, excluded: excluded, medicine: includingMedicine)
         if let known = slices[slice] { return known }
-        let rows = rows(from: start, to: end).filter { !excluded.contains($0.calendarID) }
+        // Runa's own times show whatever calendar they're on: turning off the one new events
+        // go to hid every time you gave a to-do.
+        let rows = rows(from: start, to: end).filter { $0.isPlan || !excluded.contains($0.calendarID) }
         let found = CalendarItem.unique(rows.map(item(from:))
             .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) })
         slices[slice] = found
@@ -180,6 +182,9 @@ final class CalendarService {
             if a.title != b.title { return a.title < b.title }
             return a.calendarID < b.calendarID
         }
+
+        /// Time Runa set aside for a to-do.
+        var isPlan: Bool { title.hasPrefix("Focus · ") }
 
         func touches(_ start: Date, _ end: Date) -> Bool {
             self.start < end && (self.end > start || self.start >= start)
@@ -216,11 +221,38 @@ final class CalendarService {
         }.sorted(by: Row.inOrder)
     }
 
+    /// How far ahead Runa knows about the times it has put on your calendar.
+    static let plansAhead: TimeInterval = 366 * 86_400
+
+    /// The kept range, and past it only Runa's own times for to-dos. Always in the background:
+    /// a year is more than the main thread should read.
+    nonisolated private static func readWithPlans(_ store: EKEventStore, _ range: DateInterval) -> [Row] {
+        read(store, range) + read(store, DateInterval(start: range.end, duration: plansAhead))
+            .filter { $0.isPlan && $0.start >= range.end }
+    }
+
+    /// Runa's own times for to-dos that aren't over, soonest first, up to a year ahead.
+    ///
+    /// Until Dec 23 only the next 7 days were looked at. A to-do given a time further out went
+    /// on the calendar, and nothing in Runa knew: the row didn't change, and trying again put a
+    /// second one on (the owner: "it is saving, but it's not changing in the app").
+    func plans(after now: Date) -> [CalendarItem] {
+        guard hasAccess else { return [] }
+        _ = version
+        loadIfNeeded()
+        return (loaded?.rows ?? []).filter { $0.isPlan && $0.end > now }.map(item(from:))
+    }
+
+    private func loadIfNeeded() {
+        guard loaded == nil else { return }
+        let range = Self.keptRange(around: Date())
+        loaded = Loaded(range: range, rows: Self.read(store, range))
+        // Runa's times past the range come in behind it.
+        reload()
+    }
+
     private func rows(from start: Date, to end: Date) -> [Row] {
-        if loaded == nil {
-            let range = Self.keptRange(around: Date())
-            loaded = Loaded(range: range, rows: Self.read(store, range))
-        }
+        loadIfNeeded()
         guard let loaded, start >= loaded.range.start, end <= loaded.range.end else {
             // Further out than Runa keeps: asked for directly.
             return Self.read(store, DateInterval(start: start, end: end))
@@ -239,7 +271,7 @@ final class CalendarService {
             guard !Task.isCancelled, let self else { return }
             let range = Self.keptRange(around: Date())
             let before = writes
-            let rows = await Task.detached(priority: .userInitiated) { Self.read(store, range) }.value
+            let rows = await Task.detached(priority: .userInitiated) { Self.readWithPlans(store, range) }.value
             guard !Task.isCancelled else { return }
             // Runa wrote to the calendar while this was being read: read it again.
             guard before == writes else { return reload() }
@@ -392,7 +424,7 @@ final class CalendarService {
     /// it renamed.
     @discardableResult
     func retitleEvents(titled title: String, to newTitle: String, from start: Date) throws -> Int {
-        let predicate = store.predicateForEvents(withStart: start, end: start.addingTimeInterval(60 * 86_400), calendars: nil)
+        let predicate = store.predicateForEvents(withStart: start, end: start.addingTimeInterval(Self.plansAhead), calendars: nil)
         var renamed = 0
         for event in store.events(matching: predicate) where event.title == title {
             event.title = newTitle

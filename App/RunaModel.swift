@@ -52,7 +52,10 @@ final class RunaModel {
     var lastNeedAt = UserDefaults.standard.object(forKey: "lastNeedAt") as? Date {
         didSet { UserDefaults.standard.set(lastNeedAt, forKey: "lastNeedAt") }
     }
-    /// To-dos with a focus block ahead (name → when).
+    /// The day a to-do had before a time you gave it moved that day (`DayAndTime`), by the
+    /// block's id, so taking the time back puts the day back too.
+    @ObservationIgnored var daysBefore: [String: DayBefore] = [:]
+    /// To-dos with a focus block ahead (name → when), however far.
     var plannedTodos: [String: Date] = [:]
     /// The one time Runa has for each open to-do (`Runway.times`). Today's card, Week's
     /// to-dos, Runway, the menus and the notifications all read this, so a to-do has the

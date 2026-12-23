@@ -17,7 +17,7 @@ final class WrapTests: XCTestCase {
     }
 
     private func todo(_ name: String, due: Date?, done: Bool = false) -> Todo {
-        Todo(name: name, difficulty: .medium, size: .medium, due: due, done: done)
+        Todo(name: name, difficulty: .medium, minutes: 120, due: due, done: done)
     }
 
     private var evening: Date { at(0, 20) }

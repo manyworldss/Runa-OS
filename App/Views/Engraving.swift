@@ -127,10 +127,10 @@ struct Plate {
         land(&canvas, base: horizon + 2) { 7 * sin($0 / 47) + 4 * sin($0 / 19 + 1) }
     }
 
-    /// High Tide: the moon over the water it moves, and its light on the waves.
+    /// High Tide: the moon over the water it moves. Its light lay on the waves as a stack of
+    /// short lines until Dec 23 (the owner: "the reflection… looks a little cheap").
     private func sea(_ canvas: inout GraphicsContext) {
-        let at = lightCentre(.sea)
-        disc(at, radius: 16 * swell, &canvas)
+        light(at: lightCentre(.sea), radius: 16, rays: (22, 38), &canvas)
         let rows = 7
         for row in 0..<rows {
             let depth = Double(row), y = horizon - 12 + depth * 6.2
@@ -150,13 +150,6 @@ struct Plate {
             canvas.fill(wave, with: .color(paper))
             canvas.stroke(line, with: .color(ink), style: Self.pen(0.9 + depth * 0.08))
         }
-        var glint = Path()
-        for row in 0..<6 {
-            let half = (15 - Double(row) * 2) * (1 + 0.4 * voice), y = horizon - 9 + Double(row) * 5
-            glint.move(to: CGPoint(x: at.x - half, y: y))
-            glint.addLine(to: CGPoint(x: at.x + half, y: y))
-        }
-        canvas.stroke(glint, with: .color(light.opacity(0.35 + 0.6 * up)), style: Self.pen(1.3))
     }
 
     /// Seedtime: furrows running to a small sun, with the first leaves up.
@@ -196,7 +189,7 @@ struct Plate {
 
     /// Harvest: a big low sun over cut wheat.
     private func sheaves(_ canvas: inout GraphicsContext) {
-        disc(lightCentre(.sheaves), radius: 25 * swell, &canvas)
+        light(at: lightCentre(.sheaves), radius: 25, rays: (32, 48), &canvas)
         let edge = horizon + 4
         land(&canvas, base: edge, hatched: false) { 3 * sin($0 / 60) }
         var stubble = Path()
@@ -241,7 +234,7 @@ struct Plate {
             stars(dots + [(0.18, 48, 2), (0.49, 16, 2), (0.65, 24, 2), (0.94, 17, 2), (0.92, 54, 3)], &canvas)
         }
         let at = lightCentre(.moon), radius = 22 * swell
-        canvas.stroke(Self.circle(at, radius), with: .color(ink.opacity(0.8)), style: StrokeStyle(lineWidth: 0.9, dash: [1.5, 3.5]))
+        canvas.stroke(Self.circle(at, radius), with: .color(ink.opacity(0.8)), style: StrokeStyle(lineWidth: 0.9, dash: [1.5, 3.5], dashPhase: -time * 4))
         let lit = 0.16 + 0.8 * up, inner = radius * (1 - 2 * lit)
         var face = Path()
         let steps = 28
@@ -263,13 +256,20 @@ struct Plate {
 
     private var swell: Double { 1 + 0.22 * voice }
 
+    /// A light with no rays in the printed picture, and turning ones while Runa listens.
+    private func light(at: CGPoint, radius: Double, rays: (from: Double, to: Double), _ canvas: inout GraphicsContext) {
+        if still { disc(at, radius: radius, &canvas) } else { sun(at: at, radius: radius * swell, rays: rays, &canvas) }
+    }
+
     private func sun(at: CGPoint, radius: Double, rays: (from: Double, to: Double), ruled: Bool = true, _ canvas: inout GraphicsContext) {
         var lines = Path()
         let count = 40
         for ray in 0..<count {
-            let turn = 2 * Double.pi * Double(ray) / Double(count)
-            // Long and short in turn, and longer when you speak.
-            let reach = rays.to - (ray % 2 == 0 ? 7 : 0) + 16 * voice * (0.6 + 0.4 * sin(Double(ray) * 2.4 + time * 6))
+            // They go round once in 45 seconds while it listens: enough to see it's awake.
+            let turn = 2 * Double.pi * (Double(ray) / Double(count) + time / 45)
+            // Long and short in turn, shimmering a little, and longer when you speak.
+            let shine = time == 0 ? 0 : 1.8 * sin(Double(ray) * 2.4 + time * 1.9)
+            let reach = rays.to - (ray % 2 == 0 ? 7 : 0) + shine + 16 * voice * (0.6 + 0.4 * sin(Double(ray) * 2.4 + time * 6))
             lines.move(to: CGPoint(x: at.x + rays.from * cos(turn), y: at.y + rays.from * sin(turn)))
             lines.addLine(to: CGPoint(x: at.x + reach * cos(turn), y: at.y + reach * sin(turn)))
         }
@@ -351,7 +351,7 @@ struct Plate {
 /// Two thin lines, as under the heading of a printed page.
 struct DoubleRule: View {
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: Space.hair) {
             Rectangle().fill(Theme.rule).frame(height: 0.8)
             Rectangle().fill(Theme.rule).frame(height: 0.8)
         }

@@ -63,8 +63,8 @@ final class NightRestTests: XCTestCase {
     /// Off at 7 AM, a to-do was offered at 9.
     func testNothingIsOfferedWhileYouSleep() {
         let shift = event("Night shift", -1, 23, 31)
-        let todos = [Todo(name: "Laundry", difficulty: .easy, size: .small, due: nil),
-                     Todo(name: "Study for licence", difficulty: .hard, size: .medium, due: at(0, 0))]
+        let todos = [Todo(name: "Laundry", difficulty: .easy, minutes: 45, due: nil),
+                     Todo(name: "Study for licence", difficulty: .hard, minutes: 120, due: at(0, 0))]
         for now in [at(0, 7, 30), at(0, 9), at(0, 12)] {
             let (brief, week) = brief([shift], todos: todos, now: now)
             for todo in todos {

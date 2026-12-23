@@ -218,16 +218,14 @@ final class Intelligence {
         // Skip the model for tiny 1-2 word lines ("Buy milk", "Call mom") where rules already got the whole thing.
         let wordCount = trimmed.split(whereSeparator: \.isWhitespace).count
         guard isAvailable, wordCount >= 3,
-              result.size == nil || result.due == nil || result.name.split(separator: " ").count > 5 else { return result }
+              result.due == nil || result.name.split(separator: " ").count > 5 else { return result }
         let cacheKey = "\(calendar.startOfDay(for: now).timeIntervalSince1970)|\(trimmed.lowercased())"
         if let cached = parseCache[cacheKey] { return cached }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = LanguageModelSession(instructions: """
                 You read one line someone typed to add a to-do. Extract what's there; never invent. \
-                name: the task itself, short, in their words, without date or size words. \
-                size: small (under an hour), medium (one to two hours), large (half a day or more), \
-                or none if they didn't say. due: today, tomorrow, a weekday name, or none if they \
+                name: the task itself, short, in their words, without the day. due: today, tomorrow, a weekday name, or none if they \
                 didn't say a day.
                 """)
             if let response = try? await session.respond(to: trimmed, generating: ParsedLine.self,
@@ -238,9 +236,6 @@ final class Intelligence {
                 // Only take the model's name if every word of it was in the line.
                 if !nameWords.isEmpty, nameWords.allSatisfy(lineWords.contains), nameWords.count < result.name.split(separator: " ").count {
                     result.name = parsed.name
-                }
-                if result.size == nil {
-                    result.size = ["small": Todo.Size.small, "medium": .medium, "large": .large][parsed.size]
                 }
                 if result.due == nil, parsed.due != "none" {
                     result.due = QuickAdd.date(parsed.due, today: calendar.startOfDay(for: now), calendar: calendar)
@@ -340,8 +335,6 @@ struct TitleJudgements {
 struct ParsedLine {
     @Guide(description: "The task itself, short, in the person's words")
     var name: String
-    @Guide(description: "How big the task is, only if they said", .anyOf(["small", "medium", "large", "none"]))
-    var size: String
     @Guide(description: "The day it's due, only if they said", .anyOf(["today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "none"]))
     var due: String
 }

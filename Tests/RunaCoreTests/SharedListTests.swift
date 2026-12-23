@@ -14,7 +14,7 @@ final class SharedListTests: XCTestCase {
     }
 
     private func todo(_ name: String, due: Date? = nil, done: Bool = false) -> Todo {
-        Todo(name: name, difficulty: .hard, size: .medium, due: due, done: done)
+        Todo(name: name, difficulty: .hard, minutes: 120, due: due, done: done)
     }
 
     func testOneToDoReadsPlainly() {

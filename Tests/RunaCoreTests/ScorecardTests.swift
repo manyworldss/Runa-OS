@@ -78,7 +78,7 @@ final class ScorecardTests: XCTestCase {
 
     func testRunwayLeansTowardTheHoursThatWork() {
         let window = Insights.Window(dayStartHour: 8, dayEndHour: 22)
-        let essay = Todo(name: "Essay", difficulty: .medium, size: .medium, due: at(6, 17))
+        let essay = Todo(name: "Essay", difficulty: .medium, minutes: 120, due: at(6, 17))
         let week = Insights.week(upcoming: [], past: [], now: now, window: window, todos: [essay], calendar: calendar)
         let plain = Runway.draft(week: week, todos: [essay], planned: [], now: now, calendar: calendar)
         XCTAssertEqual(calendar.component(.hour, from: plain.legs[0].slot.start), 9, "no record yet: the first time worth offering")

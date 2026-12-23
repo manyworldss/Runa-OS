@@ -21,9 +21,9 @@ final class RunwayTests: XCTestCase {
         CalendarItem(title: title, start: at(day, from), end: at(day, to))
     }
 
-    private func todo(_ name: String, _ difficulty: Todo.Difficulty, _ size: Todo.Size = .medium,
+    private func todo(_ name: String, _ difficulty: Todo.Difficulty, _ minutes: Int? = 120,
                       due: Int?, done: Bool = false) -> Todo {
-        Todo(name: name, difficulty: difficulty, size: size, due: due.map { at($0, 17) }, done: done)
+        Todo(name: name, difficulty: difficulty, minutes: minutes, due: due.map { at($0, 17) }, done: done)
     }
 
     private let window = Insights.Window(dayStartHour: 8, dayEndHour: 22)
@@ -54,7 +54,7 @@ final class RunwayTests: XCTestCase {
 
     /// Every screen reads `times`, so it has to be Runway's own answer, to-do by to-do.
     func testEachToDosTimeIsTheOneRunwayWouldUse() {
-        let todos = [todo("Essay", .hard, due: 5), todo("Read chapter 4", .medium, due: 3), todo("Groceries", .easy, .small, due: 1)]
+        let todos = [todo("Essay", .hard, due: 5), todo("Read chapter 4", .medium, due: 3), todo("Groceries", .easy, 45, due: 1)]
         let items = busyStart
         let times = Runway.times(week: week(items, todos: todos), todos: todos, planned: [], now: now, calendar: calendar)
         let legs = draft(items, todos).legs
@@ -65,7 +65,7 @@ final class RunwayTests: XCTestCase {
     /// Runway holds back undated to-dos when days fill up. They still get a time of their
     /// own, and never one that's already spoken for.
     func testTimesNeverOverlapEvenForWhatRunwayLeavesOut() {
-        let todos = (1...20).map { todo("Someday \($0)", .easy, .small, due: nil) }
+        let todos = (1...20).map { todo("Someday \($0)", .easy, 45, due: nil) }
         let times = Runway.times(week: week([], todos: todos), todos: todos, planned: [], now: now, calendar: calendar)
         let sorted = times.values.sorted { $0.start < $1.start }
         XCTAssertGreaterThan(times.count, draft([], todos).legs.count)
@@ -172,7 +172,7 @@ final class RunwayTests: XCTestCase {
     }
 
     func testUndatedToDosFillADayOnlyHalfway() {
-        let todos = (1...9).map { todo("Someday \($0)", .easy, .small, due: nil) }
+        let todos = (1...9).map { todo("Someday \($0)", .easy, 45, due: nil) }
         let legs = draft([], todos).legs
         let perDay = Dictionary(grouping: legs) { calendar.startOfDay(for: $0.slot.start) }
         XCTAssertTrue(perDay.values.allSatisfy { $0.count <= Runway.undatedPerDay })
@@ -195,7 +195,7 @@ final class RunwayTests: XCTestCase {
     // MARK: Big ones, needs, and work days (the owner's week, Dec 22)
 
     func testABigToDoGetsSeveralSittingsOnDifferentDays() {
-        let result = draft([], [todo("Paper", .hard, .large, due: 6)])
+        let result = draft([], [todo("Paper", .hard, 300, due: 6)])
         XCTAssertEqual(result.legs.map { Int($0.slot.duration / 60) }.reduce(0, +), 300)
         XCTAssertEqual(Set(result.legs.map { day(of: $0) }).count, 3)
         XCTAssertTrue(result.legs.allSatisfy { $0.slot.duration <= 7200 && $0.slot.start < at(6, 0) })
@@ -205,14 +205,14 @@ final class RunwayTests: XCTestCase {
     }
 
     func testABigToDoForLaterOrForNoDayOnlyStarts() {
-        XCTAssertEqual(draft([], [todo("Thesis", .hard, .large, due: 20)]).legs.count, 1)
-        XCTAssertEqual(draft([], [todo("Garage", .easy, .large, due: nil)]).legs.count, 1)
+        XCTAssertEqual(draft([], [todo("Thesis", .hard, 300, due: 20)]).legs.count, 1)
+        XCTAssertEqual(draft([], [todo("Garage", .easy, 300, due: nil)]).legs.count, 1)
     }
 
     func testWhenTheresNotEnoughTimeItSaysSoWithoutAClaimAboutHowLongItTakes() {
         // Only Monday, 9 to 11, before it's due on Wednesday.
         let items = [event("Conference", day: 0, 11, 22), event("Conference", day: 0, 8, 9), event("Conference", day: 1, 8, 22)]
-        let paper = todo("Paper", .hard, .large, due: 2)
+        let paper = todo("Paper", .hard, 300, due: 2)
         let result = draft(items, [paper])
         XCTAssertEqual(result.legs.count, 1)
         XCTAssertEqual(result.short, [paper])
@@ -221,7 +221,7 @@ final class RunwayTests: XCTestCase {
 
     func testAnInterviewIsPreparedForAndNothingElseTakesThatTime() {
         let items = [event("NASA interview", day: 3, 16, 17)]
-        let todos = [todo("Essay", .hard, due: 5), todo("Groceries", .easy, .small, due: nil)]
+        let todos = [todo("Essay", .hard, due: 5), todo("Groceries", .easy, 45, due: nil)]
         let needs = EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar)
         let result = Runway.draft(week: week(items, todos: todos), todos: todos, planned: [], needs: needs, now: now, calendar: calendar)
         let prep = result.legs.first { $0.need != nil }
@@ -236,10 +236,10 @@ final class RunwayTests: XCTestCase {
     func testAFullTimeJobSixAssignmentsAndTwoInterviews() {
         let items = [event("Phone interview: Delta", day: 2, 12, 13), event("NASA interview", day: 4, 16, 17),
                      event("White elephant at work ($20)", day: 3, 15, 16)]
-        let assignments = [todo("Discussion post", .easy, .small, due: 2), todo("Stats problem set", .hard, due: 3),
-                           todo("Reading response", .medium, due: 4), todo("Research paper", .hard, .large, due: 6),
-                           todo("Quiz 5", .medium, .small, due: 6), todo("Lab write-up", .medium, due: 6)]
-        let todos = assignments + [todo("Groceries", .easy, .small, due: nil), todo("Send Mom a postcard", .easy, .small, due: nil),
+        let assignments = [todo("Discussion post", .easy, 45, due: 2), todo("Stats problem set", .hard, due: 3),
+                           todo("Reading response", .medium, due: 4), todo("Research paper", .hard, 300, due: 6),
+                           todo("Quiz 5", .medium, 45, due: 6), todo("Lab write-up", .medium, due: 6)]
+        let todos = assignments + [todo("Groceries", .easy, 45, due: nil), todo("Send Mom a postcard", .easy, 45, due: nil),
                                    todo("Plan the Asheville trip", .medium, due: nil)]
         let work = WorkHours(days: [2, 3, 4, 5, 6], start: 8 * 60 + 30, end: 17 * 60 + 30)
         let life = Insights.Window(dayStartHour: 7, dayEndHour: 23, work: work)
@@ -322,7 +322,7 @@ final class RunwayTests: XCTestCase {
     }
 
     func testSentenceForSeveralOnOneDay() {
-        XCTAssertEqual(sentence([], [todo("A", .easy, .small, due: 1), todo("B", .easy, .small, due: 1)]),
+        XCTAssertEqual(sentence([], [todo("A", .easy, 45, due: 1), todo("B", .easy, 45, due: 1)]),
                        "2 to-dos, all today.")
     }
 }

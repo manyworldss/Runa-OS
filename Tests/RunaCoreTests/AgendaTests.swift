@@ -17,7 +17,7 @@ final class AgendaTests: XCTestCase {
     }
 
     private func todo(_ name: String, due: Date? = nil) -> Todo {
-        Todo(name: name, difficulty: .medium, size: .medium, due: due)
+        Todo(name: name, difficulty: .medium, minutes: 120, due: due)
     }
 
     private func today(_ items: [CalendarItem], todos: [Todo] = [], planned: [String: Date] = [:],
@@ -105,6 +105,19 @@ final class AgendaTests: XCTestCase {
         // 8–11 and 22–23 of a day from 8 to 23: 4 of 15 hours.
         XCTAssertEqual(Agenda.share(of: items, from: at(0, 8), to: at(0, 23)), 4.0 / 15, accuracy: 0.001)
         XCTAssertEqual(Agenda.share(of: [], from: at(0, 8), to: at(0, 23)), 0)
+    }
+
+    func testThingsToDoFillTheDayToo() {
+        let class_ = [event("Class", 0, 8, 11)]
+        func share(_ todos: [Todo], planned: Set<String> = []) -> Double {
+            Agenda.share(of: class_, todos: todos, planned: planned, on: at(0, 12), from: at(0, 8), to: at(0, 23), calendar: calendar)
+        }
+        var plain = Todo(name: "Call the bank", difficulty: .medium, due: at(0, 0))
+        XCTAssertEqual(share([plain]), 4.0 / 15, accuracy: 0.001, "an hour for one you said nothing about")
+        XCTAssertEqual(share([plain], planned: ["Call the bank"]), 3.0 / 15, accuracy: 0.001, "its time is on the calendar already")
+        XCTAssertEqual(share([todo("Another day", due: at(1, 0)), todo("No day")]), 3.0 / 15, accuracy: 0.001)
+        plain.done = true
+        XCTAssertEqual(share([plain]), 3.0 / 15, accuracy: 0.001)
     }
 
     func testSpansReadPlainly() {

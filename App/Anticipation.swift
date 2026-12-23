@@ -528,8 +528,7 @@ extension RunaModel {
     /// focus time, goes into that free stretch on your calendar. Undoable.
     func acceptPlan(_ slot: DateInterval, todo: Todo?, card: DayCard) {
         do {
-            let title = todo.map { Todo.blockTitle(for: $0.name) } ?? Todo.blockTitle(for: Todo.plainFocus)
-            let eventID = try calendarService.protect(slot, title: title)
+            let eventID = try setAside(slot, for: todo)
             respond(to: card, with: todo == nil ? "blocked" : "planned", focusEventID: eventID,
                     planned: (todo?.name ?? Todo.plainFocus, slot.start))
         } catch {
@@ -554,7 +553,7 @@ extension RunaModel {
         guard let answer = lastAnswer else { return }
         lastAnswer = nil
         if let eventID = answer.focusEventID {
-            do { try calendarService.removeEvent(withID: eventID) } catch {
+            do { try takeBack(eventID: eventID) } catch {
                 noteError("Couldn't remove the focus block: \(error.localizedDescription)")
             }
         }
@@ -618,7 +617,10 @@ extension RunaModel {
         let past = calendarService.items(from: monthAgo, to: today, excluding: excluded)
         let window = Insights.Window(dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour, work: settings.workHours,
                                      rest: nightRest)
-        let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos, calendar: calendar)
+        // Every time a to-do has, this week or in February: the row says so either way.
+        let plans = calendarService.plans(after: now)
+        let newWeek = Insights.week(upcoming: upcoming, past: past, now: now, window: window, profile: profile, todos: todos,
+                                    planned: Todo.planned(in: plans), calendar: calendar)
         if newWeek != week { week = newWeek }
         // What you've finished and what you've answered: deadlines you've done, blocks
         // for finished to-dos and insights you've said "Got it" to stop being shown.
@@ -629,7 +631,7 @@ extension RunaModel {
         // To-dos that already have a focus block ahead.
         // A finished to-do's block isn't a plan any more, even while it's still on the calendar.
         var planned: [String: Date] = [:]
-        for item in upcoming.sorted(by: { $0.start < $1.start }) where item.title.hasPrefix("Focus · ") {
+        for item in plans {
             let name = String(item.title.dropFirst("Focus · ".count))
             if planned[name] == nil, !finishedNames.contains(name) { planned[name] = item.start }
         }

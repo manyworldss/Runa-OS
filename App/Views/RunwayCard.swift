@@ -51,7 +51,7 @@ struct RunwayCard: View {
         return VStack(alignment: .leading, spacing: Space.m) {
             if !framed { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
             HStack(alignment: .center, spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Runway").font(Theme.said(.headline))
                     Text(stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week.")
                         .font(Theme.sans(.caption))
@@ -234,7 +234,7 @@ private struct LegRow: View {
                 .strokeBorder(Theme.accentFill, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
                 .background(RoundedRectangle(cornerRadius: 2, style: .continuous).fill(Theme.accentFill.opacity(0.16)))
                 .frame(width: 5, height: 32)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(leg.todo.name)
                     .font(Theme.sans(.subheadline, .medium))
                     .lineLimit(2)

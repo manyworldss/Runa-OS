@@ -39,6 +39,17 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// The strip's fill can be seen (it couldn't, Dec 23), and the day's number reads on it.
+    func testADaysFillShowsAndItsNumberReads() {
+        for look in Look.themes {
+            let fill = look.accent.dayFill(on: look)
+            for (fill, page, text, when) in [(fill.light, look.background.light, look.text.light, "by day"), (fill.dark, look.background.dark, look.text.dark, "at night")] {
+                XCTAssertGreaterThanOrEqual(ratio(fill, page), 3, "\(look.name) \(when)")
+                XCTAssertGreaterThanOrEqual(ratio(text, fill), 4.5, "\(look.name)'s number \(when)")
+            }
+        }
+    }
+
     /// A picture's lines show on the card it's printed on, in both inks.
     func testPicturesShowOnTheirPaper() {
         for look in Look.themes {

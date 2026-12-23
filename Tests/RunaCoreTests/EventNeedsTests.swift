@@ -20,7 +20,7 @@ final class EventNeedsTests: XCTestCase {
         CalendarItem(title: title, start: at(day), end: at(last + 1).addingTimeInterval(-1), isAllDay: true)
     }
     private func find(_ items: [CalendarItem], todos: [String] = [], now: Date? = nil, places: Set<String> = []) -> [EventNeed] {
-        EventNeeds.find(in: items, todos: todos.map { Todo(name: $0, difficulty: .easy, size: .small, due: nil) },
+        EventNeeds.find(in: items, todos: todos.map { Todo(name: $0, difficulty: .easy, minutes: 45, due: nil) },
                         now: now ?? at(0, 9), calendar: calendar, isPlace: places.contains)
     }
 
@@ -250,9 +250,9 @@ final class EventNeedsTests: XCTestCase {
 
     func testAGiftAlreadyOnTheListIsntAskedFor() {
         let party = CalendarItem(title: "White elephant at work", start: at(4, 15), end: at(4, 16))
-        let have = Todo(name: "Buy white elephant gift", difficulty: .easy, size: .small, due: nil)
+        let have = Todo(name: "Buy white elephant gift", difficulty: .easy, minutes: 45, due: nil)
         XCTAssertTrue(EventNeeds.find(in: [party], todos: [have], now: at(0, 9), calendar: calendar).isEmpty)
-        let other = Todo(name: "Gift for Dad", difficulty: .easy, size: .small, due: nil)
+        let other = Todo(name: "Gift for Dad", difficulty: .easy, minutes: 45, due: nil)
         XCTAssertFalse(EventNeeds.find(in: [party], todos: [other], now: at(0, 9), calendar: calendar).isEmpty)
     }
 

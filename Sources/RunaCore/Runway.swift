@@ -136,7 +136,7 @@ public enum Runway {
                 let aOpen = stillOpen[a.name] != nil, bOpen = stillOpen[b.name] != nil
                 if aOpen != bOpen { return aOpen }
                 if a.difficulty != b.difficulty { return a.difficulty.rawValue > b.difficulty.rawValue }
-                if a.size != b.size { return a.size.rawValue > b.size.rawValue }
+                if a.blockMinutes != b.blockMinutes { return a.blockMinutes > b.blockMinutes }
                 return a.name < b.name
             }
 

@@ -157,6 +157,18 @@ public enum Agenda {
         return min(1, booked / end.timeIntervalSince(start))
     }
 
+    /// The same, with an hour for each thing you still have to do that day and haven't given a
+    /// time: a day with four things to do isn't an empty one (the owner, Dec 23: "if you have
+    /// more things to do, I feel like it should stand out more").
+    public static func share(of items: [CalendarItem], todos: [Todo], planned: Set<String>, on day: Date, from start: Date, to end: Date,
+                             calendar: Calendar) -> Double {
+        let waiting = todos.filter { todo in
+            !todo.done && !planned.contains(todo.name) && (todo.due.map { calendar.isDate($0, inSameDayAs: day) } ?? false)
+        }
+        let more = waiting.reduce(0) { $0 + $1.blockMinutes * 60 } / max(end.timeIntervalSince(start), 1)
+        return min(1, share(of: items, from: start, to: end) + more)
+    }
+
     /// "in 1h 6m", "in 5 min", "now": how long until something starts.
     public static func until(_ date: Date, now: Date) -> String {
         let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))

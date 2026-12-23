@@ -33,14 +33,25 @@ final class QuickAddNameTests: XCTestCase {
     }
 
     func testLengthsTakeTheirLeadIns() {
-        for line in ["review notes for 1 hour", "review notes for an hour", "review notes takes about 2 hours",
-                     "review notes for a couple of hours", "review notes 1 hour"] {
+        for (line, minutes) in [("review notes for 1 hour", 60), ("review notes for an hour", 60), ("review notes takes about 2 hours", 120),
+                                ("review notes for a couple of hours", 120), ("review notes 1 hour", 60), ("review notes for 1.5 hours", 90)] {
             let read = parse(line)
             XCTAssertEqual(read.name, "review notes", line)
-            XCTAssertEqual(read.size, .medium, line)
+            XCTAssertEqual(read.minutes, minutes, line)
         }
         XCTAssertEqual(parse("stretch for 20 minutes").name, "stretch")
-        XCTAssertEqual(parse("stretch for 20 minutes").size, .small)
+        XCTAssertEqual(parse("stretch for 20 minutes").minutes, 20)
+    }
+
+    func testOnlyALengthIsALength() {
+        // Until Dec 23 "quick" meant under an hour and "big" half a day. Runa was guessing.
+        for line in ["quick call with sam", "big grocery shop", "read a short story"] {
+            let read = parse(line)
+            XCTAssertEqual(read.name, line)
+            XCTAssertNil(read.minutes, line)
+        }
+        XCTAssertEqual(parse("econ essay, big").name, "econ essay")
+        XCTAssertNil(parse("run 0 hours").minutes)
     }
 
     func testSpokenNamesGetACapital() {
@@ -60,7 +71,7 @@ final class QuickAddNameTests: XCTestCase {
     func testSingularMinAndWeekdayPartsLeaveCleanNames() {
         let minRead = parse("call bank 15 min")
         XCTAssertEqual(minRead.name, "call bank")
-        XCTAssertEqual(minRead.size, .small)
+        XCTAssertEqual(minRead.minutes, 15)
 
         let weekdayPart = parse("essay due Friday afternoon")
         XCTAssertEqual(weekdayPart.name, "essay")

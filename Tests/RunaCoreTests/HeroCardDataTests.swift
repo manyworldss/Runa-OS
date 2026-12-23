@@ -47,7 +47,7 @@ final class HeroCardDataTests: XCTestCase {
             CalendarItem(title: "Lecture", start: date(2026, 12, 15, 10, 30), end: date(2026, 12, 15, 12, 0)),
             CalendarItem(title: "Lab", start: date(2026, 12, 15, 14, 0), end: date(2026, 12, 15, 16, 0))
         ]
-        let todo = Todo(name: "Econ essay", difficulty: .hard, size: .large, due: date(2026, 12, 16, 0, 0))
+        let todo = Todo(name: "Econ essay", difficulty: .hard, minutes: 300, due: date(2026, 12, 16, 0, 0))
         let forecast = DayForecast.make(day: now, items: items, records: [], dayStartHour: 8, dayEndHour: 22, notBefore: now, calendar: calendar)
         let brief = DayBrief.make(forecast: forecast, items: items, todos: [todo], now: now, dayStartHour: 8, dayEndHour: 22, calendar: calendar)
         let stretches = [

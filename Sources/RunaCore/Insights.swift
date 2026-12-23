@@ -182,6 +182,7 @@ public enum Insights {
     /// - Parameters:
     ///   - upcoming: events from now through the next 7 days.
     ///   - past: events from the previous 28 days, for the person's usual week.
+    ///   - planned: to-dos that already have a time, further ahead than this week too.
     public static func week(
         upcoming: [CalendarItem],
         past: [CalendarItem],
@@ -189,6 +190,7 @@ public enum Insights {
         window: Window,
         profile: LoadProfile = .general,
         todos: [Todo] = [],
+        planned later: Set<String> = [],
         calendar: Calendar
     ) -> Week {
         let today = calendar.startOfDay(for: now)
@@ -199,7 +201,7 @@ public enum Insights {
         let byDay = days.map { day in
             upcoming.filter { calendar.isDate($0.start.addingTimeInterval(-lateShift), inSameDayAs: day) && !$0.isAllDay }
         }
-        let planned = Todo.planned(in: upcoming)
+        let planned = Todo.planned(in: upcoming).union(later)
         let forecasts = zip(days, byDay).map { day, items in
             DayForecast.make(
                 day: day, items: items, records: [],
@@ -557,7 +559,7 @@ public enum Insights {
             let dueBy = dated.filter { $0.dueDay <= dueDay }
             // What's due needs more than there is. Runa says the free time, not how long the
             // work will take you: that, it doesn't know (the owner, Dec 22).
-            let need = dueBy.reduce(0) { $0 + $1.todo.plannedMinutes }
+            let need = dueBy.reduce(0) { $0 + $1.todo.blockMinutes }
             let free = freeMinutes(before: dueDay)
             guard need > free else { continue }
             let count = dueBy.count
@@ -599,7 +601,7 @@ public enum Insights {
             let slotDay = calendar.startOfDay(for: block.start)
             // The time it sets aside, not how long it'll take you: that, Runa doesn't know
             // (the owner, Dec 22: "careful saying, oh, this will take you 4 hours").
-            let part = entry.todo.plannedMinutes > 120 ? "\(hours(wanted / 3600)) to start with." : "\(hours(wanted / 3600)), or as long as you like."
+            let part = entry.todo.blockMinutes > 120 ? "\(hours(wanted / 3600)) to start with." : "\(hours(wanted / 3600)), or as long as you like."
             found.append(Insight(
                 kind: .todoBestTime, day: slotDay,
                 title: options.count == 1

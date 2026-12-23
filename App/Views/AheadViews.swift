@@ -51,7 +51,7 @@ private struct DueRow: View {
     var body: some View {
         let calendar = Calendar.current
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(todo.name).font(Theme.sans(.subheadline, .medium))
                 if let due = todo.due {
                     Text("by \(due.formatted(.dateTime.weekday(.abbreviated).day()))")
@@ -103,7 +103,7 @@ struct DayPeek: View {
         VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.hair) {
                         Theme.label(day.formatted(.dateTime.weekday(.wide)))
                         Text(day.formatted(.dateTime.day().month(.wide))).font(Theme.said(.title2))
                     }
@@ -123,7 +123,7 @@ struct DayPeek: View {
                             .font(Theme.said(.headline))
                             .fixedSize(horizontal: false, vertical: true)
                         if !brief.facts.isEmpty {
-                            VStack(alignment: .leading, spacing: Space.xs + 2) {
+                            VStack(alignment: .leading, spacing: Space.s) {
                                 ForEach(brief.facts, id: \.label) { fact in
                                     HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                                         Text(fact.label)
@@ -202,12 +202,12 @@ struct DayPeek: View {
                     }
                     ForEach(Array(events.enumerated()), id: \.offset) { _, item in
                         EventRow(model: model, item: item)
-                            .padding(.vertical, Space.s + 2)
+                            .padding(.vertical, Space.s)
                             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                     }
                 }
             }
-            .padding(Space.l + Space.xs)
+            .padding(Space.words)
         }
         // The sheet covers the page's own receipt, so it has one too.
         .overlay(alignment: .bottom) { ReceiptBar(model: model).padding(Space.m) }
@@ -249,7 +249,7 @@ private struct FocusBlockRow: View {
         let todo = model.todos.first { $0.name == name && !$0.done }
         let finished = todo == nil && model.finishedNames.contains(name)
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(Todo.shownName(name))
                     .font(Theme.sans(.body, .medium))
                     .foregroundStyle(finished ? Theme.muted : Theme.accentText)

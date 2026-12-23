@@ -49,7 +49,7 @@ struct TodayView: View {
             }
             ScrollViewReader { proxy in
                 VerticalPage {
-                    VStack(spacing: Space.s) {
+                    VStack(spacing: Space.m) {
                         if isToday {
                             Group {
                                 if model.calendarService.hasAccess {
@@ -73,8 +73,8 @@ struct TodayView: View {
                         }
                         if isToday { more }
                     }
-                    .padding(.horizontal, Space.s)
-                    .padding(.top, Space.s)
+                    .padding(.horizontal, Space.edge)
+                    .padding(.top, Space.m)
                     .padding(.bottom, Space.xl)
                     .id("top")
                 }
@@ -131,7 +131,7 @@ struct TodayView: View {
             }
         }
         StatusNotes(model: model)
-            .padding(.horizontal, Space.l)
+            .padding(.horizontal, Space.inside)
             .padding(.top, Space.xs)
     }
 }
@@ -173,9 +173,9 @@ private struct TopPanel: View {
 
     var body: some View {
         let calendar = Calendar.current
-        VStack(alignment: .leading, spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center, spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(day.formatted(isToday ? .dateTime.weekday(.wide).month(.wide).day() : .dateTime.month(.wide).day()))
                         .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.muted)
@@ -190,19 +190,19 @@ private struct TopPanel: View {
                 Spacer(minLength: Space.s)
                 SettingsButton(action: openSettings)
             }
-            .padding(.horizontal, Space.l + Space.xs)
+            .padding(.horizontal, Space.words)
 
             HStack(spacing: 0) {
                 ForEach(model.stripDays, id: \.self) { date in
                     StripDay(model: model, date: date, chosen: date == day) { pick(date) }
                 }
             }
-            .padding(.horizontal, Space.s)
+            // Seven circles in seven equal columns: with this, the first one starts where words do.
+            .padding(.horizontal, Space.l)
             // Seven across has to fit on every phone.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
-        .padding(.top, Space.xs)
-        .padding(.bottom, Space.m)
+        .padding(.bottom, Space.s)
         .topPanel()
     }
 }
@@ -221,7 +221,7 @@ extension View {
             }
         }
         .overlay(alignment: .bottom) {
-            if Theme.look.isAlmanac { DoubleRule().padding(.horizontal, Space.l) }
+            if Theme.look.isAlmanac { DoubleRule().padding(.horizontal, Space.edge) }
             if Theme.look.card.fill == 0 { Rectangle().fill(Theme.text.opacity(0.35)).frame(height: 1) }
         }
         .zIndex(1)
@@ -229,7 +229,8 @@ extension View {
 }
 
 /// One day in the strip: its number in a circle that fills up with how much of the day is
-/// taken, so a full Thursday shows from across the week before you tap it.
+/// spoken for, things to do included, so a full Thursday shows from across the week before you
+/// tap it.
 private struct StripDay: View {
     let model: RunaModel
     let date: Date
@@ -239,7 +240,7 @@ private struct StripDay: View {
     var body: some View {
         let share = model.share(of: date)
         Button(action: pick) {
-            VStack(spacing: 7) {
+            VStack(spacing: Space.xs) {
                 Text(date.formatted(.dateTime.weekday(.abbreviated)))
                     .font(Theme.sans(.caption, .medium))
                     .foregroundStyle(chosen ? Theme.text : Theme.muted)
@@ -248,30 +249,30 @@ private struct StripDay: View {
                     .font(Theme.look.isAlmanac ? Theme.said(.subheadline) : Theme.sans(.subheadline, chosen ? .semibold : .medium))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 34, height: 34)
                     .background {
                         ZStack {
                             Circle().fill(Theme.text.opacity(0.045))
-                            // Grey is what's booked, as on the day's drawings.
-                            Tide(level: share).fill(Theme.text.opacity(0.13)).clipShape(Circle())
+                            // In the theme's own ink since Dec 23: as grey you could "barely see" it.
+                            Tide(level: share).fill(Theme.dayFill).clipShape(Circle())
                         }
                     }
                     .overlay {
                         Circle()
                             .strokeBorder(Theme.accent, lineWidth: 2)
-                            .padding(-4)
+                            .padding(-3)
                             .opacity(chosen ? 1 : 0)
                             .scaleEffect(chosen ? 1 : 0.86)
                     }
                     .animation(.spring(response: 0.45, dampingFraction: 0.8), value: share)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
+            .padding(.vertical, Space.xs)
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)
         .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-        .accessibilityValue(share < 0.05 ? "Open" : "\(Int((share * 100).rounded())) percent booked")
+        .accessibilityValue(share < 0.05 ? "Open" : "\(Int((share * 100).rounded())) percent full")
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
@@ -370,9 +371,8 @@ private struct FocusCard: View {
                 }
                 actions(for: lead)
             }
-            .padding(.horizontal, Space.l + Space.xs)
-            .padding(.top, Space.l)
-            .padding(.bottom, Space.l + 2)
+            .padding(.horizontal, Space.inside)
+            .padding(.vertical, Space.l)
         }
         .contentTransition(.opacity)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -397,7 +397,7 @@ private struct FocusCard: View {
                     model.push(todo, to: interval)
                 }
             case .need(let found):
-                let draft = Todo(name: found.need.name, difficulty: .medium, size: .small, due: nil)
+                let draft = Todo(name: found.need.name, difficulty: .medium, minutes: found.need.minutes, due: nil)
                 PickTimeSheet(model: model, choices: [draft], chosen: draft, suggested: found.slot.start, day: found.slot.start,
                               minutes: found.need.minutes) { _, interval in
                     model.accept(found, at: interval)
@@ -540,7 +540,7 @@ private struct FocusCard: View {
         Menu {
             choices()
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: Space.xs) {
                 Text("Not now").font(Theme.sans(.subheadline, .medium)).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.7)
             }
@@ -562,7 +562,7 @@ private struct FocusCard: View {
                     .font(Theme.sans(.subheadline, .semibold))
                     .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)
-                    .padding(.horizontal, Space.l + 2)
+                    .padding(.horizontal, Space.l)
                     .frame(minHeight: Metrics.target)
                     .background(ControlShape().fill(Theme.accentFill))
                     .contentShape(ControlShape())
@@ -603,7 +603,7 @@ private struct DayList: View {
         // Two blocks, because they answer two questions: what happens when, and what else
         // there is to do. In one list, "Needs a time", "Tomorrow" and the name ran together
         // as one odd sentence (owner, Dec 22).
-        VStack(spacing: Space.s) {
+        VStack(spacing: Space.m) {
             if hasSchedule(agenda, done) {
                 VStack(alignment: .leading, spacing: 0) {
                     heading(agenda)
@@ -693,8 +693,8 @@ private struct DayList: View {
     private struct ListBlock: ViewModifier {
         func body(content: Content) -> some View {
             content
-                .padding(.horizontal, Space.l + Space.xs)
-                .padding(.top, Space.l + 2)
+                .padding(.horizontal, Space.inside)
+                .padding(.top, Space.l)
                 .padding(.bottom, Space.s)
                 .dayBlock()
         }
@@ -724,7 +724,7 @@ private struct DayList: View {
             Haptic.choice.play()
             withAnimation(.snappy(duration: 0.25)) { open.wrappedValue.toggle() }
         } label: {
-            HStack(spacing: Space.xs + 2) {
+            HStack(spacing: Space.s) {
                 Text(title).contentTransition(.numericText())
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))

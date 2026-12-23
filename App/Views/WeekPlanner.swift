@@ -30,24 +30,23 @@ struct WeekPlanner: View {
             ("Later", sortedOpen.filter { gap($0, today: today, calendar: calendar) >= 7 }),
         ].filter { !$0.todos.isEmpty }
         // The same block and the same rows as Today: when it's due, the name, the tick.
-        VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.m) {
             if groups.isEmpty {
                 Text("Nothing to plan. Tap the mic and say what you need to do.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
-                    .padding(Space.l + Space.xs)
+                    .padding(Space.inside)
                     .dayBlock()
             }
             ForEach(groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: 0) {
                     SectionHeader(title: group.title, send: SharedList.text(group.todos, calendar: calendar), prominent: true)
-                        .padding(.bottom, Space.xs)
                     ForEach(group.todos) { todo in
                         TodoCard(model: model, todo: todo, quiet: true, saysDay: group.title != "Today", planning: true)
                             .transition(.opacity)
                     }
                 }
-                .padding(.horizontal, Space.l + Space.xs)
-                .padding(.top, Space.l + 2)
+                .padding(.horizontal, Space.inside)
+                .padding(.top, Space.l)
                 .padding(.bottom, Space.s)
                 .dayBlock()
             }
@@ -76,7 +75,7 @@ struct PlannerModePicker: View {
                             .font(Theme.sans(.subheadline, selected ? .medium : .regular))
                             .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
                             .padding(.horizontal, Space.m)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, Space.s)
                             .background {
                                 if selected {
                                     ControlShape().fill(Theme.accentFill)
@@ -89,7 +88,7 @@ struct PlannerModePicker: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(3)
+            .padding(Space.xs)
             .animation(.snappy(duration: 0.26), value: mode)
             .background(ControlShape().fill(Theme.text.opacity(0.055)))
 

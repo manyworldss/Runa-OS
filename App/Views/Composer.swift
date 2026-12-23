@@ -71,7 +71,7 @@ struct Composer: View {
     @State private var line = ""
     /// The on-device model's reading, and the line it read.
     @State private var refined: (line: String, add: QuickAdd)?
-    /// The line the model changed something in (name, day or size), for the ✦.
+    /// The line the model changed something in (its name or its day), for the ✦.
     @State private var modelRead: String?
     /// A spoken list to check before it's added.
     @State private var heard: [HeardItem] = []
@@ -122,7 +122,7 @@ struct Composer: View {
                 Preview(draft: current, byModel: modelRead == trimmed, kind: entryKind,
                         start: eventTime(for: current), listCount: pieces.count,
                         setKind: { choice in withAnimation(.snappy(duration: 0.2)) { kind = choice } },
-                        setSize: { setSize($0) }, setDue: { setDue($0) }, addEvent: openEvent, split: splitLine)
+                        setDue: { setDue($0) }, addEvent: openEvent, split: splitLine)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !placing.isEmpty || !addedEvents.isEmpty {
                 PlacePanel(model: model, todos: placing, already: already, events: addedEvents, placed: $placed, done: finishPlacing,
@@ -233,7 +233,7 @@ struct Composer: View {
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit(submit)
-                .padding(.leading, Space.m + 2)
+                .padding(.leading, Space.m)
                 .padding(.vertical, Space.m)
                 .accessibilityHint("Type a to-do, like taxes by friday.")
             if focused && trimmed.isEmpty && !dictation.isActive {
@@ -255,7 +255,7 @@ struct Composer: View {
                 RoundButton(symbol: "arrow.up", label: "Add", filled: true, action: submit)
             }
         }
-        .padding(.trailing, Space.xs + 2)
+        .padding(.trailing, Space.s)
         .panelGlass(cornerRadius: 26)
     }
 
@@ -308,12 +308,6 @@ struct Composer: View {
         return morning
     }
 
-    private func setSize(_ size: Todo.Size) {
-        var draft = current
-        draft.size = size
-        refined = (trimmed, draft)
-    }
-
     private func setDue(_ due: Date?) {
         var draft = current
         draft.due = due
@@ -346,7 +340,7 @@ struct Composer: View {
         let before = Set(model.todos.map(\.id))
         var added: Todo?
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            added = model.addTodo(name: draft.name, size: draft.size ?? .usual(for: draft.name), due: draft.due)
+            added = model.addTodo(name: draft.name, minutes: draft.minutes, due: draft.due)
         }
         line = ""
         refined = nil
@@ -368,7 +362,7 @@ struct Composer: View {
         Haptic.firm.play()
         focused = false
         eventDraft = EventDraft(title: draft.name.capitalizedFirst, start: eventTime(for: draft),
-                                minutes: draft.size.map { min($0.minutes, 120) } ?? 60)
+                                minutes: draft.minutes ?? 60)
     }
 
     /// The line as a list: each piece becomes a row to check, like a spoken list.
@@ -484,7 +478,7 @@ struct Composer: View {
                 if let index = heard.firstIndex(where: { $0.id == item.id }), !read.name.isEmpty {
                     // A name you fixed while the model was reading stays yours.
                     if heard[index].renamed { read.name = heard[index].add.name }
-                    if read.name != heard[index].add.name || read.due != heard[index].add.due || read.size != heard[index].add.size {
+                    if read.name != heard[index].add.name || read.due != heard[index].add.due || read.minutes != heard[index].add.minutes {
                         heard[index].byModel = true
                     }
                     heard[index].add = read
@@ -508,7 +502,7 @@ struct Composer: View {
             addedEvents = events.compactMap { (item: HeardItem) -> AddedEvent? in
                 let title = item.add.name.capitalizedFirst
                 let start = eventTime(for: item.add)
-                let minutes = item.add.size.map { min($0.minutes, 120) } ?? 60
+                let minutes = item.add.minutes ?? 60
                 guard let eventID = model.addEvent(title, at: DateInterval(start: start, duration: Double(minutes) * 60)) else { return nil }
                 return AddedEvent(eventID: eventID, title: title, start: start)
             }
@@ -617,7 +611,6 @@ private struct Preview: View {
     /// How many things the line holds; more than one offers to split it.
     let listCount: Int
     let setKind: (EntryKind) -> Void
-    let setSize: (Todo.Size) -> Void
     let setDue: (Date?) -> Void
     let addEvent: () -> Void
     let split: () -> Void
@@ -635,7 +628,12 @@ private struct Preview: View {
                 Spacer(minLength: Space.s)
                 if kind == .todo {
                     DueMenu(due: draft.due, set: setDue)
-                    SizeMenu(size: draft.size ?? .usual(for: draft.name), set: setSize)
+                    if let minutes = draft.minutes {
+                        Text(DayForecast.duration(minutes))
+                            .font(Theme.sans(.footnote))
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize()
+                    }
                 }
             }
             KindSwitch(kind: kind, set: setKind)
@@ -653,7 +651,7 @@ private struct KindSwitch: View {
     let set: (EntryKind) -> Void
 
     var body: some View {
-        HStack(spacing: Space.xs + 2) {
+        HStack(spacing: Space.s) {
             Chip(title: "To-do", selected: kind == .todo) { set(.todo) }
                 .accessibilityHint("Something to do. Runa finds the time for it.")
             Chip(title: "Event", selected: kind == .event) { set(.event) }
@@ -743,34 +741,18 @@ private struct DueMenu: View {
     }
 }
 
-private struct SizeMenu: View {
-    let size: Todo.Size
-    let set: (Todo.Size) -> Void
-
-    var body: some View {
-        Menu {
-            ForEach(Todo.Size.allCases, id: \.self) { option in
-                Button(option.label) { set(option) }
-            }
-        } label: {
-            MenuChip(text: size.label, glyph: .clock)
-        }
-        .accessibilityLabel("Takes \(size.label). Change")
-    }
-}
-
 private struct MenuChip: View {
     let text: String
     let glyph: Glyph
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Space.xs) {
             RunaIcon(glyph, size: 15)
             Text(text).font(Theme.mono(.caption))
         }
         .foregroundStyle(Theme.text.opacity(0.85))
-        .padding(.horizontal, Space.s + 2)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
         .background(ControlShape().fill(Theme.wash(0.07)))
         .contentShape(ControlShape())
     }
@@ -798,6 +780,7 @@ private struct Listening: View {
 
     /// Lines of what was heard shown at once; earlier ones fold into "and 2 before".
     private static let shown = 4
+    private static let numberWidth: CGFloat = 14
 
     var body: some View {
         // Read again only when the words change: loudness isn't observed (see
@@ -880,14 +863,14 @@ private struct Listening: View {
                 Text("and \(hidden) before")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(Theme.muted)
-                    .padding(.leading, 14 + Space.s)
+                    .padding(.leading, Self.numberWidth + Space.s)
             }
             ForEach(Array(pieces.enumerated().dropFirst(hidden)), id: \.offset) { index, piece in
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     Text("\(index + 1)")
                         .font(Theme.mono(.caption2))
                         .foregroundStyle(Theme.accentText)
-                        .frame(width: 14, alignment: .leading)
+                        .frame(width: Self.numberWidth, alignment: .leading)
                     Text(piece)
                         .font(Theme.aside(.body))
                         .foregroundStyle(index == pieces.count - 1 ? Theme.muted : Theme.text)
@@ -1025,7 +1008,7 @@ private struct HeardList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(items.count == 1 ? "Got it" : "Got \(items.count) things")
                     .font(Theme.said(.title3))
                     .accessibilityAddTraits(.isHeader)
@@ -1062,8 +1045,8 @@ private struct HeardList: View {
                 PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
             }
         }
-        .padding(.horizontal, Space.l + Space.xs)
-        .padding(.top, Space.l + Space.xs)
+        .padding(.horizontal, Space.inside)
+        .padding(.top, Space.inside)
         .padding(.bottom, Space.m)
         .panelGlass(cornerRadius: 28)
         .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
@@ -1080,7 +1063,7 @@ private struct HeardRow: View {
         let calendar = Calendar.current
         let details = item.kind == .event
             ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar)) · on your calendar"
-            : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.size?.label]
+            : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
             EditableName(name: Todo.titled(item.add.name)) { name in
@@ -1154,7 +1137,7 @@ private struct PlacePanel: View {
     var body: some View {
         let waiting = todos.filter { placed[$0.id] == nil && time(for: $0) != nil }
         VStack(alignment: .leading, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text(title)
                     .font(Theme.said(.title3))
                     .accessibilityAddTraits(.isHeader)
@@ -1201,8 +1184,8 @@ private struct PlacePanel: View {
                 }
             }
         }
-        .padding(.horizontal, Space.l + Space.xs)
-        .padding(.top, Space.l + Space.xs)
+        .padding(.horizontal, Space.inside)
+        .padding(.top, Space.inside)
         .padding(.bottom, Space.m)
         .panelGlass(cornerRadius: 28)
         .onAppear { offered = model.todoTimes }
@@ -1339,7 +1322,7 @@ private struct PlaceRow: View {
                     }
                 }
                 if open, time == nil {
-                    Text(PlanTap.noRoom(for: todo, now: model.now))
+                    Text(PlanTap.noRoom(for: todo, now: model.now).capitalizedFirst)
                         .font(Theme.sans(.footnote))
                         .foregroundStyle(Theme.muted)
                 }

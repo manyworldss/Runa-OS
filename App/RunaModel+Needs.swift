@@ -49,7 +49,7 @@ extension RunaModel {
         var made: Todo?
         var eventID: String?
         together {
-            made = addTodo(name: new.name, size: new.size, due: new.due)
+            made = addTodo(name: new.name, minutes: new.minutes, due: new.due)
             eventID = place(made, at: slot)
             settle(need)
         }

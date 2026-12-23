@@ -465,6 +465,20 @@ enum Accent: String, CaseIterable, Identifiable {
         isLit ? glow : words(on: look)
     }
 
+    /// How full a day is, in the strip at the top: this ink on the look's page, thinned until it
+    /// just stands out from it (3 to 1, WCAG 1.4.11), so the day's number still reads on it.
+    func dayFill(on look: Look) -> Shade {
+        func thinned(_ ink: RGB, _ page: RGB) -> RGB {
+            var mixed = ink
+            for step in stride(from: 0.2, through: 1, by: 0.02) {
+                mixed = (page.0 + (ink.0 - page.0) * step, page.1 + (ink.1 - page.1) * step, page.2 + (ink.2 - page.2) * step)
+                if Contrast.ratio(mixed, page) >= 3 { break }
+            }
+            return mixed
+        }
+        return Shade(thinned(fill.light, look.background.light), thinned(fill.dark, look.background.dark))
+    }
+
     /// The colour words in the accent take on a look ("Due tomorrow", "Pick time").
     func words(on look: Look) -> Shade {
         dayWordsInInk ? Shade(look.text.light, shade.dark) : shade

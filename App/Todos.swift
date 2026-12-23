@@ -10,7 +10,7 @@ final class TodoEntry {
     var name: String = ""
     /// Not asked or used since Dec 23; kept because a synced field can't be taken away.
     var difficulty: Int = 2
-    /// 30, 90 or 240 (`Todo.Size`).
+    /// How long, if you said (`SaidLength`).
     var sizeMinutes: Int = 90
     /// As saved (`DayStamp`). Read and write `day` instead.
     var due: Date?
@@ -21,7 +21,7 @@ final class TodoEntry {
     init(_ todo: Todo) {
         uuid = todo.id
         name = todo.name
-        sizeMinutes = todo.size.minutes
+        sizeMinutes = SaidLength.stored(todo.minutes)
         day = todo.due
         done = todo.done
     }
@@ -37,7 +37,7 @@ final class TodoEntry {
             id: uuid,
             name: name,
             difficulty: .medium,
-            size: Todo.Size(minutes: sizeMinutes),
+            minutes: SaidLength.read(sizeMinutes),
             due: day,
             done: done
         )
@@ -82,7 +82,7 @@ extension RunaModel {
     /// so undoing should be too. Cheaper than a confirm step on every add.
     /// Returns what was added, so the composer can offer times for it.
     @discardableResult
-    func addTodo(name: String, size: Todo.Size, due: Date?) -> Todo? {
+    func addTodo(name: String, minutes: Int? = nil, due: Date?) -> Todo? {
         let trimmed = Todo.titled(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return nil }
         isFreshInstall = false
@@ -92,7 +92,7 @@ extension RunaModel {
             say("“\(known.name)” is already on your list")
             return same
         }
-        let todo = Todo(name: trimmed, difficulty: .medium, size: size, due: due)
+        let todo = Todo(name: trimmed, difficulty: .medium, minutes: minutes, due: due)
         context.insert(TodoEntry(todo))
         saveTodos()
         showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
@@ -108,29 +108,90 @@ extension RunaModel {
         return changed
     }
 
-    /// A new date for a to-do whose date went by, at the same time of day, or none.
+    /// A new day for a to-do, or none. Its time on your calendar goes with it.
     func redate(_ todo: Todo, to day: Date?) {
-        var changed = todo
-        changed.due = day.map { day in todo.due.map { TodoLoad.moved($0, to: day, calendar: .current) } ?? day }
-        updateTodo(changed)
+        guard let change = changeDay(of: todo, to: day) else { return }
+        saveTodos()
+        say("\(todo.name) · \(dayText(change))", undo: { [weak self] in
+            change.undo()
+            self?.saveTodos()
+        })
     }
 
-    /// Tonight's Move to tomorrow: each to-do keeps its time of day on tomorrow's
-    /// date, all at once, undoable as one.
+    /// Tonight's Move to tomorrow, undoable as one.
     func moveToTomorrow(_ moving: [Todo]) {
         let calendar = Calendar.current
-        guard !moving.isEmpty,
-              let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else { return }
-        var before: [UUID: Date?] = [:]
-        for todo in moving {
-            guard let entry = todoEntry(todo.id) else { continue }
-            before[todo.id] = entry.day
-            entry.day = entry.day.map { TodoLoad.moved($0, to: tomorrow, calendar: calendar) } ?? tomorrow
-        }
-        guard !before.isEmpty else { return }
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else { return }
+        let changes = moving.compactMap { changeDay(of: $0, to: tomorrow) }
+        guard !changes.isEmpty else { return }
         saveTodos()
-        showReceipt(RecentTodo(change: .redated(before),
-                               summary: moving.count == 1 ? "Moved “\(moving[0].name)” to tomorrow" : "Moved \(moving.count) to-dos to tomorrow"))
+        say(changes.count == 1 ? "\(moving[0].name) · \(dayText(changes[0]))" : "Moved \(changes.count) to-dos to tomorrow", undo: { [weak self] in
+            for change in changes { change.undo() }
+            self?.saveTodos()
+        })
+    }
+
+    /// A to-do's day, changed, and what that did to the time it had.
+    private struct DayChange {
+        var due: Date?
+        var time = DayAndTime.Time.stays
+        var undo: @MainActor () -> Void = {}
+    }
+
+    /// Gives it the day and carries its time along (`DayAndTime.time`): Friday at 5 instead of
+    /// tonight at 5. Doesn't save or say anything. Nil when that's its day already.
+    private func changeDay(of todo: Todo, to day: Date?) -> DayChange? {
+        let calendar = Calendar.current
+        guard let entry = todoEntry(todo.id) else { return nil }
+        let before = entry.day
+        let due = day.map { day in before.map { TodoLoad.moved($0, to: day, calendar: calendar) } ?? calendar.startOfDay(for: day) }
+        guard due != before else { return nil }
+        entry.day = due
+        var change = DayChange(due: due, undo: { [weak self] in self?.todoEntry(todo.id)?.day = before })
+        guard !todo.done, let due, let block = plannedBlock(for: todo) else { return change }
+        let was = DateInterval(start: block.start, end: block.end)
+        let time = DayAndTime.time(was, from: before, to: due,
+                                   busy: calendarService.items(on: due, excluding: settings.excludedCalendarIDs), free: freeStretches(on: due),
+                                   now: now, calendar: calendar)
+        do {
+            switch time {
+            case .stays: break
+            case .moves(let slot):
+                guard try calendarService.moveEvent(titled: block.title, startingAt: was.start, to: slot) else { return change }
+                change.undo = { [weak self] in
+                    self?.todoEntry(todo.id)?.day = before
+                    _ = try? self?.calendarService.moveEvent(titled: block.title, startingAt: slot.start, to: was)
+                }
+            case .comesOff:
+                guard try calendarService.removeEvent(titled: block.title, startingAt: was.start) != nil else { return change }
+                change.undo = { [weak self] in
+                    self?.todoEntry(todo.id)?.day = before
+                    _ = try? self?.calendarService.protect(was, title: block.title)
+                }
+            }
+            change.time = time
+        } catch {
+            noteError("Couldn't move its time on your calendar: \(error.localizedDescription)")
+        }
+        return change
+    }
+
+    /// "Fri 5 PM", "by Fri", "by Fri, no free time yet", "no date".
+    private func dayText(_ change: DayChange) -> String {
+        guard let due = change.due else { return "no date" }
+        let day = TodoLoad.duePhrase(due, now: now, calendar: .current)
+        switch change.time {
+        case .stays: return day
+        case .moves(let slot): return whenText(slot.start)
+        case .comesOff: return day + ", nothing free then"
+        }
+    }
+
+    /// Its time on your calendar, as an event.
+    private func plannedBlock(for todo: Todo) -> CalendarItem? {
+        guard plannedTodos[todo.name] != nil else { return nil }
+        let title = Todo.blockTitle(for: todo.name)
+        return calendarService.plans(after: now).first { $0.title == title }
     }
 
     /// Adds a whole spoken list at once, undoable as one. Returns what was added, and any
@@ -147,7 +208,7 @@ extension RunaModel {
                 if !(added + known).contains(where: { $0.id == again.id }) { known.append(keep(again, due: draft.due)) }
                 continue
             }
-            let todo = Todo(name: trimmed, difficulty: .medium, size: draft.size ?? .usual(for: trimmed), due: draft.due)
+            let todo = Todo(name: trimmed, difficulty: .medium, minutes: draft.minutes, due: draft.due)
             context.insert(TodoEntry(todo))
             added.append(todo)
         }
@@ -180,14 +241,46 @@ extension RunaModel {
     /// plain focus time). Returns the event's id so it can be taken back off.
     func place(_ todo: Todo?, at slot: DateInterval) -> String? {
         do {
-            let title = Todo.blockTitle(for: todo?.name ?? Todo.plainFocus)
-            let eventID = try calendarService.protect(slot, title: title)
+            let eventID = try setAside(slot, for: todo)
             updateInsights()
             return eventID ?? ""
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
             return nil
         }
+    }
+
+    /// The one way a to-do gets time on your calendar: the event, and its day to match, so
+    /// every list says the same thing (`DayAndTime.day`). Returns the event's id.
+    func setAside(_ slot: DateInterval, for todo: Todo?) throws -> String? {
+        let eventID = try calendarService.protect(slot, title: Todo.blockTitle(for: todo?.name ?? Todo.plainFocus))
+        if let todo, let before = followDay(of: todo, to: slot.start), let eventID { daysBefore[eventID] = before }
+        return eventID
+    }
+
+    /// Its day, moved to one it has been given a time on, if that's later. Returns the day it
+    /// had, or nil if nothing changed.
+    private func followDay(of todo: Todo, to start: Date) -> DayBefore? {
+        guard let entry = todoEntry(todo.id) else { return nil }
+        let before = entry.day, after = DayAndTime.day(before, afterPlanning: start, calendar: .current)
+        guard after != before else { return nil }
+        entry.day = after
+        saveDays()
+        return DayBefore(id: todo.id, due: before)
+    }
+
+    /// Takes a time back off your calendar, and puts the day back if it had moved for it.
+    func takeBack(eventID: String) throws {
+        try calendarService.removeEvent(withID: eventID)
+        guard let before = daysBefore.removeValue(forKey: eventID) else { return }
+        todoEntry(before.id)?.day = before.due
+        saveDays()
+    }
+
+    /// Saved and read again, without working the week out: whoever asked does that next.
+    private func saveDays() {
+        do { try context.save() } catch { noteError("Couldn't save the to-do: \(error.localizedDescription)") }
+        loadTodos()
     }
 
     /// A place to be, from a spoken list ("dentist thursday at 3"): straight onto your
@@ -206,7 +299,7 @@ extension RunaModel {
 
     func unplace(eventID: String) {
         guard !eventID.isEmpty else { return }
-        do { try calendarService.removeEvent(withID: eventID) } catch {
+        do { try takeBack(eventID: eventID) } catch {
             noteError("Couldn't remove it: \(error.localizedDescription)")
         }
         updateInsights()
@@ -259,10 +352,6 @@ extension RunaModel {
             do { try calendarService.protect(interval, title: title) } catch {
                 noteError("Couldn't put it back: \(error.localizedDescription)")
             }
-        case .redated(let before):
-            for (id, due) in before {
-                if let entry = todoEntry(id) { entry.day = due }
-            }
         }
         saveTodos()
     }
@@ -297,8 +386,8 @@ extension RunaModel {
         let sharesName = todos.filter { $0.name == oldName && !$0.done }.count > 1
         let trimmed = todo.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { entry.name = trimmed }
-        entry.sizeMinutes = todo.size.minutes
-        entry.day = todo.due
+        entry.sizeMinutes = SaidLength.stored(todo.minutes)
+        _ = changeDay(of: Todo(id: todo.id, name: oldName, difficulty: .medium, due: entry.day, done: entry.done), to: todo.due)
         saveTodos()
         // Renamed: its time on your calendar ("Focus · old name") follows, or the plan
         // would come loose and the to-do would read as unplanned. Before Dec 17 it did.
@@ -350,7 +439,8 @@ extension RunaModel {
     func block(_ insight: Insight, at slot: DateInterval) {
         do {
             let title = insight.blockTitle.map(Todo.blockTitle(for:)) ?? Todo.blockTitle(for: Todo.plainFocus)
-            let eventID = try calendarService.protect(slot, title: title)
+            let todo = todos.first { $0.name == insight.blockTitle && !$0.done }
+            let eventID = try todo.map { try setAside(slot, for: $0) } ?? calendarService.protect(slot, title: title)
             updateInsights()
             sayBlock(RecentBlock(eventID: eventID, title: title, start: slot.start))
         } catch {
@@ -372,16 +462,17 @@ extension RunaModel {
     func push(_ todo: Todo, to slot: DateInterval, saying: String? = nil) {
         guard let current = plannedTodos[todo.name] else { return }
         do {
-            let before = calendarService.items(on: current, excluding: [])
-                .first { $0.title == Todo.blockTitle(for: todo.name) && abs($0.start.timeIntervalSince(current)) < 60 }
+            let before = plannedBlock(for: todo)
             if try calendarService.moveEvent(titled: Todo.blockTitle(for: todo.name), startingAt: current, to: slot) {
+                let day = followDay(of: todo, to: slot.start)
                 updateInsights()
-                say(saying ?? "Moved \(todo.name) to \(whenText(slot.start))", undo: before.map { before in
+                say(saying ?? "\(todo.name) · \(whenText(slot.start))", undo: before.map { before in
                     { [weak self] in
                         guard let self else { return }
                         _ = try? calendarService.moveEvent(titled: before.title, startingAt: slot.start,
                                                            to: DateInterval(start: before.start, end: before.end))
-                        updateInsights()
+                        if let day { todoEntry(todo.id)?.day = day.due }
+                        saveTodos()
                     }
                 })
             } else {
@@ -398,10 +489,9 @@ extension RunaModel {
         guard let slot = chosen.map({ DateInterval(start: $0, duration: max(30, min(todo.blockMinutes, 120)) * 60) })
                 ?? todoTimes[todo.id] else { return }
         do {
-            let title = Todo.blockTitle(for: todo.name)
-            let eventID = try calendarService.protect(slot, title: title)
+            let eventID = try setAside(slot, for: todo)
             updateInsights()
-            sayBlock(RecentBlock(eventID: eventID, title: title, start: slot.start))
+            sayBlock(RecentBlock(eventID: eventID, title: Todo.blockTitle(for: todo.name), start: slot.start))
         } catch {
             noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
         }
@@ -416,7 +506,7 @@ extension RunaModel {
         guard let added = recentBlock else { return }
         recentBlock = nil
         if let eventID = added.eventID {
-            do { try calendarService.removeEvent(withID: eventID) } catch {
+            do { try takeBack(eventID: eventID) } catch {
                 noteError("Couldn't remove the block: \(error.localizedDescription)")
             }
         }
@@ -458,9 +548,6 @@ struct RecentTodo: Equatable {
         case done(UUID)
         /// A finished to-do's block, taken off the calendar.
         case freed(title: String, interval: DateInterval)
-        /// To-dos given a new date at once (Tonight's Move to tomorrow), with the
-        /// dates they had.
-        case redated([UUID: Date?])
     }
 
     let id = UUID()
@@ -468,6 +555,12 @@ struct RecentTodo: Equatable {
     let summary: String
     /// Its focus block still ahead, offered as "Free up Thu 2 PM".
     var freeUp: FreeUp? = nil
+}
+
+/// The day a to-do had before a time it was given moved it.
+struct DayBefore {
+    let id: UUID
+    let due: Date?
 }
 
 /// A block you just added from an insight, undoable while its receipt shows.

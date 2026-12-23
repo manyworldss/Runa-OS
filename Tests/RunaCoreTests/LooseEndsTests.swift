@@ -17,7 +17,7 @@ final class LooseEndsTests: XCTestCase {
     private var now: Date { at(0, 12) }
 
     private func todo(_ name: String, by day: Int?, done: Bool = false) -> Todo {
-        Todo(name: name, difficulty: .medium, size: .medium, due: day.map { at($0) }, done: done)
+        Todo(name: name, difficulty: .medium, minutes: 120, due: day.map { at($0) }, done: done)
     }
 
     private func needs(_ items: [CalendarItem], todos: [Todo] = []) -> [EventNeed] {

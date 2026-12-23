@@ -156,39 +156,38 @@ public struct HeroCardData: Equatable, Sendable {
                 todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
             }
             let unplanned = sorted.filter { plannedTodos[$0.name] == nil }
-            let totalHours = Insights.hours(sorted.reduce(0.0) { $0 + $1.plannedMinutes } / 60)
 
             let todoHeadline: String
             if let tightest = tightOnes.first {
                 let duePhrase = tightest.due.map { TodoLoad.duePhrase($0, now: now, calendar: calendar) } ?? "soon"
                 todoHeadline = tightOnes.count == 1
-                    ? "Tightest: “\(tightest.name)” (\(duePhrase)). Needs about \(DayForecast.duration(Int(tightest.plannedMinutes.rounded())))."
+                    ? "There isn't much free time left for “\(tightest.name)” (\(duePhrase))."
                     : "\(tightOnes.count) to-dos are tight for time, starting with “\(tightest.name)” (\(duePhrase))."
             } else if unplanned.isEmpty {
                 todoHeadline = "Every open to-do already has a time on your calendar."
             } else {
-                todoHeadline = "\(unplanned.count) to-do\(unplanned.count == 1 ? "" : "s") waiting for a time (\(totalHours) total)."
+                todoHeadline = "\(unplanned.count) to-do\(unplanned.count == 1 ? "" : "s") waiting for a time."
             }
 
             let todoFacts: [DayBrief.Fact] = sorted.prefix(3).map { todo in
                 let isTight = todoSlack[todo.id].map { Insights.isTight(todo, slack: $0) } ?? false
                 let dueTag = todo.due.map { TodoLoad.dayText($0, now: now, calendar: calendar).uppercased() }
                 let label = isTight ? "TIGHT" : (dueTag ?? "OPEN")
-                let status: String
+                let status: String?
                 if let start = plannedTodos[todo.name] {
                     status = "planned \(TodoLoad.dayText(start, now: now, calendar: calendar)) \(Formats.time(start, calendar: calendar))"
                 } else if let fit = todoFits[todo.name] {
                     status = "fits \(TodoLoad.dayText(fit, now: now, calendar: calendar)) \(Formats.time(fit, calendar: calendar))"
                 } else {
-                    status = todo.size.label
+                    status = nil
                 }
-                return DayBrief.Fact(label: label, text: "\(todo.name) · \(status)")
+                return DayBrief.Fact(label: label, text: [todo.name, status].compactMap { $0 }.joined(separator: " · "))
             }
 
             lenses.append(Lens(
                 kind: .todos,
                 figure: "\(openTodos.count)",
-                unit: openTodos.count == 1 ? "open · \(totalHours)" : "open · \(totalHours)",
+                unit: "open",
                 headline: todoHeadline,
                 facts: todoFacts,
                 footnote: "Least time to spare first."

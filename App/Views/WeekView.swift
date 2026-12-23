@@ -41,9 +41,8 @@ struct WeekView: View {
                 ScreenHeader(eyebrow: "Next 7 days", title: "Week", openSettings: openSettings ?? {})
             }
         }
-        .padding(.horizontal, Space.l + Space.xs)
-        .padding(.top, Space.xs)
-        .padding(.bottom, Space.l)
+        .padding(.horizontal, Space.words)
+        .padding(.bottom, Space.m)
         .topPanel()
         #endif
         VerticalPage {
@@ -85,8 +84,8 @@ struct WeekView: View {
                             // then find a time, was two steps for what To-dos does in one.
                             WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
                                       draft: runwayLegs)
-                                .padding(.horizontal, Space.l + Space.xs)
-                                .padding(.top, Space.l + 2)
+                                .padding(.horizontal, Space.inside)
+                                .padding(.top, Space.l)
                                 .dayBlock()
                                 .id(WeekPlanner.Mode.time)
                         } else {
@@ -118,8 +117,8 @@ struct WeekView: View {
             // Inside the Mac panel, which already has its margins and the Today / Week switch.
             .padding(.vertical, Space.xs)
             #else
-            .padding(.horizontal, Space.s)
-            .padding(.top, Space.s)
+            .padding(.horizontal, Space.edge)
+            .padding(.top, Space.m)
             .padding(.bottom, Space.xl)
             #endif
         }
@@ -151,7 +150,7 @@ struct WeekView: View {
     }
 
     #if os(iOS)
-    private static let gap = Space.s
+    private static let gap = Space.m
     #else
     private static let gap = Space.l
     #endif
@@ -215,7 +214,7 @@ private struct ToPlace: View {
                         .fixedSize()
                     }
                 }
-                WrapRow(spacing: Space.xs + 2, lineSpacing: Space.xs + 2) {
+                WrapRow(spacing: Space.s, lineSpacing: Space.s) {
                     // Tightest first, without saying "tight" (owner's call, Dec 18).
                     ForEach(visible) { todo in
                         Chip(title: todo.name, selected: picked == todo.id) {
@@ -246,7 +245,7 @@ private struct Suggestion: View {
         let when = TodoLoad.dayText(slot.start, now: model.now, calendar: calendar).capitalizedFirst
             + " " + Formats.time(slot.start, calendar: calendar)
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.hair) {
                 Text("\(when) could work")
                     .font(Theme.sans(.subheadline, .medium))
                 Text(todo.summary(now: model.now, calendar: calendar))
@@ -320,6 +319,7 @@ private struct DayRow: View {
     let open: () -> Void
     let place: (DateInterval) -> Void
     var legs: [Runway.Leg] = []
+    private static let dateWidth: CGFloat = 36
 
     var body: some View {
         let calendar = Calendar.current
@@ -343,7 +343,7 @@ private struct DayRow: View {
                         Text(day.day.formatted(.dateTime.day()))
                             .font(Theme.said(.title3))
                     }
-                    .frame(width: 36, alignment: .leading)
+                    .frame(width: Self.dateWidth, alignment: .leading)
                     WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
                                 free: todo == nil ? [] : fitting, done: model.finishedNames,
                                 drafted: legs.map(\.slot))
@@ -367,33 +367,28 @@ private struct DayRow: View {
 
             // What's on, by name: the line alone shows a day's shape, and only Runa's
             // own blocks (in the accent) stood out, so the row read as Runa's things only.
-            if !line.events.isEmpty {
-                Text(summary(calendar: calendar))
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
+            // What there is to do follows on the same line (Dec 23: it was a line of its own).
+            let holds = [summary(calendar: calendar), toDo].filter { !$0.isEmpty }.joined(separator: " · ")
+            if !holds.isEmpty {
+                Text(holds)
+                    .font(Theme.sans(.footnote))
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(2)
-                    .padding(.leading, 36 + Space.m)
+                    .padding(.leading, Self.dateWidth + Space.m)
             }
             if !legs.isEmpty {
                 Text("Runway: " + legs.map { Formats.time($0.slot.start, calendar: calendar) + " " + Todo.shownName($0.todo.name) }.joined(separator: " · "))
-                    .font(Theme.sans(.caption))
+                    .font(Theme.sans(.footnote))
                     .foregroundStyle(Theme.accentText)
                     .lineLimit(1)
-                    .padding(.leading, 36 + Space.m)
-            }
-            if !due.isEmpty {
-                Text("To do: " + due.map(\.name).joined(separator: ", "))
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.leading, 36 + Space.m)
+                    .padding(.leading, Self.dateWidth + Space.m)
             }
             if todo != nil {
                 if fitting.isEmpty {
                     Text(stretches.isEmpty ? "No free half hour." : "After the day you set for it.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(.secondary)
-                        .padding(.leading, 36 + Space.m)
+                        .padding(.leading, Self.dateWidth + Space.m)
                 } else {
                     WrapRow {
                             ForEach(fitting.prefix(4), id: \.start) { stretch in
@@ -402,7 +397,7 @@ private struct DayRow: View {
                                     .accessibilityLabel("Put it at \(Formats.time(stretch.start, calendar: calendar)), \(Insights.hours(stretch.duration / 3600)) free")
                             }
                     }
-                    .padding(.leading, 36 + Space.m)
+                    .padding(.leading, Self.dateWidth + Space.m)
                 }
             }
         }
@@ -420,12 +415,19 @@ private struct DayRow: View {
         return shown.joined(separator: " · ") + (events.count > 3 ? " · +\(events.count - 3)" : "")
     }
 
+    /// "To do: Econ essay, Groceries": what's for that day and has no time yet. What has one is
+    /// already in the line, at its time.
+    private var toDo: String {
+        let waiting = due.filter { model.plannedTodos[$0.name] == nil }
+        return waiting.isEmpty ? "" : "To do: " + waiting.map(\.name).joined(separator: ", ")
+    }
+
     private func label(calendar: Calendar) -> String {
         var parts = [day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)),
                      Insights.hours(Double(day.bookedMinutes) / 60) + " booked"]
         if !line.events.isEmpty { parts.append(summary(calendar: calendar)) }
         parts.append(day.level.rawValue)
-        if !due.isEmpty { parts.append("to do: " + due.map(\.name).joined(separator: ", ")) }
+        if !toDo.isEmpty { parts.append(toDo) }
         return parts.joined(separator: ", ")
     }
 }
@@ -655,7 +657,7 @@ struct InsightList: View {
                 let hasPrimaryAction = (onBlock != nil && insight.options.count == 1)
                     || (insight.options.isEmpty && insight.day != nil && onSeeDay != nil)
                     || (insight.options.isEmpty && insight.day == nil && onOpenWeek != nil)
-                VStack(alignment: .leading, spacing: Space.xs + 2) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                         Text(insight.title)
                             .font(Theme.sans(.body, .medium))
@@ -668,7 +670,7 @@ struct InsightList: View {
                             } label: {
                                 Text(insight.kind.isDeadline ? "Done" : "Got it")
                                     .padding(.leading, Space.s)
-                                    .padding(.vertical, 2)
+                                    .padding(.vertical, Space.hair)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.press)
@@ -691,7 +693,7 @@ struct InsightList: View {
                             Haptic.success.play()
                             onBlock(insight, slot)
                         }
-                        .padding(.top, 2)
+                        .padding(.top, Space.hair)
                     }
                     if hasPrimaryAction {
                         HStack(alignment: .center, spacing: Space.m) {

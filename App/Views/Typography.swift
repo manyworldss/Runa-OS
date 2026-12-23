@@ -166,10 +166,19 @@ struct TightFigure: View {
 
 /// One spacing scale for the whole app (a 4-point grid), instead of one-off numbers.
 enum Space {
+    /// Between two lines that are one thing: a switch and what it does.
+    static let hair: CGFloat = 2
     static let xs: CGFloat = 4
     static let s: CGFloat = 8
     static let m: CGFloat = 12
     static let l: CGFloat = 16
     static let xl: CGFloat = 24
     static let xxl: CGFloat = 32
+
+    /// A page has two left edges and no others (Dec 23; the owner: "the biggest issue with this
+    /// app is spacing"): where a card starts, and where words start. A title over a card and
+    /// the words in the card line up, because a card's own margin is the difference.
+    static let edge = s
+    static let words = xl
+    static let inside = l
 }

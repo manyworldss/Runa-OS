@@ -83,8 +83,8 @@ final class OwnTimeTests: XCTestCase {
     }
 
     func testTheLengthStartsFromTheToDo() {
-        let essay = Todo(name: "Essay", difficulty: .hard, size: .large, due: nil)
-        let call = Todo(name: "Call", difficulty: .easy, size: .small, due: nil)
+        let essay = Todo(name: "Essay", difficulty: .hard, minutes: 300, due: nil)
+        let call = Todo(name: "Call", difficulty: .easy, minutes: 45, due: nil)
         XCTAssertEqual(OwnTime.startingLength(for: essay), 120)
         XCTAssertTrue(OwnTime.lengths.contains(OwnTime.startingLength(for: call)))
         XCTAssertEqual(OwnTime.startingLength(for: nil), 60)
