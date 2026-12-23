@@ -533,7 +533,7 @@ private struct CalendarStep: View {
             if service.hasAccess {
                 StepTitle(text: "Here's your day.")
                 YourDayPreview(model: model)
-                Text("Turn off any that aren't really yours, like holidays or a shared family calendar.")
+                Text("Turn off any calendars that aren't really yours, like holidays or a shared family one.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.s)
