@@ -88,7 +88,7 @@ struct PhoneView: View {
                         if !showingQuickAdd {
                             ReceiptBar(model: model)
                                 .padding(.horizontal, Space.m)
-                                .padding(.bottom, Space.s)
+                                .padding(.bottom, Space.s + Horizon.height)
                         }
                     }
                     BottomBar(selection: tab, choose: choose, openVoice: openListening, hidden: showingQuickAdd)
@@ -268,6 +268,12 @@ struct ScreenHeader: View {
 /// Lower and shorter since Dec 23 (the owner: "it kind of tightens the screen"): 24 points more
 /// for the page, from smaller gaps and by sitting partly beside the phone's home bar, as
 /// Apple's own does. What you press is still 44 points.
+///
+/// The line rises over the mic since Dec 24 (the owner: "maybe like a little hump… right now it's
+/// just a straight line"). Today and Week are places and the mic does something, and three equal
+/// things in a row said they were the same kind of thing. It's the horizon from Runa's pictures,
+/// with the mic coming up where the sun does. Only the hill is taller: the sides stay as low as
+/// they were.
 private struct BottomBar: View {
     let selection: AppTab
     let choose: (AppTab) -> Void
@@ -286,12 +292,13 @@ private struct BottomBar: View {
             } label: {
                 RunaIcon(.mic, size: 24, tint: Theme.onAccent)
                     .foregroundStyle(Theme.onAccent)
-                    .frame(width: 46, height: 46)
+                    .frame(width: Horizon.button, height: Horizon.button)
                     .background(Circle().fill(Theme.accentFill))
                     .frame(width: 88)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.press)
+            .offset(y: Horizon.middle - Space.xs - Horizon.button / 2)
             .accessibilityLabel("Add")
             .accessibilityHint("Opens quick add, listening. Say a to-do, a list or an appointment, or choose Type.")
             item(.week)
@@ -300,10 +307,21 @@ private struct BottomBar: View {
         .padding(.top, Space.xs)
         .padding(.bottom, Self.sink)
         .padding(.horizontal, Space.l)
-        .background(Theme.look.isAlmanac ? Theme.background : Theme.cardBackground, ignoresSafeAreaEdges: .bottom)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.look.isAlmanac ? Theme.rule : Theme.text.opacity(0.08)).frame(height: Theme.look.isAlmanac ? 1 : 1 / 3) }
+        .background {
+            Horizon(rise: rise, ground: true)
+                .fill(Theme.look.isAlmanac ? Theme.background : Theme.cardBackground)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .overlay {
+            Horizon(rise: rise)
+                .stroke(Theme.look.isAlmanac ? Theme.rule : Theme.text.opacity(0.08), lineWidth: Theme.look.isAlmanac ? 1 : 1 / 3)
+                .allowsHitTesting(false)
+        }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
+
+    /// Flat while quick add is open: the mic has gone up into it, so there's nothing to rise over.
+    private var rise: CGFloat { hidden ? 0 : Horizon.height }
 
     /// Into the space beside the home bar, on phones that have one.
     @MainActor private static var sink: CGFloat {
@@ -325,6 +343,56 @@ private struct BottomBar: View {
         .buttonStyle(.press)
         .animation(.easeOut(duration: 0.12), value: chosen)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// The bottom menu's top edge: level, with a hill over the mic. The hill is an arc of the same
+/// circle as the button, a few points out, and it meets the level part in a curve, not a corner.
+private struct Horizon: Shape {
+    /// How far the hill stands over the line.
+    static let height: CGFloat = 14
+    static let button: CGFloat = 46
+    /// Between the button and the line around it.
+    private static let gap: CGFloat = 8
+    private static let hill = button / 2 + gap
+    /// How wide the curve is where the hill meets the ground.
+    private static let foot: CGFloat = 26
+    /// The button's middle, down from the line.
+    static let middle = hill - height
+
+    var rise: CGFloat
+    /// The whole menu, to fill. Otherwise only its edge, to draw.
+    var ground = false
+
+    var animatableData: CGFloat {
+        get { rise }
+        set { rise = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        if rise > 0.1 {
+            // The hill's circle sits `down` under the line, and the two at its feet sit on it.
+            let down = Self.hill - rise
+            let reach = Self.hill + Self.foot
+            let out = (reach * reach - (down + Self.foot) * (down + Self.foot)).squareRoot()
+            let lean = Angle.radians(atan2(down + Self.foot, out))
+            let left = CGPoint(x: rect.midX - out, y: rect.minY - Self.foot)
+            let right = CGPoint(x: rect.midX + out, y: rect.minY - Self.foot)
+            path.addLine(to: CGPoint(x: left.x, y: rect.minY))
+            path.addArc(center: left, radius: Self.foot, startAngle: .degrees(90), endAngle: lean, clockwise: true)
+            path.addArc(center: CGPoint(x: rect.midX, y: rect.minY + down), radius: Self.hill,
+                        startAngle: .degrees(180) + lean, endAngle: .degrees(360) - lean, clockwise: false)
+            path.addArc(center: right, radius: Self.foot, startAngle: .degrees(180) - lean, endAngle: .degrees(90), clockwise: true)
+        }
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        if ground {
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
+        return path
     }
 }
 #endif

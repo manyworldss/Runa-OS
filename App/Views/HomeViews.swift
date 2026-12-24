@@ -448,37 +448,32 @@ struct TodoCard: View {
                     .frame(minWidth: dateColumn, alignment: .leading)
             }
 
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(todo.name)
-                    .font(Theme.sans(.body, .medium))
-                    .strikethrough(todo.done, color: Theme.muted)
-                    .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    #if os(iOS)
-                    // Its own tap, in front of the line under it. iOS gives a small button some
-                    // room around it, and "Plan Mon, 8:30 PM" took taps on the middle of the
-                    // name with it, so opening a to-do could plan it (Dec 24).
-                    .contentShape(Rectangle())
-                    .onTapGesture { openPage() }
-                    .zIndex(1)
-                    #endif
-                if quiet, !todo.done { line(calendar) }
-                if !todo.done { GroceryLine(model: model, name: todo.name) }
-                if !quiet, !todo.done {
-                    HStack(spacing: Space.s) {
-                        // A date that went by is said here, under the name, so "New date" in
-                        // the date column stays short.
-                        if let dueDate = todo.due, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
-                            Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
-                                .font(Theme.sans(.caption))
-                                .foregroundStyle(Theme.muted)
-                                .lineLimit(1)
+            if quiet {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    quietWords(calendar)
+                    if !todo.done { GroceryLine(model: model, name: todo.name) }
+                }
+                .layoutPriority(1)
+            } else {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    name
+                    if !todo.done {
+                        GroceryLine(model: model, name: todo.name)
+                        HStack(spacing: Space.s) {
+                            // A date that went by is said here, under the name, so "New date" in
+                            // the date column stays short.
+                            if let dueDate = todo.due, TodoLoad.isPastDue(dueDate, now: model.now, calendar: calendar) {
+                                Text(TodoLoad.dueLabel(dueDate, now: model.now, calendar: calendar))
+                                    .font(Theme.sans(.caption))
+                                    .foregroundStyle(Theme.muted)
+                                    .lineLimit(1)
+                            }
+                            PlanStatus(model: model, todo: todo)
                         }
-                        PlanStatus(model: model, todo: todo)
                     }
                 }
+                .layoutPriority(1)
             }
-            .layoutPriority(1)
 
             // The leader: a hairline from the name to the circle, on the name's line.
             // Ticking off runs it in the accent from the name into the circle, and the
@@ -490,7 +485,7 @@ struct TodoCard: View {
                         .fill(Theme.accent.opacity(todo.done && !closing ? (quiet ? 0 : 0.45) : 1))
                         .scaleEffect(x: closing || todo.done ? 1 : 0, anchor: .leading)
                 }
-                .frame(minWidth: Space.m, maxWidth: .infinity)
+                .frame(minWidth: quiet ? 0 : Space.m, maxWidth: .infinity)
                 .frame(height: closing ? 1.5 : 1)
                 .alignmentGuide(.firstTextBaseline) { d in d.height + 5 }
                 .accessibilityHidden(true)
@@ -600,17 +595,80 @@ extension TodoCard {
         }
     }
 
-    /// Under the name, one line in one size: when it's for, then the one thing there is to do
+    fileprivate var name: some View {
+        Text(todo.name)
+            .font(Theme.sans(.body, .medium))
+            .strikethrough(todo.done, color: Theme.muted)
+            .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
+            .fixedSize(horizontal: false, vertical: true)
+            #if os(iOS)
+            // Its own tap, in front of what's next to it. iOS gives a small button some
+            // room around it, and "Plan Mon, 8:30 PM" took taps on the middle of the
+            // name with it, so opening a to-do could plan it (Dec 24).
+            .contentShape(Rectangle())
+            .onTapGesture { openPage() }
+            .zIndex(1)
+            #endif
+    }
+
+    /// The iPhone's row: what you read is on the left, what you tap is on the right by the circle.
+    ///
+    /// "New date" sat right after "From yesterday" until Dec 24, so a fact and a button read as
+    /// one phrase, and the buttons started somewhere else on every row. The owner: "it just looks
+    /// off… move the new date a little bit more to the right."
+    ///
+    /// A name too long to share its line gets the whole width, and the button goes under it,
+    /// still on the right. At the largest text sizes everything stacks.
+    @ViewBuilder
+    fileprivate func quietWords(_ calendar: Calendar) -> some View {
+        let under = todo.done ? Under() : under(calendar)
+        // While it closes, the line to the circle runs where the button was.
+        let act = closing ? nil : under.act
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.m) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    name
+                    facts(under)
+                }
+                if let act {
+                    Spacer(minLength: 0)
+                    button(act, beside: true)
+                }
+            }
+            VStack(alignment: .leading, spacing: Space.xs) {
+                name
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.m) {
+                        facts(under)
+                        if let act {
+                            Spacer(minLength: 0)
+                            button(act, beside: false)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        facts(under)
+                        if let act { button(act, beside: false) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Under the name, one line in one size: when it's for. And the one thing there is to do
     /// about it. Facts are grey; the only colour is on what you can tap.
     ///
     /// It was up to four lines until Dec 23 (the day it was from, "New date" in another size and
     /// colour, how long, then a time). The owner: "the information is very scattered."
-    @ViewBuilder
-    fileprivate func line(_ calendar: Calendar) -> some View {
+    fileprivate struct Under {
+        var words = ""
+        var planned = false
+        var act: Act?
+    }
+
+    private func under(_ calendar: Calendar) -> Under {
         let now = model.now
         if let start = model.plannedTodos[todo.name] {
-            fact(PlanTap.when(start, now: now).capitalizedFirst, .calendar)
-                .accessibilityLabel("On your calendar \(PlanTap.when(start, now: now))")
+            return Under(words: PlanTap.when(start, now: now).capitalizedFirst, planned: true)
         } else {
             let wentBy = todo.due.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) } ?? false
             let finding = (planning || model.settings.moreDetail) && model.week != nil
@@ -625,46 +683,47 @@ extension TodoCard {
             let why = finding && time == nil && !room ? PlanTap.noRoom(for: todo, now: now, short: day != nil) : nil
             let words = [day, why].compactMap { $0 }.joined(separator: ", ").capitalizedFirst
             let act: Act? = time.map(Act.plan) ?? (room ? .pick : wentBy || why != nil ? .newDate : nil)
-            if !words.isEmpty || act != nil {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.m) { parts(words, act) }
-                    VStack(alignment: .leading, spacing: Space.s) { parts(words, act) }
-                }
-            }
+            return Under(words: words, act: act)
         }
     }
 
     /// The one thing there is to do about it.
-    private enum Act {
+    fileprivate enum Act {
         case plan(DateInterval), pick, newDate
     }
 
     @ViewBuilder
-    private func parts(_ words: String, _ act: Act?) -> some View {
-        if !words.isEmpty {
+    private func facts(_ under: Under) -> some View {
+        if under.planned {
+            fact(under.words, .calendar)
+                .accessibilityLabel("On your calendar \(under.words)")
+        } else if !under.words.isEmpty {
             // A clock on the soonest one only: a second sign besides the colour (WCAG 1.4.1),
             // and on every row it would say nothing.
-            fact(words, highlighted ? .clock : nil, soon: highlighted)
+            fact(under.words, highlighted ? .clock : nil, soon: highlighted)
         }
+    }
+
+    @ViewBuilder
+    private func button(_ act: Act, beside: Bool) -> some View {
         switch act {
         case .plan(let time):
             Button {
                 Haptic.success.play()
                 withAnimation(.snappy) { model.planTodo(todo) }
-            } label: { tappable("Plan \(PlanTap.when(time.start, now: model.now))") }
+            } label: { tappable("Plan \(PlanTap.when(time.start, now: model.now))", beside: beside) }
                 .buttonStyle(.press)
                 .accessibilityLabel("Plan \(todo.name) \(PlanTap.when(time.start, now: model.now))")
         case .pick:
             Button {
                 Haptic.soft.play()
                 openPage()
-            } label: { tappable("Pick a time") }
+            } label: { tappable("Pick a time", beside: beside) }
                 .buttonStyle(.press)
                 .accessibilityLabel("Pick a time for \(todo.name)")
         case .newDate:
-            newDate(.current) { tappable("New date") }
-        case nil:
-            EmptyView()
+            newDate(.current) { tappable("New date", beside: beside) }
+                .accessibilityLabel("New date for \(todo.name)")
         }
     }
 
@@ -676,19 +735,23 @@ extension TodoCard {
         .foregroundStyle(soon ? Theme.soon : Theme.muted)
     }
 
-    /// Room to press, without making the line taller. It grows down and to the right, never up:
-    /// the name is right above, and a tap on that has to open the page (until Dec 24 the lower
-    /// part of the name planned it instead).
-    private func tappable(_ text: String) -> some View {
-        Text(text)
+    /// Room to press, without making the row taller. `beside` the name it grows up and down to
+    /// 44 points. Under the name it grows down only: a tap on the name has to open the page
+    /// (until Dec 24 the lower part of the name planned it instead). It never grows toward the
+    /// circle, which finishes the to-do.
+    private func tappable(_ text: String, beside: Bool) -> some View {
+        let up = beside ? Space.m : 0, down = beside ? Space.m : Space.l
+        return Text(text)
             .font(Theme.sans(.subheadline, .medium))
             .foregroundStyle(Theme.accentText)
             .fixedSize()
-            .padding(.bottom, Space.l)
-            .padding(.trailing, Space.l)
+            .padding(.top, up)
+            .padding(.bottom, down)
+            .padding(.leading, Space.m)
             .contentShape(Rectangle())
-            .padding(.bottom, -Space.l)
-            .padding(.trailing, -Space.l)
+            .padding(.top, -up)
+            .padding(.bottom, -down)
+            .padding(.leading, -Space.m)
     }
 
     /// The days to pick from.
