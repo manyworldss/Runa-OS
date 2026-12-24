@@ -88,7 +88,9 @@ struct PhoneView: View {
                         if !showingQuickAdd {
                             ReceiptBar(model: model)
                                 .padding(.horizontal, Space.m)
-                                .padding(.bottom, Space.s + Horizon.height)
+                                .padding(.bottom, Space.s)
+                                // Clear of the hill, which stands over the page.
+                                .padding(.bottom, Horizon.height)
                         }
                     }
                     BottomBar(selection: tab, choose: choose, openVoice: openListening, hidden: showingQuickAdd)
@@ -298,7 +300,7 @@ private struct BottomBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.press)
-            .offset(y: Horizon.middle - Space.xs - Horizon.button / 2)
+            .offset(y: Horizon.lift)
             .accessibilityLabel("Add")
             .accessibilityHint("Opens quick add, listening. Say a to-do, a list or an appointment, or choose Type.")
             item(.week)
@@ -357,8 +359,9 @@ private struct Horizon: Shape {
     private static let hill = button / 2 + gap
     /// How wide the curve is where the hill meets the ground.
     private static let foot: CGFloat = 26
-    /// The button's middle, down from the line.
-    static let middle = hill - height
+    /// From where the row puts the button to the middle of the hill's circle. The row starts
+    /// `Space.xs` under the line.
+    static let lift = hill - height - button / 2 - Space.xs
 
     var rise: CGFloat
     /// The whole menu, to fill. Otherwise only its edge, to draw.

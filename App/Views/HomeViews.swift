@@ -591,6 +591,9 @@ extension TodoCard {
             try? await Task.sleep(for: .milliseconds(240))
             Haptic.success.play()
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { model.toggleDone(todo) }
+            // It gave its time back to the calendar, and "Pick a time" flashed up on it as it
+            // faded out (Dec 24). It holds still until it's gone.
+            if quiet { try? await Task.sleep(for: .milliseconds(400)) }
             closing = false
         }
     }
@@ -617,22 +620,25 @@ extension TodoCard {
     /// one phrase, and the buttons started somewhere else on every row. The owner: "it just looks
     /// off… move the new date a little bit more to the right."
     ///
-    /// A name too long to share its line gets the whole width, and the button goes under it,
-    /// still on the right. At the largest text sizes everything stacks.
+    /// Where Runa offers times (Week), the button is as long as a name, so it always goes on the
+    /// line under it: beside some names and under others, no two rows matched. A name too long
+    /// to share its line on Today does the same. At the largest text sizes everything stacks.
     @ViewBuilder
     fileprivate func quietWords(_ calendar: Calendar) -> some View {
         let under = todo.done ? Under() : under(calendar)
         // While it closes, the line to the circle runs where the button was.
         let act = closing ? nil : under.act
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.m) {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    name
-                    facts(under)
-                }
-                if let act {
-                    Spacer(minLength: 0)
-                    button(act, beside: true)
+            if !offersTimes || under.words.isEmpty {
+                HStack(spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        name
+                        facts(under)
+                    }
+                    if let act {
+                        Spacer(minLength: 0)
+                        button(act, beside: true)
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -647,12 +653,18 @@ extension TodoCard {
                     }
                     VStack(alignment: .leading, spacing: Space.s) {
                         facts(under)
-                        if let act { button(act, beside: false) }
+                        if let act {
+                            button(act, beside: false)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                     }
                 }
             }
         }
     }
+
+    /// Runa's time for it is on the row, one tap to plan it.
+    private var offersTimes: Bool { (planning || model.settings.moreDetail) && model.week != nil }
 
     /// Under the name, one line in one size: when it's for. And the one thing there is to do
     /// about it. Facts are grey; the only colour is on what you can tap.
@@ -671,7 +683,7 @@ extension TodoCard {
             return Under(words: PlanTap.when(start, now: now).capitalizedFirst, planned: true)
         } else {
             let wentBy = todo.due.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) } ?? false
-            let finding = (planning || model.settings.moreDetail) && model.week != nil
+            let finding = offersTimes
             let time = finding ? model.todoTimes[todo.id] : nil
             let day: String? = todo.due.flatMap { due in
                 wentBy ? TodoLoad.dueLabel(due, now: now, calendar: calendar)
@@ -852,7 +864,7 @@ enum PlanTap {
     /// date), today (due today or past due), or up to the day it's due. `short`: after the day
     /// ("By tomorrow, no free time"), so the row stays on one line.
     static func noRoom(for todo: Todo, now: Date, short: Bool = false) -> String {
-        if OpenHours.needed(for: todo.name) != nil { return short ? "likely closed" : "likely closed whenever you're free" }
+        if OpenHours.needed(for: todo.name) != nil { return short ? "likely closed" : "likely closed when you're free" }
         if short { return "no free time" }
         guard let due = todo.due else { return "no free time this week" }
         let calendar = Calendar.current
