@@ -14,7 +14,7 @@ import EventKitUI
 @MainActor
 @Observable
 final class CalendarService {
-    private(set) var status = Self.authorization()
+    private(set) var status = CalendarService.authorization()
     private(set) var calendars: [EKCalendar] = []
     /// Goes up whenever the calendar changes, so cards re-read it.
     private(set) var version = 0
