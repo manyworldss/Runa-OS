@@ -380,7 +380,7 @@ extension RunaModel {
                 add(item.title)
             }
         }
-        return Array(phrases.prefix(100))
+        return SpokenList.vocabulary(phrases)
     }
 
     /// Saves an edit from the to-do sheet.

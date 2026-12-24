@@ -149,7 +149,7 @@ public struct QuickAdd: Equatable, Sendable {
     /// piece that is only details (no task words left) joins the piece before it.
     /// "next" is deliberately not a joiner: "due next week".
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
-        var normalized = figures(withoutTakeBacks(text))
+        var normalized = figures(meant(text))
         let rules: [(String, String)] = [
             // How people talk: "um", "no wait", "and I also need to", "and pick up the kids".
             (#"(?i)\b(?:u+m+|u+h+m*|erm|hmm+)\b,?\s*"#, ""),
@@ -189,21 +189,23 @@ public struct QuickAdd: Equatable, Sendable {
     /// "well" at the front is probably part of the name.
     private static let talk: [[String]] = [
         "i don't know", "i also need to", "i also have to", "i still need to", "i still have to", "i really need to",
-        "i need to", "i need", "i have to", "i've got to", "i got to", "i gotta", "gotta", "i should", "i want to", "i wanna",
+        "i need to", "i need", "i have to", "i've got to", "i've gotta", "i got to", "i gotta", "gotta", "i should",
+        "we need to", "we have to", "we gotta", "we should", "i want to", "i wanna",
         "i forgot to", "remind me to", "remember to", "don't forget to", "make sure to", "make sure i", "can you add", "can you",
-        "let me think", "let me see", "what else", "that's it", "that's all", "oh my gosh", "oh my god", "oh shoot", "oh yeah",
+        "let me think", "let me see", "let's see", "what else", "that's it", "that's all", "oh my gosh", "oh my god", "oh shoot", "oh yeah",
         "nothing really", "need to", "have to", "add", "and", "also", "then", "so", "oh", "okay", "ok", "yeah", "well", "hey", "but", "like",
         "just", "maybe", "probably", "actually", "basically", "please", "i",
     ].map { $0.split(separator: " ").map(String.init) }
 
     /// Things to do that start with one of these are their own to-do after "and" ("clean my room
     /// and vacuum"). "Text Ana and Theo" stays whole.
-    private static let verbs = [
+    static let doing = [
         "ask", "book", "bring", "buy", "call", "cancel", "charge", "check", "clean", "cook", "do", "drop", "email", "figure", "fill",
         "find", "finish", "fix", "fold", "get", "give", "go", "help", "mail", "make", "meet", "message", "mow", "order", "pack", "pay",
         "pick", "prep", "print", "put", "read", "renew", "reply", "return", "review", "schedule", "send", "sign", "start", "study",
         "submit", "take", "talk", "tell", "text", "vacuum", "walk", "wash", "water", "wrap", "write",
-    ].joined(separator: "|")
+    ]
+    private static let verbs = doing.joined(separator: "|")
 
     /// "so basically I just need to do the dishes" is "do the dishes". Empty when it was only talk.
     static func withoutTalk(_ piece: String) -> String {
@@ -215,10 +217,24 @@ public struct QuickAdd: Equatable, Sendable {
         return left.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
     }
 
+    /// What they said, without what they took back or how they felt about it.
+    static func meant(_ text: String) -> String { withoutTakeBacks(withoutChatter(text)) }
+
+    /// "I've been so tired lately but I still need to go to the gym" is "I still need to go to the
+    /// gym". Left alone when the first half has something to do in it ("I have to call Mom but…").
+    static func withoutChatter(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(
+            of: #"(?i)(^|[.!?\n]\s*)(?:(?:so|okay|ok|well|oh),?\s+)*(?:i'm|i've|i\s+am|i\s+was|we're|we've|it's|it\s+was|(?:today|work|school|this\s+week)\s+(?:is|was|has\s+been))\b(?:(?!\b(?:need|have|got|gotta|should|must|remind|remember|forget|forgot)\b)[^.!?\n])*?\bbut\s+(?=(?:i|we)\b)"#,
+            with: "$1", options: .regularExpression)
+    }
+
     /// "Call the dentist, no wait, call the doctor" is "call the doctor": what comes right before
     /// "no wait" goes, back to the last comma, sentence or "and".
     static func withoutTakeBacks(_ text: String) -> String {
-        text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(
+        // Only the day or the time changed: "Monday, scratch that, Tuesday" is Tuesday, for the same thing.
+        let when = #"(?:(?:on|by|this|next)\s+)?(?:today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|at\s+\w+"#
+        let changed = #"(?i)\b(?:"# + when + #")[\s,.]+(?:actually[\s,]+|no[\s,]+|wait[\s,]+|sorry[\s,]+|i\s+mean[\s,]+|scratch\s+that[\s,]+|never\s?mind[\s,]+)+(?="# + when + #")"#
+        return text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: changed, with: "", options: .regularExpression).replacingOccurrences(
             of: #"(?i)(?:^|(?<=[,.;!?\n])|(?<=\band\b)|(?<=\bthen\b))(?:(?!\band\b|\bthen\b)[^,.;!?\n])*[\s,.]*\b(?:actually,?\s+)?(?:no,?\s+wait|wait,?\s+no|scratch\s+that|never\s?mind)\b[\s,.]*"#,
             with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }

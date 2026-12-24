@@ -400,6 +400,7 @@ struct Composer: View {
     /// Before listening: the words you use, and the phone's AI ready to sort what you say.
     private func listenWell() {
         dictation.vocabulary = model.voiceVocabulary()
+        dictation.headStart = { said in model.intelligence.startSorting(said) }
         dictation.sort = { said in await model.intelligence.sort(said, now: model.now) }
         model.intelligence.prepareToSort()
     }

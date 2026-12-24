@@ -72,6 +72,9 @@ final class Dictation {
     /// about two seconds. Nil, or a nil answer, leaves it to the rules.
     @ObservationIgnored var sort: ((String) async -> [QuickAdd]?)?
     @ObservationIgnored private var sorting: Task<Void, Never>?
+    /// Gets the words so far each time you stop for a second, so the sorting has a head start.
+    @ObservationIgnored var headStart: ((String) -> Void)?
+    @ObservationIgnored private var breath: Task<Void, Never>?
 
     /// Decides when you've finished: a real silence, not the transcriber falling behind.
     @ObservationIgnored private var speech = SpeechPause(now: Date())
@@ -219,6 +222,7 @@ final class Dictation {
     func cancel() {
         sorting?.cancel()
         sorting = nil
+        breath?.cancel()
         quiet?.cancel()
         task?.cancel()
         task = nil
@@ -239,8 +243,19 @@ final class Dictation {
         if let text, !text.isEmpty, text != transcript {
             transcript = text
             speech.word(at: Date())
+            listenForBreath()
         }
         if final { deliver() }
+    }
+
+    private func listenForBreath() {
+        breath?.cancel()
+        guard let headStart else { return }
+        breath = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(0.9))
+            guard !Task.isCancelled, let self, self.isActive, !self.transcript.isEmpty else { return }
+            headStart(self.transcript)
+        }
     }
 
     /// The microphone, into whichever recogniser is in use.
@@ -283,6 +298,7 @@ final class Dictation {
 
     private func deliver() {
         guard state == .finishing || state == .listening, sorting == nil else { return }
+        breath?.cancel()
         quiet?.cancel()
         task?.cancel()
         task = nil
@@ -549,7 +565,8 @@ extension Dictation {
                 let phrase = max(0, sin(t * 1.3))
                 level = 0.12 + 0.55 * phrase * (0.6 + 0.4 * abs(sin(t * 9)))
                 let said = min(words.count, Int(t / 2.5) + 1)
-                transcript = words.prefix(said).joined()
+                let now = words.prefix(said).joined()
+                if now != transcript { transcript = now; listenForBreath() }
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }

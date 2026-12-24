@@ -27,7 +27,7 @@ public enum SpokenList {
         Use only what they said. If there's nothing to do, the list is empty.
         """
 
-    public static func prompt(_ said: String) -> String { "What they said:\n" + said }
+    public static func prompt(_ said: String) -> String { "What they said:\n" + QuickAdd.meant(said) }
 
     /// The AI's list, checked against what was said. Four things a small model gets wrong, and code
     /// doesn't: things nobody said, a day on the wrong thing, a shopping list in pieces, and a
@@ -36,7 +36,7 @@ public enum SpokenList {
     /// Nil when nothing in it can be trusted, or it's empty: then the rules' list stays. Losing
     /// what someone said is worse than showing a line they don't need.
     public static func checked(_ things: [Thing], said text: String, now: Date, calendar: Calendar) -> [QuickAdd]? {
-        let said = QuickAdd.withoutTakeBacks(text)
+        let said = QuickAdd.meant(text)
         let heard = words(said)
         let rules = QuickAdd.split(said, now: now, calendar: calendar).map { Item($0, when: "", heard: heard) }
         var kept: [Item] = [], dropped: [Item] = []
@@ -80,6 +80,34 @@ public enum SpokenList {
         }
         return list.isEmpty ? nil : list.map(\.add)
     }
+
+    /// The words the phone should expect to hear: short names from your own to-dos and calendar.
+    /// Apple asks for one or two words each, and up to a hundred, so a long title gives only the
+    /// names in it: "Email Priya about the deck" gives "Priya".
+    public static func vocabulary(_ phrases: [String]) -> [String] {
+        var seen = Set<String>(), list: [String] = []
+        for phrase in phrases {
+            let words = phrase.split(separator: " ").map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
+            var found: [String] = []
+            if words.count <= 2 {
+                found = [words.joined(separator: " ")]
+            } else {
+                // The first word is capital anyway, so it only counts with another one after it, and
+                // never when it's what to do.
+                var run: [String] = []
+                for (index, word) in (words + [""]).enumerated() where index > 0 || !QuickAdd.doing.contains(word.lowercased()) {
+                    if let first = word.first, first.isUppercase, run.count < 2 { run.append(word); continue }
+                    if !run.isEmpty, index - run.count > 0 || run.count > 1 { found.append(run.joined(separator: " ")) }
+                    run = word.first?.isUppercase == true ? [word] : []
+                }
+            }
+            for name in found where name.count > 1 && seen.insert(name.lowercased()).inserted { list.append(name) }
+        }
+        return Array(list.prefix(100))
+    }
+
+    /// The same words, whatever the commas and capitals: the phone tidies those at the very end.
+    public static func same(_ a: String, _ b: String) -> Bool { words(a) == words(b) }
 
     /// A name, and where its words are in what was said.
     private struct Item {

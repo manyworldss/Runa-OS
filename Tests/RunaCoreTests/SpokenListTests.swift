@@ -88,6 +88,9 @@ final class SpokenListTests: XCTestCase {
         XCTAssertEqual(checked("Call the dentist no wait call the doctor on Monday.", [("call the dentist", "on Monday"), ("call the doctor", "on Monday")])?.map(\.name), ["call the doctor"])
         XCTAssertEqual(checked("Pay the electric bill, no wait, I did that already, pay the internet bill.", [("pay the electric bill", ""), ("pay the internet bill", "")])?.map(\.name), ["pay the internet bill"])
         XCTAssertEqual(checked("Book a haircut, actually never mind, don't book the haircut, just buy shampoo.", [("book a haircut", ""), ("buy shampoo", "")])?.map(\.name), ["buy shampoo"])
+        XCTAssertEqual(QuickAdd.withoutTakeBacks("Oil change Monday, actually scratch that, Tuesday, and pay the ticket"), "Oil change Tuesday, and pay the ticket")
+        XCTAssertEqual(QuickAdd.withoutTakeBacks("Lunch at 3, no wait, at 4"), "Lunch at 4")
+        XCTAssertEqual(QuickAdd.withoutTakeBacks("Call Ana Monday and Tuesday"), "Call Ana Monday and Tuesday")
         XCTAssertEqual(QuickAdd.withoutTakeBacks("go to the gym and water the plants, no wait, wash the car"), "go to the gym and wash the car")
         XCTAssertEqual(QuickAdd.withoutTakeBacks("Book a haircut, actually never mind, just buy shampoo"), "just buy shampoo")
         XCTAssertEqual(checked("Remind me to call my mom because it's her birthday on Saturday.", [("call mom", "on Saturday"), ("buy birthday cake", "on Saturday")])?.map(\.name), ["call mom"])
@@ -95,5 +98,21 @@ final class SpokenListTests: XCTestCase {
 
     func testTwoThingsInOneNameAreTwo() {
         XCTAssertEqual(checked("Schedule a meeting with Jordan and send him the slides before Thursday.", [("Schedule a meeting with Jordan and send him the slides", "before Thursday")])?.count, 2)
+    }
+
+    func testHowTheyFeltIsNotAToDo() {
+        XCTAssertEqual(QuickAdd.withoutChatter("I've been so tired lately but I still need to go to the gym"), "I still need to go to the gym")
+        XCTAssertEqual(QuickAdd.withoutChatter("Today was rough but I still have to email the landlord."), "I still have to email the landlord.")
+        // Something to do in the first half stays.
+        for keep in ["I have to call Mom but I should text Dad first", "Call the bank but I need my card", "I'm sure I need to pay rent but I don't know when"] {
+            XCTAssertEqual(QuickAdd.withoutChatter(keep), keep)
+        }
+    }
+
+    func testTheWordsThePhoneShouldExpect() {
+        XCTAssertEqual(SpokenList.vocabulary(["Chemistry lab", "Email Priya about the deck", "Start the group work again", "Dinner with Ana Sofia Reyes", "New York trip plans", "chemistry lab"]),
+                       ["Chemistry lab", "Priya", "Ana Sofia", "Reyes", "New York"])
+        XCTAssertTrue(SpokenList.same("Call the bank, then laundry.", "call the bank then laundry"))
+        XCTAssertFalse(SpokenList.same("Call the bank", "Call the bank and"))
     }
 }

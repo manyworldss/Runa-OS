@@ -61,6 +61,7 @@ final class Intelligence {
     /// Nothing else is asked until then: the phone answers one question at a time, and while
     /// you're talking, yours comes first.
     @ObservationIgnored private var talkingUntil = Date.distantPast
+    @ObservationIgnored private var early: (said: String, answer: Task<[SpokenList.Thing]?, Never>)?
     @ObservationIgnored private var reading: Task<Void, Never>?
     /// Titles still to read once you've finished talking.
     @ObservationIgnored private var waitingToRead: CalendarService?
@@ -286,6 +287,8 @@ final class Intelligence {
     /// Your list is sorted, or you closed the panel: anything that waited can go on.
     func doneTalking() {
         talkingUntil = .distantPast
+        early?.answer.cancel()
+        early = nil
         guard let service = waitingToRead else { return }
         waitingToRead = nil
         // A moment for the reading that was stopped to let go.
@@ -295,20 +298,42 @@ final class Intelligence {
         }
     }
 
+    /// Begins on what you've said so far, at a pause. If those turn out to be all your words, the
+    /// answer is on its way when you tap Done. If you go on, the next pause starts again.
+    func startSorting(_ said: String) {
+        guard isAvailable, said.split(separator: " ").count > 3, early.map({ !SpokenList.same($0.said, said) }) ?? true else { return }
+        early?.answer.cancel()
+        early = (said, ask(said))
+    }
+
     /// What you said, as things to do. Nil when the rules should do it: no Apple Intelligence,
     /// something short they already have, or no answer in time.
     ///
-    /// On fifty made-up lists the rules alone had 8 of the first 30 right; this, checked by
-    /// `SpokenList.checked`, does far better (Design/Instructions.md, "Voice").
+    /// The answer is checked against your words by `SpokenList.checked`. How often each one gets
+    /// it right is in Design/Instructions.md, "Voice".
     func sort(_ said: String, now: Date) async -> [QuickAdd]? {
-        let calendar = Calendar.current
         defer { doneTalking() }
         guard isAvailable, said.split(separator: " ").count > 3 else { return nil }
+        #if DEBUG
+        let began = Date(), ahead = early.map { SpokenList.same($0.said, said) } ?? false
+        defer { NSLog("RunaVoice sorted in %.1f s%@", Date().timeIntervalSince(began), ahead ? ", with a head start" : "") }
+        #endif
+        startSorting(said)
+        guard let answer = early?.answer else { return nil }
+        // Slower than this and you'd wonder whether it heard you.
+        let limit = Task { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { answer.cancel() } }
+        defer { limit.cancel() }
+        let things = await withTaskCancellationHandler { await answer.value } onCancel: { answer.cancel() }
+        return things.flatMap { SpokenList.checked($0, said: said, now: now, calendar: .current) }
+    }
+
+    /// One question to the phone's AI, on its own.
+    private func ask(_ said: String) -> Task<[SpokenList.Thing]?, Never> {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = (sorter as? LanguageModelSession) ?? LanguageModelSession(instructions: SpokenList.instructions)
             sorter = nil
-            let asking = Task { () -> [SpokenList.Thing]? in
+            return Task {
                 do {
                     let answer = try await session.respond(to: SpokenList.prompt(said), generating: SpokenThings.self,
                                                            options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600))
@@ -320,21 +345,9 @@ final class Intelligence {
                     return nil
                 }
             }
-            // Slower than this and you'd wonder whether it heard you.
-            let limit = Task { try? await Task.sleep(for: .seconds(7)); asking.cancel() }
-            defer { limit.cancel() }
-            #if DEBUG
-            let began = Date()
-            defer { NSLog("RunaVoice sorted in %.1f s", Date().timeIntervalSince(began)) }
-            #endif
-            let things = await withTaskCancellationHandler { await asking.value } onCancel: { asking.cancel() }
-            #if DEBUG
-            NSLog("RunaVoice answer: %@", things.map { "\($0.count) things" } ?? "none")
-            #endif
-            return things.flatMap { SpokenList.checked($0, said: said, now: now, calendar: calendar) }
         }
         #endif
-        return nil
+        return Task { nil }
     }
 
     // MARK: 4. Wording the day

@@ -70,18 +70,30 @@ let cases: [Said] = [
     Said(text: "I need paper towels, dish soap, and I should also vacuum the living room.", want: [.init("paper towels dish soap"), .init("vacuum living room")]),
     Said(text: "Finish my application essay by Sunday and ask my professor for a recommendation letter.", want: [.init("essay", "Sun 27"), .init("professor recommendation")]),
     Said(text: "Call grandma, she's been asking about me.", want: [.init("call grandma")]),
-    // Dec 24, written before voice went first in line and before the rules learned "I've been so
+    // Dec 24, the next ten, written before voice went first in line and before the rules learned "I've been so
     // tired lately but I still need to…".
-    Said(text: "Today was rough but I still have to email the landlord and take the recycling out.", want: [.init("landlord"), .init("recycling")], never: ["rough", "today"], kept: true),
-    Said(text: "Uh let's see, renew my passport, get passport photos, and um, book the flights.", want: [.init("renew passport"), .init("passport photos"), .init("flights")], kept: true),
-    Said(text: "I need to return that sweater before Saturday and I've gotta drop off a package at the post office.", want: [.init("return sweater", "Sat 26"), .init("package post office")], kept: true),
-    Said(text: "Practice my presentation tonight and then print the handouts tomorrow morning.", want: [.init("presentation", "Thu 24"), .init("handouts", "Fri 25")], kept: true),
-    Said(text: "We're out of dog food so I need to grab some, and the dog needs a vet appointment.", want: [.init("dog food"), .init("vet appointment")], kept: true),
-    Said(text: "Text Jordan and Priya about dinner on Saturday.", want: [.init("jordan priya dinner", "?")], kept: true),
-    Said(text: "Oil change Monday, actually scratch that, Tuesday, and pay the parking ticket.", want: [.init("oil change", "Tue 29"), .init("parking ticket")], kept: true),
-    Said(text: "I keep forgetting to water the plants, and I should cancel that free trial before it charges me.", want: [.init("water plants"), .init("cancel free trial")], kept: true),
-    Said(text: "Study for chemistry for two hours tomorrow and do the reading for history.", want: [.init("study chemistry", "Fri 25"), .init("reading history")], kept: true),
-    Said(text: "Pick up my prescription.", want: [.init("pick prescription")], kept: true),
+    Said(text: "Today was rough but I still have to email the landlord and take the recycling out.", want: [.init("landlord"), .init("recycling")], never: ["rough", "today"]),
+    Said(text: "Uh let's see, renew my passport, get passport photos, and um, book the flights.", want: [.init("renew passport"), .init("passport photos"), .init("flights")]),
+    Said(text: "I need to return that sweater before Saturday and I've gotta drop off a package at the post office.", want: [.init("return sweater", "Sat 26"), .init("package post office")]),
+    Said(text: "Practice my presentation tonight and then print the handouts tomorrow morning.", want: [.init("presentation", "Thu 24"), .init("handouts", "Fri 25")]),
+    Said(text: "We're out of dog food so I need to grab some, and the dog needs a vet appointment.", want: [.init("dog food"), .init("vet appointment")]),
+    Said(text: "Text Jordan and Priya about dinner on Saturday.", want: [.init("jordan priya dinner", "?")]),
+    Said(text: "Oil change Monday, actually scratch that, Tuesday, and pay the parking ticket.", want: [.init("oil change", "Tue 29"), .init("parking ticket")]),
+    Said(text: "I keep forgetting to water the plants, and I should cancel that free trial before it charges me.", want: [.init("water plants"), .init("cancel free trial")]),
+    Said(text: "Study for chemistry for two hours tomorrow and do the reading for history.", want: [.init("study chemistry", "Fri 25"), .init("reading history")]),
+    Said(text: "Pick up my prescription.", want: [.init("pick prescription")]),
+
+    // Dec 24, ten more, written after those rules and before anything was run on them.
+    Said(text: "Hmm what do I need to do, I need to call my insurance company and I need to clean out the fridge.", want: [.init("insurance"), .init("clean fridge")], kept: true),
+    Said(text: "Buy a birthday card for Sam by Friday, and wrap the gift.", want: [.init("birthday card sam", "Fri 25"), .init("wrap gift")], kept: true),
+    Said(text: "My sister's flight lands at six so I gotta leave for the airport, and before that get gas.", want: [.init("airport", "?"), .init("gas")], kept: true),
+    Said(text: "Sign the permission slip tonight, send in the rent, and don't let me forget the library books.", want: [.init("permission slip", "Thu 24"), .init("rent"), .init("library books")], kept: true),
+    Said(text: "I really should go through my email, I've got like two hundred unread, and answer the one from the bank.", want: [.init("email"), .init("bank")], kept: true),
+    Said(text: "Gym Monday Wednesday and Friday.", want: [.init("gym", "?")], kept: true),
+    Said(text: "Work was a mess this morning but I need to finish the budget and send it to finance by Tuesday.", want: [.init("finish budget", "?"), .init("send finance", "Tue 29")], never: ["mess"], kept: true),
+    Said(text: "Make a dentist appointment for the kids and one for me.", want: [.init("dentist kids")], kept: true),
+    Said(text: "Trash goes out tomorrow. Also I need to defrost the turkey.", want: [.init("trash", "Fri 25"), .init("defrost turkey")], kept: true),
+    Said(text: "Okay first laundry, then dishes, then I'm gonna work on the slides for an hour.", want: [.init("laundry"), .init("dishes"), .init("slides")], kept: true),
 ]
 
 /// Words that are how somebody got there, not the thing to do.
