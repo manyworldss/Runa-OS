@@ -176,11 +176,16 @@ final class WalkTests: XCTestCase {
         tap(app.buttons["Done"].firstMatch, "Done")
         XCTAssertTrue(has("tomorrow") || has("Tomorrow", 1), "Week doesn't show the new day")
         app.buttons["Today"].firstMatch.tap()
-        XCTAssertTrue(find(app.staticTexts[name].firstMatch), "it isn't on Today, a day before")
+        // Today shows five to-dos and puts the rest behind "See all", which goes to Week.
+        let onToday = find(app.staticTexts[name].firstMatch)
+        let seeAll = button("See all")
+        XCTAssertTrue(onToday || find(seeAll), "it isn't on Today, a day before, and there's no See all")
         shot("4-today")
+        print("WALK on Today: \(onToday)")
+        if !onToday { openTodos() }
 
-        // A time, from its page on Today. Each change moves the row, and the page has to stay.
-        openPage(app.staticTexts[name].firstMatch, "the to-do on Today")
+        // A time, from its page. Each change moves the row, and the page has to stay.
+        openPage(app.staticTexts[name].firstMatch, "the to-do, a day before")
         tap(app.buttons["No date"].firstMatch, "No date")
         sleep(1)
         XCTAssertTrue(app.buttons["No date"].exists, "its page shut when the day changed")
