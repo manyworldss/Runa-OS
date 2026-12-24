@@ -73,7 +73,10 @@ final class Intelligence {
     func refreshAvailability(enabled: Bool) {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            switch SystemLanguageModel.default.availability {
+            RunaApp.mark("asking for the AI")
+            let availability = SystemLanguageModel.default.availability
+            RunaApp.mark("AI answered")
+            switch availability {
             case .available:
                 isAvailable = enabled
                 note = enabled ? "On, using Apple's on-device model. Nothing leaves this device." : "Off. Runa uses its plain rules."

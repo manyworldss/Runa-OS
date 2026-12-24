@@ -16,12 +16,23 @@ struct RunaApp: App {
         #if DEBUG && os(iOS) && targetEnvironment(simulator)
         SpeedCheck.began = SpeedCheck.sinceLaunch()
         #endif
+        Self.mark("start")
         Typography.register()
         let (container, syncNote) = Self.makeContainer()
+        Self.mark("database")
         let model = RunaModel(container: container, syncNote: syncNote)
+        Self.mark("model")
         _model = State(initialValue: model)
         NotificationActions.shared.start(model: model)
         RunaTips.start()
+        Self.mark("ready")
+    }
+
+    /// Times the steps of opening, in the simulator (`SpeedCheck.mark`). Nothing in a real build.
+    static func mark(_ step: String) {
+        #if DEBUG && os(iOS) && targetEnvironment(simulator)
+        SpeedCheck.mark(step)
+        #endif
     }
 
     var body: some Scene {
@@ -46,7 +57,10 @@ struct RunaApp: App {
             PhoneView(model: model)
                 .preferredColorScheme(model.settings.colorScheme)
                 #if DEBUG && targetEnvironment(simulator)
-                .task { await model.seedIfAsked() }
+                .task {
+                    Self.mark("on screen")
+                    await model.seedIfAsked()
+                }
                 #endif
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) {

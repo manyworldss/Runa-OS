@@ -104,6 +104,12 @@ enum SpeedCheck {
         return Date().timeIntervalSince1970 - Double(start.tv_sec) - Double(start.tv_usec) / 1_000_000
     }
 
+    /// How long after launch a step of opening was reached: "RunaOpen database 412 ms". Read it with
+    /// `xcrun simctl spawn <phone> log show --predicate 'eventMessage CONTAINS "RunaOpen"'`.
+    static func mark(_ step: String) {
+        NSLog("RunaOpen %@ %d ms", step, Int(sinceLaunch() * 1000))
+    }
+
     nonisolated static func say(_ line: String) {
         print("SPEED \(line)")
         fflush(stdout)
