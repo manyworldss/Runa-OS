@@ -757,7 +757,7 @@ final class InsightTests: XCTestCase {
 
     func testDictatedListsSplitIntoToDos() {
         let commas = QuickAdd.split("buy milk, call mom, and the essay due friday hard", now: at(0, 9), calendar: calendar)
-        XCTAssertEqual(commas, ["buy milk", "call mom", "and the essay due friday hard"])
+        XCTAssertEqual(commas, ["buy milk", "call mom", "the essay due friday hard"])
         XCTAssertEqual(QuickAdd.parse(commas[2], now: at(0, 9), calendar: calendar).name, "the essay")
 
         let sentences = QuickAdd.split("Essay due Friday, it's hard. Groceries tomorrow, easy.", now: at(0, 9), calendar: calendar)

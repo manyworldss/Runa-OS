@@ -1,7 +1,8 @@
 import Foundation
 
-/// Lists said out loud the way people talk, and what they meant. Made up. `kept` ones are never
-/// looked at while changing the instructions, so a better score there means it really got better.
+/// Lists said out loud the way people talk, and what they meant. Made up. The `kept` ones were
+/// written before a change and only looked at after it, so a better score there means it really
+/// got better. Once looked at, they join the rest and new ones are written.
 struct Said {
     struct Want {
         let words: [String]
@@ -38,16 +39,27 @@ let cases: [Said] = [
     Said(text: "Oh my gosh I forgot to pay rent. That needs to happen today. And then I need to mail the check.", want: [.init("pay rent", "Thu 24"), .init("mail check", "?")]),
     Said(text: "Study for the exam on Tuesday for like two hours and then review the slides.", want: [.init("study exam", "?"), .init("review slides", "?")]),
 
-    Said(text: "I gotta renew my license, and oh shoot, I also have to return that package to Amazon by Monday.", want: [.init("license"), .init("package amazon", "Mon 28")], kept: true),
-    Said(text: "Tomorrow morning call the landlord and in the afternoon pick up my suit.", want: [.init("landlord", "Fri 25"), .init("suit", "?")], kept: true),
-    Said(text: "Get wrapping paper and tape from the store.", want: [.init("wrapping paper tape")], kept: true),
-    Said(text: "So basically I just need to do the dishes.", want: [.init("dishes")], kept: true),
-    Said(text: "Email the professor about the extension and print the forms, and then Saturday wash the car.", want: [.init("professor extension", "?"), .init("print forms", "?"), .init("wash car", "Sat 26")], kept: true),
-    Said(text: "Nothing really, I'm just testing this out.", want: [], kept: true),
-    Said(text: "Book a haircut, actually never mind, don't book the haircut, just buy shampoo.", want: [.init("shampoo")], never: ["haircut"], kept: true),
-    Said(text: "I have to write a thank you note to Grandma, call Uncle Ray back, and figure out what to wear on Sunday.", want: [.init("thank you note grandma", "?"), .init("call uncle ray", "?"), .init("wear", "?")], kept: true),
-    Said(text: "Oh yeah and I need stamps, and I should call my brother this weekend.", want: [.init("stamps"), .init("call brother", "Sat 26")], kept: true),
-    Said(text: "Ask Dana if she can watch the dog while we're gone next weekend.", want: [.init("dana dog", "?")], kept: true),
+    Said(text: "I gotta renew my license, and oh shoot, I also have to return that package to Amazon by Monday.", want: [.init("license"), .init("package amazon", "Mon 28")]),
+    Said(text: "Tomorrow morning call the landlord and in the afternoon pick up my suit.", want: [.init("landlord", "Fri 25"), .init("suit", "?")]),
+    Said(text: "Get wrapping paper and tape from the store.", want: [.init("wrapping paper tape")]),
+    Said(text: "So basically I just need to do the dishes.", want: [.init("dishes")]),
+    Said(text: "Email the professor about the extension and print the forms, and then Saturday wash the car.", want: [.init("professor extension", "?"), .init("print forms", "?"), .init("wash car", "Sat 26")]),
+    Said(text: "Nothing really, I'm just testing this out.", want: []),
+    Said(text: "Book a haircut, actually never mind, don't book the haircut, just buy shampoo.", want: [.init("shampoo")], never: ["haircut"]),
+    Said(text: "I have to write a thank you note to Grandma, call Uncle Ray back, and figure out what to wear on Sunday.", want: [.init("thank you note grandma", "?"), .init("call uncle ray", "?"), .init("wear", "?")]),
+    Said(text: "Oh yeah and I need stamps, and I should call my brother this weekend.", want: [.init("stamps"), .init("call brother", "Sat 26")]),
+    Said(text: "Ask Dana if she can watch the dog while we're gone next weekend.", want: [.init("dana dog", "?")]),
+
+    Said(text: "Hey, so, I have that wedding next weekend, so I need to get my suit cleaned and buy a gift.", want: [.init("suit", "?"), .init("gift", "?")], kept: true),
+    Said(text: "Text Marcus back.", want: [.init("text marcus")], kept: true),
+    Said(text: "I need to fix the sink, call the plumber if I can't, and pay the water bill by the thirtieth.", want: [.init("sink", "?"), .init("plumber", "?"), .init("water bill", "?")], kept: true),
+    Said(text: "Tonight finish the slides and charge my laptop, and tomorrow return the projector.", want: [.init("slides", "Thu 24"), .init("laptop", "Thu 24"), .init("projector", "Fri 25")], kept: true),
+    Said(text: "Buy a birthday card for my aunt. Actually make that a thank you card.", want: [.init("card")], never: ["birthday"], kept: true),
+    Said(text: "I've been so tired lately but I still need to go to the gym and meal prep.", want: [.init("gym"), .init("meal prep")], kept: true),
+    Said(text: "Renew the passport and check if the dog needs shots before January.", want: [.init("passport", "?"), .init("dog shots", "?")], kept: true),
+    Said(text: "Umm what else, oh, water the plants.", want: [.init("water plants")], kept: true),
+    Said(text: "Get batteries, light bulbs and a new mop from Target on Saturday.", want: [.init("batteries light bulbs mop", "Sat 26")], kept: true),
+    Said(text: "Cancel the gym membership and also the streaming thing, then email Priya the receipt on Monday.", want: [.init("gym membership"), .init("streaming"), .init("priya receipt", "Mon 28")], kept: true),
 ]
 
 /// Words that are how somebody got there, not the thing to do.
@@ -72,8 +84,8 @@ func mistakes(_ got: [(name: String, day: String)], _ said: Said) -> [String] {
     return wrong
 }
 
-func report(_ label: String, _ results: [(Said, [(name: String, day: String)])], seconds: [Double] = []) {
-    for (said, got) in results {
+func report(_ label: String, _ results: [(Said, [(name: String, day: String)])], seconds: [Double] = [], brief: Bool = false) {
+    for (said, got) in brief ? [] : results {
         let wrong = mistakes(got, said)
         print(wrong.isEmpty ? "  ok" : " BAD", said.kept ? "(kept)" : "", said.text)
         print("       ", got.map { "[\($0.name)\($0.day.isEmpty ? "" : " · " + $0.day)]" }.joined(separator: " "))

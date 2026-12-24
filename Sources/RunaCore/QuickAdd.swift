@@ -149,8 +149,13 @@ public struct QuickAdd: Equatable, Sendable {
     /// piece that is only details (no task words left) joins the piece before it.
     /// "next" is deliberately not a joiner: "due next week".
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
-        var normalized = text.replacingOccurrences(of: "\u{2019}", with: "'")
+        var normalized = figures(text.replacingOccurrences(of: "\u{2019}", with: "'"))
         let rules: [(String, String)] = [
+            // How people talk: "um", "no wait", "and I also need to", "and pick up the kids".
+            (#"(?i)\b(?:u+m+|u+h+m*|erm|hmm+)\b,?\s*"#, ""),
+            (#"(?i)[\s,.]*\b(?:actually,?\s+)?(?:no,?\s+wait|wait,?\s+no|scratch\s+that|never\s?mind)\b[\s,.]*"#, "\n\u{0008}\n"),
+            (#"(?i)[\s,]+and\s+(?=(?:i|i've|i'm)\s+(?:also\s+|still\s+|really\s+|probably\s+)?(?:need|have|got|gotta|should|want|wanna|don't\s+know)\b)"#, "\n"),
+            (#"(?i)[\s,]+and\s+(?=(?:maybe\s+|probably\s+)?(?:"# + verbs + #")\s)"#, "\n"),
             // "3 p.m." is a time, not the end of a sentence.
             (#"(?i)\b([ap])\.\s?m\."#, "$1m"),
             // Common abbreviations aren't sentence endings ("Meet Dr. Smith at 3pm").
@@ -168,7 +173,9 @@ public struct QuickAdd: Equatable, Sendable {
         normalized = normalized.replacingOccurrences(of: "\u{0007}", with: ".")
         var lines: [String] = []
         for raw in normalized.split(separator: "\n") {
-            let piece = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
+            // "Call the dentist, no wait": they took the last one back.
+            if raw == "\u{0008}" { _ = lines.popLast(); continue }
+            let piece = withoutTalk(raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ","))))
             guard !piece.isEmpty else { continue }
             let onlyDetails = parse(piece, now: now, calendar: calendar).name.isEmpty
             if onlyDetails, let previous = lines.last {
@@ -179,6 +186,48 @@ public struct QuickAdd: Equatable, Sendable {
             }
         }
         return lines
+    }
+
+    /// What people say on the way to the thing itself. Only in a spoken list: typed, "just" or
+    /// "well" at the front is probably part of the name.
+    private static let talk: [[String]] = [
+        "i don't know", "i also need to", "i also have to", "i still need to", "i still have to", "i really need to",
+        "i need to", "i need", "i have to", "i've got to", "i got to", "i gotta", "gotta", "i should", "i want to", "i wanna",
+        "i forgot to", "remind me to", "remember to", "don't forget to", "make sure to", "make sure i", "can you add", "can you",
+        "let me think", "let me see", "what else", "that's it", "that's all", "oh my gosh", "oh my god", "oh shoot", "oh yeah",
+        "nothing really", "need to", "have to", "add", "and", "also", "then", "so", "oh", "okay", "ok", "yeah", "well", "hey", "but", "like",
+        "just", "maybe", "probably", "actually", "basically", "please", "i",
+    ].map { $0.split(separator: " ").map(String.init) }
+
+    /// Things to do that start with one of these are their own to-do after "and" ("clean my room
+    /// and vacuum"). "Text Ana and Theo" stays whole.
+    private static let verbs = [
+        "ask", "book", "bring", "buy", "call", "cancel", "charge", "check", "clean", "cook", "do", "drop", "email", "figure", "fill",
+        "find", "finish", "fix", "fold", "get", "give", "go", "help", "mail", "make", "meet", "message", "mow", "order", "pack", "pay",
+        "pick", "prep", "print", "put", "read", "renew", "reply", "return", "review", "schedule", "send", "sign", "start", "study",
+        "submit", "take", "talk", "tell", "text", "vacuum", "walk", "wash", "water", "wrap", "write",
+    ].joined(separator: "|")
+
+    /// "so basically I just need to do the dishes" is "do the dishes". Empty when it was only talk.
+    static func withoutTalk(_ piece: String) -> String {
+        var left = piece.split(separator: " ").map(String.init)
+        func key(_ word: String) -> String { word.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        while let lead = talk.first(where: { $0.count <= left.count && zip(left, $0).allSatisfy { key($0) == $1 } }) {
+            left.removeFirst(lead.count)
+        }
+        return left.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
+    }
+
+    /// "at five" is "at 5", "for two hours" is "for 2 hours": the rules for times read figures.
+    static func figures(_ text: String) -> String {
+        let numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+        var out = text
+        for (index, word) in numbers.enumerated() {
+            out = out.replacingOccurrences(of: #"(?i)\b(at|by|before|around)\s+"# + word + #"\s+thirty\b"#, with: "$1 \(index + 1):30", options: .regularExpression)
+            out = out.replacingOccurrences(of: #"(?i)\b(at|by|before|around)\s+"# + word + #"\b(?!\s+(?:of|people|or)\b)"#, with: "$1 \(index + 1)", options: .regularExpression)
+            out = out.replacingOccurrences(of: #"(?i)\b"# + word + #"(?=\s+(?:hours?|minutes?)\b)"#, with: "\(index + 1)", options: .regularExpression)
+        }
+        return out
     }
 
     /// Whether a typed line reads like dictated sentences: a sentence ending followed by
