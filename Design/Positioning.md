@@ -38,3 +38,26 @@ The owner, after seeing many planners being built: "They are helpful but not sma
 - **Where Runa can be different:** more steps isn't more help. Runa brings up one thing, at a time you can do it, after looking at what else is on that day, and never brings it up if it's already on your list.
 - **Our test for "smart":** you had forgotten it, it matters, and there's still time to do it. All three, or Runa stays silent. The 6 in 10 question to testers measures the first.
 - **Worth borrowing later:** Orivo reads a shift or class timetable from a photo. That would fill in work hours for people whose shifts change. Parked until a tester has that problem.
+
+# Exoplan, and whether Runa's AI should have its own name (Dec 24, 2026)
+
+The owner asked about "Xplo plan" (most likely Exoplan, by its sound and because its assistant has a name), and whether Runa should name and train an assistant too. Read through search summaries of Exoplan's site and store pages. We haven't used it.
+
+| | Exoplan | Runa |
+|---|---|---|
+| The idea | Reads sleep and heart rate, predicts your energy, and plans your day around it | Reminds you of what you'd forget, and finds time to do it |
+| The AI | "Pathfinder": you type or say what you want, it changes the calendar, and a screen shows what will change first | Works in the background. No chat |
+| What leaves the phone | Requests go to OpenAI. Recent health data goes to Exoplan's server, which it says doesn't store it | Off until you turn it on, shown first |
+| Price | Pathfinder is in Pro. Their own pages disagree: $4.99 or $9.99 a month | Not decided |
+
+- **Not worth following:** planning by energy needs Apple Health, which we've parked, and a guess about how you'll feel.
+- **Worth noticing:** their latest notes say the confirm screen "now shows exactly what will change". Runway's draft already does that.
+
+**Naming the AI. Proposed, the owner hasn't decided: no second name.** Runa is the name.
+
+- **For a name:** people like a chatbot more at first when it seems human, and they're drawn to try things that sound capable (Khadpe et al., 2020).
+- **Against:** the same study, with 260 people and the same chatbot described in different ways, found that the more capable it sounded, the worse people judged it after using it. In about 35,000 real customer chats and some experiments, a human-like chatbot made people who were already angry less satisfied, because they'd expected more of it (Crolic, Thomaz, Hadi & Stephen, 2022). Seeming more human doesn't reliably make people trust it more (arXiv 2512.17898, 2025).
+- **The limit of that:** those are chatbots. We found no study of a planner with a named assistant against one without.
+- **What would change our mind:** testers who go looking for someone to talk to, or who don't notice that Runa did anything for them.
+
+**Training it. Proposed:** write its instructions and examples, and let it learn from your answers on your phone. Don't train a model: Apple's add-on for its own model has to be trained again each time Apple updates it, and it needs examples from people's lives, which Runa doesn't collect.
