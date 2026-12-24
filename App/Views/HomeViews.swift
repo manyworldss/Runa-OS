@@ -668,15 +668,19 @@ extension TodoCard {
         .foregroundStyle(soon ? Theme.soon : Theme.muted)
     }
 
-    /// 44 points to press, without making the line taller.
+    /// Room to press, without making the line taller. It grows down and to the right, never up:
+    /// the name is right above, and a tap on that has to open the page (until Dec 24 the lower
+    /// part of the name planned it instead).
     private func tappable(_ text: String) -> some View {
         Text(text)
             .font(Theme.sans(.subheadline, .medium))
             .foregroundStyle(Theme.accentText)
             .fixedSize()
-            .padding(.vertical, Space.m)
+            .padding(.bottom, Space.l)
+            .padding(.trailing, Space.l)
             .contentShape(Rectangle())
-            .padding(.vertical, -Space.m)
+            .padding(.bottom, -Space.l)
+            .padding(.trailing, -Space.l)
     }
 
     /// The days to pick from.

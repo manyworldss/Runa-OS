@@ -10,6 +10,36 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### A tap on a to-do's name opens it · Dec 24
+
+- **What was wrong:** a to-do with no date has "Plan Mon, 8:30 PM" right under its name, and that button's touch area reached up over the name. Tapping the name put it on the calendar and never opened it. Found by a script that taps, and proved with a test that taps the name in three places.
+- **Changed:** the button's extra room goes down and to the right, never up.
+- **Why:** when two things you can press sit close together, the space between them belongs to the one that does less. Opening a page is easy to back out of. Something landing on your calendar that you didn't ask for isn't "helpful."
+
+### Helpful, smarter, easier · Dec 24
+
+- **Decided (the owner):** those are the three words. "We want to make people's lives easier and be helpful at the same time while not being a hindrance." A phone is "an extension of us," and Runa should make that extension "helpful and smarter versus being a distraction or taking up time."
+- **How it's used:** every feature, line and notification has to be at least one of the three, and never in the way. If it isn't, it's cut or parked.
+- **Never:** an app that "constantly spams or is in the way or is annoying."
+- **Why it's defensible:** people already use the world around them to remember for them, from a note on the door to a phone. It has a name, cognitive offloading (Risko & Gilbert, 2016). The catch: they do it when they *believe* it helps, and that belief isn't always right. So Runa has to earn it by being right, and be quiet when it has nothing.
+- **What would change our mind:** testers who turn the notifications off, or who say Runa was one more thing to check.
+
+### Looks are never for sale · Dec 24
+
+- **Decided (the owner):** no charging for themes, colours or app icons. "That's just kind of lame." A special theme sold after launch was considered, and the answer was the same.
+- **Decided (the owner):** make it helpful first. "If people want to pay for it later on, they can." No target for how many.
+- **Still open:** what is in Pro, and whether it's the AI. The owner: "we don't know how the app is going to function without an AI component to it."
+- **What we know about that:** without any AI, Runa still reads the calendar, sorts out a spoken list, finds times, builds a runway, and brings up packing, presents and interviews from its own rules. What only an AI adds is everything those rules don't know, like a cake, a passport or a table for six.
+- **Proposed (Claude):** the basic app is whatever works with no AI. "Runa noticed" is what might be worth paying for later, with some of it free so people can see it work. Nothing gets locked until testers tell us what they'd miss.
+- **What would change our mind:** the owner's two weeks with the AI. If it finds nothing the rules didn't, there's nothing there to sell.
+
+### "What am I forgetting?" is the selling point · Dec 24
+
+- **Decided (the owner):** "We should aim for what am I forgetting with Runa. I think that could be the selling point." And Runa has to be "worth paying for."
+- **Why it's defensible:** remembering to do something later has a name, prospective memory. In a diary study of adults aged 18 to 89, forgetting to do things was the most common kind of slip, and the one with the most serious results (PLOS One, 2020). Plenty of apps hold a list. We've found one, Composed, that comes close to looking for what isn't on it.
+- **What it rests on so far:** the owner's own weeks. Nobody else has been told something by Runa that they'd truly forgotten. The Gemini trial and the 6-in-10 question are how we find out.
+- **What follows:** the AI's instructions get their own page and a log, `Design/Instructions.md`, and a change goes in only if it does better on the same weeks. What gets people to pay is in `Design/Positioning.md`.
+
 ### A to-do's page stays open while you change it · Dec 23
 
 - **What went wrong:** each row showed its own page. A new day moved the row to another part of the list, and the page shut with it, before you could pick a time. It's likely part of the owner's "I'm trying to change the date… it doesn't change in the app."
@@ -253,7 +283,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ### Runa is free, with a paid Pro · Dec 22
 
 - **Decided (the owner):** "We are definitely going freemium." What's in Pro, the price and the date are still open.
-- **Proposed line between them:** free Runa makes sure nothing gets forgotten. Pro plans the whole week for you. So to-dos, voice, nudges, reminders and "What am I forgetting?" stay free, and Runway is the first candidate for Pro.
+- **Proposed line between them** (reopened Dec 24, see "Looks are never for sale")**:** free Runa makes sure nothing gets forgotten. Pro plans the whole week for you. So to-dos, voice, nudges, reminders and "What am I forgetting?" stay free, and Runway is the first candidate for Pro.
 - **No ads, ever (the owner):** "I'll never serve ads no matter the price or offer."
 - **Proposed, never for sale:** privacy, undo, accessibility, and a reminder about something that matters.
 - **During the test:** everything is unlocked and there's no upgrade page. Testers are told some of it may be paid later, so nobody feels tricked.
@@ -467,6 +497,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ## Parked
 
 Good ideas for later, with what we know so far. Not promises.
+
+### Studying how people use Runa
+
+- **The idea (the owner, Dec 24):** make the agent and the app, then study what happens between people and it. "The only way I could do that is if I send out surveys, because I can't read the data." Set aside for now.
+- **It's more possible than that:** Runa not collecting anything doesn't stop somebody handing it over. In a study, people agree first, see what's in it, and send it themselves. It's called data donation (Gomez Ortega, Bourgeois & Kortuem). Interviews and a short diary work too.
+- **What it would need:** a screen that shows exactly what would be sent, counts instead of names, and a university's ethics review if it's for a degree or for publishing.
+
+### Posting about it
+
+- **The plan (the owner, Dec 24):** post about building Runa, "probably" from February or later, once it's more polished. "I'm going to have to put myself out there."
+- **What helps now:** the portfolio page in Notion stays true, and the story is written down as it happens.
 
 ### Waiting for the AI
 

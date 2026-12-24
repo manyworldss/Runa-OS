@@ -66,3 +66,20 @@ The owner asked about "Xplo plan" (most likely Exoplan, by its sound and because
 - **Corrected the same day:** this page first said Apple lets apps train an add-on for its model. That seems to have ended with iOS 27. Apple's page for it now goes to a general one, and developers quoting Apple say its last version doesn't work with iOS 27. Not checked in Xcode.
 - **Exoplan** sends requests to OpenAI's model, so it's most likely instructions there too. That's a guess. We can't see inside.
 - **What's worth the effort instead:** a set of real and made-up weeks, with what a good reminder would have been for each, and which ones deserve silence. Then any change to the instructions can be tested. The Gemini trial's two weeks of notes are the start of it, and Apple's Evaluations framework (iOS 27) can run it.
+
+# What gets people to pay (Dec 24, 2026)
+
+The owner: "marketing and functionality and taste are the three pillars of what makes somebody want to pay for an app," and "I want something that's going to be worth paying for." Numbers are from press, store pages and the makers' own posts, read through search summaries.
+
+| | What we know | What we don't |
+|---|---|---|
+| **Exoplan** | One idea in a few words, "energy-aware calendar". The founder posts about building it, it was entered in RevenueCat's Shipaton contest, and a blog brings in searches. The AI is the paid part | How many people pay. One listing shows 3.6 stars from 11 ratings, so it's probably early |
+| **Structured** | Over 1,000 downloads in its first month with no ads, then people sharing it, App Store features, and coming up for "day planner". About 15 million downloads now. The free app is useful, and Pro sells what saves repeating yourself: recurring to-dos, calendar import, replanning, AI | How many pay. Two pages say 230,000 and 500,000 |
+| **Sunflower** | Two years of work, about 30,000 people on a waiting list before launch, $4.2 million raised. Free for one inbox, about $10 a month for more | How many pay. It launched this month |
+
+**The three pillars hold up, with two missing.**
+
+- **Function and taste:** what people get out of the free version predicts whether they'll pay (Tyrväinen & Karjaluoto, 2024).
+- **Missing: trust.** In the same study, trust in the maker carries part of that. An earlier survey of app users found the same (PACIS, 2017). It matters more for an app that reads your calendar.
+- **Missing: proof, early.** Most people who cancel a free trial do it on the first day (RevenueCat, 2026).
+- **What to expect:** about 2 in 100 downloads of a typical freemium app pay within 35 days. So 1,000 downloads is around 20 people paying.
