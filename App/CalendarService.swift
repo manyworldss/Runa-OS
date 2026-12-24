@@ -383,7 +383,8 @@ final class CalendarService {
     #endif
 
     #if DEBUG && targetEnvironment(simulator)
-    /// `-RunaNeed trip|weekend|gift|interview`: something on the calendar that calls for something.
+    /// `-RunaNeed trip|weekend|gift|interview|swap|birthday`: something on the calendar that calls for
+    /// something. `birthday` is somebody new each time, so there's no gift for them on the list yet.
     func seedNeed(_ kind: String, now: Date) {
         guard hasAccess, let target = store.defaultCalendarForNewEvents else { return }
         let today = Calendar.current.startOfDay(for: now)
@@ -404,6 +405,9 @@ final class CalendarService {
         case "weekend": add("Ski trip", day: 1, from: 0, hours: 47, allDay: true)
         case "interview": add("NASA interview", day: 3, from: 10, hours: 1)
         case "gift": add("Maya's birthday", day: 5, from: 0, hours: 23, allDay: true)
+        case "birthday":
+            let who = ["Ana", "Ben", "Chloe", "Dev", "Eli", "Fay", "Gus", "Hana", "Ivan", "June", "Kai", "Lena"].randomElement() ?? "Ana"
+            add("\(who)'s birthday", day: 5, from: 0, hours: 23, allDay: true)
         case "swap": add("White elephant at work ($20)", day: 4, from: 15, hours: 1)
         default: return
         }

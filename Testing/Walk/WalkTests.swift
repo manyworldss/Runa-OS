@@ -319,12 +319,11 @@ final class WalkTests: XCTestCase {
         open()
         let notNow = app.buttons["Not now"].firstMatch
         // Nothing to suggest at this hour: put something on the calendar that needs getting ready for.
-        // One kind after another: an earlier run can have planned it already, or said no to that kind
-        // today, and then Runa is right to stay quiet.
-        for kind in ["interview", "swap", "weekend", "trip", "gift"] where !notNow.waitForExistence(timeout: 5) {
+        // A birthday of somebody new: Runa doesn't bring up what's on your list already, and on the test
+        // phone the trip, the interview and the other gifts are.
+        for _ in 1...3 where !notNow.waitForExistence(timeout: 5) {
             app.terminate()
-            open(["-RunaNeed", kind])
-            print("WALK put a \(kind) on the calendar")
+            open(["-RunaNeed", "birthday"])
         }
         guard notNow.waitForExistence(timeout: 5) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
         notNow.tap()
