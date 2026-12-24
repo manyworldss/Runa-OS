@@ -157,7 +157,9 @@ struct Composer: View {
         }
         .onChange(of: dictation.state) { _, state in
             switch state {
-            case .idle: closeIfNothingHeard()
+            case .idle:
+                model.intelligence.doneTalking()
+                closeIfNothingHeard()
             case .unavailable: openLine()
             default: break
             }

@@ -61,6 +61,9 @@ final class Intelligence {
     /// Nothing else is asked until then: the phone answers one question at a time, and while
     /// you're talking, yours comes first.
     @ObservationIgnored private var talkingUntil = Date.distantPast
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    /// Titles still to read once you've finished talking.
+    @ObservationIgnored private var waitingToRead: CalendarService?
     @ObservationIgnored private let defaults = UserDefaults.standard
     private static let readingsKey = "titleReadings"
 
@@ -104,12 +107,16 @@ final class Intelligence {
     /// and hands them to the calendar service (which re-reads the calendar).
     func readNewTitles(in service: CalendarService) {
         guard isAvailable, !readingTitles else { return }
+        // While you're talking, this waits its turn and comes back after.
+        guard Date() > talkingUntil else { waitingToRead = service; return }
         let titles = Array(service.unreadTitles.filter { !failedTitles.contains($0) }.prefix(15))
         guard !titles.isEmpty else { return }
         readingTitles = true
-        Task { @MainActor in
+        reading = Task { @MainActor in
             defer { readingTitles = false }
             guard let judged = await judge(titles) else {
+                // Stopped because you started talking: read them after.
+                guard !Task.isCancelled else { waitingToRead = service; return }
                 // Retry after a fresh launch instead of permanently dropping titles on a busy/thermal error.
                 failedTitles.formUnion(titles)
                 return
@@ -267,12 +274,25 @@ final class Intelligence {
     func prepareToSort() {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *), isAvailable {
+            talkingUntil = Date().addingTimeInterval(60)
+            reading?.cancel()
             let session = LanguageModelSession(instructions: SpokenList.instructions)
             session.prewarm()
-            talkingUntil = Date().addingTimeInterval(60)
             sorter = session
         }
         #endif
+    }
+
+    /// Your list is sorted, or you closed the panel: anything that waited can go on.
+    func doneTalking() {
+        talkingUntil = .distantPast
+        guard let service = waitingToRead else { return }
+        waitingToRead = nil
+        // A moment for the reading that was stopped to let go.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            readNewTitles(in: service)
+        }
     }
 
     /// What you said, as things to do. Nil when the rules should do it: no Apple Intelligence,
@@ -282,16 +302,23 @@ final class Intelligence {
     /// `SpokenList.checked`, does far better (Design/Instructions.md, "Voice").
     func sort(_ said: String, now: Date) async -> [QuickAdd]? {
         let calendar = Calendar.current
-        defer { talkingUntil = .distantPast }
+        defer { doneTalking() }
         guard isAvailable, said.split(separator: " ").count > 3 else { return nil }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = (sorter as? LanguageModelSession) ?? LanguageModelSession(instructions: SpokenList.instructions)
             sorter = nil
             let asking = Task { () -> [SpokenList.Thing]? in
-                let answer = try? await session.respond(to: SpokenList.prompt(said), generating: SpokenThings.self,
-                                                        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600))
-                return answer?.content.things.map { SpokenList.Thing(name: $0.name, when: $0.when) }
+                do {
+                    let answer = try await session.respond(to: SpokenList.prompt(said), generating: SpokenThings.self,
+                                                           options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600))
+                    return answer.content.things.map { SpokenList.Thing(name: $0.name, when: $0.when) }
+                } catch {
+                    #if DEBUG
+                    NSLog("RunaVoice failed: %@", String(describing: error))
+                    #endif
+                    return nil
+                }
             }
             // Slower than this and you'd wonder whether it heard you.
             let limit = Task { try? await Task.sleep(for: .seconds(7)); asking.cancel() }
