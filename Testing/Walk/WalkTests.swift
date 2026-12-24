@@ -398,7 +398,8 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(notNow.waitForExistence(timeout: 20), "nothing suggested")
         notNow.tap()
         sleep(2)
-        shot("show-not-now")
+        // Full size, next to the others (the walk's own pictures are shrunk to look through).
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/runa-pictures/raw/not-now.png"))
     }
 
     /// The same, saying a list.
