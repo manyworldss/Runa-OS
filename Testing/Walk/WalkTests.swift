@@ -278,6 +278,11 @@ final class WalkTests: XCTestCase {
     func testNotNow() {
         open()
         let notNow = app.buttons["Not now"].firstMatch
+        if !notNow.waitForExistence(timeout: 5) {
+            // Nothing to suggest at this hour: put something on the calendar that needs getting ready for.
+            app.terminate()
+            open(["-RunaNeed", "interview"])
+        }
         guard notNow.waitForExistence(timeout: 5) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
         notNow.tap()
         sleep(1)
@@ -343,6 +348,88 @@ final class WalkTests: XCTestCase {
             shot("s\(step)")
         }
         XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 8), "setup didn't end on Today")
+    }
+
+    /// Somebody who says no to the calendar: setup ends, Runa says what it can't do, and to-dos
+    /// still work.
+    func testWithoutACalendar() {
+        for answer in ["unasked", "denied"] {
+            app.terminate()
+            app.launchArguments = ["-onboarded", "NO", "-RunaNoCalendar", answer, "-RunaOpen", "setup:4", "-RunaQuiet", "YES"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'calendar'")).firstMatch.waitForExistence(timeout: 20))
+            sleep(2)
+            shot("c1-\(answer)")
+            for step in 1...3 {
+                if app.buttons["Start using Runa"].exists { app.buttons["Start using Runa"].tap(); break }
+                tap(app.buttons["Continue"].firstMatch, "Continue \(step), \(answer)")
+                sleep(1)
+            }
+            XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 8), "setup didn't end, \(answer)")
+            sleep(2)
+            shot("c2-\(answer)")
+        }
+        let name = "Walk the dog \(Int.random(in: 100...999))"
+        add(name)
+        sleep(1)
+        shot("c3-added")
+        closeAdding()
+        XCTAssertTrue(find(app.staticTexts[name].firstMatch), "a to-do isn't on Today without a calendar")
+        openPage(app.staticTexts[name].firstMatch, "the to-do")
+        shot("c4-page")
+        tap(app.buttons["Tomorrow"].firstMatch, "Tomorrow")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        openTodos()
+        shot("c5-week")
+        delete(name)
+    }
+
+    /// The biggest text Runa goes up to. Everything has to be reachable, and nothing cut off
+    /// (the pictures say that part).
+    func testLargestText() {
+        open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        sleep(2)
+        shot("x1-today")
+        app.swipeUp()
+        sleep(1)
+        shot("x2-today")
+        for title in ["Today", "Week", "Add"] { XCTAssertTrue(app.buttons[title].firstMatch.isHittable, "\(title) can't be reached") }
+        app.buttons["Week"].firstMatch.tap()
+        sleep(1)
+        shot("x3-week")
+        openTodos()
+        shot("x4-todos")
+        let circle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mark ' AND label ENDSWITH ' done'")).firstMatch
+        XCTAssertTrue(find(circle), "no to-do to open")
+        let name = String(circle.label.dropFirst(5).dropLast(5))
+        guard openPage(app.staticTexts[name].firstMatch, name) else { return }
+        shot("x5-page")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        tap(app.buttons["Add"].firstMatch, "the mic")
+        sleep(1)
+        shot("x6-voice")
+        tap(app.buttons["Type"].firstMatch, "Type")
+        sleep(3)
+        shot("x7-type")
+    }
+
+    /// Each theme by day and by night, on Today. Ends on Nightfall, following the phone.
+    func testEachThemeDayAndNight() {
+        open()
+        for way in ["Day", "Night"] {
+            for theme in ["High Tide", "Seedtime", "Harvest", "New Moon", "Nightfall"] {
+                tap(app.buttons["Settings"].firstMatch, "Settings")
+                tap(app.buttons[way].firstMatch, way)
+                let look = button("\(theme):")
+                tap(look, theme)
+                find(app.buttons["Back"].firstMatch, up: true)
+                tap(app.buttons["Back"].firstMatch, "Back")
+                sleep(1)
+                shot("d-\(way)-\(theme.replacingOccurrences(of: " ", with: ""))")
+            }
+        }
+        tap(app.buttons["Settings"].firstMatch, "Settings")
+        tap(app.buttons["Automatic"].firstMatch, "Automatic")
     }
 
     /// Settings top to bottom, and each theme.

@@ -960,12 +960,12 @@ private struct ConfirmTodo: View {
 /// Each row used to show its own. A new day or time moves the row to another part of the
 /// list, and its page went with it: tap "No date" on Week and the page shut before you could
 /// pick a time (found Dec 23, walking through; the owner had said "it's not changing in the
-/// app"). Its own small view, so opening a page doesn't work the whole screen out again.
-struct TodoPage: View {
+/// app"). A modifier of its own, so opening a page doesn't work the whole screen out again.
+struct TodoPage: ViewModifier {
     @Bindable var model: RunaModel
 
-    var body: some View {
-        Color.clear
+    func body(content: Content) -> some View {
+        content
             .sheet(item: $model.openTodo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
     }
 }

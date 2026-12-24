@@ -75,17 +75,25 @@ The owner, Dec 23: "Let's stop rushing builds when we know things are broken." E
 
 **Broken**
 
-- [ ] Runway tells you nothing useful after **Add all**. Fixed in code and tested; not yet built or seen on a screen.
-- [ ] Runway says "All 0 have a time now", and "give it a time below" where nothing is. Same.
+- [x] Runway told you nothing useful after **Add all**. Seen working in the simulator, Dec 23.
+- [x] Runway said "All 0 have a time now", and "give it a time below" where nothing was. Same.
+- [x] Runway said "No room" for a to-do left from before, with days open. Same.
+- [x] After **Add all**, a second message covered the first. Same.
+- [x] Week didn't show your work hours, so a day looked open when it wasn't. Same.
+- [x] To-dos on Week opened half way down. Same.
+- [ ] A to-do's page shuts when you change its day, before you can pick a time. The first fix stopped the page opening at all; the second is written and not yet run.
+- [ ] The add box can close itself before the keyboard has come up. Fixed in code, not yet run.
 
 **Never checked all the way through** (in the simulator, by a script that taps, so it can run before every build)
 
-- [ ] Add a to-do by typing. Change its day, give it a time, finish it, undo, delete it. Today and Week agree after each.
-- [ ] Runway: build, take one off, add all, open a day, Done, open it again, Undo.
-- [ ] "Not now" on a suggestion, each way out.
-- [ ] Setup from the start, saying yes and saying no to the calendar.
-- [ ] Every page in Settings, and each theme in light and dark.
-- [ ] The largest text size on Today, Week and a to-do's page.
+- [ ] Add a to-do by typing. Change its day, give it a time, finish it, undo, delete it. Today and Week agree after each. (`testAToDoFromStartToFinish`)
+- [x] Runway: build, take one off, add all, open a day, Done, open it again, Undo. (`testRunway`, Dec 23)
+- [ ] "Not now" on a suggestion, each way out. (`testNotNow`)
+- [x] Setup from the start, saying yes to the calendar. (`testSetup`, Dec 23)
+- [ ] Setup saying no, or not answering, and Runa after it. (`testWithoutACalendar`, written)
+- [x] Settings from top to bottom. (`testSettings`, Dec 23)
+- [ ] Each theme by day and by night. (`testEachThemeDayAndNight`, written)
+- [ ] The largest text size on Today, Week and a to-do's page. (`testLargestText`, written)
 - [ ] Scrolling and switching pages, timed (`-RunaSpeed`), against the last run.
 
 **Only a real phone can show** (the owner)

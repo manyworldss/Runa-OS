@@ -14,7 +14,7 @@ import EventKitUI
 @MainActor
 @Observable
 final class CalendarService {
-    private(set) var status = EKEventStore.authorizationStatus(for: .event)
+    private(set) var status = Self.authorization()
     private(set) var calendars: [EKCalendar] = []
     /// Goes up whenever the calendar changes, so cards re-read it.
     private(set) var version = 0
@@ -78,6 +78,19 @@ final class CalendarService {
     var hiddenKinds: Set<String> = [] { didSet { if hiddenKinds != oldValue { version += 1 } } }
 
     var hasAccess: Bool { status == .fullAccess }
+
+    /// What you've allowed. `-RunaNoCalendar unasked|denied` pretends, on the simulator only, so
+    /// a walk can see Runa for someone who said no. The real permission isn't touched.
+    private static func authorization() -> EKAuthorizationStatus {
+        #if DEBUG && targetEnvironment(simulator)
+        switch UserDefaults.standard.string(forKey: "RunaNoCalendar") {
+        case "denied": return .denied
+        case "unasked": return .notDetermined
+        default: break
+        }
+        #endif
+        return EKEventStore.authorizationStatus(for: .event)
+    }
     var wasDenied: Bool { status == .denied || status == .restricted }
 
     func requestAccess() async {
@@ -89,7 +102,7 @@ final class CalendarService {
         NSApp.activate()  // a menu bar app must come forward for the prompt to show
         #endif
         _ = try? await store.requestFullAccessToEvents()
-        let answer = EKEventStore.authorizationStatus(for: .event)
+        let answer = Self.authorization()
         if answer == .fullAccess {
             await connect()
         } else {
@@ -471,7 +484,7 @@ final class CalendarService {
         // Closing iOS's question brings Runa to the front, which lands here before
         // `requestAccess` has heard the answer. It's the one that shows your events.
         guard !connecting else { return }
-        let current = EKEventStore.authorizationStatus(for: .event)
+        let current = Self.authorization()
         guard current != status else {
             loadCalendars()
             reload()
@@ -510,7 +523,7 @@ final class CalendarService {
     }
 
     private func loadCalendars() {
-        status = EKEventStore.authorizationStatus(for: .event)
+        status = Self.authorization()
         let known = hasAccess ? store.calendars(for: .event).sorted { $0.title < $1.title } : []
         if known != calendars { calendars = known }
     }
