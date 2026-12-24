@@ -316,14 +316,17 @@ final class WalkTests: XCTestCase {
 
     /// Every way out of a suggestion.
     func testNotNow() {
-        open()
+        // As if you hadn't answered one in the last hour, for this launch only: Runa stays quiet for an
+        // hour after an answer, and an earlier run is one.
+        let rested = ["-lastNeedAt", "none"]
+        open(rested)
         let notNow = app.buttons["Not now"].firstMatch
         // Nothing to suggest at this hour: put something on the calendar that needs getting ready for.
         // A birthday of somebody new: Runa doesn't bring up what's on your list already, and on the test
         // phone the trip, the interview and the other gifts are.
         for _ in 1...3 where !notNow.waitForExistence(timeout: 5) {
             app.terminate()
-            open(["-RunaNeed", "birthday"])
+            open(rested + ["-RunaNeed", "birthday"])
         }
         guard notNow.waitForExistence(timeout: 5) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
         notNow.tap()
@@ -335,7 +338,7 @@ final class WalkTests: XCTestCase {
         for (n, choice) in choices.enumerated() {
             if n > 0 {
                 app.terminate()
-                open()
+                open(rested)
                 guard notNow.waitForExistence(timeout: 8) else {
                     shot("n2-\(n)-gone")
                     return XCTFail("the suggestion wasn't there after reopening, so “\(choice)” wasn't tried")
@@ -345,22 +348,26 @@ final class WalkTests: XCTestCase {
             }
             let item = app.collectionViews.buttons[choice].firstMatch
             guard item.waitForExistence(timeout: 2) else { XCTFail("“\(choice)” wasn't on the menu"); continue }
+            let tapped = Date()
             item.tap()
-            sleep(2)
-            shot("n2-\(n)")
-            XCTAssertEqual(app.state, .runningForeground, "“\(choice)” closed the app")
-            // It leaves by itself, and a slow Mac can get there after it has.
-            if app.buttons["Undo"].firstMatch.exists {
-                XCTExpectFailure("Undo had already gone", options: .nonStrict()) { app.buttons["Undo"].firstMatch.tap() }
+            // Straight to Undo: its message is gone after 3.5 seconds.
+            let undo = app.buttons["Undo"].firstMatch
+            if undo.exists {
+                undo.tap()
+                let after = Date().timeIntervalSince(tapped)
                 let back = notNow.waitForExistence(timeout: 8)
-                print("WALK “\(choice)”, then Undo: suggestion back \(back)")
+                print("WALK “\(choice)”, Undo after \(String(format: "%.1f", after)) s: suggestion back \(back)")
                 if !back { shot("n3-\(n)-undo") }
                 XCTAssertTrue(back, "Undo after “\(choice)” didn't bring the suggestion back")
                 // Closing it in the same breath as the tap isn't something a person does.
                 sleep(2)
             } else {
+                sleep(1)
+                shot("n2-\(n)")
                 print("WALK “\(choice)”: no Undo on screen")
+                XCTAssertEqual(choice, "Another time", "“\(choice)” gave no way back")
             }
+            XCTAssertEqual(app.state, .runningForeground, "“\(choice)” closed the app")
         }
     }
 
