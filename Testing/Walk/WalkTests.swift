@@ -37,7 +37,7 @@ final class WalkTests: XCTestCase {
     func find(_ element: XCUIElement, up: Bool = false, tries: Int = 12) -> Bool {
         var moved = false
         for way in [up, !up] {
-            var before = Data()
+            var before = Data(), still = 0
             for _ in 0..<tries {
                 if element.exists && element.isHittable {
                     guard moved else { return true }
@@ -45,9 +45,11 @@ final class WalkTests: XCTestCase {
                     sleep(2)
                     if element.isHittable { return true }
                 }
-                // The same picture twice is the end of the page: no sense in swiping on.
+                // The same picture after three swipes is the end of the page. After one, it can
+                // be a slow Mac that hasn't drawn the swipe yet.
                 let now = XCUIScreen.main.screenshot().pngRepresentation
-                if now == before { break }
+                still = now == before ? still + 1 : 0
+                if still == 3 { break }
                 before = now
                 moved = true
                 way ? app.swipeDown(velocity: .slow) : app.swipeUp(velocity: .slow)
