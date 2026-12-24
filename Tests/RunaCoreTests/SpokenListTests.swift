@@ -46,8 +46,9 @@ final class SpokenListTests: XCTestCase {
         XCTAssertNil(checked("Nothing really", []))
     }
 
-    func testAWordTheyDidntSayIsFineWhenTheRestIsTheirs() {
-        XCTAssertEqual(checked("send in the form", [("submit form", "")])?.map(\.name), ["submit form"])
+    func testHalfMadeUpGoesBackToTheirWords() {
+        XCTAssertEqual(checked("send in the form", [("submit form", "")])?.map(\.name), ["send in the form"])
+        XCTAssertEqual(checked("call the plumber about the kitchen sink", [("phone plumber about kitchen sink", "")])?.count, 1)
         XCTAssertEqual(checked("clean my room", [("Clean my room", ""), ("Clean the kitchen", "")])?.map(\.name), ["Clean my room"])
     }
 
@@ -57,5 +58,39 @@ final class SpokenListTests: XCTestCase {
         let maya = checked("pick up Maya at five for two hours", [("pick up Maya", "at five for two hours")])?.first
         XCTAssertEqual(maya?.time, QuickAdd.Clock(hour: 17, minute: 0))
         XCTAssertEqual(maya?.minutes, 120)
+    }
+
+    /// These are what the AI answered on Dec 24, before the check.
+    func testADayStaysWithTheThingItWasSaidWith() {
+        let license = checked("I gotta renew my license, and oh shoot, I also have to return that package to Amazon by Monday.",
+                              [("renew my license", "by Monday"), ("return package to Amazon", "by Monday")])
+        XCTAssertEqual(license?.map(\.due), [nil, day(28)])
+        let tonight = checked("Tonight finish the slides and charge my laptop, and tomorrow return the projector.",
+                              [("finish the slides", "Tonight"), ("charge my laptop", "Tonight"), ("return the projector", "tomorrow")])
+        XCTAssertEqual(tonight?.map(\.due), [day(24), day(24), day(25)])
+        let all = checked("Clean my room and put my clothes away and vacuum all by tonight.",
+                          [("Clean my room", "by tonight"), ("Put my clothes away", "by tonight"), ("Vacuum", "by tonight")])
+        XCTAssertEqual(all?.map(\.due), [day(24), day(24), day(24)])
+        let week = checked("I've got a lot going on this week. I need to submit the application by Wednesday, and I want to start packing.",
+                           [("submit the application", "this week"), ("start packing", "")])
+        XCTAssertEqual(week?.map(\.due), [day(30), nil])
+    }
+
+    func testAShoppingListIsOneToDo() {
+        let read = checked("Get batteries, light bulbs and a new mop from Target on Saturday.",
+                           [("get batteries", "on Saturday"), ("get light bulbs", "on Saturday"), ("get a new mop", "on Saturday")])
+        XCTAssertEqual(read?.map(\.name), ["get batteries, light bulbs and a new mop"])
+        XCTAssertEqual(read?.first?.due, day(26))
+        XCTAssertEqual(checked("get gas and get a haircut", [("get gas", ""), ("get a haircut", "")])?.count, 2)
+    }
+
+    func testWhatTheyTookBackStaysOut() {
+        XCTAssertEqual(checked("Call the dentist no wait call the doctor on Monday.", [("call the dentist", "on Monday"), ("call the doctor", "on Monday")])?.map(\.name), ["call the doctor"])
+        XCTAssertEqual(QuickAdd.withoutTakeBacks("Book a haircut, actually never mind, just buy shampoo"), "just buy shampoo")
+        XCTAssertEqual(checked("Remind me to call my mom because it's her birthday on Saturday.", [("call mom", "on Saturday"), ("buy birthday cake", "on Saturday")])?.map(\.name), ["call mom"])
+    }
+
+    func testTwoThingsInOneNameAreTwo() {
+        XCTAssertEqual(checked("Schedule a meeting with Jordan and send him the slides before Thursday.", [("Schedule a meeting with Jordan and send him the slides", "before Thursday")])?.count, 2)
     }
 }

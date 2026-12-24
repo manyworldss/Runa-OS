@@ -149,11 +149,10 @@ public struct QuickAdd: Equatable, Sendable {
     /// piece that is only details (no task words left) joins the piece before it.
     /// "next" is deliberately not a joiner: "due next week".
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
-        var normalized = figures(text.replacingOccurrences(of: "\u{2019}", with: "'"))
+        var normalized = figures(withoutTakeBacks(text))
         let rules: [(String, String)] = [
             // How people talk: "um", "no wait", "and I also need to", "and pick up the kids".
             (#"(?i)\b(?:u+m+|u+h+m*|erm|hmm+)\b,?\s*"#, ""),
-            (#"(?i)[\s,.]*\b(?:actually,?\s+)?(?:no,?\s+wait|wait,?\s+no|scratch\s+that|never\s?mind)\b[\s,.]*"#, "\n\u{0008}\n"),
             (#"(?i)[\s,]+and\s+(?=(?:i|i've|i'm)\s+(?:also\s+|still\s+|really\s+|probably\s+)?(?:need|have|got|gotta|should|want|wanna|don't\s+know)\b)"#, "\n"),
             (#"(?i)[\s,]+and\s+(?=(?:maybe\s+|probably\s+)?(?:"# + verbs + #")\s)"#, "\n"),
             // "3 p.m." is a time, not the end of a sentence.
@@ -173,8 +172,6 @@ public struct QuickAdd: Equatable, Sendable {
         normalized = normalized.replacingOccurrences(of: "\u{0007}", with: ".")
         var lines: [String] = []
         for raw in normalized.split(separator: "\n") {
-            // "Call the dentist, no wait": they took the last one back.
-            if raw == "\u{0008}" { _ = lines.popLast(); continue }
             let piece = withoutTalk(raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ","))))
             guard !piece.isEmpty else { continue }
             let onlyDetails = parse(piece, now: now, calendar: calendar).name.isEmpty
@@ -216,6 +213,14 @@ public struct QuickAdd: Equatable, Sendable {
             left.removeFirst(lead.count)
         }
         return left.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
+    }
+
+    /// "Call the dentist, no wait, call the doctor" is "call the doctor": what comes right before
+    /// "no wait" goes, back to the last comma, sentence or "and".
+    static func withoutTakeBacks(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(
+            of: #"(?i)(?:(?!\band\b|\bthen\b)[^,.;!?\n])*[\s,.]*\b(?:actually,?\s+)?(?:no,?\s+wait|wait,?\s+no|scratch\s+that|never\s?mind)\b[\s,.]*"#,
+            with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// "at five" is "at 5", "for two hours" is "for 2 hours": the rules for times read figures.

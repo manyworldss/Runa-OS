@@ -29,55 +29,109 @@ public enum SpokenList {
 
     public static func prompt(_ said: String) -> String { "What they said:\n" + said }
 
-    /// The AI's list with anything they didn't say taken out. Nil when nothing in it can be
-    /// trusted, or it's empty: then the rules' list stays. Losing what someone said is worse than
-    /// showing a line they don't need.
-    public static func checked(_ things: [Thing], said: String, now: Date, calendar: Calendar) -> [QuickAdd]? {
+    /// The AI's list, checked against what was said. Four things a small model gets wrong, and code
+    /// doesn't: things nobody said, a day on the wrong thing, a shopping list in pieces, and a
+    /// thing they took back.
+    ///
+    /// Nil when nothing in it can be trusted, or it's empty: then the rules' list stays. Losing
+    /// what someone said is worse than showing a line they don't need.
+    public static func checked(_ things: [Thing], said text: String, now: Date, calendar: Calendar) -> [QuickAdd]? {
+        let said = QuickAdd.withoutTakeBacks(text)
         let heard = words(said)
-        let graded = things.map { thing -> (own: [String], all: Int) in
-            let content = words(thing.name).filter { !small.contains($0) }
-            return (content.filter { word in heard.contains { alike($0, word) } }, content.count)
-        }
-        // Names made only of their words first. One with words they never said has to bring at
-        // least one of theirs that isn't already in another name.
-        var claimed = graded.filter { $0.all > 0 && $0.own.count == $0.all }.flatMap(\.own)
-        var kept: [QuickAdd] = []
-        for (thing, grade) in zip(things, graded) {
-            if grade.own.count < grade.all || grade.all == 0 {
-                guard let new = grade.own.first(where: { word in !claimed.contains { alike($0, word) } }) else { continue }
-                claimed.append(new)
+        let rules = QuickAdd.split(said, now: now, calendar: calendar).map { Item($0, when: "", heard: heard) }
+        var kept: [Item] = [], dropped: [Item] = []
+        for thing in things {
+            // "Schedule a meeting and send the slides" is two.
+            for name in QuickAdd.split(thing.name, now: now, calendar: calendar) {
+                let item = Item(name, when: thing.when, heard: heard)
+                if item.own.count * 2 > item.content.count { kept.append(item) } else { dropped.append(item) }
             }
-            let read = item(thing, heard: heard, now: now, calendar: calendar)
-            guard !read.name.isEmpty, !kept.contains(where: { $0.name.lowercased() == read.name.lowercased() }) else { continue }
-            kept.append(read)
         }
-        return kept.isEmpty ? nil : kept
+        // Half made up, but about something they did say: their own words instead.
+        for item in dropped where !item.own.isEmpty && !kept.contains(where: { $0.shares(item) }) {
+            if let theirs = rules.first(where: { $0.shares(item) }), !kept.contains(where: { $0.shares(theirs) }) { kept.append(theirs) }
+        }
+        kept.sort { $0.place < $1.place }
+        guard !kept.isEmpty else { return nil }
+
+        var list: [(item: Item, add: QuickAdd)] = []
+        for (index, item) in kept.enumerated() {
+            var add = QuickAdd.parse(item.name, now: now, calendar: calendar)
+            let others = kept.enumerated().filter { $0.offset != index }.map(\.element.place)
+            let when = belongs(item.when, to: item.place, others: others, heard: heard)
+                ? QuickAdd.parse("x " + QuickAdd.figures(item.when), now: now, calendar: calendar) : nil
+            let rule = rules.first { $0.shares(item) }.map { QuickAdd.parse($0.name, now: now, calendar: calendar) }
+            add.due = when?.due ?? add.due ?? rule?.due
+            add.time = when?.time ?? add.time ?? rule?.time
+            add.minutes = when?.minutes ?? add.minutes ?? rule?.minutes
+            guard !add.name.isEmpty, !list.contains(where: { $0.add.name.lowercased() == add.name.lowercased() }) else { continue }
+            if let last = list.last, let both = oneTrip(last, (item, add), heard: heard) { list[list.count - 1] = both } else { list.append((item, add)) }
+        }
+        return list.isEmpty ? nil : list.map(\.add)
     }
 
-    private static func item(_ thing: Thing, heard: [String], now: Date, calendar: Calendar) -> QuickAdd {
-        var read = QuickAdd.parse(thing.name, now: now, calendar: calendar)
-        let when = words(thing.when)
-        // A day they never said isn't a day.
-        guard !when.isEmpty, when.allSatisfy(heard.contains) else { return read }
-        let time = QuickAdd.parse("x " + QuickAdd.figures(thing.when), now: now, calendar: calendar)
-        read.due = time.due ?? read.due
-        read.time = time.time ?? read.time
-        read.minutes = time.minutes ?? read.minutes
-        return read
+    /// A name, and where its words are in what was said.
+    private struct Item {
+        let name: String, when: String
+        /// The words that say what it is, and the ones of those they really said.
+        let content: [String], own: [String]
+        /// Where the first and the last of them are. The last is usually the thing itself.
+        let first: Int, place: Int
+
+        init(_ name: String, when: String, heard: [String]) {
+            self.name = name; self.when = when
+            content = SpokenList.words(name).filter { !small.contains($0) }
+            own = content.filter { word in heard.contains { alike($0, word) } }
+            func spot(_ word: String?) -> Int { word.flatMap { word in heard.firstIndex { alike($0, word) } } ?? heard.count }
+            place = spot(own.last)
+            first = min(spot(own.first), place)
+        }
+
+        /// The same thing: one has the other's last word, the one that says what it is.
+        func shares(_ other: Item) -> Bool {
+            guard let mine = own.last, let theirs = other.own.last else { return false }
+            return own.contains { alike($0, theirs) } || other.own.contains { alike($0, mine) }
+        }
     }
 
-    static func words(_ text: String) -> [String] {
+    /// "Renew my license and return the package by Monday": Monday is the package's. A day covers
+    /// the thing right before it, or everything after it when it comes first ("tomorrow I need to
+    /// get gas and mail the box"). "All by tonight" covers everything.
+    private static func belongs(_ when: String, to place: Int, others: [Int], heard: [String]) -> Bool {
+        let said = words(when)
+        guard !said.isEmpty, said.count <= heard.count else { return false }
+        return heard.indices.contains { start in
+            guard start + said.count <= heard.count, Array(heard[start..<start + said.count]) == said else { return false }
+            if start > place { return !others.contains { $0 > place && $0 < start } || heard[max(0, start - 2)..<start].contains("all") }
+            let leads = start == 0 || ["and", "then", "so", "but"].contains(heard[start - 1]) || !others.contains { $0 < start }
+            return leads && !others.contains { other in other == start }
+        }
+    }
+
+    /// "Get batteries", "get light bulbs", "get a mop", said as one list, is one trip and one to-do.
+    private static func oneTrip(_ a: (item: Item, add: QuickAdd), _ b: (item: Item, add: QuickAdd), heard: [String]) -> (item: Item, add: QuickAdd)? {
+        let one = a.add.name.split(separator: " ").map(String.init), two = b.add.name.split(separator: " ").map(String.init)
+        guard let verb = one.first?.lowercased(), ["get", "buy", "grab", "order"].contains(verb), two.first?.lowercased() == verb,
+              two.count > 1, a.item.place < b.item.first, b.item.place < heard.count,
+              heard[(a.item.place + 1)..<b.item.first].allSatisfy({ ["and", "a", "an", "some", "the", "my"].contains($0) }) else { return nil }
+        var add = a.add
+        add.name = one.joined(separator: " ").replacingOccurrences(of: " and ", with: ", ") + " and " + two.dropFirst().joined(separator: " ")
+        add.due = a.add.due ?? b.add.due
+        return (b.item, add)
+    }
+
+    fileprivate static func words(_ text: String) -> [String] {
         text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
             .split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" }).map(String.init)
     }
 
     /// "practice" and "practicing", "card" and "cards".
-    private static func alike(_ a: String, _ b: String) -> Bool {
+    fileprivate static func alike(_ a: String, _ b: String) -> Bool {
         a == b || (min(a.count, b.count) >= 4 && (a.hasPrefix(b) || b.hasPrefix(a) || a.commonPrefix(with: b).count >= 5))
     }
 
     /// Words that don't show a name came from what they said.
-    private static let small: Set<String> = [
+    fileprivate static let small: Set<String> = [
         "a", "an", "the", "my", "your", "our", "her", "his", "their", "to", "of", "for", "with", "and", "or", "in", "on", "at",
         "from", "up", "out", "it", "this", "that", "some", "do", "get", "buy", "go", "make", "take", "have", "be", "is",
     ]
