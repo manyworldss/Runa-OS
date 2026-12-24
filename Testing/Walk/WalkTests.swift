@@ -37,6 +37,7 @@ final class WalkTests: XCTestCase {
     func find(_ element: XCUIElement, up: Bool = false, tries: Int = 12) -> Bool {
         var moved = false
         for way in [up, !up] {
+            var before = Data()
             for _ in 0..<tries {
                 if element.exists && element.isHittable {
                     guard moved else { return true }
@@ -44,6 +45,10 @@ final class WalkTests: XCTestCase {
                     sleep(2)
                     if element.isHittable { return true }
                 }
+                // The same picture twice is the end of the page: no sense in swiping on.
+                let now = XCUIScreen.main.screenshot().pngRepresentation
+                if now == before { break }
+                before = now
                 moved = true
                 way ? app.swipeDown(velocity: .slow) : app.swipeUp(velocity: .slow)
             }
@@ -291,7 +296,7 @@ final class WalkTests: XCTestCase {
         for part in [0.2, 0.5, 0.9] {
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: part)).tap()
             let opened = app.buttons["No date"].waitForExistence(timeout: 5)
-            let planned = app.buttons["No time"].exists || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'On your calendar'")).firstMatch.exists
+            let planned = app.buttons["No time"].exists
             print("WALK name tapped at \(part): opened \(opened)")
             shot("name-\(Int(part * 10))")
             XCTAssertTrue(opened, "a tap at \(part) of its name didn't open its page")

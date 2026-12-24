@@ -13,7 +13,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ### A tap on a to-do's name opens it · Dec 24
 
 - **What was wrong:** a to-do with no date has "Plan Mon, 8:30 PM" right under its name, and that button's touch area reached up over the name. Tapping the name put it on the calendar and never opened it. Found by a script that taps, and proved with a test that taps the name in three places.
-- **Changed:** the button's extra room goes down and to the right, never up.
+- **Changed:** the name has its own touch area, in front of the button's, and the button's extra room goes down and to the right, never up. Moving the button's room alone wasn't enough: iOS adds some of its own.
 - **Why:** when two things you can press sit close together, the space between them belongs to the one that does less. Opening a page is easy to back out of. Something landing on your calendar that you didn't ask for isn't "helpful."
 
 ### Helpful, smarter, easier · Dec 24
@@ -36,7 +36,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ### "What am I forgetting?" is the selling point · Dec 24
 
 - **Decided (the owner):** "We should aim for what am I forgetting with Runa. I think that could be the selling point." And Runa has to be "worth paying for."
-- **Why it's defensible:** remembering to do something later has a name, prospective memory. In a diary study of adults aged 18 to 89, forgetting to do things was the most common kind of slip, and the one with the most serious results (PLOS One, 2020). Plenty of apps hold a list. We've found one, Composed, that comes close to looking for what isn't on it.
+- **Why it's defensible:** remembering to do something later has a name, prospective memory. Don't say it's the kind of forgetting people do most: diary studies disagree. A 2023 one, with adults aged 25 to 91, found that failing to recall something was more common. Plenty of apps hold a list. We've found one, Composed, that comes close to looking for what isn't on it.
 - **What it rests on so far:** the owner's own weeks. Nobody else has been told something by Runa that they'd truly forgotten. The Gemini trial and the 6-in-10 question are how we find out.
 - **What follows:** the AI's instructions get their own page and a log, `Design/Instructions.md`, and a change goes in only if it does better on the same weeks. What gets people to pay is in `Design/Positioning.md`.
 

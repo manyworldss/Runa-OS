@@ -454,6 +454,14 @@ struct TodoCard: View {
                     .strikethrough(todo.done, color: Theme.muted)
                     .foregroundStyle(todo.done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                    #if os(iOS)
+                    // Its own tap, in front of the line under it. iOS gives a small button some
+                    // room around it, and "Plan Mon, 8:30 PM" took taps on the middle of the
+                    // name with it, so opening a to-do could plan it (Dec 24).
+                    .contentShape(Rectangle())
+                    .onTapGesture { openPage() }
+                    .zIndex(1)
+                    #endif
                 if quiet, !todo.done { line(calendar) }
                 if !todo.done { GroceryLine(model: model, name: todo.name) }
                 if !quiet, !todo.done {
