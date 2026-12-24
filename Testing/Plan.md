@@ -81,13 +81,13 @@ The owner, Dec 23: "Let's stop rushing builds when we know things are broken." E
 - [x] After **Add all**, a second message covered the first. Same.
 - [x] Week didn't show your work hours, so a day looked open when it wasn't. Same.
 - [x] To-dos on Week opened half way down. Same.
-- [ ] A to-do's page shuts when you change its day, before you can pick a time. The first fix stopped the page opening at all; the second is written and not yet run.
+- [x] A to-do's page shut when you changed its day, before you could pick a time. Seen staying open in the simulator, Dec 24.
 - [x] Tapping a to-do's name could plan it instead of opening it. Found and fixed Dec 24. (`testANameOpensItsPage`)
-- [ ] The add box can close itself before the keyboard has come up. The first fix wasn't enough: iOS can also take the keyboard away after it has come up. Fixed again Dec 24.
+- [x] The add box can close itself before the keyboard has come up. The first fix wasn't enough: iOS can also take the keyboard away after it has come up. Fixed again Dec 24: open six times out of six. (`testTypeStays`)
 
 **Never checked all the way through** (in the simulator, by a script that taps, so it can run before every build)
 
-- [ ] Add a to-do by typing. Change its day, give it a time, finish it, undo, delete it. Today and Week agree after each. (`testAToDoFromStartToFinish`)
+- [x] Add a to-do by typing. Change its day, give it a time, finish it, undo, delete it. Today and Week agree after each. (`testAToDoFromStartToFinish`, Dec 24)
 - [x] Runway: build, take one off, add all, open a day, Done, open it again, Undo. (`testRunway`, Dec 23)
 - [ ] "Not now" on a suggestion, each way out. (`testNotNow`)
 - [x] Setup from the start, saying yes to the calendar. (`testSetup`, Dec 23)
