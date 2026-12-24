@@ -87,6 +87,24 @@ public struct CalendarItem: Equatable, Sendable {
         return named.allSatisfy { everydayWords.contains($0) || ["the", "a", "my", "and", "in", "morning", "evening", "early", "late", "day"].contains($0) }
     }
 
+    /// Words for time you spend with people, or in a place. You turn up to these; there's
+    /// nothing to hand in.
+    static let meetingWords: Set<String> = [
+        "meeting", "standup", "sync", "checkin", "catchup", "review", "retro", "huddle", "planning", "call", "chat",
+        "class", "lecture", "seminar", "lab", "study", "session", "sessions", "shift", "work",
+        "breakfast", "brunch", "lunch", "dinner", "coffee", "drinks", "party", "birthday",
+    ]
+
+    /// Whether a title is a meeting, a class or a meal, which is never a deadline on the model's
+    /// word alone. On Dec 24 it read "Team standup" as one, and three ordinary days turned heavy.
+    /// The word lists still catch "Class presentation" and "Midterm review", and so can you.
+    public static func isMeeting(_ title: String) -> Bool {
+        let low = title.lowercased()
+        let words = low.split(whereSeparator: { !$0.isLetter }).map(String.init)
+        return words.contains { meetingWords.contains($0) }
+            || ["stand-up", "check-in", "check in", "catch-up", "catch up", "1:1", "1-1", "one on one"].contains { low.contains($0) }
+    }
+
     private var mentionsMedicine: Bool {
         flaggedMedicine || reading.medicine
     }

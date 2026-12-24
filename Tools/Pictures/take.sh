@@ -13,28 +13,35 @@ picture() {
   if (( ${#wanted} )) && ! (( ${wanted[(Ie)$name]} )); then return; fi
   xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaPictures YES -lastNeedAt none \
     -dismissals none -dismissedInsights none "$@" > /dev/null
+  # The opening mark is the same picture every time. On a busy Mac, wait until it's gone.
+  sleep 1
+  xcrun simctl io $phone screenshot $out/.opening.png > /dev/null 2>&1
   sleep $pause
-  # The opening mark is a small file; anything Runa draws is a big one. On a busy Mac, wait.
-  for again in 1 2 3 4 5; do
+  for again in 1 2 3 4 5 6; do
     xcrun simctl io $phone screenshot $out/$name.png > /dev/null 2>&1
-    if (( $(stat -f %z $out/$name.png) > 200000 )); then break; fi
+    if ! cmp -s $out/$name.png $out/.opening.png; then break; fi
     sleep 2
   done
+  # Drawn only just now, so let it settle.
+  if (( again > 1 )); then sleep 2; xcrun simctl io $phone screenshot $out/$name.png > /dev/null 2>&1; fi
   echo "$name"
 }
 
 bar "9:41"
 for look in slate tide grove ember midnight; do
   for light in light dark; do
-    picture today-$look-$light 4 -RunaLook $look -appearance $light
+    picture today-$look-$light 3 -RunaLook $look -appearance $light
   done
 done
-picture list 4 -RunaLook slate -appearance light -RunaOpen bottom
-picture week 4 -RunaLook slate -appearance light -RunaOpen week
-picture runway 6 -RunaLook slate -appearance light -RunaOpen runway
-picture listening 8 -RunaLook slate -appearance light -RunaOpen voice \
+picture list 3 -RunaLook slate -appearance light -RunaOpen bottom
+picture week 3 -RunaLook slate -appearance light -RunaOpen week
+picture runway 5 -RunaLook slate -appearance light -RunaOpen runway
+picture listening 7 -RunaLook slate -appearance light -RunaOpen voice \
   -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
-picture voice 26 -RunaLook slate -appearance light -RunaOpen voice \
+picture voice 25 -RunaLook slate -appearance light -RunaOpen voice \
+  -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
+picture week-dark 3 -RunaLook slate -appearance dark -RunaOpen week
+picture voice-dark 25 -RunaLook slate -appearance dark -RunaOpen voice \
   -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
 # Leaves the test phone in the theme it came with.
 xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaQuiet YES -RunaLook slate > /dev/null

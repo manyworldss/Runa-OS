@@ -173,7 +173,7 @@ final class Intelligence {
 
     func modelMadeDeadline(_ item: CalendarItem, in service: CalendarService) -> Bool {
         guard let reading = service.readings[item.kindKey] else { return false }
-        return reading.deadline && reading.userDeadline == nil
+        return reading.deadline && reading.userDeadline == nil && !CalendarItem.isMeeting(item.title)
             && !CalendarItem(title: item.title, start: item.start, end: item.end).looksLikeDeadline
     }
 

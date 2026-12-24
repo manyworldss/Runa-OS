@@ -539,7 +539,7 @@ final class CalendarService {
         var item = CalendarItem(title: row.title, start: row.start, end: row.end, isAllDay: row.isAllDay)
         if let reading = readings[item.kindKey] {
             item.flaggedPrivate = reading.userPrivate ?? (reading.personal && !CalendarItem.isEveryday(item.title))
-            item.flaggedDeadline = reading.userDeadline ?? reading.deadline
+            item.flaggedDeadline = reading.userDeadline ?? (reading.deadline && !CalendarItem.isMeeting(item.title))
             item.flaggedMedicine = reading.medicine ?? false
             // Your word overrides the word lists too.
             if reading.userPrivate == false { item.notPrivate = true }

@@ -390,6 +390,17 @@ final class WalkTests: XCTestCase {
         shot("show-end")
     }
 
+    /// The menu under Not now, which only a tap opens.
+    func testShowNotNow() {
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none"]
+        app.launch()
+        let notNow = app.buttons["Not now"].firstMatch
+        XCTAssertTrue(notNow.waitForExistence(timeout: 20), "nothing suggested")
+        notNow.tap()
+        sleep(2)
+        shot("show-not-now")
+    }
+
     /// The same, saying a list.
     func testShowVoice() {
         app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none",
