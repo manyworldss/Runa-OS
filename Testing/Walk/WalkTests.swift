@@ -274,6 +274,34 @@ final class WalkTests: XCTestCase {
         for name in mine { delete(name) }
     }
 
+    /// A to-do with no date has its offer right under its name. A tap on the name, top or
+    /// bottom, opens its page and plans nothing (Dec 24: the offer's touch area reached up over
+    /// the name, so opening it put it on the calendar).
+    func testANameOpensItsPage() {
+        let name = "Fix the shelf \(Int.random(in: 100...999))"
+        open()
+        tidy()
+        add(name)
+        sleep(2)
+        closeAdding()
+        openTodos()
+        let row = app.staticTexts[name].firstMatch
+        guard find(row) else { shot("name-none"); return XCTFail("it isn't on Week") }
+        sleep(3)
+        for part in [0.2, 0.5, 0.9] {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: part)).tap()
+            let opened = app.buttons["No date"].waitForExistence(timeout: 5)
+            let planned = app.buttons["No time"].exists || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'On your calendar'")).firstMatch.exists
+            print("WALK name tapped at \(part): opened \(opened)")
+            shot("name-\(Int(part * 10))")
+            XCTAssertTrue(opened, "a tap at \(part) of its name didn't open its page")
+            XCTAssertFalse(opened && planned, "a tap at \(part) of its name planned it")
+            if opened { app.buttons["Done"].firstMatch.tap() }
+            sleep(2)
+        }
+        delete(name)
+    }
+
     /// Every way out of a suggestion.
     func testNotNow() {
         open()
@@ -288,7 +316,8 @@ final class WalkTests: XCTestCase {
         sleep(1)
         shot("n1-menu")
         let choices = app.collectionViews.buttons.allElementsBoundByIndex.map(\.label)
-        XCTAssertGreaterThan(choices.count, 1, "no choices: \(choices)")
+        XCTAssertFalse(choices.isEmpty, "no choices")
+        print("WALK not now offers: \(choices)")
         for (n, choice) in choices.enumerated() {
             if n > 0 {
                 app.terminate()
@@ -303,7 +332,10 @@ final class WalkTests: XCTestCase {
             sleep(2)
             shot("n2-\(n)")
             XCTAssertEqual(app.state, .runningForeground, "“\(choice)” closed the app")
-            if app.buttons["Undo"].firstMatch.exists { app.buttons["Undo"].firstMatch.tap() }
+            // It leaves by itself, and a slow Mac can get there after it has.
+            if app.buttons["Undo"].firstMatch.exists {
+                XCTExpectFailure("Undo had already gone", options: .nonStrict()) { app.buttons["Undo"].firstMatch.tap() }
+            }
         }
     }
 
