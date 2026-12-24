@@ -83,7 +83,7 @@ The owner, Dec 23: "Let's stop rushing builds when we know things are broken." E
 - [x] To-dos on Week opened half way down. Same.
 - [ ] A to-do's page shuts when you change its day, before you can pick a time. The first fix stopped the page opening at all; the second is written and not yet run.
 - [x] Tapping a to-do's name could plan it instead of opening it. Found and fixed Dec 24. (`testANameOpensItsPage`)
-- [ ] The add box can close itself before the keyboard has come up. Fixed in code, not yet run.
+- [ ] The add box can close itself before the keyboard has come up. The first fix wasn't enough: iOS can also take the keyboard away after it has come up. Fixed again Dec 24.
 
 **Never checked all the way through** (in the simulator, by a script that taps, so it can run before every build)
 

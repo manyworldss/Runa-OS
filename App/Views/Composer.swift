@@ -95,9 +95,9 @@ struct Composer: View {
     /// The line to type in is showing. Only with the keyboard: see `QuickAddOverlay`.
     @State private var typing = false
     @FocusState private var focused: Bool
-    /// The keyboard has been up since the line opened, or you asked to close. Only then does
-    /// an empty line without the keyboard mean you're done (`closeIfDone`).
-    @State private var keyboardCame = false
+    /// You asked to close. Only then does an empty line without the keyboard mean you're done:
+    /// iOS can take the keyboard away on its own (`closeIfDone`).
+    @State private var leaving = false
     @State private var triesForKeyboard = 0
 
     var body: some View {
@@ -163,11 +163,8 @@ struct Composer: View {
             }
         }
         .onChange(of: focused) { _, focused in
-            // The keyboard went down on an empty line: you're done here.
+            // The keyboard went down on an empty line. If that was you, you're done here.
             if !focused { closeIfDone() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-            if typing { keyboardCame = true }
         }
         .task(id: line) { await refine() }
         .onChange(of: trimmed.isEmpty) { _, empty in
@@ -413,7 +410,7 @@ struct Composer: View {
     /// The line and the keyboard, together.
     private func openLine() {
         typing = true
-        keyboardCame = false
+        leaving = false
         triesForKeyboard = 0
         Task { @MainActor in
             // Once the line is on screen, so it can take the keyboard.
@@ -436,7 +433,7 @@ struct Composer: View {
 
     /// Close, or return with nothing typed.
     private func putAway() {
-        keyboardCame = true
+        leaving = true
         if focused { focused = false } else { closeIfDone() }
     }
 
@@ -444,9 +441,10 @@ struct Composer: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(80))
             guard typing, !focused, !dictation.isActive, isEmpty else { return }
-            // The line can lose its place while Apple's keyboard is still loading. That isn't
-            // you closing it: ask again (Dec 23: after Type, the box shut itself).
-            if !keyboardCame {
+            // iOS took the keyboard away: it was still loading, or it started over to get
+            // memory back. That isn't you closing it, so ask for it again. Until Dec 24 that
+            // only counted before the keyboard had come up, and the box still shut itself.
+            if !leaving {
                 guard triesForKeyboard < 3 else { return }
                 triesForKeyboard += 1
                 try? await Task.sleep(for: .milliseconds(200))
