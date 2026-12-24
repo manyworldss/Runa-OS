@@ -14,22 +14,27 @@ picture() {
   xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaPictures YES -lastNeedAt none \
     -dismissals none -dismissedInsights none "$@" > /dev/null
   sleep $pause
-  xcrun simctl io $phone screenshot $out/$name.png > /dev/null 2>&1
+  # The opening mark is a small file; anything Runa draws is a big one. On a busy Mac, wait.
+  for again in 1 2 3 4 5; do
+    xcrun simctl io $phone screenshot $out/$name.png > /dev/null 2>&1
+    if (( $(stat -f %z $out/$name.png) > 200000 )); then break; fi
+    sleep 2
+  done
   echo "$name"
 }
 
 bar "9:41"
 for look in slate tide grove ember midnight; do
   for light in light dark; do
-    picture today-$look-$light 5 -RunaLook $look -appearance $light
+    picture today-$look-$light 4 -RunaLook $look -appearance $light
   done
 done
-picture list 5 -RunaLook slate -appearance light -RunaOpen bottom
-picture week 5 -RunaLook slate -appearance light -RunaOpen week
-picture runway 9 -RunaLook slate -appearance light -RunaOpen runway
+picture list 4 -RunaLook slate -appearance light -RunaOpen bottom
+picture week 4 -RunaLook slate -appearance light -RunaOpen week
+picture runway 6 -RunaLook slate -appearance light -RunaOpen runway
 picture listening 8 -RunaLook slate -appearance light -RunaOpen voice \
-  -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a dentist appointment"
+  -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
 picture voice 26 -RunaLook slate -appearance light -RunaOpen voice \
-  -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a dentist appointment"
-picture back 2 -RunaLook slate -appearance system
-xcrun simctl status_bar $phone override --time "9:41"
+  -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
+# Leaves the test phone in the theme it came with.
+xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaQuiet YES -RunaLook slate > /dev/null

@@ -54,6 +54,15 @@ public enum Formats {
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
+    /// "Dec 15" or "15 Dec", whichever way round your phone writes it. Until Dec 24 it was
+    /// always "15 Dec", under a page headed "Tuesday, December 8".
+    static func shortDate(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.day, .month], from: date)
+        let day = "\(parts.day ?? 0)", month = calendar.shortMonthSymbols[(parts.month ?? 1) - 1]
+        let order = DateFormatter.dateFormat(fromTemplate: "MMMd", options: 0, locale: calendar.locale ?? .current) ?? "MMM d"
+        return order.hasPrefix("d") ? "\(day) \(month)" : "\(month) \(day)"
+    }
+
     static func uses12Hour(_ calendar: Calendar) -> Bool {
         let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: calendar.locale ?? .current) ?? ""
         return format.contains("a")

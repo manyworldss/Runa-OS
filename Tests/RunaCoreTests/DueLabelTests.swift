@@ -21,13 +21,22 @@ final class DueLabelTests: XCTestCase {
         XCTAssertEqual(TodoLoad.dueLabel(day(0), now: now, calendar: calendar), "Today")
         XCTAssertEqual(TodoLoad.dueLabel(day(1), now: now, calendar: calendar), "Tomorrow")
         XCTAssertEqual(TodoLoad.dueLabel(day(3), now: now, calendar: calendar), "Mon")
-        XCTAssertEqual(TodoLoad.dueLabel(day(10), now: now, calendar: calendar), "28 Dec")
+        XCTAssertEqual(TodoLoad.dueLabel(day(10), now: now, calendar: calendar), "Dec 28")
+    }
+
+    /// Dec 24: the picture for GitHub said "by 15 Dec" under "Tuesday, December 8".
+    func testDatesReadTheWayThePhoneWritesThem() {
+        var british = calendar
+        british.locale = Locale(identifier: "en_GB")
+        XCTAssertEqual(TodoLoad.dueLabel(day(10), now: now, calendar: british), "28 Dec")
+        XCTAssertEqual(TodoLoad.dueLabel(day(-9), now: now, calendar: british), "From 9 Dec")
+        XCTAssertEqual(TodoLoad.duePhrase(day(10), now: now, calendar: calendar), "by Dec 28")
     }
 
     func testPastDatesSayWhenNotOverdue() {
         XCTAssertEqual(TodoLoad.dueLabel(day(-1), now: now, calendar: calendar), "From yesterday")
         XCTAssertEqual(TodoLoad.dueLabel(day(-3), now: now, calendar: calendar), "From Tue")
-        XCTAssertEqual(TodoLoad.dueLabel(day(-9), now: now, calendar: calendar), "From 9 Dec")
+        XCTAssertEqual(TodoLoad.dueLabel(day(-9), now: now, calendar: calendar), "From Dec 9")
         XCTAssertTrue(TodoLoad.isPastDue(day(-1), now: now, calendar: calendar))
         XCTAssertFalse(TodoLoad.isPastDue(day(0, hour: 9), now: now, calendar: calendar))
     }

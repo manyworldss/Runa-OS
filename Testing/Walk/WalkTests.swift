@@ -371,6 +371,43 @@ final class WalkTests: XCTestCase {
         }
     }
 
+    /// Not a check: the taps for the moving picture on GitHub (Tools/Pictures/film.sh records it).
+    func testShow() {
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none",
+                               "-RunaSay", "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Plan it"].firstMatch.waitForExistence(timeout: 20), "nothing suggested")
+        sleep(3)
+        app.buttons["Plan it"].firstMatch.tap()
+        sleep(3)
+        app.buttons["Week"].firstMatch.tap()
+        sleep(2)
+        app.buttons["Build my runway"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["draft"].waitForExistence(timeout: 6), "no draft")
+        sleep(3)
+        app.buttons["Add all"].firstMatch.tap()
+        sleep(4)
+        shot("show-end")
+    }
+
+    /// The same, saying a list.
+    func testShowVoice() {
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none",
+                               "-RunaSay", "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Add"].firstMatch.waitForExistence(timeout: 20), "no mic")
+        sleep(2)
+        app.buttons["Add"].firstMatch.tap()
+        let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add ' OR label == 'Add all'")).firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 40), "nothing heard")
+        sleep(3)
+        shot("show-voice")
+        print("WALK buttons: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        add.tap()
+        sleep(4)
+        shot("show-voice-end")
+    }
+
     /// The mic, then Type, from a fresh start each time. The line has to be there and stay
     /// (Dec 23: about one time in five it closed itself before the keyboard came).
     func testTypeStays() {

@@ -174,8 +174,8 @@ public enum TodoLoad {
     }
 
     /// The words beside a to-do (owner's call, Dec 18): "Today", "Tomorrow", "Fri",
-    /// "12 Dec", and for a date that's gone by, the fact rather than a verdict: "From
-    /// yesterday", "From Tue", "From 3 Dec". "Overdue" judged without saying when, and a
+    /// "Dec 12", and for a date that's gone by, the fact rather than a verdict: "From
+    /// yesterday", "From Tue", "From Dec 3". "Overdue" judged without saying when, and a
     /// list of verdicts is a reason not to open the app: putting a task off is partly
     /// repairing a bad mood now (Sirois & Pychyl, 2013).
     ///
@@ -190,8 +190,7 @@ public enum TodoLoad {
         case -6 ... -2:
             return "From " + calendar.shortWeekdaySymbols[calendar.component(.weekday, from: due) - 1]
         default:
-            let parts = calendar.dateComponents([.day, .month], from: due)
-            return "From \(parts.day ?? 0) \(calendar.shortMonthSymbols[(parts.month ?? 1) - 1])"
+            return "From " + Formats.shortDate(due, calendar: calendar)
         }
     }
 
@@ -230,7 +229,7 @@ public enum TodoLoad {
             .id
     }
 
-    /// "today", "tomorrow", "Fri", "12 Dec" beyond a week, or "from Tue" for one gone by.
+    /// "today", "tomorrow", "Fri", "Dec 12" beyond a week, or "from Tue" for one gone by.
     public static func dayText(_ day: Date, now: Date, calendar: Calendar) -> String {
         let today = calendar.startOfDay(for: now)
         let target = calendar.startOfDay(for: day)
@@ -243,8 +242,7 @@ public enum TodoLoad {
         case 1: return "tomorrow"
         case 2..<7: return calendar.shortWeekdaySymbols[calendar.component(.weekday, from: target) - 1]
         default:
-            let parts = calendar.dateComponents([.day, .month], from: target)
-            return "\(parts.day ?? 0) \(calendar.shortMonthSymbols[(parts.month ?? 1) - 1])"
+            return Formats.shortDate(target, calendar: calendar)
         }
     }
 }

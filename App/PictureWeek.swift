@@ -5,7 +5,7 @@ import Foundation
 /// calendar, to-dos and clock, so the test phone's stay as they are and every build's pictures
 /// show the same week (Tools/Pictures). Nobody's real plans are in it.
 ///
-/// `-RunaNow "2026-12-08 09:41"` says when it is; without it, a Tuesday morning.
+/// `-RunaNow "2027-01-12 09:41"` says when it is; without it, a Tuesday morning.
 /// Debug builds in the simulator only: none of this is in the app you install.
 enum PictureWeek {
     static let isOn = UserDefaults.standard.bool(forKey: "RunaPictures")
@@ -16,12 +16,12 @@ enum PictureWeek {
         let reader = DateFormatter()
         reader.locale = Locale(identifier: "en_US_POSIX")
         reader.dateFormat = "yyyy-MM-dd HH:mm"
-        let start = UserDefaults.standard.string(forKey: "RunaNow").flatMap(reader.date) ?? reader.date(from: "2026-12-08 09:41")
+        let start = UserDefaults.standard.string(forKey: "RunaNow").flatMap(reader.date) ?? reader.date(from: "2027-01-12 09:41")
         return start?.timeIntervalSince(Date(timeIntervalSinceNow: 0)) ?? 0
     }()
 
     /// The Monday the week starts on, whatever `-RunaNow` says.
-    private static let monday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7)) ?? Date()
+    private static let monday = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 11)) ?? Date()
 
     private static func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: monday) ?? monday }
 
@@ -31,10 +31,11 @@ enum PictureWeek {
             (0, 9, 10, "Team standup"), (0, 13, 15, "Design review"), (0, 17.5, 19, "Stats class"),
             (1, 11, 12, "Team standup"), (1, 12.5, 13.5, "Lunch with Sam"), (1, 14, 15.5, "Design review"),
             (1, 17.5, 19, "Stats class"),
-            (2, 9, 12, "Research sessions"), (2, 13, 14, "Team standup"), (2, 14.5, 16.5, "Planning workshop"),
-            (2, 18, 20, "Study group"),
+            (2, 10, 12, "Research sessions"), (2, 13, 14, "Team standup"), (2, 14.5, 16, "Planning"),
+            (2, 18, 19.5, "Study group"),
             (3, 10, 11, "Team standup"), (3, 13, 14.5, "Project check-in"),
-            (4, 9, 11, "Stats final"), (4, 12, 13, "Team lunch"), (4, 14, 17, "Release day"),
+            (4, 9, 11, "Stats midterm"), (4, 12, 13, "Team lunch"), (4, 13.5, 17.5, "Release day"),
+            (4, 19, 21, "Dinner with Priya"),
             (5, 11, 13, "Brunch with Maya"),
             (7, 9, 10, "Team standup"), (7, 11, 12, "Coffee with Priya"), (7, 14, 15, "Design review"),
             (8, 10, 11, "Team standup"), (8, 15, 16, "Project check-in"),
@@ -47,7 +48,7 @@ enum PictureWeek {
 
     @MainActor static func fill(_ model: RunaModel) {
         guard model.todos.isEmpty else { return }
-        model.addTodo(name: "Study for the stats final", due: day(3))
+        model.addTodo(name: "Study for the stats midterm", due: day(3))
         model.addTodo(name: "Groceries", due: day(2))
         model.addTodo(name: "Return the library books", due: day(4))
         model.addTodo(name: "Renew my passport", due: day(8))
