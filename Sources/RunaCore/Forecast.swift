@@ -91,18 +91,27 @@ public struct CalendarItem: Equatable, Sendable {
     /// nothing to hand in.
     static let meetingWords: Set<String> = [
         "meeting", "standup", "sync", "checkin", "catchup", "review", "retro", "huddle", "planning", "call", "chat",
-        "class", "lecture", "seminar", "lab", "study", "session", "sessions", "shift", "work",
+        "class", "lecture", "seminar", "lab", "session", "sessions", "shift",
         "breakfast", "brunch", "lunch", "dinner", "coffee", "drinks", "party", "birthday",
     ]
 
     /// Whether a title is a meeting, a class or a meal, which is never a deadline on the model's
     /// word alone. On Dec 24 it read "Team standup" as one, and three ordinary days turned heavy.
-    /// The word lists still catch "Class presentation" and "Midterm review", and so can you.
+    ///
+    /// Goes by the last word before "with", "at" or "about", which is what the thing is: a
+    /// "Stats class" is a class, and a "Class project" is a project. The word lists still catch
+    /// "Class presentation" and "Lab report due", and so can you.
     public static func isMeeting(_ title: String) -> Bool {
+        if isEveryday(title) { return true }
         let low = title.lowercased()
-        let words = low.split(whereSeparator: { !$0.isLetter }).map(String.init)
-        return words.contains { meetingWords.contains($0) }
-            || ["stand-up", "check-in", "check in", "catch-up", "catch up", "1:1", "1-1", "one on one"].contains { low.contains($0) }
+            .replacingOccurrences(of: "stand-up", with: "standup").replacingOccurrences(of: "stand up", with: "standup")
+            .replacingOccurrences(of: "check-in", with: "checkin").replacingOccurrences(of: "check in", with: "checkin")
+            .replacingOccurrences(of: "catch-up", with: "catchup").replacingOccurrences(of: "catch up", with: "catchup")
+        if low.hasPrefix("1:1") || low.hasSuffix("1:1") { return true }
+        let first = low.split(whereSeparator: { ":(–—|".contains($0) }).first.map(String.init) ?? low
+        let words = first.split(whereSeparator: { !$0.isLetter }).map(String.init)
+        guard let last = words.prefix(while: { !["with", "w", "at", "about"].contains($0) }).last else { return false }
+        return meetingWords.contains(last)
     }
 
     private var mentionsMedicine: Bool {

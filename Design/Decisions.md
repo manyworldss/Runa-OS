@@ -10,6 +10,20 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### A meeting is never a deadline on the AI's word · Dec 24
+
+- **What was wrong:** the phone's own AI read "Team standup" as a deadline. A day with a deadline counts as one step heavier, so three ordinary days said "heavy." Found while taking pictures for GitHub, not by a test.
+- **Changed:** what a title *is* decides it. A meeting, a class, a call or a meal is somewhere you turn up, so the AI can't call it a deadline. "Stats class" is a class, and "Lab report" is still a report.
+- **Same fix as "Gym"** (Dec 21), which the AI read as a private appointment. The AI may add what the rules missed. It may not overrule what a title plainly says.
+- **Why it matters:** one wrong alarm costs more than one missed one. People stop listening to a warning that's often wrong (the "cry wolf" effect; Breznitz, 1984).
+- **Still open (the owner's call):** a day with a real test or deadline is one step heavier than its hours, and Week doesn't say why.
+
+### GitHub shows Runa as it is now · Dec 24
+
+- **The owner:** "The only way people can see it is through my portfolio in GitHub." They asked for high quality pictures of what Runa does and its colours.
+- **Decided:** real screens of the real app, never mock-ups, with a made-up week and nobody's real plans. All five themes, day and night. Two short films, because what Runa does happens when you tap.
+- **Also changed:** the page opens with the owner's line from Dec 23, and claims that stopped being true are gone (that Runa adds a quarter to your to-dos, and the Mac app).
+
 ### What you read is on the left, what you tap is on the right · Dec 24
 
 - **The owner:** "where it says groceries from yesterday and new date… it just looks off."

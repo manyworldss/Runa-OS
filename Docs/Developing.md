@@ -47,6 +47,18 @@ Skip this and testers' new data silently won't sync. Fields in production can ne
 - **No calendar prompt on the Mac:** System Settings → Privacy & Security → Calendars, turn Runa on, reopen Runa.
 - **No menu bar icon:** it may be hidden behind the notch, or blocked in System Settings → Menu Bar.
 
+## The pictures on GitHub
+
+They're Runa itself in the simulator, with a made-up week (`App/PictureWeek.swift`, debug builds only). Take them again whenever the look changes. Install a debug build on a simulator, then:
+
+```
+zsh Tools/Pictures/take.sh <simulator id> <raw folder>
+zsh Tools/Pictures/film.sh <simulator id> <raw folder> testShow plan
+python3 Tools/Pictures/make.py <raw folder> <finished folder> Runa/Runa/Fonts
+```
+
+`take.sh` takes every screen in every theme, `film.sh` records a tap-through from `Testing/Walk`, and `make.py` puts them in phones (it needs Pillow and imageio-ffmpeg). Look at each one before it goes up: real names and plans never go in a picture.
+
 ## Tests
 
 `swift test` from the repo root, or open `Package.swift` in Xcode and press ⌘U.

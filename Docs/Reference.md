@@ -168,11 +168,12 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 
 ### On-device intelligence
 
-On iPhones and Macs with Apple Intelligence, Apple's on-device model helps with three small jobs:
+On iPhones and Macs with Apple Intelligence, Apple's on-device model helps with four small jobs:
 
-1. **Reading event titles.** Is "Session with Maya" a private appointment? Is "PSET 4" a deadline? Is "Sertraline 8am" a reminder to take medicine?
+1. **Reading event titles.** Is "Session with Maya" a private appointment? Is "PSET 4" a deadline? Is "Sertraline 8am" a reminder to take medicine? It can't call a meeting, a class or a meal a deadline: it did that to "Team standup" once, and ordinary days turned heavy.
 2. **Reading a to-do line** the rules missed: "econ essay, couple hours, by friday".
-3. **Wording the day** in one sentence.
+3. **Sorting a list you said** into to-dos. Anything you didn't say is taken out, and you check it before it's added.
+4. **Wording the day** in one sentence.
 
 The rules decide everything else: every number, every insight, every suggested time. The model only reads and words. Its sentence is checked before it's shown and thrown away if it mentions a time, name or length that isn't in the facts, or if its times don't add up.
 

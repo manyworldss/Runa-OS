@@ -145,10 +145,12 @@ final class EverydayTitleTests: XCTestCase {
 
     /// Dec 24: the phone's AI read "Team standup" as a deadline, and ordinary days turned heavy.
     func testAMeetingIsNeverADeadlineOnTheModelsWord() {
-        for title in ["Team standup", "Stand-up", "1:1 with Priya", "Design review", "Project check-in", "Lunch with Sam", "Stats class"] {
+        for title in ["Team standup", "Stand-up", "1:1 with Priya", "Design review", "Project check-in", "Lunch with Sam", "Stats class",
+                      "Standup: core team", "Research sessions", "Meeting about the budget", "Dinner with Priya", "Lab 3"] {
             XCTAssertTrue(CalendarItem.isMeeting(title), title)
         }
-        for title in ["PSET 4", "Thesis defense", "Tax return", "Recital", "Pay rent", "Release day"] {
+        for title in ["PSET 4", "Thesis defense", "Tax return", "Recital", "Pay rent", "Release day",
+                      "Lab report", "Class project", "Lab report 2", "Study abroad application", ""] {
             XCTAssertFalse(CalendarItem.isMeeting(title), title)
         }
         // The word lists still have their say.

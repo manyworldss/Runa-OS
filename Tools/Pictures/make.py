@@ -95,9 +95,8 @@ def place(canvas, image, x, y):
 
 
 def save(image, name):
-    # Flat colours, so this is as sharp as it looks and a third of the size.
-    if image.mode == "RGB":
-        image = image.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    # In every colour it has. Cut down to 256, the small bright things went first: the sun
+    # came out brown and Nightfall's button grey.
     image.save(out / name, optimize=True)
     print(name, image.size, f"{(out / name).stat().st_size // 1024} KB")
 
@@ -115,18 +114,18 @@ def hero(name, left, middle, right):
 
 
 def themes(name):
-    column, row = 480, 900
-    canvas = Image.new("RGB", (column * 5, row * 2))
+    column, rows = 480, (1040, 960)
+    canvas = Image.new("RGB", (column * 5, sum(rows)))
     face = ImageFont.truetype(str(fonts / "Besley-SemiBold.ttf"), 44)
     for n, (look, title) in enumerate(THEMES):
         for m, light in enumerate(("light", "dark")):
             shot = screen(f"today-{look}-{light}")
-            panel = Image.new("RGB", (column, row), page_colour(shot))
+            panel = Image.new("RGB", (column, rows[m]), page_colour(shot))
             if m == 0:
                 pen = ImageDraw.Draw(panel)
                 pen.text((column / 2, 74), title, font=face, fill=ink_colour(shot), anchor="mm")
-            place(panel, phone(shot, 392), 44, 140 if m == 0 else 70)
-            canvas.paste(panel, (n * column, m * row))
+            place(panel, phone(shot, 392), 44, 145 if m == 0 else 65)
+            canvas.paste(panel, (n * column, m * rows[0]))
     save(canvas, name)
 
 
@@ -135,11 +134,23 @@ def stills():
     hero("hero-night.png", "week-dark", "today-slate-dark", "voice-dark")
     themes("themes.png")
     for name in ("not-now", "week", "runway", "list"):
-        shot = phone(screen(name), 720)
-        clear = shot.getchannel("A")
-        flat = shot.convert("RGB").quantize(255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-        flat.putalpha(clear)
-        save(flat, f"{name}.png")
+        save(phone(screen(name), 720), f"{name}.png")
+
+
+def palette(frames, size=254):
+    """The colours for a whole film: the ones seen most, but the bright ones first, or the sun
+    and the buttons lose theirs to forty shades of paper."""
+    seen = {}
+    step = max(1, len(frames) // 16)
+    for flat, _ in frames[::step]:
+        for count, colour in flat.getcolors(1 << 24):
+            seen[colour] = seen.get(colour, 0) + count
+    weighed = sorted(((n ** 0.5) * (1 + (max(c) - min(c)) / 40), c) for c, n in seen.items() if n > 3)[::-1][:6000]
+    total = sum(w for w, _ in weighed)
+    pixels = [c for w, c in weighed for _ in range(max(1, round(w / total * 60000)))]
+    strip = Image.new("RGB", (len(pixels), 1))
+    strip.putdata(pixels)
+    return strip.quantize(size, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
 def film(name, start, end, longest=1.3, width=440, rate=20):
@@ -172,12 +183,7 @@ def film(name, start, end, longest=1.3, width=440, rate=20):
         flat = Image.new("RGB", framed.size, (12, 11, 15))
         flat.paste(framed.convert("RGB"), (0, 0), solid)
         frames.append((flat, solid))
-    # One set of colours for the whole film, taken from frames all through it.
-    sample = Image.new("RGB", (width, frames[0][0].height * min(12, len(frames))))
-    step = max(1, len(frames) // 12)
-    for n, (flat, _) in enumerate(frames[::step][:12]):
-        sample.paste(flat, (0, n * flat.height))
-    colours = sample.quantize(254, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    colours = palette(frames)
     done = []
     for flat, solid in frames:
         page = flat.quantize(palette=colours, dither=Image.Dither.NONE)

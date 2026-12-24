@@ -2,9 +2,9 @@
 
 # Runa
 
-**Runa finds time for what you need to do, around what's already on your calendar.**
+**Runa helps you remember what you'd forget, and finds time to do it.**
 
-An iPhone and Mac app, in testing on TestFlight.
+An iPhone app, in testing on TestFlight.
 
 | Say it | See your day | Give it a time |
 |:---:|:---:|:---:|
@@ -12,15 +12,16 @@ An iPhone and Mac app, in testing on TestFlight.
 
 ## What it does
 
-- **Say what you need to do.** Type it, or say a whole list out loud.
-- **See how full your days really are.** Runa counts your to-dos along with your calendar, so a heavy day shows up before you're in it.
-- **Get a time for each thing.** Runa suggests one that fits. Nothing goes on your calendar until you tap.
+- **Remembers with you.** A birthday on your calendar brings up the gift. A trip brings up packing. Each comes with a time that's free.
+- **Takes a whole list out loud.** Say it the way you'd say it, and Runa sorts it into to-dos on your phone.
+- **Shows a heavy day early.** Your to-dos count along with your calendar, so you see it before you're in it.
+- **Lays out your week.** Runway gives every open to-do a time, as a draft. Nothing goes on your calendar until you tap.
 
-Runa never uploads your calendar. There's no account, no ads and no tracking.
+Your calendar is read on your phone and isn't sent anywhere. There's no account, no ads and no tracking. (One trial is different: asking Google's Gemini what you're forgetting. It's off, it only works with a key of your own, and it shows what it would send first. [How it works](Docs/Reference.md#trial-asking-gemini-what-youre-forgetting).)
 
 ## Why it was made
 
-A calendar shows where you have to be. It doesn't show the essay, the groceries or the call you keep putting off, so a day can look open and still be too full. A to-do list has the opposite problem: it shows everything you have to do, and has no idea when you'll have time.
+A calendar shows where you have to be. It doesn't show the gift, the groceries or the call you keep putting off, so a day can look open and still be too full. A to-do list has the opposite problem: it shows everything you have to do, and has no idea when you'll have time.
 
 Runa puts the two together. It's also a research project in human factors, the study of how people work with the tools around them.
 
@@ -29,10 +30,11 @@ Runa puts the two together. It's also a research project in human factors, the s
 | What research found | What Runa does with it |
 |---|---|
 | Deciding *when* you'll do something makes you much more likely to do it (Gollwitzer, 1999). | Suggests a time for every to-do. |
+| People use the things around them to remember for them, like a note on the door (Risko & Gilbert, 2016). | Brings up the gift, the packing or the prep while there's still time to do it. |
 | Making a plan for an unfinished task helps you stop thinking about it (Masicampo & Baumeister, 2011). | In the evening, helps you find a new time for what's left. |
-| People underestimate how long their own work will take (Buehler, Griffin & Ross, 1994). | Adds a quarter more time to each to-do. |
+| Deciding ahead what you'll do when something gets in the way helps you keep going (Sniehotta et al., 2005). | Gives "Not now" somewhere to go: half an hour, another time, tomorrow, or drop it. |
 | A workload feels heavy when the time you need gets close to the time you have (Hendy, Liao & Milgram, 1997). | Calls a day light, steady or heavy by comparing the two. |
-| When software acts on its own, people lose track of what's going on (Endsley & Kiris, 1995). | Suggests, and leaves the decision to you. |
+| People stop checking a helper that's usually right (Parasuraman & Manzey, 2010). | Shows you what it heard or planned, and adds nothing until you tap. |
 | Interruptions cost attention, and the wrong moment costs more (Adamczyk & Bailey, 2004). | Keeps notifications few and optional. No streaks, no badges. |
 
 ## More
