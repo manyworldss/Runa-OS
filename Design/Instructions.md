@@ -78,3 +78,32 @@ Weeks 7 and 8 are the interesting ones, because people will disagree.
 | Dec 23 | 1 | Not yet | | | | | |
 
 **From real life:** the owner's two weeks with it go here as counts only. No event or to-do names, because this file is public.
+
+## Voice: turning talking into a list
+
+A different job from the one above, and a different AI: Apple's, on the phone. What you said never leaves it. The instructions are in `Sources/RunaCore/SpokenList.swift`, and `Tools/VoiceCheck` runs them against made-up lists.
+
+**Why (the owner, Dec 24):** "It's pretty bad. It just doesn't work the way that I need it to work." They were right. The rules got 8 of the first 30 lists.
+
+**How it works now:** the AI reads what you said, and code checks its answer before you see it. Anything you didn't say comes out. A day stays with the thing it was said with. What you took back stays out. If the AI isn't there, or takes more than 8 seconds, the rules do it. It starts whenever you stop for a breath, so most of the wait happens while you're still talking.
+
+| Dec 24 | Lists | Rules | AI alone | What Runa shows |
+|---|---|---|---|---|
+| Before | 30 | 8 | | 8 |
+| First instructions, no check | 30 | | 20 | 20 |
+| With the check, 10 new lists | 10 | 4 | 2 | **9** |
+| 10 more new lists | 10 | 5 | 2 | **7** |
+| 10 more, after teaching the rules what those got wrong | 10 | 7 | 1 | **9** |
+| All 70 at the end | 70 | 45 | 24 | **65** |
+| 35 of them read out loud by the Mac's voice | 35 | 19 | 10 | **27** |
+
+Usually 2 seconds, 6.6 at most, on the owner's Mac. "AI alone" is strict: a list only counts if you'd leave every line as it is.
+
+**What we learned:**
+
+- **Examples end up in the answer.** The first instructions had three example lists, and "do laundry" turned up for people who never said it. A small model needs the rule, not a sample.
+- **Neither one is good alone.** The AI understands how people talk and makes things up. Code can't follow a ramble, but it can always tell whether you said a word.
+- **Count only lists it hasn't seen.** Each time we fixed something, we wrote ten new ones first.
+- **The hearing is next.** Read out loud, "go for a run" came back as "go for Iran" and "suit" as "soup". The AI can't fix those, because it only gets the words. The screen after lets you tap a name and fix it.
+
+**What this doesn't show:** made-up lists aren't how you talk, and the Mac's voice in silence isn't you in a kitchen. That needs a real phone.

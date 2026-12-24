@@ -84,16 +84,16 @@ let cases: [Said] = [
     Said(text: "Pick up my prescription.", want: [.init("pick prescription")]),
 
     // Dec 24, ten more, written after those rules and before anything was run on them.
-    Said(text: "Hmm what do I need to do, I need to call my insurance company and I need to clean out the fridge.", want: [.init("insurance"), .init("clean fridge")], kept: true),
-    Said(text: "Buy a birthday card for Sam by Friday, and wrap the gift.", want: [.init("birthday card sam", "Fri 25"), .init("wrap gift")], kept: true),
-    Said(text: "My sister's flight lands at six so I gotta leave for the airport, and before that get gas.", want: [.init("airport", "?"), .init("gas")], kept: true),
-    Said(text: "Sign the permission slip tonight, send in the rent, and don't let me forget the library books.", want: [.init("permission slip", "Thu 24"), .init("rent"), .init("library books")], kept: true),
-    Said(text: "I really should go through my email, I've got like two hundred unread, and answer the one from the bank.", want: [.init("email"), .init("bank")], kept: true),
-    Said(text: "Gym Monday Wednesday and Friday.", want: [.init("gym", "?")], kept: true),
-    Said(text: "Work was a mess this morning but I need to finish the budget and send it to finance by Tuesday.", want: [.init("finish budget", "?"), .init("send finance", "Tue 29")], never: ["mess"], kept: true),
-    Said(text: "Make a dentist appointment for the kids and one for me.", want: [.init("dentist kids")], kept: true),
-    Said(text: "Trash goes out tomorrow. Also I need to defrost the turkey.", want: [.init("trash", "Fri 25"), .init("defrost turkey")], kept: true),
-    Said(text: "Okay first laundry, then dishes, then I'm gonna work on the slides for an hour.", want: [.init("laundry"), .init("dishes"), .init("slides")], kept: true),
+    Said(text: "Hmm what do I need to do, I need to call my insurance company and I need to clean out the fridge.", want: [.init("insurance"), .init("clean fridge")]),
+    Said(text: "Buy a birthday card for Sam by Friday, and wrap the gift.", want: [.init("birthday card sam", "Fri 25"), .init("wrap gift")]),
+    Said(text: "My sister's flight lands at six so I gotta leave for the airport, and before that get gas.", want: [.init("airport", "?"), .init("gas")]),
+    Said(text: "Sign the permission slip tonight, send in the rent, and don't let me forget the library books.", want: [.init("permission slip", "Thu 24"), .init("rent"), .init("library books")]),
+    Said(text: "I really should go through my email, I've got like two hundred unread, and answer the one from the bank.", want: [.init("email"), .init("bank")]),
+    Said(text: "Gym Monday Wednesday and Friday.", want: [.init("gym", "?")]),
+    Said(text: "Work was a mess this morning but I need to finish the budget and send it to finance by Tuesday.", want: [.init("finish budget", "?"), .init("send finance", "Tue 29")], never: ["mess"]),
+    Said(text: "Make a dentist appointment for the kids and one for me.", want: [.init("dentist kids")]),
+    Said(text: "Trash goes out tomorrow. Also I need to defrost the turkey.", want: [.init("trash", "Fri 25"), .init("defrost turkey")]),
+    Said(text: "Okay first laundry, then dishes, then I'm gonna work on the slides for an hour.", want: [.init("laundry"), .init("dishes"), .init("slides")]),
 ]
 
 /// Words that are how somebody got there, not the thing to do.

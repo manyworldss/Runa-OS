@@ -10,6 +10,16 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### The phone's own AI sorts what you say · Dec 24
+
+- **The owner:** "I don't see how we're gonna be able to do the voice section without an AI. It's pretty bad." Tested, and they were right: Runa's rules got 8 of 30 made-up lists.
+- **Decided:** Apple's AI, the one that runs on the phone, reads what you said. Code checks the answer and takes out anything you didn't say. It's free, it works offline, and nothing leaves the phone, so there's nothing to ask permission for.
+- **How good:** 25 of 30 on lists it had never seen. 27 of 35 when the Mac's voice read them out loud (`Design/Instructions.md`, "Voice").
+- **What else was on the table:** Gemini. It would send what you say to Google, and this job doesn't need it.
+- **The check comes first.** People stop checking an automated helper that's usually right (Parasuraman & Manzey, 2010). So Runa never adds the list by itself: you see it, fix a name with a tap, and add it.
+- **Phones without Apple Intelligence** get the rules, which are better too: 7 of 10 on the last new lists.
+- **What would change our mind:** the owner's own voice on a real phone. If the words come out wrong, the hearing is the problem, and a better reader won't help.
+
 ### A tap on a to-do's name opens it · Dec 24
 
 - **What was wrong:** a to-do with no date has "Plan Mon, 8:30 PM" right under its name, and that button's touch area reached up over the name. Tapping the name put it on the calendar and never opened it. Found by a script that taps, and proved with a test that taps the name in three places.
@@ -498,6 +508,13 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### A second look at the design, and pictures drawn by hand
+
+- **The owner, Dec 24:** "I think we should keep our direction we have now", but before release "just take a look at it again and see what makes sense" for the people who'll use it. And the pictures "look a little bit unpolished... maybe I need to draw them or something."
+- **What we don't know:** who'll use it, beyond people with a lot going on. So testers get asked how it looks and feels before anything changes.
+- **If the owner draws them:** one theme first, Nightfall. Hills, sun or moon, and stars on separate layers, as vector shapes, so they can still move and take each theme's colours.
+- **When:** after voice works on a real phone, and before the App Store.
+
 ### Studying how people use Runa
 
 - **The idea (the owner, Dec 24):** make the agent and the app, then study what happens between people and it. "The only way I could do that is if I send out surveys, because I can't read the data." Set aside for now.
@@ -583,6 +600,9 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 24 | 32 | Said (the owner) | "The voice section might have to be in AI... It's pretty bad. It just doesn't work the way that I need it to work." | The phone's own AI sorts what you say |
+| Dec 24 | 32 | Said (the owner) | "I do like what you did with the voice, where it adds like the stars... I like little tiny interactions like that... we should continue to do things like that." | Kept. The next one is what finishing a to-do feels like |
+| Dec 24 | 32 | Said (the owner) | The pictures "look a little bit unpolished." | Parked: a second look, and maybe hand-drawn |
 | Dec 23 | 32 | Said (the owner) | "It is saving, but like it's not changing in the app." | One place for a to-do's day and time |
 | Dec 23 | 32 | Said (the owner) | "It says I have 7 hours free for 3 to-dos. Like, why is it saying I don't have enough time?" | Runa doesn't guess how long things take |
 | Dec 23 | 32 | Said (the owner) | "The information is very scattered... I think the biggest issue with this app is spacing." | One line per to-do; one set of gaps |
