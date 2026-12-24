@@ -1,0 +1,75 @@
+#if DEBUG && targetEnvironment(simulator)
+import Foundation
+
+/// `-RunaPictures YES`: a made-up week for the pictures on GitHub, kept in memory only. Its own
+/// calendar, to-dos and clock, so the test phone's stay as they are and every build's pictures
+/// show the same week (Tools/Pictures). Nobody's real plans are in it.
+///
+/// `-RunaNow "2026-12-08 09:41"` says when it is; without it, a Tuesday morning.
+/// Debug builds in the simulator only: none of this is in the app you install.
+enum PictureWeek {
+    static let isOn = UserDefaults.standard.bool(forKey: "RunaPictures")
+
+    /// How far the pretend clock is from the real one.
+    static let shift: TimeInterval = {
+        guard isOn else { return 0 }
+        let reader = DateFormatter()
+        reader.locale = Locale(identifier: "en_US_POSIX")
+        reader.dateFormat = "yyyy-MM-dd HH:mm"
+        let start = UserDefaults.standard.string(forKey: "RunaNow").flatMap(reader.date) ?? reader.date(from: "2026-12-08 09:41")
+        return start?.timeIntervalSince(Date(timeIntervalSinceNow: 0)) ?? 0
+    }()
+
+    /// The Monday the week starts on, whatever `-RunaNow` says.
+    private static let monday = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 7)) ?? Date()
+
+    private static func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: monday) ?? monday }
+
+    /// Someone with a job, a class and people they care about.
+    static let events: [(title: String, start: Date, end: Date, allDay: Bool)] = {
+        let timed: [(Int, Double, Double, String)] = [
+            (0, 9, 10, "Team standup"), (0, 13, 15, "Design review"), (0, 17.5, 19, "Stats class"),
+            (1, 11, 12, "Team standup"), (1, 12.5, 13.5, "Lunch with Sam"), (1, 14, 15.5, "Design review"),
+            (1, 17.5, 19, "Stats class"),
+            (2, 9, 12, "Research sessions"), (2, 13, 14, "Team standup"), (2, 14.5, 16.5, "Planning workshop"),
+            (2, 18, 20, "Study group"),
+            (3, 10, 11, "Team standup"), (3, 13, 14.5, "Project check-in"),
+            (4, 9, 11, "Stats final"), (4, 12, 13, "Team lunch"), (4, 14, 17, "Release day"),
+            (5, 11, 13, "Brunch with Maya"),
+            (7, 9, 10, "Team standup"), (7, 11, 12, "Coffee with Priya"), (7, 14, 15, "Design review"),
+            (8, 10, 11, "Team standup"), (8, 15, 16, "Project check-in"),
+            (11, 18, 20.5, "Flight to Chicago"), (14, 15, 17.5, "Flight home"),
+        ]
+        return timed.map { entry in
+            (title: entry.3, start: day(entry.0).addingTimeInterval(entry.1 * 3600), end: day(entry.0).addingTimeInterval(entry.2 * 3600), allDay: false)
+        } + [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)]
+    }()
+
+    @MainActor static func fill(_ model: RunaModel) {
+        guard model.todos.isEmpty else { return }
+        model.addTodo(name: "Study for the stats final", due: day(3))
+        model.addTodo(name: "Groceries", due: day(2))
+        model.addTodo(name: "Return the library books", due: day(4))
+        model.addTodo(name: "Renew my passport", due: day(8))
+        if let call = model.addTodo(name: "Call the bank", due: day(1)) {
+            _ = model.place(call, at: DateInterval(start: day(1).addingTimeInterval(16 * 3600), duration: 1800))
+        }
+        model.recentTodo = nil
+        model.clearReceipt()
+    }
+}
+
+// What the clock says, for everything in Runa that asks. The same as always unless a picture
+// is being taken.
+extension Date {
+    init() { self = Date(timeIntervalSinceNow: PictureWeek.shift) }
+}
+
+extension Calendar {
+    func isDateInToday(_ date: Date) -> Bool { isDate(date, inSameDayAs: Date()) }
+
+    func isDateInTomorrow(_ date: Date) -> Bool {
+        self.date(byAdding: .day, value: 1, to: Date()).map { isDate(date, inSameDayAs: $0) } ?? false
+    }
+}
+#endif

@@ -180,6 +180,7 @@ extension RunaModel {
 
     func seedIfAsked() async {
         applyDebugOverrides()
+        if PictureWeek.isOn { return PictureWeek.fill(self) }
         defer { Task { await answerIfAsked() } }
         let defaults = UserDefaults.standard
         if let kind = defaults.string(forKey: "RunaNeed") { calendarService.seedNeed(kind, now: Date()) }

@@ -259,6 +259,14 @@ final class CalendarService {
     private func loadIfNeeded() {
         guard loaded == nil else { return }
         let range = Self.keptRange(around: Date())
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn {
+            loaded = Loaded(range: range, rows: PictureWeek.events.map {
+                Row(id: UUID().uuidString, title: $0.title, start: $0.start, end: $0.end, isAllDay: $0.allDay, calendarID: "")
+            }.sorted(by: Row.inOrder))
+            return
+        }
+        #endif
         loaded = Loaded(range: range, rows: Self.read(store, range))
         // Runa's times past the range come in behind it.
         reload()
@@ -267,6 +275,9 @@ final class CalendarService {
     private func rows(from start: Date, to end: Date) -> [Row] {
         loadIfNeeded()
         guard let loaded, start >= loaded.range.start, end <= loaded.range.end else {
+            #if DEBUG && targetEnvironment(simulator)
+            if PictureWeek.isOn { return [] }
+            #endif
             // Further out than Runa keeps: asked for directly.
             return Self.read(store, DateInterval(start: start, end: end))
         }
@@ -277,6 +288,9 @@ final class CalendarService {
     /// changed. A sync arrives as a burst of notifications, so it waits for a pause.
     func reload() {
         guard hasAccess else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn { return }
+        #endif
         reloading?.cancel()
         let store = store
         reloading = Task { @MainActor [weak self] in
@@ -317,6 +331,13 @@ final class CalendarService {
     /// Returns the new event's identifier, so the block can be undone.
     @discardableResult
     func protect(_ interval: DateInterval, title: String = Todo.blockTitle(for: Todo.plainFocus)) throws -> String? {
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn {
+            let row = Row(id: UUID().uuidString, title: title, start: interval.start, end: interval.end, isAllDay: false, calendarID: "")
+            wrote { $0.append(row) }
+            return row.id
+        }
+        #endif
         guard let target = store.defaultCalendarForNewEvents else { throw CalendarError.noDefaultCalendar }
         let event = EKEvent(eventStore: store)
         event.title = title
@@ -476,6 +497,9 @@ final class CalendarService {
 
     /// Removes an event Runa added (only used to undo Block it).
     func removeEvent(withID id: String) throws {
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn { return wrote { rows in rows.removeAll { $0.id == id } } }
+        #endif
         guard let event = store.event(withIdentifier: id) else { return }
         let before = note(event)
         try store.remove(event, span: .thisEvent)

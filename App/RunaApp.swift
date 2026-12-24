@@ -81,6 +81,13 @@ struct RunaApp: App {
         #if DEBUG
         initializeCloudKitSchemaIfAsked()
         #endif
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn,
+           let container = try? ModelContainer(for: Schema(Self.syncedModels),
+                                               configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)) {
+            return (container, nil)
+        }
+        #endif
         do {
             return (try ModelContainer(for: Schema(Self.syncedModels)), nil)
         } catch {
