@@ -763,12 +763,16 @@ private struct TimedRow: View {
     let row: Agenda.Row
     /// The time column: wide enough for "12:30 PM", growing with the text size.
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 74
+    @Environment(\.dynamicTypeSize) private var size
+    /// At the largest text sizes the time goes above the name. Next to it, it left the name a
+    /// third of the line: "Chem istr…" (seen Dec 24).
+    private var tall: Bool { size.isAccessibilitySize }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             line
             if row.state != .past {
-                GroceryLine(model: model, name: row.name).padding(.leading, column + Space.s)
+                GroceryLine(model: model, name: row.name).padding(.leading, tall ? 0 : column + Space.s)
             }
         }
         .opacity(row.state == .past ? 0.5 : 1)
@@ -792,29 +796,55 @@ private struct TimedRow: View {
         }
     }
 
+    @ViewBuilder
     private var words: some View {
-        let calendar = Calendar.current
-        let minutes = Int(row.end.timeIntervalSince(row.start) / 60)
-        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Text(row.state == .now ? "Now" : Formats.time(row.start, calendar: calendar))
-                .font(Theme.sans(.footnote, .medium))
-                .foregroundStyle(row.state == .now ? Theme.accentText : Theme.muted)
-                .frame(minWidth: column, alignment: .leading)
-            Text(row.name)
-                .font(Theme.sans(.body, .medium))
-                .foregroundStyle(row.item.isPrivate ? Theme.muted : Theme.text)
-                .multilineTextAlignment(.leading)
-                .lineLimit(2)
-            Spacer(minLength: Space.s)
-            if minutes > 0, !row.item.isMedicine {
-                Text(Agenda.span(minutes))
-                    .font(Theme.sans(.footnote))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize()
+        Group {
+            if tall {
+                VStack(alignment: .leading, spacing: Space.hair) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        time
+                        Spacer(minLength: Space.s)
+                        length
+                    }
+                    name(lines: 3)
+                }
+                .padding(.vertical, Space.s)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    time.frame(minWidth: column, alignment: .leading)
+                    name(lines: 2)
+                    Spacer(minLength: Space.s)
+                    length
+                }
             }
         }
         .frame(minHeight: Metrics.target)
         .contentShape(Rectangle())
+    }
+
+    private var time: some View {
+        Text(row.state == .now ? "Now" : Formats.time(row.start, calendar: .current))
+            .font(Theme.sans(.footnote, .medium))
+            .foregroundStyle(row.state == .now ? Theme.accentText : Theme.muted)
+    }
+
+    private func name(lines: Int) -> some View {
+        Text(row.name)
+            .font(Theme.sans(.body, .medium))
+            .foregroundStyle(row.item.isPrivate ? Theme.muted : Theme.text)
+            .multilineTextAlignment(.leading)
+            .lineLimit(lines)
+    }
+
+    @ViewBuilder
+    private var length: some View {
+        let minutes = Int(row.end.timeIntervalSince(row.start) / 60)
+        if minutes > 0, !row.item.isMedicine {
+            Text(Agenda.span(minutes))
+                .font(Theme.sans(.footnote))
+                .foregroundStyle(Theme.muted)
+                .fixedSize()
+        }
     }
 }
 

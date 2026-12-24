@@ -468,6 +468,25 @@ final class WalkTests: XCTestCase {
 
     /// The biggest text Runa goes up to. Everything has to be reachable, and nothing cut off
     /// (the pictures say that part).
+    /// Opens ten times, at the usual text size and the largest, and times each: from launch to
+    /// something you can tap. On Dec 24 some pictures caught the opening screen still up after 5
+    /// seconds and more, and some openings took one.
+    func testOpensFast() {
+        var slow: [String] = []
+        for n in 1...10 {
+            let large = n % 2 == 0
+            app.terminate()
+            app.launchArguments = large ? ["-RunaQuiet", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : ["-RunaQuiet", "YES"]
+            let start = Date()
+            app.launch()
+            let there = app.buttons["Settings"].firstMatch.waitForExistence(timeout: 30)
+            let took = Date().timeIntervalSince(start)
+            print("WALK open \(n), \(large ? "largest" : "usual") text: \(there ? String(format: "%.1f s", took) : "never")")
+            if !there || took > 6 { shot("open-\(n)"); slow.append("\(n)") }
+        }
+        XCTAssertTrue(slow.isEmpty, "slow to open: \(slow.joined(separator: ", "))")
+    }
+
     func testLargestText() {
         open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         sleep(2)
@@ -479,8 +498,14 @@ final class WalkTests: XCTestCase {
         app.buttons["Week"].firstMatch.tap()
         sleep(1)
         shot("x3-week")
+        app.swipeUp()
+        sleep(1)
+        shot("x3-days")
         openTodos()
         shot("x4-todos")
+        app.swipeUp()
+        sleep(1)
+        shot("x4-rows")
         let circle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mark ' AND label ENDSWITH ' done'")).firstMatch
         XCTAssertTrue(find(circle), "no to-do to open")
         let name = String(circle.label.dropFirst(5).dropLast(5))

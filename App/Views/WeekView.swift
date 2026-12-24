@@ -343,6 +343,12 @@ private struct DayRow: View {
     let place: (DateInterval) -> Void
     var legs: [Runway.Leg] = []
     private static let dateWidth: CGFloat = 36
+    @Environment(\.dynamicTypeSize) private var size
+    /// At the largest text sizes the day and its hours go above the line. Beside it they broke in
+    /// the middle of a word: "Th / u" (seen Dec 24).
+    private var tall: Bool { size.isAccessibilitySize }
+    /// Where the words under the line start.
+    private var indent: CGFloat { tall ? 0 : Self.dateWidth + Space.m }
 
     var body: some View {
         let calendar = Calendar.current
@@ -358,29 +364,25 @@ private struct DayRow: View {
         } ?? []
         VStack(alignment: .leading, spacing: Space.s) {
             Button(action: { Haptic.choice.play(); open() }) {
-                HStack(alignment: .center, spacing: Space.m) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(day.day.formatted(.dateTime.weekday(.abbreviated)))
-                            .font(Theme.sans(.caption, .medium))
-                            .foregroundStyle(isToday ? Theme.text : Theme.muted)
-                        Text(day.day.formatted(.dateTime.day()))
-                            .font(Theme.said(.title3))
+                Group {
+                    if tall {
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                                date
+                                Spacer(minLength: Space.s)
+                                load
+                            }
+                            shape(fitting)
+                        }
+                    } else {
+                        HStack(alignment: .center, spacing: Space.m) {
+                            VStack(alignment: .leading, spacing: 0) { date }
+                                .frame(width: Self.dateWidth, alignment: .leading)
+                            shape(fitting)
+                            VStack(alignment: .trailing, spacing: 0) { load }
+                                .frame(width: 54, alignment: .trailing)
+                        }
                     }
-                    .frame(width: Self.dateWidth, alignment: .leading)
-                    WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
-                                free: todo == nil ? [] : fitting, done: model.finishedNames,
-                                drafted: legs.map(\.slot))
-                        .frame(height: 38)
-                    // How the day reads, for every day: the forecast is the point of Week.
-                    VStack(alignment: .trailing, spacing: 0) {
-                        let eveningDone = isToday && day.bookedMinutes == 0 && !line.events.isEmpty
-                        Text(eveningDone ? "0h left" : Insights.hours(Double(day.bookedMinutes) / 60))
-                            .font(Theme.sans(.subheadline, .medium))
-                        Text(eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue)
-                            .font(Theme.sans(.caption, day.level == .heavy && !eveningDone ? .medium : .regular))
-                            .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : Theme.muted)
-                    }
-                    .frame(width: 54, alignment: .trailing)
                 }
                 .contentShape(Rectangle())
             }
@@ -396,22 +398,22 @@ private struct DayRow: View {
                 Text(holds)
                     .font(Theme.sans(.footnote))
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
-                    .padding(.leading, Self.dateWidth + Space.m)
+                    .lineLimit(tall ? 4 : 2)
+                    .padding(.leading, indent)
             }
             if !legs.isEmpty {
                 Text("Runway: " + legs.map { Formats.time($0.slot.start, calendar: calendar) + " " + Todo.shownName($0.todo.name) }.joined(separator: " · "))
                     .font(Theme.sans(.footnote))
                     .foregroundStyle(Theme.accentText)
                     .lineLimit(1)
-                    .padding(.leading, Self.dateWidth + Space.m)
+                    .padding(.leading, indent)
             }
             if todo != nil {
                 if fitting.isEmpty {
                     Text(stretches.isEmpty ? "No free half hour." : "After the day you set for it.")
                         .font(Theme.sans(.caption))
                         .foregroundStyle(Theme.muted)
-                        .padding(.leading, Self.dateWidth + Space.m)
+                        .padding(.leading, indent)
                 } else {
                     WrapRow {
                             ForEach(fitting.prefix(4), id: \.start) { stretch in
@@ -420,11 +422,38 @@ private struct DayRow: View {
                                     .accessibilityLabel("Put it at \(Formats.time(stretch.start, calendar: calendar)), \(Insights.hours(stretch.duration / 3600)) free")
                             }
                     }
-                    .padding(.leading, Self.dateWidth + Space.m)
+                    .padding(.leading, indent)
                 }
             }
         }
         .padding(.vertical, Space.m)
+    }
+
+    @ViewBuilder
+    private var date: some View {
+        Text(day.day.formatted(.dateTime.weekday(.abbreviated)))
+            .font(Theme.sans(.caption, .medium))
+            .foregroundStyle(isToday ? Theme.text : Theme.muted)
+        Text(day.day.formatted(.dateTime.day()))
+            .font(Theme.said(.title3))
+    }
+
+    /// How the day reads, for every day: the forecast is the point of Week.
+    @ViewBuilder
+    private var load: some View {
+        let eveningDone = isToday && day.bookedMinutes == 0 && !line.events.isEmpty
+        Text(eveningDone ? "0h left" : Insights.hours(Double(day.bookedMinutes) / 60))
+            .font(Theme.sans(.subheadline, .medium))
+        Text(eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue)
+            .font(Theme.sans(.caption, day.level == .heavy && !eveningDone ? .medium : .regular))
+            .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : Theme.muted)
+    }
+
+    private func shape(_ fitting: [DateInterval]) -> some View {
+        WeekDayLine(line: line, from: from, to: to, now: isToday ? model.now : nil,
+                    free: todo == nil ? [] : fitting, done: model.finishedNames,
+                    drafted: legs.map(\.slot))
+            .frame(height: 38)
     }
 
     /// "9 AM Lecture · 1 PM Lab · +2": the day's first three events, Runa's focus blocks

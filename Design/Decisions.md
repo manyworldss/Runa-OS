@@ -10,6 +10,22 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### What you read is on the left, what you tap is on the right · Dec 24
+
+- **The owner:** "where it says groceries from yesterday and new date… it just looks off."
+- **What was wrong:** "From yesterday" is a fact and "New date" is a button, and they sat side by side like one phrase. The button also started wherever the words before it ended, so no two rows lined up.
+- **Changed:** the button goes to the right, next to the circle. On Week, where it says things like "Plan Wed, 6:30 PM", it's always on the line under the name.
+- **Why:** things that are close together, or in one line, read as belonging together (proximity and alignment, from the Gestalt principles; Wertheimer, 1923). Now the words make one column and the buttons make another. It's also where a right thumb reaches (Hoober, 2013).
+- **What to watch:** the button is closer to the circle that finishes the to-do. There are 16 points between the two touch areas, and Undo comes up after a tick.
+
+### The menu's line rises over the mic · Dec 24
+
+- **The owner:** "maybe like a little hump… right now it's just a straight line. It looks a little weird."
+- **What was wrong:** Today and Week are places you go. The mic does something. Three things in a row on a flat line said they were the same kind of thing. Apple says to use this bar to get around, not for actions ([Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)), and Runa breaks that on purpose, because adding a to-do is what you do most.
+- **Changed:** the line curves up over the mic, the way the horizon does in Runa's pictures and the arc does in its icon. While you're talking to Runa it settles flat.
+- **What it costs:** 14 points of the page, in the middle only. The sides are as low as they were ("it kind of tightens the screen", Dec 23).
+- **Rests on:** the owner's eye, and Apple's rule. Nobody else has seen it yet.
+
 ### The phone's own AI sorts what you say · Dec 24
 
 - **The owner:** "I don't see how we're gonna be able to do the voice section without an AI. It's pretty bad." Tested, and they were right: Runa's rules got 8 of 30 made-up lists.
@@ -602,6 +618,8 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 |---|---|---|---|---|
 | Dec 24 | 32 | Said (the owner) | "The voice section might have to be in AI... It's pretty bad. It just doesn't work the way that I need it to work." | The phone's own AI sorts what you say |
 | Dec 24 | 32 | Said (the owner) | "I do like what you did with the voice, where it adds like the stars... I like little tiny interactions like that... we should continue to do things like that." | Kept. The next one is what finishing a to-do feels like |
+| Dec 24 | 32 | Said (the owner) | "Where it says groceries from yesterday and new date… it just looks off." | Buttons in their own column, on the right |
+| Dec 24 | 32 | Said (the owner) | The bottom menu "is just a straight line. It looks a little weird." | The line rises over the mic |
 | Dec 24 | 32 | Said (the owner) | The pictures "look a little bit unpolished." | Parked: a second look, and maybe hand-drawn |
 | Dec 23 | 32 | Said (the owner) | "It is saving, but like it's not changing in the app." | One place for a to-do's day and time |
 | Dec 23 | 32 | Said (the owner) | "It says I have 7 hours free for 3 to-dos. Like, why is it saying I don't have enough time?" | Runa doesn't guess how long things take |
