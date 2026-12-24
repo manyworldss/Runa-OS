@@ -114,6 +114,11 @@ struct WeekView: View {
                     Text("Connect your calendar in Settings and Runa will lay out your week.")
                         .foregroundStyle(Theme.muted)
                         .cardFrame()
+                    #if os(iOS)
+                    // Your to-dos don't need a calendar. Until Dec 24 this page was empty without one,
+                    // and "See all" on Today led here.
+                    if model.todos.contains(where: { !$0.done }) { WeekPlanner(model: model) }
+                    #endif
                 }
             }
             #if os(macOS)

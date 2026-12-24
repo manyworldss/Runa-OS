@@ -447,15 +447,23 @@ final class WalkTests: XCTestCase {
         add(name)
         sleep(1)
         shot("c3-added")
+        XCTAssertTrue(app.staticTexts["Added"].exists, "nothing says it was added")
         closeAdding()
-        XCTAssertTrue(find(app.staticTexts[name].firstMatch), "a to-do isn't on Today without a calendar")
-        openPage(app.staticTexts[name].firstMatch, "the to-do")
-        shot("c4-page")
+        // Today shows five. The rest are on Week, which has to list them without a calendar too.
+        let seeAll = button("See all")
+        find(seeAll) ? seeAll.tap() : app.buttons["Week"].firstMatch.tap()
+        sleep(1)
+        shot("c4-week")
+        let row = app.staticTexts[name].firstMatch
+        XCTAssertTrue(find(row), "a to-do can't be reached without a calendar")
+        openPage(row, "the to-do")
+        shot("c5-page")
         tap(app.buttons["Tomorrow"].firstMatch, "Tomorrow")
         tap(app.buttons["Done"].firstMatch, "Done")
-        openTodos()
-        shot("c5-week")
-        delete(name)
+        XCTAssertTrue(find(row), "it's gone from Week after a new day")
+        shot("c6-moved")
+        guard openPage(row, "the to-do, again"), tap(app.buttons["Delete"].firstMatch, "Delete") else { return }
+        XCTAssertTrue(row.waitForNonExistence(timeout: 4), "it's still there after Delete")
     }
 
     /// The biggest text Runa goes up to. Everything has to be reachable, and nothing cut off

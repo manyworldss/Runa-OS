@@ -351,9 +351,10 @@ struct Composer: View {
         }
         line = ""
         refined = nil
-        // Where it fits: the free times Runa found, or one you pick. Only with a calendar
-        // to put it on; typing the next to-do closes it.
-        if let added, model.week != nil {
+        // That it's added, and where it fits: the free times Runa found, or one you pick. Without a
+        // calendar there are no times, but you still see that it's on your list. Typing the next
+        // to-do closes it.
+        if let added {
             placing = [added]
             already = before.intersection([added.id])
             placed = [:]
@@ -1276,9 +1277,8 @@ private struct PlacePanel: View {
     }
 
     private func note(waiting: Int) -> String? {
-        if todos.isEmpty { return nil }
-        if model.week == nil { return "Connect your calendar in Settings and Runa will find times for these." }
-        if waiting == 0 { return nil }
+        // Without a calendar, Today and Week already say how to connect one.
+        if todos.isEmpty || waiting == 0 { return nil }
         return todos.count == 1 ? "Runa found a time for it." : "Runa found a time for \(waiting == todos.count ? "each" : "\(waiting) of them")."
     }
 
