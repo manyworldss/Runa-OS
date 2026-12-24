@@ -1,0 +1,88 @@
+import Foundation
+
+/// Lists said out loud the way people talk, and what they meant. Made up. `kept` ones are never
+/// looked at while changing the instructions, so a better score there means it really got better.
+struct Said {
+    struct Want {
+        let words: [String]
+        /// "Fri 25", "" for no day, "?" when people would disagree.
+        let day: String
+        init(_ words: String, _ day: String = "") { self.words = words.split(separator: " ").map(String.init); self.day = day }
+    }
+    let text: String
+    let want: [Want]
+    var never: [String] = []
+    var kept = false
+}
+
+/// Thursday, December 24, 2026, 10 in the morning.
+let cases: [Said] = [
+    Said(text: "Call the bank, pick up the dry cleaning, and email Sam by Friday.", want: [.init("call bank", "?"), .init("dry cleaning", "?"), .init("email sam", "Fri 25")]),
+    Said(text: "Okay so I need to call the bank tomorrow and then I gotta pick up the dry cleaning and um probably get groceries at some point this weekend.", want: [.init("call bank", "Fri 25"), .init("dry cleaning", "?"), .init("groceries", "Sat 26")]),
+    Said(text: "I have to finish my paper by Sunday and I also need to do laundry and clean the kitchen.", want: [.init("paper", "Sun 27"), .init("laundry"), .init("kitchen")]),
+    Said(text: "So tomorrow I need to get gas, drop off the package, and go to the store.", want: [.init("gas", "Fri 25"), .init("package", "Fri 25"), .init("store", "Fri 25")]),
+    Said(text: "Remind me to call my mom because it's her birthday on Saturday.", want: [.init("call mom", "Sat 26")]),
+    Said(text: "I need to buy eggs, milk and bread.", want: [.init("eggs milk bread")]),
+    Said(text: "Let me think. I need to book the flights. Oh and also the hotel. And I should probably tell my boss I'm going to be out.", want: [.init("flights"), .init("hotel"), .init("boss")]),
+    Said(text: "Pick up Maya at five and then take her to practice.", want: [.init("maya", "?"), .init("practice", "?")]),
+    Said(text: "Call the dentist no wait call the doctor on Monday.", want: [.init("call doctor", "Mon 28")], never: ["dentist"]),
+    Said(text: "I've got a lot going on this week. I need to submit the application by Wednesday, and I want to start packing.", want: [.init("application", "Wed 30"), .init("packing", "?")]),
+    Said(text: "Um laundry dishes and take out the trash.", want: [.init("laundry"), .init("dishes"), .init("trash")]),
+    Said(text: "Text Ana and Theo about dinner.", want: [.init("text ana theo dinner")]),
+    Said(text: "I need to go to the grocery store and I also need to wrap presents and I don't know maybe go for a run.", want: [.init("grocery"), .init("wrap presents"), .init("run")]),
+    Said(text: "Actually can you add get an oil change next week and renew my registration.", want: [.init("oil change", "Thu 31"), .init("registration", "?")]),
+    Said(text: "Schedule a meeting with Jordan and send him the slides before Thursday.", want: [.init("meeting jordan", "?"), .init("slides", "?")]),
+    Said(text: "I need to figure out what I'm doing for New Year's and get back to Chris about it.", want: [.init("new year's", "?"), .init("chris", "?")]),
+    Said(text: "Just the car thing and the insurance thing.", want: [.init("car"), .init("insurance")]),
+    Said(text: "Clean my room and put my clothes away and vacuum all by tonight.", want: [.init("room", "Thu 24"), .init("clothes", "Thu 24"), .init("vacuum", "Thu 24")]),
+    Said(text: "Oh my gosh I forgot to pay rent. That needs to happen today. And then I need to mail the check.", want: [.init("pay rent", "Thu 24"), .init("mail check", "?")]),
+    Said(text: "Study for the exam on Tuesday for like two hours and then review the slides.", want: [.init("study exam", "?"), .init("review slides", "?")]),
+
+    Said(text: "I gotta renew my license, and oh shoot, I also have to return that package to Amazon by Monday.", want: [.init("license"), .init("package amazon", "Mon 28")], kept: true),
+    Said(text: "Tomorrow morning call the landlord and in the afternoon pick up my suit.", want: [.init("landlord", "Fri 25"), .init("suit", "?")], kept: true),
+    Said(text: "Get wrapping paper and tape from the store.", want: [.init("wrapping paper tape")], kept: true),
+    Said(text: "So basically I just need to do the dishes.", want: [.init("dishes")], kept: true),
+    Said(text: "Email the professor about the extension and print the forms, and then Saturday wash the car.", want: [.init("professor extension", "?"), .init("print forms", "?"), .init("wash car", "Sat 26")], kept: true),
+    Said(text: "Nothing really, I'm just testing this out.", want: [], kept: true),
+    Said(text: "Book a haircut, actually never mind, don't book the haircut, just buy shampoo.", want: [.init("shampoo")], never: ["haircut"], kept: true),
+    Said(text: "I have to write a thank you note to Grandma, call Uncle Ray back, and figure out what to wear on Sunday.", want: [.init("thank you note grandma", "?"), .init("call uncle ray", "?"), .init("wear", "?")], kept: true),
+    Said(text: "Oh yeah and I need stamps, and I should call my brother this weekend.", want: [.init("stamps"), .init("call brother", "Sat 26")], kept: true),
+    Said(text: "Ask Dana if she can watch the dog while we're gone next weekend.", want: [.init("dana dog", "?")], kept: true),
+]
+
+/// Words that are how somebody got there, not the thing to do.
+let filler = ["okay", "ok", "um", "uh", "oh", "gotta", "probably", "actually", "basically", "i need to", "i have to", "i should", "i want to", "i also", "and i", "i don't know", "let me think", "can you", "just ", "so i"]
+
+/// Right only if a person would leave the list alone: the right things, the right days, clean names.
+func mistakes(_ got: [(name: String, day: String)], _ said: Said) -> [String] {
+    var wrong: [String] = [], left = got
+    for want in said.want {
+        guard let i = left.firstIndex(where: { item in want.words.allSatisfy { item.name.lowercased().contains($0) } }) else {
+            wrong.append("missing “\(want.words.joined(separator: " "))”"); continue
+        }
+        if want.day != "?", left[i].day != want.day { wrong.append("“\(left[i].name)” is \(left[i].day.isEmpty ? "no day" : left[i].day), not \(want.day.isEmpty ? "no day" : want.day)") }
+        left.remove(at: i)
+    }
+    wrong += left.map { "extra “\($0.name)”" }
+    for item in got {
+        let name = item.name.lowercased() + " "
+        if let word = filler.first(where: { name.hasPrefix($0 + ($0.hasSuffix(" ") ? "" : " ")) || name.contains(" " + $0 + " ") }) { wrong.append("“\(item.name)” has “\(word)” in it") }
+        if let word = said.never.first(where: { name.contains($0) }) { wrong.append("kept “\(word)”") }
+    }
+    return wrong
+}
+
+func report(_ label: String, _ results: [(Said, [(name: String, day: String)])], seconds: [Double] = []) {
+    for (said, got) in results {
+        let wrong = mistakes(got, said)
+        print(wrong.isEmpty ? "  ok" : " BAD", said.kept ? "(kept)" : "", said.text)
+        print("       ", got.map { "[\($0.name)\($0.day.isEmpty ? "" : " · " + $0.day)]" }.joined(separator: " "))
+        if !wrong.isEmpty { print("        ->", wrong.joined(separator: "; ")) }
+    }
+    func score(_ kept: Bool) -> String {
+        let these = results.filter { $0.0.kept == kept }
+        return "\(these.filter { mistakes($0.1, $0.0).isEmpty }.count) of \(these.count)"
+    }
+    print("\(label): \(score(false)) right, and \(score(true)) of the ones kept aside")
+    if !seconds.isEmpty { print("  time: \(seconds.sorted()[seconds.count / 2].formatted(.number.precision(.fractionLength(1)))) s usually, \(seconds.max()!.formatted(.number.precision(.fractionLength(1)))) s at most") }
+}
