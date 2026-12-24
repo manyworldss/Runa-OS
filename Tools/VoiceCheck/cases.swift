@@ -10,7 +10,7 @@ struct Said {
         let day: String
         init(_ words: String, _ day: String = "") { self.words = words.split(separator: " ").map(String.init); self.day = day }
     }
-    let text: String
+    var text: String
     let want: [Want]
     var never: [String] = []
     var kept = false

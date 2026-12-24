@@ -15,8 +15,19 @@ short.calendar = calendar; short.timeZone = calendar.timeZone; short.locale = Lo
 func day(_ date: Date?) -> String { date.map(short.string) ?? "" }
 
 // `voicecheck kept` runs only the lists kept aside, `voicecheck seen` only the others: a minute or two each.
+// `voicecheck aloud`: the Mac's voice reads every other list into a file, and Runa's speech engine
+// writes down what it hears. A clean voice in silence, so it's the best case, not a real one.
 let part = CommandLine.arguments.dropFirst().first
-let chosen = cases.filter { part == nil || $0.kept == (part == "kept") }
+var chosen = cases.enumerated().filter { part == nil || (part == "aloud" ? $0.offset % 2 == 0 : $0.element.kept == (part == "kept")) }.map(\.element)
+#if os(macOS)
+if part == "aloud" {
+    for index in chosen.indices {
+        let heard = try await aloud(chosen[index].text)
+        if !SpokenList.same(heard, chosen[index].text) { print("said:  ", chosen[index].text, "\nheard: ", heard) }
+        chosen[index].text = heard
+    }
+}
+#endif
 let ruled = chosen.map { said in
     (said, QuickAdd.split(said.text, now: now, calendar: calendar).map { piece -> (name: String, day: String) in
         let read = QuickAdd.parse(piece, now: now, calendar: calendar)
