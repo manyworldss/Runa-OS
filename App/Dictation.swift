@@ -37,6 +37,8 @@ final class Dictation {
     struct Heard: Equatable {
         let id = UUID()
         let text: String
+        /// The phone's AI sorted it already; nil leaves it to the rules.
+        var things: [QuickAdd]? = nil
     }
 
     private(set) var state: State = .idle
@@ -65,6 +67,11 @@ final class Dictation {
         return target > energy ? energy * 0.35 + target * 0.65 : energy * 0.88 + target * 0.12
     }
     private(set) var heard: Heard?
+
+    /// Sorts what you said into things to do while the panel is still up: the phone's AI, in
+    /// about two seconds. Nil, or a nil answer, leaves it to the rules.
+    @ObservationIgnored var sort: ((String) async -> [QuickAdd]?)?
+    @ObservationIgnored private var sorting: Task<Void, Never>?
 
     /// Decides when you've finished: a real silence, not the transcriber falling behind.
     @ObservationIgnored private var speech = SpeechPause(now: Date())
@@ -210,6 +217,8 @@ final class Dictation {
 
     /// Throw away what was heard.
     func cancel() {
+        sorting?.cancel()
+        sorting = nil
         quiet?.cancel()
         task?.cancel()
         task = nil
@@ -273,7 +282,7 @@ final class Dictation {
     }
 
     private func deliver() {
-        guard state == .finishing || state == .listening else { return }
+        guard state == .finishing || state == .listening, sorting == nil else { return }
         quiet?.cancel()
         task?.cancel()
         task = nil
@@ -283,9 +292,20 @@ final class Dictation {
         modern = nil
         stopAudio()
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        state = .idle
         level = 0
-        if !text.isEmpty { heard = Heard(text: text) }
+        guard !text.isEmpty, let sort else {
+            state = .idle
+            if !text.isEmpty { heard = Heard(text: text) }
+            return
+        }
+        state = .finishing
+        sorting = Task { @MainActor [weak self] in
+            let things = await sort(text)
+            guard !Task.isCancelled, let self, self.state == .finishing else { return }
+            self.sorting = nil
+            self.state = .idle
+            self.heard = Heard(text: text, things: things)
+        }
     }
 
     private func observeAudioInterruptions() {
@@ -506,7 +526,10 @@ extension Dictation {
     /// so the heard card and its readback can be seen too (it listened forever before).
     func fakeListening() {
         state = .listening
-        let words = ["essay due friday.", " groceries tomorrow.", " then call the bank"]
+        // `-RunaSay "…"`: that instead, a few words at a time.
+        let own = UserDefaults.standard.string(forKey: "RunaSay")?.split(separator: " ").map(String.init) ?? []
+        let words = own.isEmpty ? ["essay due friday.", " groceries tomorrow.", " then call the bank"]
+            : stride(from: 0, to: own.count, by: 6).map { own[$0..<min($0 + 6, own.count)].joined(separator: " ") + " " }
         Task { @MainActor in
             let start = Date()
             // `-RunaQuiet YES`: nobody says anything, so a tap-through has time to tap Type.

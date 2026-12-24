@@ -153,7 +153,7 @@ struct Composer: View {
         .animation(.snappy(duration: 0.25), value: trimmed.isEmpty)
         .animation(.snappy(duration: 0.25), value: typing)
         .onChange(of: dictation.heard) { _, heard in
-            if let heard { received(heard.text) }
+            if let heard { received(heard) }
         }
         .onChange(of: dictation.state) { _, state in
             switch state {
@@ -183,6 +183,7 @@ struct Composer: View {
             // simulator, so on a phone the mic opened an empty text bar.
             if startVoice && !dictation.isActive {
                 #if DEBUG && targetEnvironment(simulator)
+                listenWell()
                 dictation.fakeListening()
                 // `voice:close` closes it with the panel's ✕ after 4 s; `voice:add` adds
                 // everything heard.
@@ -199,7 +200,7 @@ struct Composer: View {
                 }
                 #else
                 Haptic.firm.play()
-                dictation.vocabulary = model.voiceVocabulary()
+                listenWell()
                 Task { await dictation.start() }
                 #endif
             }
@@ -249,7 +250,7 @@ struct Composer: View {
                     Haptic.firm.play()
                     typing = false
                     focused = false
-                    if !dictation.isActive { dictation.vocabulary = model.voiceVocabulary() }
+                    if !dictation.isActive { listenWell() }
                     dictation.toggle()
                 }
             } else if entryKind != .event || dictatedList {
@@ -394,15 +395,34 @@ struct Composer: View {
         }
     }
 
+    /// Before listening: the words you use, and the phone's AI ready to sort what you say.
+    private func listenWell() {
+        dictation.vocabulary = model.voiceVocabulary()
+        dictation.sort = { said in await model.intelligence.sort(said, now: model.now) }
+        model.intelligence.prepareToSort()
+    }
+
     /// Voice: one thing or several, they go to the review list with a sentence of what
     /// Runa heard. Until Dec 17 a single thing went into the text field and raised the
     /// keyboard, so talking to Runa ended in typing.
-    private func received(_ text: String) {
-        let lines = QuickAdd.split(text, now: model.now, calendar: .current)
-        guard !lines.isEmpty else { return }
+    private func received(_ said: Dictation.Heard) {
+        let lines = QuickAdd.split(said.text, now: model.now, calendar: .current)
+        guard !lines.isEmpty || said.things != nil else { return }
         typing = false
         focused = false
-        review(lines, spoken: true)
+        if let things = said.things {
+            // Sorted by the phone's AI. The ✦ goes on what the rules would have read differently.
+            let rules = lines.map { QuickAdd.parse($0, now: model.now, calendar: .current) }
+            reviewTask?.cancel()
+            spokenList = true
+            heard = things.map { thing in
+                HeardItem(add: thing, source: thing.name,
+                          byModel: !rules.contains { $0.name.lowercased() == thing.name.lowercased() && $0.due == thing.due },
+                          kind: thing.time != nil ? .event : .todo)
+            }
+        } else {
+            review(lines, spoken: true)
+        }
         // On screen the rows say it. VoiceOver hears it in one sentence.
         AccessibilityNotification.Announcement(readback).post()
     }

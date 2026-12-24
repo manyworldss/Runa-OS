@@ -367,6 +367,32 @@ final class WalkTests: XCTestCase {
         }
     }
 
+    /// A list said the way people talk, sorted by the phone's AI (or the rules, where there's no
+    /// Apple Intelligence). The words are typed in for it: the simulator has no microphone, so
+    /// how well it hears is checked on a real phone.
+    func testVoice() {
+        for (name, said, things) in [
+            ("list", "Okay so I need to call the bank tomorrow and then I gotta pick up the dry cleaning and um probably get groceries at some point this weekend.", ["bank", "dry cleaning", "groceries"]),
+            ("changed", "I've been so tired lately but I still need to go to the gym and water the plants, no wait, wash the car.", ["gym", "car"]),
+        ] {
+            app.launchArguments = ["-RunaOpen", "voice", "-RunaSay", said]
+            app.launch()
+            let checking = text("Checking what you said")
+            XCTAssertTrue(checking.waitForExistence(timeout: 60), "never finished listening")
+            let start = Date()
+            shot("voice-\(name)-checking")
+            let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add all' OR label == 'Add it'")).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 20), "no list came up")
+            print("WALK voice \(name): list after \(String(format: "%.1f", Date().timeIntervalSince(start))) s, \(button.label)")
+            shot("voice-\(name)")
+            XCTAssertEqual(button.label, "Add all \(things.count)")
+            for thing in things { XCTAssertTrue(has(thing), "\(thing) isn't in the list") }
+            XCTAssertFalse(text("plants").exists, "what was taken back is still there")
+            app.buttons["Cancel"].firstMatch.tap()
+            app.terminate()
+        }
+    }
+
     /// Setup from the start, to the end.
     func testSetup() {
         app.launchArguments = ["-onboarded", "NO"]

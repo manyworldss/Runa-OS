@@ -47,6 +47,17 @@ public enum SpokenList {
                 if item.own.count * 2 > item.content.count { kept.append(item) } else { dropped.append(item) }
             }
         }
+        // "Pay the electric bill", when only "pay" and "bill" were said, about the internet bill. And
+        // "book a haircut", when it was "don't book the haircut".
+        let whole = kept.filter { $0.own.count == $0.content.count }
+        kept.removeAll { item in
+            let borrowed = item.own.count < item.content.count && item.own.allSatisfy { word in
+                whole.contains { $0.own.contains { alike($0, word) } }
+            }
+            let refused = item.first > 0 && item.first < heard.count && ["don't", "not"].contains(heard[item.first - 1])
+                && !words(item.name).contains(where: ["don't", "not"].contains)
+            return borrowed || refused
+        }
         // Half made up, but about something they did say: their own words instead.
         for item in dropped where !item.own.isEmpty && !kept.contains(where: { $0.shares(item) }) {
             if let theirs = rules.first(where: { $0.shares(item) }), !kept.contains(where: { $0.shares(theirs) }) { kept.append(theirs) }

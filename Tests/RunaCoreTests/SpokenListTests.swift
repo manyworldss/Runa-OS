@@ -86,6 +86,8 @@ final class SpokenListTests: XCTestCase {
 
     func testWhatTheyTookBackStaysOut() {
         XCTAssertEqual(checked("Call the dentist no wait call the doctor on Monday.", [("call the dentist", "on Monday"), ("call the doctor", "on Monday")])?.map(\.name), ["call the doctor"])
+        XCTAssertEqual(checked("Pay the electric bill, no wait, I did that already, pay the internet bill.", [("pay the electric bill", ""), ("pay the internet bill", "")])?.map(\.name), ["pay the internet bill"])
+        XCTAssertEqual(checked("Book a haircut, actually never mind, don't book the haircut, just buy shampoo.", [("book a haircut", ""), ("buy shampoo", "")])?.map(\.name), ["buy shampoo"])
         XCTAssertEqual(QuickAdd.withoutTakeBacks("Book a haircut, actually never mind, just buy shampoo"), "just buy shampoo")
         XCTAssertEqual(checked("Remind me to call my mom because it's her birthday on Saturday.", [("call mom", "on Saturday"), ("buy birthday cake", "on Saturday")])?.map(\.name), ["call mom"])
     }

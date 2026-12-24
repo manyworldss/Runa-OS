@@ -24,7 +24,7 @@ struct TitleReading: Codable, Equatable {
 
 /// Runa's on-device intelligence: Apple's Foundation Models, on iPhones and Macs with
 /// Apple Intelligence (iOS 26 / macOS 26). Nothing leaves the device, nothing is
-/// trained, and there's no chat: the model gets three narrow jobs, and the rules stay
+/// trained, and there's no chat: the model gets four narrow jobs, and the rules stay
 /// in charge of every number.
 ///
 /// 1. **Reading event titles.** "Session w/ Maya" or "PSET 4": personal appointment?
@@ -32,7 +32,9 @@ struct TitleReading: Codable, Equatable {
 ///    Each title is read once and remembered on this device.
 /// 2. **Reading a quick-add line.** "econ essay, couple hours, end of week" → fields,
 ///    which you confirm. It fills only what the rules missed.
-/// 3. **Wording the day.** One sentence about the day, written only from the facts the
+/// 3. **Sorting a list you said.** "I gotta call the bank and, um, laundry" → two to-dos.
+///    Anything you didn't say is taken out (`SpokenList`), and you check it before it's added.
+/// 4. **Wording the day.** One sentence about the day, written only from the facts the
 ///    rules worked out, and thrown away unless every time, duration and name in it is
 ///    in those facts (`BriefCheck`).
 ///
@@ -54,6 +56,8 @@ final class Intelligence {
     @ObservationIgnored private var parseCache: [String: QuickAdd] = [:]
     @ObservationIgnored private var parseOrder: [String] = []
     @ObservationIgnored private var readingTitles = false
+    /// A `LanguageModelSession` made ready by `prepareToSort` (`Any` for phones before iOS 26).
+    @ObservationIgnored private var sorter: Any?
     @ObservationIgnored private let defaults = UserDefaults.standard
     private static let readingsKey = "titleReadings"
 
@@ -254,7 +258,47 @@ final class Intelligence {
         return result
     }
 
-    // MARK: 3. Wording the day
+    // MARK: 3. A list said out loud
+
+    /// Loads the model while you're still talking, so the answer comes sooner.
+    func prepareToSort() {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *), isAvailable {
+            let session = LanguageModelSession(instructions: SpokenList.instructions)
+            session.prewarm()
+            sorter = session
+        }
+        #endif
+    }
+
+    /// What you said, as things to do. Nil when the rules should do it: no Apple Intelligence,
+    /// something short they already have, or no answer in time.
+    ///
+    /// On fifty made-up lists the rules alone had 8 of the first 30 right; this, checked by
+    /// `SpokenList.checked`, does far better (Design/Instructions.md, "Voice").
+    func sort(_ said: String, now: Date) async -> [QuickAdd]? {
+        let calendar = Calendar.current
+        guard isAvailable, said.split(separator: " ").count > 3 else { return nil }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let session = (sorter as? LanguageModelSession) ?? LanguageModelSession(instructions: SpokenList.instructions)
+            sorter = nil
+            let asking = Task { () -> [SpokenList.Thing]? in
+                let answer = try? await session.respond(to: SpokenList.prompt(said), generating: SpokenThings.self,
+                                                        options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 600))
+                return answer?.content.things.map { SpokenList.Thing(name: $0.name, when: $0.when) }
+            }
+            // Slower than this and you'd wonder whether it heard you.
+            let limit = Task { try? await Task.sleep(for: .seconds(7)); asking.cancel() }
+            defer { limit.cancel() }
+            let things = await withTaskCancellationHandler { await asking.value } onCancel: { asking.cancel() }
+            return things.flatMap { SpokenList.checked($0, said: said, now: now, calendar: calendar) }
+        }
+        #endif
+        return nil
+    }
+
+    // MARK: 4. Wording the day
 
     /// A sentence about the day, if one has been written and passed the check. Asks for
     /// one in the background if not; the card updates when it arrives.
@@ -337,5 +381,21 @@ struct ParsedLine {
     var name: String
     @Guide(description: "The day it's due, only if they said", .anyOf(["today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "none"]))
     var due: String
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+struct SpokenThing {
+    @Guide(description: "The thing to do, short, in their own words, without the day")
+    var name: String
+    @Guide(description: "Their words for which day, what time or how long, copied exactly. Empty if they didn't say")
+    var when: String
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+struct SpokenThings {
+    @Guide(description: "One for each thing they want to get done, in the order they said them")
+    var things: [SpokenThing]
 }
 #endif
