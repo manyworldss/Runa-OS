@@ -60,4 +60,9 @@ The owner asked about "Xplo plan" (most likely Exoplan, by its sound and because
 - **The limit of that:** those are chatbots. We found no study of a planner with a named assistant against one without.
 - **What would change our mind:** testers who go looking for someone to talk to, or who don't notice that Runa did anything for them.
 
-**Training it. Proposed:** write its instructions and examples, and let it learn from your answers on your phone. Don't train a model: Apple's add-on for its own model has to be trained again each time Apple updates it, and it needs examples from people's lives, which Runa doesn't collect.
+**Training it. Proposed:** don't train a model. Write its instructions and examples, and let it learn from your answers on your phone.
+
+- **Training** changes the model itself, with hundreds of examples or more. **Instructions** are a page it reads each time. Runa has those already: the four checks in `OutsideAsk.instructions`, and three short ones for Apple's model on the phone.
+- **Corrected the same day:** this page first said Apple lets apps train an add-on for its model. That seems to have ended with iOS 27. Apple's page for it now goes to a general one, and developers quoting Apple say its last version doesn't work with iOS 27. Not checked in Xcode.
+- **Exoplan** sends requests to OpenAI's model, so it's most likely instructions there too. That's a guess. We can't see inside.
+- **What's worth the effort instead:** a set of real and made-up weeks, with what a good reminder would have been for each, and which ones deserve silence. Then any change to the instructions can be tested. The Gemini trial's two weeks of notes are the start of it, and Apple's Evaluations framework (iOS 27) can run it.
