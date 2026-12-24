@@ -336,12 +336,15 @@ final class WalkTests: XCTestCase {
             if n > 0 {
                 app.terminate()
                 open()
-                guard notNow.waitForExistence(timeout: 5) else { break }
+                guard notNow.waitForExistence(timeout: 8) else {
+                    shot("n2-\(n)-gone")
+                    return XCTFail("the suggestion wasn't there after reopening, so “\(choice)” wasn't tried")
+                }
                 notNow.tap()
                 sleep(1)
             }
             let item = app.collectionViews.buttons[choice].firstMatch
-            guard item.waitForExistence(timeout: 2) else { continue }
+            guard item.waitForExistence(timeout: 2) else { XCTFail("“\(choice)” wasn't on the menu"); continue }
             item.tap()
             sleep(2)
             shot("n2-\(n)")
@@ -349,6 +352,14 @@ final class WalkTests: XCTestCase {
             // It leaves by itself, and a slow Mac can get there after it has.
             if app.buttons["Undo"].firstMatch.exists {
                 XCTExpectFailure("Undo had already gone", options: .nonStrict()) { app.buttons["Undo"].firstMatch.tap() }
+                let back = notNow.waitForExistence(timeout: 8)
+                print("WALK “\(choice)”, then Undo: suggestion back \(back)")
+                if !back { shot("n3-\(n)-undo") }
+                XCTAssertTrue(back, "Undo after “\(choice)” didn't bring the suggestion back")
+                // Closing it in the same breath as the tap isn't something a person does.
+                sleep(2)
+            } else {
+                print("WALK “\(choice)”: no Undo on screen")
             }
         }
     }
