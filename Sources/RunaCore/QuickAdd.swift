@@ -219,7 +219,7 @@ public struct QuickAdd: Equatable, Sendable {
     /// "no wait" goes, back to the last comma, sentence or "and".
     static func withoutTakeBacks(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(
-            of: #"(?i)(?:(?!\band\b|\bthen\b)[^,.;!?\n])*[\s,.]*\b(?:actually,?\s+)?(?:no,?\s+wait|wait,?\s+no|scratch\s+that|never\s?mind)\b[\s,.]*"#,
+            of: #"(?i)(?:^|(?<=[,.;!?\n])|(?<=\band\b)|(?<=\bthen\b))(?:(?!\band\b|\bthen\b)[^,.;!?\n])*[\s,.]*\b(?:actually,?\s+)?(?:no,?\s+wait|wait,?\s+no|scratch\s+that|never\s?mind)\b[\s,.]*"#,
             with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

@@ -386,8 +386,12 @@ final class WalkTests: XCTestCase {
             print("WALK voice \(name): list after \(String(format: "%.1f", Date().timeIntervalSince(start))) s, \(button.label)")
             shot("voice-\(name)")
             XCTAssertEqual(button.label, "Add all \(things.count)")
-            for thing in things { XCTAssertTrue(has(thing), "\(thing) isn't in the list") }
-            XCTAssertFalse(text("plants").exists, "what was taken back is still there")
+            sleep(1)
+            shot("voice-\(name)")
+            let names = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'More for '")).allElementsBoundByIndex.map(\.label)
+            print("WALK voice \(name):", names)
+            for thing in things { XCTAssertTrue(names.contains { $0.contains(thing) }, "\(thing) isn't in the list") }
+            XCTAssertFalse(names.contains { $0.contains("plants") || $0.contains("tired") }, "something that isn't a to-do is in the list")
             app.buttons["Cancel"].firstMatch.tap()
             app.terminate()
         }

@@ -58,6 +58,9 @@ final class Intelligence {
     @ObservationIgnored private var readingTitles = false
     /// A `LanguageModelSession` made ready by `prepareToSort` (`Any` for phones before iOS 26).
     @ObservationIgnored private var sorter: Any?
+    /// Nothing else is asked until then: the phone answers one question at a time, and while
+    /// you're talking, yours comes first.
+    @ObservationIgnored private var talkingUntil = Date.distantPast
     @ObservationIgnored private let defaults = UserDefaults.standard
     private static let readingsKey = "titleReadings"
 
@@ -266,6 +269,7 @@ final class Intelligence {
         if #available(iOS 26.0, macOS 26.0, *), isAvailable {
             let session = LanguageModelSession(instructions: SpokenList.instructions)
             session.prewarm()
+            talkingUntil = Date().addingTimeInterval(60)
             sorter = session
         }
         #endif
@@ -278,6 +282,7 @@ final class Intelligence {
     /// `SpokenList.checked`, does far better (Design/Instructions.md, "Voice").
     func sort(_ said: String, now: Date) async -> [QuickAdd]? {
         let calendar = Calendar.current
+        defer { talkingUntil = .distantPast }
         guard isAvailable, said.split(separator: " ").count > 3 else { return nil }
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
@@ -291,7 +296,14 @@ final class Intelligence {
             // Slower than this and you'd wonder whether it heard you.
             let limit = Task { try? await Task.sleep(for: .seconds(7)); asking.cancel() }
             defer { limit.cancel() }
+            #if DEBUG
+            let began = Date()
+            defer { NSLog("RunaVoice sorted in %.1f s", Date().timeIntervalSince(began)) }
+            #endif
             let things = await withTaskCancellationHandler { await asking.value } onCancel: { asking.cancel() }
+            #if DEBUG
+            NSLog("RunaVoice answer: %@", things.map { "\($0.count) things" } ?? "none")
+            #endif
             return things.flatMap { SpokenList.checked($0, said: said, now: now, calendar: calendar) }
         }
         #endif
@@ -310,7 +322,7 @@ final class Intelligence {
     func sentence(for brief: DayBrief) -> String? {
         let key = brief.modelFacts.joined(separator: "|")
         if let written = sentences[key] { return written.isEmpty ? nil : written }
-        guard isAvailable, inFlight.isEmpty else { return nil }
+        guard isAvailable, inFlight.isEmpty, Date() > talkingUntil else { return nil }
         inFlight.insert(key)
         Task { @MainActor in
             let text = await write(brief.modelFacts)
