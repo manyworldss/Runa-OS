@@ -229,8 +229,9 @@ final class WalkTests: XCTestCase {
     func testRunway() {
         // Its own to-dos, with no day, so there's always something to lay out.
         let mine = ["Sort the photos", "Fix the shelf", "Write to Ana"].map { "\($0) \(Int.random(in: 100...999))" }
-        open()
-        tidy()
+        // On the made-up week: after days of these walks the test phone's own week had filled up, and
+        // on Dec 25 Runway rightly had nowhere to put them.
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
         for name in mine { add(name); sleep(1); closeAdding() }
         app.buttons["Week"].firstMatch.tap()
         guard tap(app.buttons["Build my runway"].firstMatch, "Build") else { return }
@@ -283,7 +284,6 @@ final class WalkTests: XCTestCase {
             XCTAssertTrue(app.buttons["Build my runway"].firstMatch.waitForExistence(timeout: 4), "Undo didn't bring the offer back")
             shot("r6-undone")
         }
-        for name in mine { delete(name) }
     }
 
     /// A to-do with no date has its offer right under its name. A tap on the name, top or
