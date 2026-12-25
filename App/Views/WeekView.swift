@@ -444,9 +444,18 @@ private struct DayRow: View {
         let eveningDone = isToday && day.bookedMinutes == 0 && !line.events.isEmpty
         Text(eveningDone ? "0h left" : Insights.hours(Double(day.bookedMinutes) / 60))
             .font(Theme.sans(.subheadline, .medium))
-        Text(eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue)
+        // "heavy, midterm": why, when the hours above don't say it (the owner, Dec 25).
+        let why = eveningDone ? nil : day.heavyBecause
+        Text((eveningDone && day.todoMinutes == 0 ? "done" : day.level.rawValue) + (why == nil ? "" : ","))
             .font(Theme.sans(.caption, day.level == .heavy && !eveningDone ? .medium : .regular))
             .foregroundStyle(day.level == .heavy && !eveningDone ? Theme.accentText : Theme.muted)
+        if let why {
+            Text(why)
+                .font(Theme.sans(.caption, .medium))
+                .foregroundStyle(Theme.accentText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
     }
 
     private func shape(_ fitting: [DateInterval]) -> some View {
@@ -481,7 +490,7 @@ private struct DayRow: View {
         for shift in model.workKeptClear(on: day.day) {
             parts.append("work " + Formats.range(shift.start, shift.end, calendar: calendar))
         }
-        parts.append(day.level.rawValue)
+        parts.append(day.level.rawValue + (day.heavyBecause.map { " because of \($0 == "no breaks" ? "" : "the ")\($0)" } ?? ""))
         if !toDo.isEmpty { parts.append(toDo) }
         return parts.joined(separator: ", ")
     }

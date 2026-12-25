@@ -158,6 +158,41 @@ final class EverydayTitleTests: XCTestCase {
         XCTAssertTrue(CalendarItem(title: "Class presentation", start: start, end: start.addingTimeInterval(3600)).looksLikeDeadline)
     }
 
+    /// Week says why a day is heavy when its hours don't (the owner, Dec 25).
+    func testAHeavyDaySaysWhy() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+        func item(_ title: String, _ from: Double, _ to: Double) -> CalendarItem {
+            CalendarItem(title: title, start: midnight.addingTimeInterval(from * 3600), end: midnight.addingTimeInterval(to * 3600))
+        }
+        func day(_ items: [CalendarItem], todos: Double = 0) -> DayForecast {
+            DayForecast.make(day: midnight, items: items, records: [], dayStartHour: 8, dayEndHour: 23, todoMinutes: todos, calendar: calendar)
+        }
+        // Eight of fifteen hours is steady. The midterm makes it heavy.
+        let release = [item("Release day", 13, 19)]
+        XCTAssertEqual(day(release + [item("Stats midterm", 9, 11)]).level, .heavy)
+        XCTAssertEqual(day(release + [item("Stats midterm", 9, 11)]).heavyBecause, "midterm")
+        XCTAssertEqual(day(release + [item("Essay due", 9, 11)]).heavyBecause, "deadline")
+        XCTAssertEqual(day(release + [item("Final presentation", 9, 11)]).heavyBecause, "final")
+        // The same hours with to-dos to fit in.
+        XCTAssertEqual(day(release + [item("Planning", 9, 11)], todos: 150).level, .heavy)
+        XCTAssertEqual(day(release + [item("Planning", 9, 11)], todos: 150).heavyBecause, "to-dos")
+        // One thing straight after another.
+        let packed = [item("A", 8, 10), item("B", 10, 12), item("C", 12, 14), item("D", 14, 16), item("E", 16, 17)]
+        XCTAssertEqual(day(packed).level, .heavy)
+        XCTAssertEqual(day(packed).heavyBecause, "no breaks")
+        // Eleven hours says it by itself, midterm or not.
+        XCTAssertNil(day([item("Shift", 8, 19)]).heavyBecause)
+        XCTAssertNil(day([item("Shift", 8, 19), item("Stats midterm", 19.5, 21)]).heavyBecause)
+        // Not heavy: nothing to explain, even when a deadline made it steady.
+        XCTAssertEqual(day([item("Essay due", 9, 10)]).level, .steady)
+        XCTAssertNil(day([item("Essay due", 9, 10)]).heavyBecause)
+        XCTAssertNil(day([]).heavyBecause)
+        // Never a word about something private.
+        XCTAssertNil(day(release + [item("Doctor test results", 9, 11)]).heavyBecause)
+    }
+
     func testHealthWordsStillWin() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertTrue(CalendarItem(title: "Gym physio", start: start, end: start + 3600).isPrivate)

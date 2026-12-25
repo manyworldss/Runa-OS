@@ -48,6 +48,13 @@ public struct CalendarItem: Equatable, Sendable {
             && (flaggedDeadline || reading.deadline)
     }
 
+    /// What to call the thing that has to be ready, in one word: "midterm", "exam". "deadline"
+    /// when the title only says it's due, or the model caught it.
+    var deadlineWord: String {
+        let words = title.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+        return words.first { ["exam", "midterm", "final", "quiz", "test", "presentation"].contains($0) } ?? "deadline"
+    }
+
     /// Words that mark health and other personal appointments.
     static let privateWords: Set<String> = [
         "doctor", "dr", "dentist", "dental", "orthodontist", "therapy", "therapist",
@@ -270,6 +277,11 @@ public struct DayForecast: Equatable, Sendable {
     public let backToBack: Int
     public let shortGaps: Int
     public let level: LoadLevel
+    /// Why a heavy day is heavy, when its booked hours alone don't say it: "midterm",
+    /// "to-dos" or "no breaks". Nil when the hours do, or the day isn't heavy. A reading you
+    /// can see the reason for is one you can judge for yourself ("make clear why the system
+    /// did what it did", guideline 11 in Amershi et al., 2019).
+    public let heavyBecause: String?
     public let eventCount: Int
     public let privateCount: Int
     public let deadlines: [CalendarItem]
@@ -362,6 +374,19 @@ public struct DayForecast: Equatable, Sendable {
         var level = profile.level(for: score)
         if !deadlines.isEmpty { level = level.raised }
 
+        // What has to be there for the day to read heavy, the first of these that does.
+        var why: String?
+        if level == .heavy {
+            let hoursOnly = available > 0 ? max(0, booked + adjustment) / available : 0
+            if profile.level(for: score) != .heavy {
+                why = deadlines.first?.deadlineWord
+            } else if profile.level(for: hoursOnly + score - ratio) != .heavy {
+                why = "to-dos"
+            } else if profile.level(for: hoursOnly) != .heavy {
+                why = "no breaks"
+            }
+        }
+
         var block: DateInterval?
         if level != .light, let free = longest, free.duration >= minimumBlock {
             block = DateInterval(start: free.start, duration: min(free.duration, maximumBlock))
@@ -378,6 +403,7 @@ public struct DayForecast: Equatable, Sendable {
             backToBack: backToBack,
             shortGaps: shortGaps,
             level: level,
+            heavyBecause: why,
             eventCount: counted.filter { !$0.isAllDay }.count,
             privateCount: counted.filter { !$0.isAllDay && $0.isPrivate }.count,
             deadlines: deadlines,

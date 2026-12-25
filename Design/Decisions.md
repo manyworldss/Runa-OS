@@ -10,13 +10,21 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### A heavy day says why · Dec 25
+
+- **The owner:** "We should say why it was heavy."
+- **Why:** a day with a real test or deadline counts as one step heavier than its hours, so 8 hours could say "steady" on one day and "heavy" on the next, with nothing to tell them apart. People trust a system about as much as it deserves when they can see its reasons (Lee & See, 2004), and "make clear why the system did what it did" is one of the 18 guidelines for human-AI interaction (Amershi et al., 2019).
+- **Decided:** one word under "heavy" on Week: midterm, exam, final, quiz, test, presentation or deadline. "To-dos" when it's what you still have to fit in. "No breaks" when things run into each other.
+- **Not when the hours say it.** "13h, heavy" needs no reason. A reason on every row would be one more thing to read.
+- **One word, not the event's name.** The name is on the line right below.
+
 ### A meeting is never a deadline on the AI's word · Dec 24
 
 - **What was wrong:** the phone's own AI read "Team standup" as a deadline. A day with a deadline counts as one step heavier, so three ordinary days said "heavy." Found while taking pictures for GitHub, not by a test.
 - **Changed:** what a title *is* decides it. A meeting, a class, a call or a meal is somewhere you turn up, so the AI can't call it a deadline. "Stats class" is a class, and "Lab report" is still a report.
 - **Same fix as "Gym"** (Dec 21), which the AI read as a private appointment. The AI may add what the rules missed. It may not overrule what a title plainly says.
 - **Why it matters:** one wrong alarm costs more than one missed one. People stop listening to a warning that's often wrong (the "cry wolf" effect; Breznitz, 1984).
-- **Still open (the owner's call):** a day with a real test or deadline is one step heavier than its hours, and Week doesn't say why.
+- **Answered the next day:** a day with a real test or deadline is one step heavier than its hours, and Week didn't say why. Now it does (see above).
 
 ### GitHub shows Runa as it is now · Dec 24
 
