@@ -345,8 +345,9 @@ private struct DayRow: View {
     private static let dateWidth: CGFloat = 36
     @Environment(\.dynamicTypeSize) private var size
     /// At the largest text sizes the day and its hours go above the line. Beside it they broke in
-    /// the middle of a word: "Th / u" (seen Dec 24).
-    private var tall: Bool { size.isAccessibilitySize }
+    /// the middle of a word: "Th / u" (seen Dec 24), and "stead / y" one size below those
+    /// (Dec 25).
+    private var tall: Bool { size >= .xxxLarge }
     /// Where the words under the line start.
     private var indent: CGFloat { tall ? 0 : Self.dateWidth + Space.m }
 
