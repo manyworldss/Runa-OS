@@ -8,7 +8,7 @@ An iPhone app, in testing on TestFlight.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="Docs/screenshots/hero-night.png">
-  <img src="Docs/screenshots/hero-day.png" alt="Three iPhones. In the middle, Today says Maya's birthday is on Saturday. Got a gift yet? On the left, the week, with Friday the heavy day. On the right, a list said out loud, sorted into three to-dos.">
+  <img src="Docs/screenshots/hero-day.png" width="100%" alt="Three iPhones. In the middle, Today says Maya's birthday is on Saturday. Got a gift yet? On the left, the week, with Friday the heavy day. On the right, a list said out loud, sorted into three to-dos.">
 </picture>
 
 ## What it does
@@ -27,7 +27,7 @@ Your calendar is read on your phone and isn't sent anywhere. There's no account,
 
 ## Five themes, day and night
 
-<img src="Docs/screenshots/themes.png" alt="Today in Runa's five themes, by day on top and by night below: Nightfall, High Tide, Seedtime, Harvest and New Moon. Each has its own engraved picture.">
+<img src="Docs/screenshots/themes.png" width="100%" alt="Today in Runa's five themes, by day on top and by night below: Nightfall, High Tide, Seedtime, Harvest and New Moon. Each has its own engraved picture.">
 
 They're drawn like an old printed almanac: one ink on one paper, and a picture for each. The sun or moon climbs as your next thing gets close.
 

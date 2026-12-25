@@ -316,19 +316,14 @@ final class WalkTests: XCTestCase {
 
     /// Every way out of a suggestion.
     func testNotNow() {
-        // As if you hadn't answered one in the last hour, for this launch only: Runa stays quiet for an
-        // hour after an answer, and an earlier run is one.
-        let rested = ["-lastNeedAt", "none"]
+        // The made-up week, on a Tuesday morning (`-RunaPictures`), so it's the same at any hour. Just past
+        // midnight on Dec 25 the test phone was in the middle of a late shift, when Runa rightly suggests
+        // nothing. And as if you hadn't answered one in the last hour, for this launch only: Runa stays
+        // quiet for an hour after an answer.
+        let rested = ["-RunaPictures", "YES", "-lastNeedAt", "none", "-dismissals", "none", "-dismissedInsights", "none"]
         open(rested)
         let notNow = app.buttons["Not now"].firstMatch
-        // Nothing to suggest at this hour: put something on the calendar that needs getting ready for.
-        // A birthday of somebody new: Runa doesn't bring up what's on your list already, and on the test
-        // phone the trip, the interview and the other gifts are.
-        for _ in 1...3 where !notNow.waitForExistence(timeout: 5) {
-            app.terminate()
-            open(rested + ["-RunaNeed", "birthday"])
-        }
-        guard notNow.waitForExistence(timeout: 5) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
+        guard notNow.waitForExistence(timeout: 20) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
         notNow.tap()
         sleep(1)
         shot("n1-menu")
