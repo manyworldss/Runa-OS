@@ -229,8 +229,8 @@ final class WalkTests: XCTestCase {
     func testRunway() {
         // Its own to-dos, with no day, so there's always something to lay out.
         let mine = ["Sort the photos", "Fix the shelf", "Write to Ana"].map { "\($0) \(Int.random(in: 100...999))" }
-        // On the made-up week: after days of these walks the test phone's own week had filled up, and
-        // on Dec 25 Runway rightly had nowhere to put them.
+        // On the made-up week. After days of these walks the test phone's own week was full: on Dec 25
+        // Runa said "There's no free stretch long enough this week", and Runway had nowhere to put them.
         open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
         for name in mine { add(name); sleep(1); closeAdding() }
         app.buttons["Week"].firstMatch.tap()
@@ -274,7 +274,8 @@ final class WalkTests: XCTestCase {
         shot("r5-back")
         tap(app.buttons["Done"].firstMatch, "Done")
 
-        // Again, and this time all of it taken back.
+        // Again, and this time all of it taken back. Runway offers itself from two to-dos up.
+        for name in ["Sew the button", "Sharpen the knives"] { add(name); sleep(1); closeAdding() }
         if tap(app.buttons["Build my runway"].firstMatch, "Build again") {
             sleep(2)
             let add = app.buttons["Add all"].firstMatch.exists ? app.buttons["Add all"].firstMatch : app.buttons["Add it"].firstMatch
