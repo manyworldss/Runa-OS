@@ -1051,11 +1051,16 @@ private struct HeardList: View {
     let start: (QuickAdd) -> Date
     let add: () -> Void
     let cancel: () -> Void
+    /// How many there were. The list empties as the card leaves, and it said "Got 0 things" on
+    /// its way out (Dec 24, seen in a film for GitHub).
+    @State private var last = 0
+
+    private var count: Int { items.isEmpty ? last : items.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.hair) {
-                Text(items.count == 1 ? "Got it" : "Got \(items.count) things")
+                Text(count == 1 ? "Got it" : "Got \(count) things")
                     .font(Theme.said(.title3))
                     .accessibilityAddTraits(.isHeader)
                 // Showing it back is half of understanding each other; the other half
@@ -1088,13 +1093,14 @@ private struct HeardList: View {
                 }
                 .buttonStyle(.press)
                 Spacer()
-                PillButton(title: items.count == 1 ? "Add it" : "Add all \(items.count)", action: add)
+                PillButton(title: count == 1 ? "Add it" : "Add all \(count)", action: add)
             }
         }
         .padding(.horizontal, Space.inside)
         .padding(.top, Space.inside)
         .padding(.bottom, Space.m)
         .panelGlass(cornerRadius: 28)
+        .onChange(of: items.count, initial: true) { _, now in if now > 0 { last = now } }
         .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
     }
 }

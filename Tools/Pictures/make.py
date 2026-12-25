@@ -1,6 +1,9 @@
 """Turns the raw screens from take.sh and film.sh into the pictures on GitHub.
 
-    python3 make.py <raw folder> <finished folder> <fonts folder> [stills|films]
+    python3 make.py <raw folder> <finished folder> <fonts folder> stills
+    python3 make.py <raw folder> <finished folder> <fonts folder> films plan:20:28-50 say:12:15-22,27-30
+
+A film is its name, its pictures a second, and the stretches to keep, in seconds. Waits are cut out.
 
 Needs Pillow and imageio-ffmpeg (pip, in a folder of its own). The screens are Runa as it is;
 this only adds a phone's edge around them, a background, and the themes' names.
@@ -153,7 +156,7 @@ def palette(frames, size=254):
     return strip.quantize(size, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
-def film(name, start, end, longest=1.3, width=440, rate=20):
+def film(name, rate, stretches, longest=1.7, width=440):
     """A moving picture: the still stretches cut short, on a clear background."""
     import imageio_ffmpeg
     folder = raw / f"{name}-frames"
@@ -161,10 +164,11 @@ def film(name, start, end, longest=1.3, width=440, rate=20):
     for old in folder.glob("*.png"):
         old.unlink()
     inside = round(W * width / BODY.width)
-    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-ss", str(start), "-to", str(end),
-                    "-i", str(raw / f"{name}.mov"), "-vf", f"fps={rate},scale={W}:{H}:flags=lanczos,scale={inside * 2}:-2:flags=lanczos",
-                    str(folder / "%04d.png")], check=True)
-    shots = [Image.open(p).convert("RGB") for p in sorted(folder.glob("*.png"))]
+    # Read straight through, then picked from: jumping into a recording lands in the wrong place.
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-i", str(raw / f"{name}.mov"),
+                    "-vf", f"fps={rate},scale={inside * 2}:-2:flags=lanczos", str(folder / "%04d.png")], check=True)
+    every = sorted(folder.glob("*.png"))
+    shots = [Image.open(p).convert("RGB") for start, end in stretches for p in every[int(start * rate):int(end * rate)]]
     kept, stay = [], []
     for shot in shots:
         if kept:
@@ -198,5 +202,5 @@ if part in ("all", "stills"):
     stills()
 if part in ("all", "films"):
     for entry in sys.argv[5:]:
-        name, start, end = entry.split(":")
-        film(name, float(start), float(end))
+        name, rate, kept = entry.split(":")
+        film(name, int(rate), [tuple(map(float, part.split("-"))) for part in kept.split(",")])
