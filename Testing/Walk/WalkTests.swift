@@ -156,8 +156,8 @@ final class WalkTests: XCTestCase {
     /// each, Week and Today have to agree.
     func testAToDoFromStartToFinish() {
         let name = "Walk the dog \(Int.random(in: 100...999))"
-        open()
-        tidy()
+        // On the made-up week: the test phone's own had no free time left to pick (Dec 25).
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
         add(name)
         sleep(2)
         shot("1-added")
