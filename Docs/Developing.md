@@ -54,10 +54,12 @@ They're Runa itself in the simulator, with a made-up week (`App/PictureWeek.swif
 ```
 zsh Tools/Pictures/take.sh <simulator id> <raw folder>
 zsh Tools/Pictures/film.sh <simulator id> <raw folder> testShow plan
-python3 Tools/Pictures/make.py <raw folder> <finished folder> Runa/Runa/Fonts
+zsh Tools/Pictures/film.sh <simulator id> <raw folder> testShowVoice say
+python3 Tools/Pictures/make.py <raw folder> <finished folder> Runa/Runa/Fonts stills
+python3 Tools/Pictures/make.py <raw folder> <finished folder> Runa/Runa/Fonts films plan:15:29-50 say:12:15-23,34-35,37-39,43-46
 ```
 
-`take.sh` takes every screen in every theme, `film.sh` records a tap-through from `Testing/Walk`, and `make.py` puts them in phones (it needs Pillow and imageio-ffmpeg). Look at each one before it goes up: real names and plans never go in a picture.
+`take.sh` takes every screen in every theme, `film.sh` records a tap-through from `Testing/Walk`, and `make.py` puts them in phones (it needs Pillow and imageio-ffmpeg). The numbers after a film are the seconds to keep, and they change with every recording. Look at each one before it goes up: real names and plans never go in a picture.
 
 ## Tests
 
