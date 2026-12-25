@@ -50,7 +50,12 @@ final class RunaModel {
     /// When you last answered something an event calls for (`RunaModel+Needs`).
     /// Kept across launches: reopening the app isn't a reason to ask again.
     var lastNeedAt = UserDefaults.standard.object(forKey: "lastNeedAt") as? Date {
-        didSet { UserDefaults.standard.set(lastNeedAt, forKey: "lastNeedAt") }
+        didSet {
+            #if DEBUG && targetEnvironment(simulator)
+            if PictureWeek.isOn { return }
+            #endif
+            UserDefaults.standard.set(lastNeedAt, forKey: "lastNeedAt")
+        }
     }
     /// The day a to-do had before a time you gave it moved that day (`DayAndTime`), by the
     /// block's id, so taking the time back puts the day back too.

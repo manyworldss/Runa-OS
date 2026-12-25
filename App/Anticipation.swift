@@ -29,6 +29,9 @@ final class RunaSettings {
 
     /// Saves on this device and, for a synced key, to iCloud.
     private func store(_ value: Any?, _ key: String) {
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn { return }
+        #endif
         defaults.set(value, forKey: key)
         guard Self.syncedKeys.contains(key) else { return }
         if let value { cloud.set(value, forKey: key) } else { cloud.removeObject(forKey: key) }
@@ -167,6 +170,14 @@ final class RunaSettings {
         look = Look.current
         accent = Accent.current
         dayGraphic = DayGraphic.current
+        #if DEBUG && targetEnvironment(simulator)
+        // The made-up week starts with nothing answered, and what's tapped in it isn't kept.
+        if PictureWeek.isOn {
+            dismissedInsights = [:]
+            dismissals = [:]
+            return
+        }
+        #endif
         startCloud()
     }
 

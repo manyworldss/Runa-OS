@@ -314,13 +314,17 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
-    /// Every way out of a suggestion.
-    func testNotNow() {
-        // The made-up week, on a Tuesday morning (`-RunaPictures`), so it's the same at any hour. Just past
-        // midnight on Dec 25 the test phone was in the middle of a late shift, when Runa rightly suggests
-        // nothing. And as if you hadn't answered one in the last hour, for this launch only: Runa stays
-        // quiet for an hour after an answer.
-        let rested = ["-RunaPictures", "YES", "-lastNeedAt", "none", "-dismissals", "none", "-dismissedInsights", "none"]
+    /// Every way out of what an event calls for ("Got a gift yet?").
+    func testNotNow() { waysOut([], offering: "I'm good, drop it") }
+
+    /// And out of a time for a to-do. The same morning a week later: the birthday has been, so a
+    /// to-do comes first.
+    func testNotNowToDo() { waysOut(["-RunaNow", "2027-01-19 07:30"], offering: "Leave today as it is") }
+
+    /// On the made-up week (`-RunaPictures`), so it's the same at any hour. Just past midnight on
+    /// Dec 25 the test phone was in the middle of a late shift, when Runa rightly suggests nothing.
+    private func waysOut(_ when: [String], offering last: String) {
+        let rested = ["-RunaPictures", "YES", "-lastNeedAt", "none"] + when
         open(rested)
         let notNow = app.buttons["Not now"].firstMatch
         guard notNow.waitForExistence(timeout: 20) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
@@ -328,7 +332,7 @@ final class WalkTests: XCTestCase {
         sleep(1)
         shot("n1-menu")
         let choices = app.collectionViews.buttons.allElementsBoundByIndex.map(\.label)
-        XCTAssertFalse(choices.isEmpty, "no choices")
+        XCTAssertEqual(choices.last, last, "a different menu than the one this checks")
         print("WALK not now offers: \(choices)")
         for (n, choice) in choices.enumerated() {
             if n > 0 {

@@ -2,8 +2,8 @@
 import Foundation
 
 /// `-RunaPictures YES`: a made-up week for the pictures on GitHub, kept in memory only. Its own
-/// calendar, to-dos and clock, so the test phone's stay as they are and every build's pictures
-/// show the same week (Tools/Pictures). Nobody's real plans are in it.
+/// calendar, to-dos, clock and answers, so the test phone's stay as they are and every build's
+/// pictures show the same week (Tools/Pictures). Nobody's real plans are in it.
 ///
 /// `-RunaNow "2027-01-12 09:41"` says when it is; without it, a Tuesday morning.
 /// Debug builds in the simulator only: none of this is in the app you install.
