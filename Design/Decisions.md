@@ -538,6 +538,10 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### When there's no room left in the week
+
+- **Seen in a check, Dec 25:** with every evening taken, Runway names the to-dos that had a day and can't fit, then offers only "Got it". It says nothing about the ones with no day, though the button had just offered to lay them out. It's true, but it leaves you nowhere to go. A way forward (drop one, a shorter time, next week) would help. Nobody has asked for it yet.
+
 ### A second look at the design, and pictures drawn by hand
 
 - **The owner, Dec 24:** "I think we should keep our direction we have now", but before release "just take a look at it again and see what makes sense" for the people who'll use it. And the pictures "look a little bit unpolished... maybe I need to draw them or something."
