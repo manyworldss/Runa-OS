@@ -89,7 +89,7 @@ The owner, Dec 23: "Let's stop rushing builds when we know things are broken." E
 
 - [x] Add a to-do by typing. Change its day, give it a time, finish it, undo, delete it. Today and Week agree after each. (`testAToDoFromStartToFinish`, Dec 24)
 - [x] Runway: build, take one off, add all, open a day, Done, open it again, Undo. (`testRunway`, Dec 23)
-- [x] "Not now" on a suggestion, each way out. (`testNotNow`, Dec 24)
+- [x] "Not now" on a suggestion, each way out, for a gift and for a to-do. (`testNotNow`, `testNotNowToDo`, Dec 25, on a made-up week so the hour doesn't matter)
 - [x] Setup from the start, saying yes to the calendar. (`testSetup`, Dec 23)
 - [x] Setup saying no, or not answering, and Runa after it. It found that Week was empty without a calendar. Fixed. (`testWithoutACalendar`, Dec 24)
 - [x] Settings from top to bottom. (`testSettings`, Dec 23)

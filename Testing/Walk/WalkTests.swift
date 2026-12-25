@@ -317,14 +317,13 @@ final class WalkTests: XCTestCase {
     /// Every way out of what an event calls for ("Got a gift yet?").
     func testNotNow() { waysOut([], offering: "I'm good, drop it") }
 
-    /// And out of a time for a to-do. The same morning a week later: the birthday has been, so a
-    /// to-do comes first.
-    func testNotNowToDo() { waysOut(["-RunaNow", "2027-01-19 07:30"], offering: "Leave today as it is") }
+    /// And out of a time for a to-do, with gifts and packing switched off as they'd be in Settings.
+    func testNotNowToDo() { waysOut(["-hiddenInsights", "(pack, gift, prepare)"], offering: "Leave today as it is") }
 
     /// On the made-up week (`-RunaPictures`), so it's the same at any hour. Just past midnight on
     /// Dec 25 the test phone was in the middle of a late shift, when Runa rightly suggests nothing.
-    private func waysOut(_ when: [String], offering last: String) {
-        let rested = ["-RunaPictures", "YES", "-lastNeedAt", "none"] + when
+    private func waysOut(_ more: [String], offering last: String) {
+        let rested = ["-RunaPictures", "YES", "-lastNeedAt", "none"] + more
         open(rested)
         let notNow = app.buttons["Not now"].firstMatch
         guard notNow.waitForExistence(timeout: 20) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
