@@ -169,8 +169,8 @@ struct SettingsView: View {
                 }
 
                 SettingsGroup("About", .info) {
-                    Text(model.outside.isReady
-                         ? "When you ask Gemini, the list under Trial goes to Google. Nothing else leaves your devices except iCloud sync to your own account."
+                    Text(model.outside.isReady || model.outside.isHelping
+                         ? "What Trial says it sends goes to Google. Nothing else leaves your devices except iCloud sync to your own account."
                          : "Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)

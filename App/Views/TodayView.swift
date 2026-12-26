@@ -60,6 +60,14 @@ struct TodayView: View {
                             }
                             .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                         }
+                        // The big thing you're getting ready for, unless the block above is about it.
+                        if isToday, let state = model.runwayOnToday, !isLeading(state) {
+                            RunwayRow(model: model, state: state)
+                                .padding(.horizontal, Space.inside)
+                                .padding(.vertical, Space.xs)
+                                .dayBlock()
+                                .transition(.opacity)
+                        }
                         // What the block above already says isn't said again in the list.
                         DayList(model: model, day: day, isToday: isToday, above: isToday ? model.lead.row?.id : nil, openTodos: openTodos,
                                 openDay: { Haptic.choice.play(); peek = PeekDay(day: day) })
@@ -117,6 +125,11 @@ struct TodayView: View {
             print("NEED undone: \(has())")
         }
         #endif
+    }
+
+    private func isLeading(_ state: RunaModel.RunwayNow) -> Bool {
+        guard model.lead == .need, let need = model.need?.need else { return false }
+        return state.runway.needs.contains { $0.id == need.id }
     }
 
     /// Below the day: only what you've left switched on (Settings → Home).
@@ -367,8 +380,8 @@ private struct FocusCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, Space.xs)
                 }
-                if let name = groceries(for: lead) {
-                    GroceryLine(model: model, name: name).padding(.top, Space.m)
+                if let name = listed(for: lead) {
+                    ListLine(model: model, name: name).padding(.top, Space.m)
                 }
                 actions(for: lead)
             }
@@ -407,10 +420,10 @@ private struct FocusCard: View {
         }
     }
 
-    /// What the block is about, if that's getting groceries.
-    private func groceries(for lead: Agenda.Lead) -> String? {
+    /// What the block is about, if there's a list to it.
+    private func listed(for lead: Agenda.Lead) -> String? {
         let name = lead == .suggest ? model.suggestion?.plan.todo?.name : lead.row?.name
-        return name.flatMap { model.groceryLine(for: $0) == nil ? nil : $0 }
+        return name.flatMap { name in model.isInReminders(name) || model.openTodo(named: name)?.isList == true ? name : nil }
     }
 
     private func face(for lead: Agenda.Lead) -> Face {
@@ -464,7 +477,14 @@ private struct FocusCard: View {
             }
         case .need:
             if let found = model.need {
-                buttons("Plan it", { Haptic.success.play(); model.accept(found, at: found.slot) }) {
+                // Several things to do for it, or a trip: its page has them all. One thing is
+                // just planned.
+                let state = model.runway(for: found.need)
+                let isBig = state.map { !$0.isStarted && ($0.runway.kind == .trip || $0.missing.count > 1) } ?? false
+                buttons(isBig ? "Get ready" : "Plan it", {
+                    if isBig, let state { Haptic.choice.play(); model.openRunway = OpenRunway(runway: state.runway) }
+                    else { Haptic.success.play(); model.accept(found, at: found.slot) }
+                }) {
                     notNow {
                         if found.slot.duration > RunaModel.shortVersion {
                             choice("Just 30 minutes", "hourglass") { model.accept(found, at: short(found.slot)) }
@@ -772,7 +792,7 @@ private struct TimedRow: View {
         VStack(alignment: .leading, spacing: 0) {
             line
             if row.state != .past {
-                GroceryLine(model: model, name: row.name).padding(.leading, tall ? 0 : column + Space.s)
+                ListLine(model: model, name: row.name).padding(.leading, tall ? 0 : column + Space.s)
             }
         }
         .opacity(row.state == .past ? 0.5 : 1)

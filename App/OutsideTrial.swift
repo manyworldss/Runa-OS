@@ -4,9 +4,12 @@ import Security
 
 /// The trial of an AI that isn't on the phone (the owner, Dec 23: "Okay we will use Gemini").
 ///
-/// Off, hidden and useless without a key, and the key is the owner's own, typed in here. It
-/// asks one question, "What am I forgetting?", and only when you tap. `OutsideAsk` decides
-/// what's sent and which answers are fit to show.
+/// Off, hidden and useless without a key, and the key is the owner's own, typed in here. Two
+/// switches. One asks a single question, "What am I forgetting?", and only when you tap
+/// (`OutsideAsk`). The other lets it help by itself (the owner, Dec 26: "not just 1 or 2
+/// clicks… we're using it to make the app smarter"): with what you say (`HeardAsk`) and with
+/// the big things coming up (`RunwayAsk`). Those decide what's sent and which answers are fit
+/// to show, and Runa's rules answer whenever it doesn't.
 ///
 /// Apple's private model takes its place for everyone else when Apple says yes: that's a
 /// second `Asker`, and nothing around it changes.
@@ -34,6 +37,11 @@ final class OutsideTrial {
             if !isOn { stop() }
         }
     }
+    /// It helps by itself as you use Runa. The switch says what that sends.
+    var helps: Bool { didSet { keep(helps, "outsideTrialHelps") } }
+    /// Why it isn't answering, if that's something only you can fix. Said in Settings; while
+    /// you're adding something, the rules just answer.
+    private(set) var trouble: String?
     private(set) var hasKey: Bool
     /// You've seen the whole of what's sent, and said go ahead. Asked again after a new key.
     private(set) var hasSeenWhatsSent: Bool { didSet { keep(hasSeenWhatsSent, "outsideTrialSeen") } }
@@ -44,11 +52,12 @@ final class OutsideTrial {
     init() {
         isRevealed = defaults.bool(forKey: "outsideTrialRevealed")
         isOn = defaults.bool(forKey: "outsideTrialOn")
+        helps = defaults.bool(forKey: "outsideTrialHelps")
         hasSeenWhatsSent = defaults.bool(forKey: "outsideTrialSeen")
         hasKey = Self.isIncluded && KeyStore.read() != nil
         #if DEBUG && targetEnvironment(simulator)
         // `-RunaGemini sample|badkey`: switched on for this launch only, with no key saved.
-        if Self.pretend != nil { (isRevealed, isOn, hasKey) = (true, true, true) }
+        if Self.pretend != nil { (isRevealed, isOn, helps, hasKey) = (true, true, true, true) }
         #endif
     }
 
@@ -64,11 +73,34 @@ final class OutsideTrial {
     /// The question is on Today.
     var isReady: Bool { Self.isIncluded && isRevealed && isOn && hasKey }
 
+    /// It may answer by itself.
+    var isHelping: Bool { Self.isIncluded && isRevealed && helps && hasKey }
+
+    /// Its answer, or nil if it's off, slow or in trouble: then the rules answer instead.
+    func answer(_ call: OutsideCall, within seconds: Double) async -> String? {
+        guard isHelping, let asker = Self.asker() else { return nil }
+        let result = await withTaskGroup(of: Result<String, GeminiCall.Trouble>?.self) { group in
+            group.addTask { await asker.answer(call) }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)); return nil }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
+        switch result {
+        case .success(let text):
+            trouble = nil
+            return text
+        case .failure(let what):
+            if what.isYours { trouble = what.words }
+            return nil
+        case nil: return nil
+        }
+    }
+
     /// Shows or hides the settings. Hiding them turns it off, so nothing hidden is ever on.
     func reveal() {
         guard Self.isIncluded else { return }
         isRevealed.toggle()
-        if !isRevealed { isOn = false }
+        if !isRevealed { (isOn, helps) = (false, false) }
     }
 
     /// False if the phone wouldn't keep it.
@@ -77,6 +109,7 @@ final class OutsideTrial {
         guard !key.isEmpty, KeyStore.save(key) else { return false }
         hasKey = true
         hasSeenWhatsSent = false
+        trouble = nil
         stop()
         return true
     }
@@ -107,7 +140,7 @@ final class OutsideTrial {
         guard isReady, state != .asking, let asker = Self.asker() else { return }
         state = .asking
         task = Task { [weak self] in
-            let result = await asker.answer(ask)
+            let result = await asker.answer(ask.call)
             guard let self, !Task.isCancelled else { return }
             switch result {
             case .success(let text):
@@ -143,7 +176,7 @@ final class OutsideTrial {
 
 /// Whoever is asked. One question out, one answer back.
 protocol Asker: Sendable {
-    func answer(_ ask: OutsideAsk) async -> Result<String, GeminiCall.Trouble>
+    func answer(_ call: OutsideCall) async -> Result<String, GeminiCall.Trouble>
 }
 
 struct GeminiAsker: Asker {
@@ -158,12 +191,12 @@ struct GeminiAsker: Asker {
         return URLSession(configuration: settings)
     }()
 
-    func answer(_ ask: OutsideAsk) async -> Result<String, GeminiCall.Trouble> {
+    func answer(_ call: OutsideCall) async -> Result<String, GeminiCall.Trouble> {
         var request = URLRequest(url: GeminiCall.url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: GeminiCall.keyHeader)
-        request.httpBody = GeminiCall.body(for: ask)
+        request.httpBody = call.body
         do {
             let (reply, response) = try await Self.session.data(for: request)
             return GeminiCall.answer(status: (response as? HTTPURLResponse)?.statusCode ?? 0, reply: reply)
@@ -178,12 +211,22 @@ struct GeminiAsker: Asker {
 #if DEBUG && targetEnvironment(simulator)
 /// `-RunaGemini sample`: an answer about the sample week, to see the screens without a key.
 private struct SampleAsker: Asker {
-    func answer(_ ask: OutsideAsk) async -> Result<String, GeminiCall.Trouble> {
+    func answer(_ call: OutsideCall) async -> Result<String, GeminiCall.Trouble> {
         try? await Task.sleep(for: .seconds(1.5))
-        let ideas = ask.events.prefix(2).enumerated().map { index, event in
-            #"{"event":\#(event.number),"todo":"\#(["Book a table for six", "Print the handouts"][index])","days_before":1}"#
+        switch call.job {
+        case .forgetting:
+            let ideas = [("Book a table for six", 1), ("Print the handouts", 2)].filter { call.text.contains("\n\($0.1). ") }
+                .map { #"{"event":\#($0.1),"todo":"\#($0.0)","days_before":1}"# }
+            return .success(#"{"ideas":[\#(ideas.joined(separator: ","))]}"#)
+        case .heard:
+            // Hears one word right, and leaves the rest to be read by the rules.
+            let said = call.text.split(separator: "\n").dropFirst().first.map(String.init) ?? ""
+            let answer: [String: Any] = ["heard": said.replacingOccurrences(of: "my ami", with: "Miami", options: .caseInsensitive),
+                                         "things": [String](), "list": ["name": "", "items": [String]()] as [String: Any]]
+            return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
+        case .runway:
+            return .success(#"{"steps":[{"todo":"Book a ride to the airport","days_before":2}],"pack":["Sunscreen","Sunglasses"]}"#)
         }
-        return .success(#"{"ideas":[\#(ideas.joined(separator: ","))]}"#)
     }
 }
 #endif
@@ -222,15 +265,9 @@ extension RunaModel {
     var outsideAsk: OutsideAsk {
         let calendar = Calendar.current
         let end = calendar.date(byAdding: .day, value: OutsideAsk.daysAhead + 1, to: calendar.startOfDay(for: now)) ?? now
-        let readings = calendarService.readings
         return OutsideAsk.make(
             items: calendarService.items(from: calendar.startOfDay(for: now), to: end, excluding: settings.excludedCalendarIDs),
-            todos: todos, now: now, calendar: calendar,
-            readsPrivate: { title in
-                guard let reading = readings[CalendarItem(title: title, start: .now, end: .now).kindKey] else { return false }
-                // Your word first, then the on-device model's, except on plainly everyday things.
-                return reading.userPrivate ?? ((reading.personal || reading.medicine == true) && !CalendarItem.isEveryday(title))
-            })
+            todos: todos, now: now, calendar: calendar, readsPrivate: readsPrivate)
     }
 
     func askOutside() {

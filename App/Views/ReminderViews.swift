@@ -10,7 +10,14 @@ struct GroceryLine: View {
 
     var body: some View {
         if let line = model.groceryLine(for: name) {
-            Button { Haptic.choice.play(); adding = true } label: {
+            Button {
+                Haptic.choice.play()
+                #if os(iOS)
+                // On a to-do, its page has the list, to tick as well as to add to.
+                if let todo = model.openTodo(named: name) { model.openTodo = OpenTodo(todo: todo); return }
+                #endif
+                adding = true
+            } label: {
                 HStack(spacing: Space.s) {
                     Text(line).contentTransition(.numericText())
                     Image(systemName: "plus.circle").font(.system(size: 14, weight: .medium))
@@ -23,7 +30,7 @@ struct GroceryLine: View {
             .buttonStyle(.press)
             // A full-size target without the row growing to fit it.
             .padding(.vertical, -10)
-            .accessibilityHint("Opens your grocery list to add to it")
+            .accessibilityHint("Opens your grocery list")
             .sheet(isPresented: $adding) { GrocerySheet(model: model) }
             #if DEBUG && os(iOS) && targetEnvironment(simulator)
             .task { if DebugTour.open == "groceries" { try? await Task.sleep(for: .seconds(2)); adding = true } }

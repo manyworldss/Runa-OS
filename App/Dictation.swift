@@ -36,9 +36,16 @@ final class Dictation {
     /// What was heard, once listening ends. A new value each time, so views can react.
     struct Heard: Equatable {
         let id = UUID()
+        /// What you said, with misheard words put right if the bigger AI's help is on.
         let text: String
-        /// The phone's AI sorted it already; nil leaves it to the rules.
+        /// An AI sorted it already; nil leaves it to the rules.
         var things: [QuickAdd]? = nil
+        /// It was one list.
+        var list: SaidList? = nil
+        /// A misheard word was put right.
+        var wasFixed = false
+        /// Read by the AI off the phone.
+        var isOutside = false
     }
 
     private(set) var state: State = .idle
@@ -68,9 +75,9 @@ final class Dictation {
     }
     private(set) var heard: Heard?
 
-    /// Sorts what you said into things to do while the panel is still up: the phone's AI, in
-    /// about two seconds. Nil, or a nil answer, leaves it to the rules.
-    @ObservationIgnored var sort: ((String) async -> [QuickAdd]?)?
+    /// Sorts what you said into things to do while the panel is still up, in about two seconds
+    /// (`RunaModel.understand`). Nil leaves it to the rules.
+    @ObservationIgnored var sort: ((String) async -> Understood)?
     @ObservationIgnored private var sorting: Task<Void, Never>?
     /// Gets the words so far each time you stop for a second, so the sorting has a head start.
     @ObservationIgnored var headStart: ((String) -> Void)?
@@ -316,11 +323,11 @@ final class Dictation {
         }
         state = .finishing
         sorting = Task { @MainActor [weak self] in
-            let things = await sort(text)
+            let found = await sort(text)
             guard !Task.isCancelled, let self, self.state == .finishing else { return }
             self.sorting = nil
             self.state = .idle
-            self.heard = Heard(text: text, things: things)
+            self.heard = Heard(text: found.text, things: found.things, list: found.list, wasFixed: !SpokenList.same(found.text, text), isOutside: found.isOutside)
         }
     }
 

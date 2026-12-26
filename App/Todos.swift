@@ -17,6 +17,11 @@ final class TodoEntry {
     var done: Bool = false
     var doneAt: Date?
     var createdAt: Date = Date()
+    /// What's on it, if it's a list (`Lists.data`). Kept in one field: a list is short, and
+    /// it's always read and changed whole. Dec 26.
+    var listData: Data?
+    /// The big thing it's a step of (`Runway.Tag`). Dec 26.
+    var runwayTag: String?
 
     init(_ todo: Todo) {
         uuid = todo.id
@@ -24,6 +29,8 @@ final class TodoEntry {
         sizeMinutes = SaidLength.stored(todo.minutes)
         day = todo.due
         done = todo.done
+        listData = Lists.data(todo.items)
+        runwayTag = todo.runway?.text
     }
 
     /// The day it's needed by, still the same day in another time zone.
@@ -39,7 +46,9 @@ final class TodoEntry {
             difficulty: .medium,
             minutes: SaidLength.read(sizeMinutes),
             due: day,
-            done: done
+            done: done,
+            items: Lists.items(listData),
+            runway: runwayTag.flatMap(Runway.Tag.init)
         )
     }
 }
@@ -82,30 +91,43 @@ extension RunaModel {
     /// so undoing should be too. Cheaper than a confirm step on every add.
     /// Returns what was added, so the composer can offer times for it.
     @discardableResult
-    func addTodo(name: String, minutes: Int? = nil, due: Date?) -> Todo? {
+    func addTodo(name: String, minutes: Int? = nil, due: Date?, runway: Runway.Tag? = nil) -> Todo? {
         let trimmed = Todo.titled(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return nil }
         isFreshInstall = false
         if let known = Todo.repeated(trimmed, due: due, in: todos, calendar: .current) {
-            let same = keep(known, due: due)
+            let same = keep(known, due: due, runway: runway)
             saveTodos()
             say("“\(known.name)” is already on your list")
             return same
         }
-        let todo = Todo(name: trimmed, difficulty: .medium, minutes: minutes, due: due)
+        let todo = Todo(name: trimmed, difficulty: .medium, minutes: minutes, due: due, runway: runway)
         context.insert(TodoEntry(todo))
         saveTodos()
         showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
         return todo
     }
 
-    /// One you added again: a due day said this time is kept if it had none.
-    private func keep(_ known: Todo, due: Date?) -> Todo {
-        guard known.due == nil, let due else { return known }
-        todoEntry(known.id)?.day = due
+    /// One you added again: a due day said this time is kept if it had none, and so is what
+    /// it's getting you ready for.
+    private func keep(_ known: Todo, due: Date?, runway: Runway.Tag? = nil) -> Todo {
         var changed = known
-        changed.due = due
+        if known.due == nil, let due {
+            todoEntry(known.id)?.day = due
+            changed.due = due
+        }
+        if known.runway == nil, let runway {
+            todoEntry(known.id)?.runwayTag = runway.text
+            changed.runway = runway
+        }
         return changed
+    }
+
+    /// What's on a list, changed (`RunaModel+Lists`).
+    func setItems(_ items: [ListItem], of id: UUID) {
+        guard let entry = todoEntry(id) else { return }
+        entry.listData = Lists.data(items)
+        saveTodos()
     }
 
     /// A new day for a to-do, or none. Its time on your calendar goes with it.
@@ -347,11 +369,16 @@ extension RunaModel {
             }
         case .deleted(let todos):
             for todo in todos { context.insert(TodoEntry(todo)) }
-        case .done(let id):
+        case .done(let id, let last):
             if let entry = todoEntry(id) {
                 entry.done = false
                 entry.doneAt = nil
                 matchReminders(to: entry.todo, done: false)
+                // Ticking the last thing finished it, so taking that back brings the thing back.
+                if let last {
+                    loadTodos()
+                    set(last, done: false, on: entry.todo)
+                }
             }
         case .freed(let title, let interval):
             do { try calendarService.protect(interval, title: title) } catch {
@@ -363,13 +390,14 @@ extension RunaModel {
 
     /// Phrases to help speech recognition: your to-do names (newest first) and the
     /// titles of this week's events, private ones left out. Up to 100, no repeats.
-    func voiceVocabulary() -> [String] {
+    /// - Parameter fits: which of them can be used, for ones that leave the phone (`namesToSend`).
+    func voiceVocabulary(where fits: (String) -> Bool = { _ in true }) -> [String] {
         let entries = (try? context.fetch(FetchDescriptor<TodoEntry>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))) ?? []
         var seen = Set<String>()
         var phrases: [String] = []
         func add(_ phrase: String) {
             let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmed.count > 1, trimmed.count < 60, seen.insert(trimmed.lowercased()).inserted else { return }
+            guard trimmed.count > 1, trimmed.count < 60, fits(trimmed), seen.insert(trimmed.lowercased()).inserted else { return }
             phrases.append(trimmed)
         }
         entries.prefix(60).forEach { add($0.name) }
@@ -408,14 +436,15 @@ extension RunaModel {
     }
 
     /// Ticking one off moves it out of the list, so it's undoable like adding.
-    func toggleDone(_ todo: Todo) {
+    /// - Parameter last: the last thing on its list, if ticking that is what finished it.
+    func toggleDone(_ todo: Todo, last: ListItem? = nil) {
         guard let entry = todoEntry(todo.id) else { return }
         let block = blockAhead(for: todo)  // before the recompute drops it from the plan
         entry.done.toggle()
         entry.doneAt = entry.done ? Date() : nil
         saveTodos()
         matchReminders(to: todo, done: entry.done)
-        if entry.done { showReceipt(RecentTodo(change: .done(todo.id), summary: "Done: “\(todo.name)”", freeUp: block)) }
+        if entry.done { showReceipt(RecentTodo(change: .done(todo.id, last: last), summary: "Done: “\(todo.name)”", freeUp: block)) }
     }
 
     /// Finished somewhere else (`remindersChanged`), so there's nothing to say back to it.
@@ -533,6 +562,9 @@ extension RunaModel {
         do { try context.save() } catch { noteError("Couldn't save the to-do: \(error.localizedDescription)") }
         loadTodos()
         updateInsights()
+        #if os(iOS)
+        LockScreenList.refresh(self)
+        #endif
     }
 
     /// Several changes as one: the week is worked out once, after the last of them.
@@ -558,7 +590,7 @@ struct RecentTodo: Equatable {
     enum Change: Equatable {
         case added([UUID])
         case deleted([Todo])
-        case done(UUID)
+        case done(UUID, last: ListItem?)
         /// A finished to-do's block, taken off the calendar.
         case freed(title: String, interval: DateInterval)
     }

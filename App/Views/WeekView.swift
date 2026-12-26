@@ -97,6 +97,7 @@ struct WeekView: View {
                         }
                     }
                     .transaction { $0.animation = nil }
+                    if plannerMode == .time { ComingUp(model: model) }
                     #else
                     if weekPlan == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)

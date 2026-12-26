@@ -11,6 +11,7 @@ struct RunaWidgets: WidgetBundle {
 
     var body: some Widget {
         RunaDayWidget()
+        ListActivityWidget()
     }
 }
 
@@ -842,7 +843,7 @@ enum WidgetType {
 /// Runa's palette, from the look you picked in the app (see `Look`), following the
 /// phone's appearance like the app does. Read fresh each time: the widget's process
 /// can outlive a change made in the app.
-private enum WidgetPalette {
+enum WidgetPalette {
     static var background: Color { dynamic(Look.saved.background) }
     static var text: Color { dynamic(Look.saved.text) }
     static var muted: Color { dynamic(Look.saved.muted) }

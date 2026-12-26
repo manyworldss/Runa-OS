@@ -619,6 +619,7 @@ extension RunaModel {
         let today = calendar.startOfDay(for: now)
         guard let weekEnd = calendar.date(byAdding: .day, value: 7, to: today),
               let monthAgo = calendar.date(byAdding: .day, value: -28, to: today) else { return }
+        defer { lookAhead() }
         settings.adoptOldCalendarChoice(known: calendarService.calendars.map(\.calendarIdentifier))
         let excluded = settings.excludedCalendarIDs
         // Asked from the start of today, not from now, so the calendar's answer is reused
@@ -656,7 +657,7 @@ extension RunaModel {
         let stillOpen = WeekPlan.stillOpen(todos: todos, earlier: earlier, planned: Set(planned.keys), now: now, calendar: calendar)
         if stillOpen != stillOpenTodos { stillOpenTodos = stillOpen }
         // Before anything that names a time, so they all name this one.
-        let times = WeekPlan.times(week: newWeek, todos: todos, planned: Set(planned.keys), needs: openNeeds.map(\.need), stillOpen: stillOpen,
+        let times = WeekPlan.times(week: newWeek, todos: todos, planned: Set(planned.keys), needs: openNeeds.map(\.need), ready: stepsWaiting, stillOpen: stillOpen,
                                  hours: learnedHours(), now: now, calendar: calendar)
         if times != todoTimes { todoTimes = times }
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
@@ -814,7 +815,8 @@ extension RunaModel {
                     title: "\(shown) in \(settings.blockReminder) min",
                     // A reminder, not a summons (the owner, Dec 22: "maybe I can't do that right
                     // now"). Hold it for Done, half an hour, or another day.
-                    body: "\(Formats.range(block.start, block.end, calendar: calendar)), if it still works for you.",
+                    body: "\(Formats.range(block.start, block.end, calendar: calendar)), if it still works for you."
+                        + (openTodo(named: name).flatMap(listLine).map { " \($0) on your list." } ?? ""),
                     staleAfter: block.end,
                     category: plain ? nil : EveningNudge.blockCategory,
                     info: plain ? [:] : ["todo": name])

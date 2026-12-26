@@ -180,9 +180,12 @@ final class RemindersService {
         reload(after: .milliseconds(200))
     }
 
-    /// Adds to a list, or to a new one called Groceries if there isn't one.
-    func add(_ names: [String], to list: ReminderList?) throws {
-        guard !names.isEmpty else { return }
+    /// Adds to a list, or to a new one called Groceries if there isn't one. Returns the ids of
+    /// what it added, for Undo.
+    @discardableResult
+    func add(_ names: [String], to list: ReminderList?) throws -> [String] {
+        guard !names.isEmpty else { return [] }
+        var ids: [String] = []
         var target = list
         if let store {
             let calendar: EKCalendar
@@ -202,6 +205,7 @@ final class RemindersService {
                     reminder.title = name
                     reminder.calendar = calendar
                     try store.save(reminder, commit: false)
+                    ids.append(reminder.calendarItemIdentifier)
                 }
                 try store.commit()
             } catch {
@@ -209,10 +213,33 @@ final class RemindersService {
                 throw error
             }
         }
+        if ids.count != names.count { ids = names.map { "new|\($0)" } }
         let home = target ?? ReminderList(id: "groceries", name: "Groceries", open: 0)
         var next = Loaded(lists: lists, open: open, finished: finished)
         if !next.lists.contains(where: { $0.id == home.id }) { next.lists.append(home) }
-        next.open += names.map { AppleReminder(id: "new|\($0)", name: $0, list: home.id) }
+        next.open += zip(ids, names).map { AppleReminder(id: $0, name: $1, list: home.id) }
+        next.lists = counted(next)
+        show(next)
+        reload(after: .milliseconds(200))
+        return ids
+    }
+
+    /// Takes back what Runa has just added. Never anything else: your reminders are yours, and
+    /// Runa ticks them off and doesn't delete them.
+    func remove(_ ids: [String]) throws {
+        guard !ids.isEmpty else { return }
+        if let store {
+            do {
+                for id in ids {
+                    if let found = store.calendarItem(withIdentifier: id) as? EKReminder { try store.remove(found, commit: false) }
+                }
+                try store.commit()
+            } catch {
+                store.reset()
+                throw error
+            }
+        }
+        var next = Loaded(lists: lists, open: open.filter { !ids.contains($0.id) }, finished: finished.filter { !ids.contains($0.id) })
         next.lists = counted(next)
         show(next)
         reload(after: .milliseconds(200))

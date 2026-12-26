@@ -78,6 +78,12 @@ struct Composer: View {
     /// Set while the list in review was spoken (not split from a typed line): its
     /// sentence of what Runa heard shows above it.
     @State private var spokenList = false
+    /// The bigger AI put a misheard word right, so the card says so.
+    @State private var wasFixed = false
+    /// The line as one list, if it reads as one: "Party: ice, plates, candles".
+    @State private var typedList: SaidList?
+    /// How to take back what was added to lists you already had.
+    @State private var listUndos: [@MainActor () -> Void] = []
     @State private var dictation = Dictation()
     /// To-dos just added from a spoken list, waiting for you to pick times.
     @State private var placing: [Todo] = []
@@ -109,7 +115,7 @@ struct Composer: View {
                 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard,
+                HeardList(items: $heard, wasFixed: wasFixed,
                           start: { eventTime(for: $0) }, add: addHeard,
                           cancel: {
                               reviewTask?.cancel()
@@ -124,9 +130,9 @@ struct Composer: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !trimmed.isEmpty {
                 Preview(draft: current, byModel: modelRead == trimmed, kind: entryKind,
-                        start: eventTime(for: current), listCount: pieces.count,
+                        start: eventTime(for: current), listCount: pieces.count, things: typedList?.items.count ?? 0,
                         setKind: { choice in withAnimation(.snappy(duration: 0.2)) { kind = choice } },
-                        setDue: { setDue($0) }, addEvent: openEvent, split: splitLine)
+                        setDue: { setDue($0) }, addEvent: openEvent, split: splitLine, list: listLine)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !placing.isEmpty || !addedEvents.isEmpty {
                 PlacePanel(model: model, todos: placing, already: already, events: addedEvents, placed: $placed, done: finishPlacing,
@@ -169,6 +175,8 @@ struct Composer: View {
             if !focused { closeIfDone() }
         }
         .task(id: line) { await refine() }
+        // Once for each change, not each time the panel redraws.
+        .onChange(of: line) { typedList = trimmed.count < 5 ? nil : SaidList.read(trimmed, now: model.now, calendar: .current).flatMap { $0.items.count > 1 ? $0 : nil } }
         .onChange(of: trimmed.isEmpty) { _, empty in
             // A new line starts as Runa reads it; typing the next one closes the times
             // offered for the last (it's in your list, with where it fits).
@@ -328,6 +336,11 @@ struct Composer: View {
     /// "read chapter then summarise" stays one to-do; the preview only offers to split it.
     private func submit() {
         guard !trimmed.isEmpty else { return putAway() }
+        // "Party: ice, plates" and "list for the party…" say it's a list. "Get milk and eggs"
+        // is added as it is, and only offers to be one.
+        if kind == nil, typedList != nil, trimmed.contains(":") || trimmed.range(of: #"(?i)\blist\b"#, options: .regularExpression) != nil {
+            return listLine()
+        }
         if kind == nil, dictatedList {
             splitLine()
             return
@@ -384,6 +397,19 @@ struct Composer: View {
         review(lines)
     }
 
+    /// The line as one list, to check like a spoken one.
+    private func listLine() {
+        guard let list = typedList else { return }
+        Haptic.choice.play()
+        focused = false
+        line = ""
+        refined = nil
+        wasFixed = false
+        spokenList = false
+        reviewTask?.cancel()
+        heard = rows(for: list, others: nil, isOutside: false)
+    }
+
     /// Saved: the line is done. Cancelled: it stays, to edit or add as a to-do.
     private func eventClosed(_ action: EKEventEditViewAction) {
         eventDraft = nil
@@ -402,7 +428,7 @@ struct Composer: View {
     private func listenWell() {
         dictation.vocabulary = model.voiceVocabulary()
         dictation.headStart = { said in model.intelligence.startSorting(said) }
-        dictation.sort = { said in await model.intelligence.sort(said, now: model.now) }
+        dictation.sort = { said in await model.understand(said) }
         model.intelligence.prepareToSort()
     }
 
@@ -411,10 +437,15 @@ struct Composer: View {
     /// keyboard, so talking to Runa ended in typing.
     private func received(_ said: Dictation.Heard) {
         let lines = QuickAdd.split(said.text, now: model.now, calendar: .current)
-        guard !lines.isEmpty || said.things != nil else { return }
+        guard !lines.isEmpty || said.things != nil || said.list != nil else { return }
         typing = false
         focused = false
-        if let things = said.things {
+        wasFixed = said.wasFixed
+        if let list = list(in: said) {
+            reviewTask?.cancel()
+            spokenList = true
+            heard = rows(for: list, others: said.list == nil ? nil : said.things, isOutside: said.isOutside)
+        } else if let things = said.things {
             // Sorted by the phone's AI. The ✦ goes on what the rules would have read differently.
             let rules = lines.map { QuickAdd.parse($0, now: model.now, calendar: .current) }
             reviewTask?.cancel()
@@ -422,13 +453,43 @@ struct Composer: View {
             heard = things.map { thing in
                 HeardItem(add: thing, source: thing.name,
                           byModel: !rules.contains { $0.name.lowercased() == thing.name.lowercased() && $0.due == thing.due },
-                          kind: thing.time != nil ? .event : .todo)
+                          isOutside: said.isOutside, kind: thing.time != nil ? .event : .todo)
             }
         } else {
             review(lines, spoken: true)
         }
         // On screen the rows say it. VoiceOver hears it in one sentence.
         AccessibilityNotification.Announcement(readback).post()
+    }
+
+    /// One list with things on it, if that's what you said. The rules find most of them, the
+    /// same on every iPhone. Said with no pauses ("ice plates lemonade"), they can't tell where
+    /// one thing ends, and an AI can.
+    private func list(in said: Dictation.Heard) -> SaidList? {
+        guard var list = said.list ?? SaidList.read(said.text, now: model.now, calendar: .current) else { return nil }
+        if list.ranTogether, let things = said.things, things.count > 1 { list.items = things.map { Self.thing($0.name) } }
+        return list
+    }
+
+    /// The list as one row, with whatever else was said around it.
+    private func rows(for list: SaidList, others: [QuickAdd]?, isOutside: Bool) -> [HeardItem] {
+        func todos(_ text: String) -> [HeardItem] {
+            QuickAdd.split(text, now: model.now, calendar: .current).map { piece in
+                let read = QuickAdd.parse(piece, now: model.now, calendar: .current)
+                return HeardItem(add: read, source: piece, isOutside: isOutside, kind: read.time != nil ? .event : .todo)
+            }
+        }
+        let row = HeardItem(add: QuickAdd(name: list.name, due: list.due), source: list.name, isOutside: isOutside, things: list.items)
+        guard let others else { return todos(list.before) + [row] + todos(list.after) }
+        // The AI's own to-dos, without the ones that are the list again.
+        let onIt = list.items + [list.name]
+        return [row] + others.filter { other in !onIt.contains { OutsideAsk.isSame($0, other.name) } }
+            .map { HeardItem(add: $0, source: $0.name, byModel: true, isOutside: isOutside, kind: $0.time != nil ? .event : .todo) }
+    }
+
+    /// "Get ice" is ice, on a list.
+    static func thing(_ name: String) -> String {
+        Todo.titled(name.replacingOccurrences(of: #"(?i)^(?:get|buy|grab|pick up|bring|pack)\s+(?:some\s+|an?\s+|the\s+)?"#, with: "", options: .regularExpression))
     }
 
     /// The line and the keyboard, together.
@@ -497,7 +558,7 @@ struct Composer: View {
     /// What Runa heard, in one sentence, for VoiceOver.
     private var readback: String {
         Readback.sentence(heard.map { (item: HeardItem) -> Readback.Item in
-            Readback.Item(name: item.add.name, isEvent: item.kind == .event, due: item.add.due,
+            Readback.Item(name: ([item.add.name] + (item.things.isEmpty ? [] : [item.things.joined(separator: ", ")])).joined(separator: ": "), isEvent: item.kind == .event, due: item.add.due,
                           start: item.kind == .event ? eventTime(for: item.add) : nil)
         }, now: model.now, calendar: .current)
     }
@@ -514,6 +575,7 @@ struct Composer: View {
             return HeardItem(add: parsed, source: piece, kind: parsed.time != nil ? .event : .todo)
         }
         spokenList = spoken
+        if !spoken { wasFixed = false }
         reviewTask?.cancel()
         reviewTask = Task { @MainActor in
             // Let the model tidy names and fill days it can read, item by item.
@@ -539,11 +601,15 @@ struct Composer: View {
         reviewTask?.cancel()
         reviewTask = nil
         Haptic.success.play()
-        let todos = heard.filter { $0.kind == .todo }.map(\.add)
+        if heard.count == 1, !heard[0].things.isEmpty { return makeList(heard[0]) }
+        let lists = heard.filter { $0.kind == .todo && !$0.things.isEmpty }
+        let todos = heard.filter { $0.kind == .todo && $0.things.isEmpty }.map(\.add)
         let events = heard.filter { $0.kind == .event }
         let before = Set(model.todos.map(\.id))
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            placing = model.addTodos(todos)
+            let made = lists.compactMap { model.addList(SaidList(name: $0.add.name, items: $0.things, due: $0.add.due)) }
+            listUndos = made.filter { !$0.isNew }.map(\.undo)
+            placing = made.map(\.todo) + model.addTodos(todos)
             already = before.intersection(placing.map(\.id))
             addedEvents = events.compactMap { (item: HeardItem) -> AddedEvent? in
                 let title = item.add.name.capitalizedFirst
@@ -557,10 +623,29 @@ struct Composer: View {
         }
     }
 
+    /// A list on its own opens, so you see it and can add what you forgot. One you had already
+    /// says what went on it, with Undo.
+    private func makeList(_ item: HeardItem) {
+        guard let made = model.addList(SaidList(name: item.add.name, items: item.things, due: item.add.due)) else { return }
+        let count = item.things.count
+        heard = []
+        onDismiss?()
+        if made.isNew {
+            let model = model
+            Task { @MainActor in
+                // Once the panel is away, so two things don't move at once.
+                try? await Task.sleep(for: .milliseconds(280))
+                model.openTodo = OpenTodo(todo: made.todo)
+            }
+        } else {
+            model.say("Added \(count) thing\(count == 1 ? "" : "s") to “\(made.todo.name)”", undo: made.undo)
+        }
+    }
+
     private func finishPlacing() {
         // The panel had its own Undo, so no second "Added 3 to-dos · Undo" after it.
         model.recentTodo = nil
-        withAnimation(.snappy) { placing = []; already = []; placed = [:]; addedEvents = [] }
+        withAnimation(.snappy) { placing = []; already = []; placed = [:]; addedEvents = []; listUndos = [] }
         onDismiss?()
     }
 
@@ -568,6 +653,7 @@ struct Composer: View {
     private func undoPlacing() {
         for placement in placed.values { model.unplace(eventID: placement.eventID) }
         for event in addedEvents { model.unplace(eventID: event.eventID) }
+        for undo in listUndos { undo() }
         for todo in placing where !already.contains(todo.id) { model.deleteTodo(todo, offeringUndo: false) }
         finishPlacing()
     }
@@ -625,7 +711,11 @@ struct HeardItem: Identifiable, Equatable {
     var add: QuickAdd
     let source: String
     var byModel = false
+    /// The model was the one off the phone.
+    var isOutside = false
     var kind: EntryKind = .todo
+    /// What's on it, if it's a list.
+    var things: [String] = []
     /// You fixed the name yourself, so the model's later reading keeps it.
     var renamed = false
 }
@@ -656,15 +746,21 @@ private struct Preview: View {
     let start: Date
     /// How many things the line holds; more than one offers to split it.
     let listCount: Int
+    /// How many things are on it, if it reads as one list.
+    let things: Int
     let setKind: (EntryKind) -> Void
     let setDue: (Date?) -> Void
     let addEvent: () -> Void
     let split: () -> Void
+    let list: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            if listCount > 1 {
-                SplitButton(count: listCount, action: split)
+            if things > 1 {
+                SplitButton(text: "\(things) things", act: "Make a list", hint: "This line has \(things) things in it. Make one list of them.", action: list)
+            } else if listCount > 1 {
+                SplitButton(text: "\(listCount) things in one line", act: "Split",
+                            hint: "This line has \(listCount) things in it. Split it, so each is its own to-do or event.", action: split)
             }
             HStack(spacing: Space.s) {
                 Text(draft.name.isEmpty ? "…" : Todo.titled(draft.name))
@@ -706,19 +802,22 @@ private struct KindSwitch: View {
     }
 }
 
-/// "3 things in one line · Split": a list said into the keyboard's mic, or pasted.
+/// "3 things in one line · Split", or "3 things · Make a list": said into the keyboard's mic,
+/// typed or pasted.
 private struct SplitButton: View {
-    let count: Int
+    let text: String
+    let act: String
+    let hint: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
                 RunaIcon(.list, size: 20)
-                Text("\(count) things in one line")
+                Text(text)
                     .font(Theme.sans(.subheadline, .semibold))
                 Spacer(minLength: Space.s)
-                Text("Split")
+                Text(act)
                     .font(Theme.sans(.subheadline, .semibold))
                     .foregroundStyle(Theme.accentText)
             }
@@ -729,7 +828,7 @@ private struct SplitButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .accessibilityLabel("This line has \(count) things in it. Split it, so each is its own to-do or event.")
+        .accessibilityLabel(hint)
     }
 }
 
@@ -995,6 +1094,7 @@ private struct VoiceControl: View {
 /// just been heard or added, the moment a wrong name is most likely to be noticed.
 private struct EditableName: View {
     let name: String
+    var font: Font = Theme.sans(.body, .medium)
     let commit: (String) -> Void
     @State private var editing = false
     @State private var draft = ""
@@ -1004,7 +1104,7 @@ private struct EditableName: View {
         if editing {
             TextField("Name", text: $draft)
                 .textFieldStyle(.plain)
-                .font(Theme.sans(.body, .medium))
+                .font(font)
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit(finish)
@@ -1015,7 +1115,7 @@ private struct EditableName: View {
                 }
         } else {
             Text(name)
-                .font(Theme.sans(.body, .medium))
+                .font(font)
                 .lineLimit(2)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: start)
@@ -1047,6 +1147,8 @@ private struct EditableName: View {
 /// that's rarely needed; that's in the row's menu.
 private struct HeardList: View {
     @Binding var items: [HeardItem]
+    /// A misheard word was put right, by the bigger AI.
+    var wasFixed = false
     /// When an event would start (the time said, or the next hour).
     let start: (QuickAdd) -> Date
     let add: () -> Void
@@ -1057,31 +1159,53 @@ private struct HeardList: View {
 
     private var count: Int { items.isEmpty ? last : items.count }
 
+    /// The whole of what you said was one list: its name on top, and what's on it under that.
+    private var isList: Bool { items.count == 1 && !items[0].things.isEmpty }
+
+    /// Several things to get with no day of their own: they could have been one list.
+    private var couldBeList: Bool {
+        items.count > 1 && items.allSatisfy { $0.kind == .todo && $0.things.isEmpty && $0.add.due == nil && $0.add.minutes == nil }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.hair) {
-                Text(count == 1 ? "Got it" : "Got \(count) things")
-                    .font(Theme.said(.title3))
-                    .accessibilityAddTraits(.isHeader)
+                if isList {
+                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3)) { items[0].add.name = $0 }
+                        .accessibilityAddTraits(.isHeader)
+                } else {
+                    Text(count == 1 ? "Got it" : "Got \(count) things")
+                        .font(Theme.said(.title3))
+                        .accessibilityAddTraits(.isHeader)
+                }
                 // Showing it back is half of understanding each other; the other half
                 // is a way to fix what was misheard (Clark & Brennan, 1991).
-                Text("Tap a name to fix it.")
+                Text([isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
+                      wasFixed ? "Gemini put a misheard word right." : nil, "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach($items) { $item in
+                    if isList { things }
+                    else { ForEach($items) { $item in
                         HeardRow(item: $item, start: start(item.add)) {
                             withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
                         }
-                    }
+                    } }
                 }
             }
             .scrollIndicators(.hidden)
             .frame(maxHeight: 400)
             .fixedSize(horizontal: false, vertical: true)
             .scrollBounceBehavior(.basedOnSize)
+            // The other way to take it, when Runa read it the wrong way.
+            if isList {
+                other("Add as \(items[0].things.count) to-dos instead", splitUp)
+            } else if couldBeList {
+                other("Make it one list", putTogether)
+            }
             HStack {
                 Button(action: cancel) {
                     Text("Cancel")
@@ -1093,7 +1217,7 @@ private struct HeardList: View {
                 }
                 .buttonStyle(.press)
                 Spacer()
-                PillButton(title: count == 1 ? "Add it" : "Add all \(count)", action: add)
+                PillButton(title: isList ? "Make a list" : count == 1 ? "Add it" : "Add all \(count)", action: add)
             }
         }
         .padding(.horizontal, Space.inside)
@@ -1102,6 +1226,54 @@ private struct HeardList: View {
         .panelGlass(cornerRadius: 28)
         .onChange(of: items.count, initial: true) { _, now in if now > 0 { last = now } }
         .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
+    }
+
+    /// What's on the list, each to fix or take off.
+    private var things: some View {
+        ForEach(Array(items[0].things.enumerated()), id: \.element) { index, thing in
+            HStack(spacing: Space.s) {
+                EditableName(name: thing) { name in
+                    if !items.isEmpty, items[0].things.indices.contains(index) { items[0].things[index] = name }
+                }
+                Spacer(minLength: Space.s)
+                Button {
+                    Haptic.soft.play()
+                    withAnimation(.snappy) {
+                        items[0].things.removeAll { $0 == thing }
+                        if items[0].things.isEmpty { items = [] }
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+                .accessibilityLabel("Take off \(thing)")
+            }
+            .hairlineAbove()
+        }
+    }
+
+    private func other(_ title: String, _ act: @escaping () -> Void) -> some View {
+        Button { Haptic.choice.play(); withAnimation(.snappy(duration: 0.25), act) } label: {
+            Text(title)
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(Theme.accentText)
+                .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+    }
+
+    private func splitUp() {
+        guard let list = items.first else { return }
+        items = list.things.map { HeardItem(add: QuickAdd(name: $0, due: list.add.due), source: $0) }
+    }
+
+    private func putTogether() {
+        items = [HeardItem(add: QuickAdd(name: "List"), source: "List", things: items.map { Composer.thing($0.add.name) })]
     }
 }
 
@@ -1115,7 +1287,7 @@ private struct HeardRow: View {
         let calendar = Calendar.current
         let details = item.kind == .event
             ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar)) · on your calendar"
-            : [item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.minutes.map { DayForecast.duration($0) }]
+            : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
             EditableName(name: Todo.titled(item.add.name)) { name in
@@ -1130,10 +1302,12 @@ private struct HeardRow: View {
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
             }
-            if item.byModel { ModelMark(explanation: ModelMark.readLine) }
+            if item.byModel { ModelMark(explanation: ModelMark.readLine, source: item.isOutside ? .gemini : .phone) }
             Spacer(minLength: 0)
             Menu {
-                if item.kind == .todo {
+                if !item.things.isEmpty {
+                    // A list is something to do; there's no time for it to be an event at.
+                } else if item.kind == .todo {
                     Button("Make it an event", systemImage: "calendar") { set(.event) }
                 } else {
                     Button("Make it a to-do", systemImage: "circle") { set(.todo) }

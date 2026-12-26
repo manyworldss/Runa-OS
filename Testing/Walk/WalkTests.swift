@@ -131,7 +131,7 @@ final class WalkTests: XCTestCase {
         tap(app.buttons["To-dos"].firstMatch, "To-dos on Week")
         sleep(1)
         // From the top, wherever Days was (Dec 23: it opened half way down).
-        XCTAssertTrue(app.staticTexts["Runway"].firstMatch.isHittable, "To-dos didn't open at the top")
+        XCTAssertTrue(app.staticTexts["Find times for these"].firstMatch.isHittable, "To-dos didn't open at the top")
     }
 
     /// What an earlier run left behind when it stopped half way.
@@ -226,19 +226,19 @@ final class WalkTests: XCTestCase {
     }
 
     /// Build, take one off, add all, a day, Done, the way back, Undo leaves nothing behind.
-    func testRunway() {
+    func testFindTimes() {
         // Its own to-dos, with no day, so there's always something to lay out.
         let mine = ["Sort the photos", "Fix the shelf", "Write to Ana"].map { "\($0) \(Int.random(in: 100...999))" }
         // On the made-up week. After days of these walks the test phone's own week was full: on Dec 25
-        // Runa said "There's no free stretch long enough this week", and Runway had nowhere to put them.
+        // Runa said "There's no free stretch long enough this week", and it had nowhere to put them.
         open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
         for name in mine { add(name); sleep(1); closeAdding() }
         app.buttons["Week"].firstMatch.tap()
-        guard tap(app.buttons["Build my runway"].firstMatch, "Build") else { return }
+        guard tap(app.buttons["Find times for these"].firstMatch, "Build") else { return }
         XCTAssertTrue(app.staticTexts["draft"].waitForExistence(timeout: 5), "no draft")
         sleep(2)
         shot("r1-draft")
-        let off = button("off the runway")
+        let off = button("off this draft")
         let removed = off.label
         tap(off, "×")
         sleep(1)
@@ -256,7 +256,7 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["on your calendar"].exists, "it left by itself")
 
         let placed = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".+, [0-9].*(AM|PM)$")).firstMatch
-        if tap(placed, "one on the runway") {
+        if tap(placed, "one that has a time") {
             sleep(1)
             shot("r3-day")
             tap(app.buttons["Done"].firstMatch, "Done on the day")
@@ -266,25 +266,169 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(undo.exists, "no Undo")
         tap(app.buttons["Done"].firstMatch, "Done")
         XCTAssertTrue(app.staticTexts["on your calendar"].waitForNonExistence(timeout: 4), "Done didn't close it")
-        find(app.staticTexts["Runway"].firstMatch, up: true)
+        find(app.staticTexts["Find times for these"].firstMatch, up: true)
         shot("r4-after")
-        let back = app.buttons["See my runway"].firstMatch.exists ? app.buttons["See my runway"].firstMatch : button("that have a time")
+        let back = app.buttons["See their times"].firstMatch.exists ? app.buttons["See their times"].firstMatch : button("that have a time")
         tap(back, "the way back")
         XCTAssertTrue(app.staticTexts["on your calendar"].waitForExistence(timeout: 4), "the way back goes nowhere")
         shot("r5-back")
         tap(app.buttons["Done"].firstMatch, "Done")
 
-        // Again, and this time all of it taken back. Runway offers itself from two to-dos up.
+        // Again, and this time all of it taken back. It offers itself from two to-dos up.
         for name in ["Sew the button", "Sharpen the knives"] { add(name); sleep(1); closeAdding() }
-        if tap(app.buttons["Build my runway"].firstMatch, "Build again") {
+        if tap(app.buttons["Find times for these"].firstMatch, "Build again") {
             sleep(2)
             let add = app.buttons["Add all"].firstMatch.exists ? app.buttons["Add all"].firstMatch : app.buttons["Add it"].firstMatch
             tap(add, "Add")
             tap(app.buttons["Undo, take them all off your calendar"].firstMatch, "Undo")
             sleep(1)
-            XCTAssertTrue(app.buttons["Build my runway"].firstMatch.waitForExistence(timeout: 4), "Undo didn't bring the offer back")
+            XCTAssertTrue(app.buttons["Find times for these"].firstMatch.waitForExistence(timeout: 4), "Undo didn't bring the offer back")
             shot("r6-undone")
         }
+    }
+
+    /// A list from the line, on its own page: ticked, added to, renamed, finished with its last
+    /// thing, and taken back.
+    func testList() {
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        add("Party: ice, paper plates, candles")
+        let make = app.buttons["Make a list"].firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 4), "it wasn't read as a list: \(onScreen)")
+        sleep(1)
+        shot("list-1-card")
+        make.tap()
+        XCTAssertTrue(app.staticTexts["3 things"].waitForExistence(timeout: 5), "its page didn't open")
+        sleep(1)
+        shot("list-2-page")
+        tap(app.buttons["Paper plates"].firstMatch, "Paper plates")
+        XCTAssertTrue(app.staticTexts["2 of 3 left"].waitForExistence(timeout: 3), "the tick didn't count")
+
+        // More, two at once, and the line stays for the next.
+        let line = app.textFields["Add to Party"].firstMatch
+        if tap(line, "the line to add to it") {
+            line.typeText("cups, napkins\n")
+            XCTAssertTrue(app.staticTexts["4 of 5 left"].waitForExistence(timeout: 3), "two weren't added: \(onScreen)")
+            XCTAssertTrue(line.hasKeyboardFocus, "the line let go after adding")
+            line.typeText("\n")
+        }
+        sleep(1)
+        shot("list-3-more")
+        app.buttons["Candles"].firstMatch.press(forDuration: 1.2)
+        tap(app.buttons["Remove"].firstMatch, "Remove")
+        XCTAssertTrue(app.staticTexts["3 of 4 left"].waitForExistence(timeout: 3), "it's still on the list")
+        tap(app.buttons["Done"].firstMatch, "Done")
+
+        // It says how it's doing wherever the to-do is.
+        openTodos()
+        XCTAssertTrue(find(text("3 of 4 left")), "Week doesn't say how the list is doing")
+        shot("list-4-week")
+        tap(app.staticTexts["Party"].firstMatch, "Party")
+        for thing in ["Ice", "Cups", "Napkins"] { tap(app.buttons[thing].firstMatch, thing) }
+        // The last one finishes it, and one tap takes that back.
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "finishing the list didn't finish the to-do")
+        shot("list-5-done")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(find(text("1 of 4 left")), "Undo didn't bring the last thing back")
+
+        // More for a list you have goes on it.
+        add("Party: balloons, tape")
+        tap(app.buttons["Make a list"].firstMatch, "Make a list, again")
+        XCTAssertTrue(has("Added 2 things to"), "it didn't say where they went")
+        shot("list-6-merged")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(find(text("1 of 4 left")), "Undo left them on it")
+    }
+
+    /// The same by voice, and the two ways to take it when Runa read it wrong.
+    func testListByVoice() {
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaQuiet", "YES", "-RunaOpen", "voice",
+                               "-RunaSay", "Okay for the party I need ice, paper plates, lemonade, and candles."]
+        app.launch()
+        let make = app.buttons["Make a list"].firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 80), "no list came up: \(onScreen)")
+        sleep(1)
+        shot("listvoice-1")
+        tap(button("to-dos instead"), "to-dos instead")
+        XCTAssertTrue(app.buttons["Add all 4"].waitForExistence(timeout: 3), "it didn't come apart")
+        shot("listvoice-2-apart")
+        tap(app.buttons["Make it one list"].firstMatch, "Make it one list")
+        XCTAssertTrue(make.waitForExistence(timeout: 3), "it didn't go back together")
+        make.tap()
+        XCTAssertTrue(app.staticTexts["4 things"].waitForExistence(timeout: 5), "its page didn't open")
+        shot("listvoice-3-page")
+    }
+
+    /// Gemini, played by a sample, puts a misheard word right, and the card says so.
+    func testGeminiHears() {
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaQuiet", "YES", "-RunaGemini", "sample", "-RunaOpen", "voice",
+                               "-RunaSay", "I need to pack for my ami. Bring sunscreen, a charger, and a towel."]
+        app.launch()
+        XCTAssertTrue(app.buttons["Make a list"].firstMatch.waitForExistence(timeout: 80), "no list came up: \(onScreen)")
+        sleep(1)
+        XCTAssertTrue(has("Gemini put a misheard word right"), "it doesn't say it changed a word")
+        XCTAssertTrue(has("Miami"), "the word wasn't put right")
+        shot("gemini-heard")
+    }
+
+    /// The run-up to a trip: what it calls for, one crossed out, the rest added, a step of your
+    /// own, the packing list, and the line about it on Today and Week.
+    func testRunway() {
+        open(["-RunaPictures", "YES", "-RunaGemini", "sample", "-lastNeedAt", "none"])
+        app.buttons["Week"].firstMatch.tap()
+        guard tap(button("Chicago"), "Chicago, coming up") else { return }
+        XCTAssertTrue(app.staticTexts["To get ready"].waitForExistence(timeout: 5), "nothing to get ready")
+        XCTAssertTrue(app.staticTexts["Book a ride to the airport"].waitForExistence(timeout: 8), "Gemini's step never came")
+        sleep(1)
+        shot("runway-1")
+        let crosses = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Leave out '")).allElementsBoundByIndex.map(\.label)
+        print("WALK offered:", crosses)
+        guard let first = crosses.first, crosses.count > 2 else { return XCTFail("too little to get ready: \(crosses)") }
+        tap(app.buttons[first].firstMatch, first)
+        XCTAssertTrue(app.buttons[first].waitForNonExistence(timeout: 3), "× left it there")
+        tap(app.buttons["Add all \(crosses.count - 1)"].firstMatch, "Add all")
+        XCTAssertTrue(app.staticTexts["Your steps"].waitForExistence(timeout: 4), "nothing was added")
+        sleep(1)
+        shot("runway-2-added")
+        XCTAssertTrue(app.buttons["Undo"].exists, "no way to take it back")
+        XCTAssertFalse(app.staticTexts["To get ready"].exists, "it offers what was just added")
+
+        let line = app.textFields["Add a step"].firstMatch
+        if tap(line, "the line for a step") {
+            line.typeText("Ask Sam to water the plants\n\n")
+            XCTAssertTrue(app.staticTexts["Ask Sam to water the plants"].waitForExistence(timeout: 3), "your own step isn't there")
+        }
+        sleep(1)
+        shot("runway-3-own")
+        // Its packing list opens over it, with what to bring.
+        let packing = text("Pack for")
+        if tap(packing, "the packing step") {
+            XCTAssertTrue(app.buttons["Add Sunscreen"].waitForExistence(timeout: 4), "Gemini's ideas aren't on the packing list")
+            shot("runway-4-pack")
+            tap(app.buttons["Add Sunscreen"].firstMatch, "Add Sunscreen")
+            XCTAssertTrue(app.staticTexts["1 thing"].waitForExistence(timeout: 3), "it didn't go on the list")
+            tap(app.buttons["Done"].firstMatch, "Done on the list")
+        }
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Your steps"].exists, "the runway's page went with the list")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        sleep(1)
+        shot("runway-5-week")
+        XCTAssertTrue(find(text("to do")) || has("done", 1), "Week doesn't say how it's going")
+        app.buttons["Today"].firstMatch.tap()
+        XCTAssertTrue(find(button("Chicago")), "Today doesn't have it")
+        shot("runway-6-today")
+    }
+
+    /// A trip Runa brings up on Today opens the whole of it, and so does the event's own menu.
+    func testGetReady() {
+        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-19 09:41", "-lastNeedAt", "none"])
+        shot("ready-1-today")
+        if app.buttons["Get ready"].firstMatch.waitForExistence(timeout: 5) {
+            app.buttons["Get ready"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["To get ready"].waitForExistence(timeout: 5), "Get ready opened nothing")
+            shot("ready-2-page")
+            tap(app.buttons["Done"].firstMatch, "Done")
+        } else { XCTFail("Today doesn't offer to get ready: \(onScreen)") }
     }
 
     /// A to-do with no date has its offer right under its name. A tap on the name, top or
@@ -381,7 +525,7 @@ final class WalkTests: XCTestCase {
         sleep(3)
         app.buttons["Week"].firstMatch.tap()
         sleep(2)
-        app.buttons["Build my runway"].firstMatch.tap()
+        app.buttons["Find times for these"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["draft"].waitForExistence(timeout: 6), "no draft")
         sleep(3)
         app.buttons["Add all"].firstMatch.tap()

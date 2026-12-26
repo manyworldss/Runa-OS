@@ -33,12 +33,7 @@ extension RunaModel {
         guard calendarService.hasAccess else { return [] }
         return kept("needs") {
             let calendar = Calendar.current
-            let today = calendar.startOfDay(for: now)
-            // Within what `CalendarService` keeps in memory.
-            guard let from = calendar.date(byAdding: .day, value: -28, to: today),
-                  let to = calendar.date(byAdding: .day, value: 28, to: today) else { return [] }
-            let items = calendarService.items(from: from, to: to, excluding: settings.excludedCalendarIDs)
-            return EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar, isPlace: PlaceNames.contains)
+            return EventNeeds.find(in: runwayItems, todos: todos, now: now, calendar: calendar, isPlace: PlaceNames.contains)
                 .map { need in (need: need, slot: EventNeeds.slot(for: need, free: freeStretches(on:), now: now, calendar: calendar)) }
         }
     }
@@ -49,7 +44,7 @@ extension RunaModel {
         var made: Todo?
         var eventID: String?
         together {
-            made = addTodo(name: new.name, minutes: new.minutes, due: new.due)
+            made = addTodo(name: new.name, minutes: new.minutes, due: new.due, runway: runway(for: need)?.runway.tag)
             eventID = place(made, at: slot)
             settle(need)
         }

@@ -12,7 +12,7 @@ extension RunaModel {
     /// blocks tend to get done (`learnedHours`). Nil without a calendar.
     func weekPlanDraft() -> WeekPlan.Draft? {
         guard let week else { return nil }
-        return WeekPlan.draft(week: week, todos: todos, planned: Set(plannedTodos.keys), needs: openNeeds.map(\.need),
+        return WeekPlan.draft(week: week, todos: todos, planned: Set(plannedTodos.keys), needs: openNeeds.map(\.need), ready: stepsWaiting,
                             stillOpen: stillOpenTodos, hours: learnedHours(), now: Date(), calendar: .current)
     }
 

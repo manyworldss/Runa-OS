@@ -11,6 +11,13 @@ struct ModelMark: View {
     /// What the model did here, in one or two plain sentences.
     let explanation: String
     var correction: (label: String, action: () -> Void)?
+    var source = Source.phone
+
+    /// Whose work it was. An AI that isn't on the phone always says so.
+    enum Source {
+        case phone, gemini
+    }
+
     @State private var showing = false
 
     var body: some View {
@@ -25,16 +32,17 @@ struct ModelMark: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .accessibilityLabel("On-device model. What did it do?")
+        .accessibilityLabel(source == .gemini ? "Gemini. What did it do?" : "On-device model. What did it do?")
         .popover(isPresented: $showing) {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text("✦ On-device model")
+                Text(source == .gemini ? "✦ Gemini" : "✦ On-device model")
                     .font(Theme.sans(.footnote, .medium))
                     .foregroundStyle(Theme.accentText)
                 Text(explanation)
                     .font(Theme.sans(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Apple's model, running on this device. Nothing you have leaves it.")
+                Text(source == .gemini ? "Google's model, asked with your key. Settings shows what's sent."
+                     : "Apple's model, running on this device. Nothing you have leaves it.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

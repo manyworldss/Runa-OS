@@ -207,7 +207,7 @@ struct DayPeek: View {
                         Text("Nothing booked.").foregroundStyle(Theme.muted)
                     }
                     ForEach(Array(events.enumerated()), id: \.offset) { _, item in
-                        EventRow(model: model, item: item)
+                        EventRow(model: model, item: item, leave: { dismiss() })
                             .padding(.vertical, Space.s)
                             .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                     }

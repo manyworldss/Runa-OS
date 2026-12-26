@@ -122,14 +122,14 @@ public struct OutsideAsk: Equatable, Sendable {
 
     /// A name with the parts nobody needs to answer the question taken out: links (a meeting
     /// link can let anyone in), email addresses and long numbers. One line, and not too long.
-    static func sendable(_ name: String) -> String {
+    static func sendable(_ name: String, longest: Int = 80) -> String {
         var name = name
         for pattern in [#"(?i)\b(?:https?://|www\.)\S+"#, #"\S+@\S+"#, #"\+?\d[\d\s().\-]{5,}\d"#] {
             name = name.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
         }
         let words = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard words.contains(where: \.isLetter) else { return "" }
-        return String(words.prefix(80))
+        return String(words.prefix(longest))
     }
 
     private static func when(_ item: CalendarItem, calendar: Calendar) -> String {
@@ -142,7 +142,7 @@ public struct OutsideAsk: Equatable, Sendable {
         return "\(day(item.start, calendar: calendar)) to \(day(last, calendar: calendar))"
     }
 
-    private static func day(_ date: Date, calendar: Calendar, long: Bool = false) -> String {
+    static func day(_ date: Date, calendar: Calendar, long: Bool = false) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
@@ -150,6 +150,8 @@ public struct OutsideAsk: Equatable, Sendable {
         formatter.dateFormat = long ? "EEEE, MMMM d, yyyy" : "EEE, MMM d"
         return formatter.string(from: date)
     }
+
+    public var call: OutsideCall { OutsideCall(job: .forgetting, instructions: Self.instructions, text: text, shape: Self.answerShape) }
 
     // MARK: What comes back
 
@@ -205,7 +207,7 @@ public struct OutsideAsk: Equatable, Sendable {
 
     /// A to-do's name if it's fit to be one: a few plain words on one line, with no link in
     /// it, and nothing medical (`CalendarItem`), whatever it was asked.
-    private static func presentable(_ said: String) -> String? {
+    static func presentable(_ said: String) -> String? {
         var name = said.trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = name.last, ".!".contains(last) { name.removeLast() }
         guard (3...70).contains(name.count), !name.contains(where: \.isNewline), sendable(name) == name else { return nil }
@@ -236,6 +238,27 @@ public struct OutsideAsk: Equatable, Sendable {
     }
 }
 
+/// One question for an AI that isn't on the phone, whichever job it's for.
+public struct OutsideCall: Sendable {
+    /// What an AI is for in Runa (the owner, Dec 26: "be intentional about where we use our
+    /// AI"). Anything with one right answer, like a date, a free time or a tick, stays code.
+    public enum Job: String, Sendable, Codable {
+        case forgetting, heard, runway
+    }
+
+    public let job: Job
+    /// Everything about you that's sent, word for word.
+    public let text: String
+    /// The whole request, as Gemini takes it.
+    let body: Data
+
+    init(job: Job, instructions: String, text: String, shape: [String: Any]) {
+        self.job = job
+        self.text = text
+        body = GeminiCall.body(instructions: instructions, text: text, shape: shape)
+    }
+}
+
 /// How an ask is put to Gemini, and how its reply is read. Only this knows it's Gemini, so
 /// Apple's private model can take its place without the rest noticing.
 public enum GeminiCall {
@@ -245,14 +268,16 @@ public enum GeminiCall {
     /// The key goes in this header and nowhere else.
     public static let keyHeader = "x-goog-api-key"
 
-    public static func body(for ask: OutsideAsk) -> Data {
+    public static func body(for ask: OutsideAsk) -> Data { ask.call.body }
+
+    static func body(instructions: String, text: String, shape: [String: Any]) -> Data {
         let body: [String: Any] = [
-            "systemInstruction": ["parts": [["text": OutsideAsk.instructions]]],
-            "contents": [["role": "user", "parts": [["text": ask.text]]] as [String: Any]],
+            "systemInstruction": ["parts": [["text": instructions]]],
+            "contents": [["role": "user", "parts": [["text": text]]] as [String: Any]],
             "generationConfig": [
                 // Room for it to think, which counts towards this.
                 "maxOutputTokens": 4096,
-                "responseFormat": ["text": ["mimeType": "APPLICATION_JSON", "schema": OutsideAsk.answerShape] as [String: Any]],
+                "responseFormat": ["text": ["mimeType": "APPLICATION_JSON", "schema": shape] as [String: Any]],
             ] as [String: Any],
             // Not kept in the project's own logs either.
             "store": false,
@@ -262,6 +287,9 @@ public enum GeminiCall {
 
     public enum Trouble: Error, Equatable, Sendable {
         case badKey, notAllowed, noMoney, tooMany, retired, busy, offline, unreadable
+
+        /// Nothing gets better until you do something about it.
+        public var isYours: Bool { [.badKey, .notAllowed, .noMoney, .retired].contains(self) }
 
         /// What happened and what to do, in Runa's words and not the server's.
         public var words: String {

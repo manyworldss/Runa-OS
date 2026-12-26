@@ -185,6 +185,8 @@ struct ScheduleView: View {
 struct EventRow: View {
     let model: RunaModel
     let item: CalendarItem
+    /// Closes the sheet it's on, for what opens a page of its own.
+    var leave: (() -> Void)? = nil
 
     var body: some View {
         let calendar = Calendar.current
@@ -203,7 +205,7 @@ struct EventRow: View {
         .accessibilityElement(children: .contain)
         // Fix what Runa got wrong, by hand: works on every phone, with or without
         // Apple Intelligence, and applies to every event with this name.
-        .contextMenu { EventActions(model: model, item: item) }
+        .contextMenu { EventActions(model: model, item: item, leave: leave) }
     }
 }
 
@@ -212,6 +214,7 @@ struct EventRow: View {
 struct EventActions: View {
     let model: RunaModel
     let item: CalendarItem
+    var leave: (() -> Void)? = nil
 
     var body: some View {
         let intelligence = model.intelligence
@@ -227,6 +230,20 @@ struct EventActions: View {
                 model.freeUp(FreeUp(title: item.title, start: item.start))
             }
         } else {
+            #if os(iOS)
+            if model.canGetReady(for: item) {
+                Button("Get ready for this", systemImage: "checklist") {
+                    Haptic.choice.play()
+                    guard let leave else { return model.openRunway(for: item) }
+                    leave()
+                    Task { @MainActor in
+                        // Once that sheet is down: iOS shows one at a time.
+                        try? await Task.sleep(for: .milliseconds(500))
+                        model.openRunway(for: item)
+                    }
+                }
+            }
+            #endif
             Button("Not relevant: hide it", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
             if item.isPrivate {
                 Button("Not private: show it", systemImage: "eye") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
@@ -458,7 +475,7 @@ struct TodoCard: View {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     name
                     if !todo.done {
-                        GroceryLine(model: model, name: todo.name)
+                        ListLine(model: model, name: todo.name)
                         HStack(spacing: Space.s) {
                             // A date that went by is said here, under the name, so "New date" in
                             // the date column stays short.
@@ -551,7 +568,7 @@ struct TodoCard: View {
             #if os(iOS)
             Button("Rename", systemImage: "pencil") { HoldTodoTip().invalidate(reason: .actionPerformed); openPage(renaming: true) }
             #endif
-            ShareLink(item: SharedList.line(todo, calendar: .current), preview: SharePreview(todo.name)) {
+            ShareLink(item: SharedList.list(model.withList(todo), calendar: .current), preview: SharePreview(todo.name)) {
                 Label("Send…", systemImage: "square.and.arrow.up")
             }
             if !todo.done, let planned = model.plannedTodos[todo.name] {
@@ -679,8 +696,11 @@ extension TodoCard {
 
     private func under(_ calendar: Calendar) -> Under {
         let now = model.now
+        // What's on it, unless it's groceries in Reminders: those have their own line.
+        let list = model.isInReminders(todo.name) ? nil : model.listLine(for: todo)
+        func with(_ words: String) -> String { [words.isEmpty ? nil : words, list].compactMap { $0 }.joined(separator: " · ") }
         if let start = model.plannedTodos[todo.name] {
-            return Under(words: PlanTap.when(start, now: now).capitalizedFirst, planned: true)
+            return Under(words: with(PlanTap.when(start, now: now).capitalizedFirst), planned: true)
         } else {
             let wentBy = todo.due.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) } ?? false
             let finding = offersTimes
@@ -695,7 +715,7 @@ extension TodoCard {
             let why = finding && time == nil && !room ? PlanTap.noRoom(for: todo, now: now, short: day != nil) : nil
             let words = [day, why].compactMap { $0 }.joined(separator: ", ").capitalizedFirst
             let act: Act? = time.map(Act.plan) ?? (room ? .pick : wentBy || why != nil ? .newDate : nil)
-            return Under(words: words, act: act)
+            return Under(words: with(words), act: act)
         }
     }
 
@@ -1052,8 +1072,11 @@ struct TodoPage: ViewModifier {
     @Bindable var model: RunaModel
 
     func body(content: Content) -> some View {
+        // iOS shows one sheet at a time, so a step tapped on a runway's page opens from there.
+        let todo = Binding(get: { model.openRunway == nil ? model.openTodo : nil }, set: { model.openTodo = $0 })
         content
-            .sheet(item: $model.openTodo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
+            .sheet(item: todo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
+            .sheet(item: $model.openRunway) { open in RunwayPage(model: model, runway: open.runway) }
     }
 }
 
@@ -1073,7 +1096,7 @@ struct TodoEditor: View {
     @State private var pickingDay = false
     /// Picking the exact time.
     @State private var choosing = false
-    @State private var height: PresentationDetent = .medium
+    @State private var height: PresentationDetent
     @FocusState private var naming: Bool
     /// Times to choose from, besides the one it has.
     private static let offers = 3
@@ -1083,6 +1106,9 @@ struct TodoEditor: View {
         self.todo = todo
         self.focusName = focusName
         _name = State(initialValue: todo.name)
+        // A list wants the room. An ordinary to-do leaves the page in view behind it.
+        let isList = !model.list(of: todo).isEmpty || model.isInReminders(todo.name) || EventNeeds.isPacking(todo.name) || todo.isList
+        _height = State(initialValue: isList ? .large : .medium)
     }
 
     /// As it is now, not as it was when this opened.
@@ -1093,7 +1119,20 @@ struct TodoEditor: View {
         let planned = todo.done ? nil : model.plannedTodos[todo.name]
         VerticalPage {
             VStack(alignment: .leading, spacing: Space.xl) {
-                nameField
+                VStack(alignment: .leading, spacing: Space.s) {
+                    nameField
+                    if let runway = model.runway(for: todo)?.runway {
+                        Text("For \(runway.name), \(runway.countdown(now: model.now, calendar: .current))")
+                            .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
+                    }
+                }
+                ListSection(model: model, todo: todo) {
+                    // Done, with everything on it. A moment to see the last tick land.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(450))
+                        dismiss()
+                    }
+                }
                 if !todo.done {
                     VStack(alignment: .leading, spacing: Space.m) {
                         days(todo)

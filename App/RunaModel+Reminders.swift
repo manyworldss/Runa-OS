@@ -66,7 +66,7 @@ extension RunaModel {
     }
 
     @discardableResult
-    private func setReminders(_ list: [AppleReminder], done: Bool) -> Bool {
+    func setReminders(_ list: [AppleReminder], done: Bool) -> Bool {
         do {
             try reminders.set(list, done: done)
             return true
@@ -92,6 +92,9 @@ extension RunaModel {
 
     /// Something changed in Reminders: a to-do you finished there is finished here.
     func remindersChanged() {
+        #if os(iOS)
+        LockScreenList.refresh(self)
+        #endif
         guard reminders.isOn, !reminders.finished.isEmpty else { return }
         var since = todosAdded()
         for (id, date) in settings.untickedTodos {
@@ -106,6 +109,9 @@ extension RunaModel {
     // MARK: Groceries
 
     private var groceryList: ReminderList? { AppleReminders.groceryList(in: reminders.lists) }
+    var groceryReminderList: ReminderList? { groceryList }
+    var groceryReminders: [AppleReminder] { groceryList.map { list in reminders.open.filter { $0.list == list.id } } ?? [] }
+    var groceryRemindersDone: [AppleReminder] { groceryList.map { list in reminders.finished.filter { $0.list == list.id } } ?? [] }
 
     /// Under Groceries, wherever it shows: how your list is doing. Nil for anything else,
     /// and if you've turned that list off.
@@ -117,17 +123,18 @@ extension RunaModel {
 
     /// What's on the list now.
     var groceries: [String] {
-        guard let list = groceryList else { return [] }
-        return reminders.open.filter { $0.list == list.id }.map(\.name)
+        groceryReminders.map(\.name)
     }
 
     func addGroceries(_ text: String) {
         let known = Set(groceries.map { $0.lowercased() })
-        let names = AppleReminders.items(in: text).filter { !known.contains($0.lowercased()) }
+        let names = Lists.names(in: text).filter { !known.contains($0.lowercased()) }
         guard !names.isEmpty else { return }
         do {
-            try reminders.add(names, to: groceryList)
-            say(names.count == 1 ? "“\(names[0])” is on your list" : "Added \(names.count) things to your list")
+            let made = try reminders.add(names, to: groceryList)
+            say(names.count == 1 ? "“\(names[0])” is on your list" : "Added \(names.count) things to your list", undo: { [weak self] in
+                try? self?.reminders.remove(made)
+            })
         } catch {
             noteError("Couldn't add to your list: \(error.localizedDescription)")
         }

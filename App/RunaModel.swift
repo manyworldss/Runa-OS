@@ -80,6 +80,8 @@ final class RunaModel {
     let intelligence = Intelligence()
     /// The trial of a bigger model, off the phone (`OutsideTrial`). The owner's own build.
     let outside = OutsideTrial()
+    /// What that model worked out by itself, for runways (`Smart`).
+    let smart = Smart()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
     /// The slower half of the week, waiting for a pause in your taps (see `updateInsights`).
@@ -90,6 +92,10 @@ final class RunaModel {
     var recentTodo: RecentTodo?
     /// The to-do whose page is open, from any row on any screen (`TodoPage`).
     var openTodo: OpenTodo?
+    /// The runway whose page is open, from any screen.
+    var openRunway: OpenRunway?
+    /// The list you put on the Lock Screen (`LockScreenList`).
+    var lockScreenList: UUID?
     /// The one line that says what just changed (see `Receipt`).
     var receipt: Receipt?
     @ObservationIgnored var receiptTimer: Task<Void, Never>?

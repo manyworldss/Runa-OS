@@ -142,7 +142,13 @@ struct PhoneView: View {
                 if let todo = model.todos.first(where: { $0.name == name }) { withAnimation(.snappy) { model.planTodo(todo) } }
             }
             .task {
-                if DebugTour.opensWeek {
+                if DebugTour.open == "runway" || DebugTour.argument("runway") != nil {
+                    try? await Task.sleep(for: .seconds(2))
+                    model.openRunway = model.runways.first.map { OpenRunway(runway: $0.runway) }
+                } else if DebugTour.open == "list" {
+                    try? await Task.sleep(for: .seconds(2))
+                    if let made = model.addList(SaidList(name: "For the party", items: ["Ice", "Paper plates", "Candles"])) { model.openTodo = OpenTodo(todo: made.todo) }
+                } else if DebugTour.opensWeek {
                     tab = .week
                 } else if DebugTour.open == "settings" || DebugTour.argument("settings") != nil {
                     try? await Task.sleep(for: .milliseconds(350))

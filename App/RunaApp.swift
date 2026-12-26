@@ -24,6 +24,9 @@ struct RunaApp: App {
         Self.mark("model")
         _model = State(initialValue: model)
         NotificationActions.shared.start(model: model)
+        #if os(iOS)
+        LockScreenList.pickUp(model)
+        #endif
         RunaTips.start()
         Self.mark("ready")
     }
@@ -56,6 +59,11 @@ struct RunaApp: App {
         WindowGroup {
             PhoneView(model: model)
                 .preferredColorScheme(model.settings.colorScheme)
+                // A tap on your list on the Lock Screen opens it.
+                .onOpenURL { url in
+                    guard url.host() == "list", let todo = model.todos.first(where: { $0.id.uuidString == url.lastPathComponent }) else { return }
+                    model.openTodo = OpenTodo(todo: todo)
+                }
                 #if DEBUG && targetEnvironment(simulator)
                 .task {
                     Self.mark("on screen")

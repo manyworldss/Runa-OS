@@ -118,6 +118,7 @@ struct WhatsSent: View {
     var body: some View {
         // Read once as it opens, so what you're reading doesn't change under you.
         let ask = model.outsideAsk
+        let byItself = send == nil && model.outside.isHelping ? examples : []
         VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
@@ -128,15 +129,15 @@ struct WhatsSent: View {
                         .font(Theme.sans(.body, .semibold))
                         .foregroundStyle(Theme.accentText)
                 }
-                Text(ask.text)
-                    .font(Theme.sans(.subheadline))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .cardFrame()
+                if !byItself.isEmpty { Theme.label("When you ask what you're forgetting") }
+                sent(ask.text)
                 if ask.keptBack > 0 {
                     Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
                         .font(Theme.sans(.subheadline, .medium))
+                }
+                ForEach(byItself, id: \.title) { example in
+                    Theme.label(example.title)
+                    sent(example.text)
                 }
                 Text("See something you'd rather keep? Mark that event private and it's left out. With a paid key, Google says it doesn't use this to improve its products, and keeps it for up to 55 days to check for misuse.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
@@ -152,7 +153,7 @@ struct WhatsSent: View {
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.accentText)
                 if showingInstructions {
-                    Text(OutsideAsk.instructions)
+                    Text(([OutsideAsk.instructions] + (byItself.isEmpty ? [] : [HeardAsk.instructions, RunwayAsk.instructions])).joined(separator: "\n\n"))
                         .font(Theme.sans(.footnote)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -161,9 +162,24 @@ struct WhatsSent: View {
         }
         .runaSurface()
     }
+
+    private func sent(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.sans(.subheadline))
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardFrame()
+    }
+
+    /// What goes by itself, as it would go now.
+    private var examples: [(title: String, text: String)] {
+        let voice = HeardAsk.make(said: "Whatever you say goes here", names: model.namesToSend).map { [(title: "When you add something by voice", text: $0.text)] } ?? []
+        return voice + model.runwayAsks.map { (title: "To get ready for \($0.runway.name)", text: $0.text) }
+    }
 }
 
-/// The trial in Settings: a switch, your key, and what's sent.
+/// The trial in Settings: two switches, your key, and what's sent.
 struct OutsideSetting: View {
     let model: RunaModel
     @State private var key = ""
@@ -180,7 +196,23 @@ struct OutsideSetting: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        if trial.isOn {
+        Toggle(isOn: Binding(get: { trial.helps }, set: { on in
+            trial.helps = on
+            if on { model.lookAhead() } else { model.smart.forget() }
+        })) {
+            VStack(alignment: .leading, spacing: Space.hair) {
+                Text("Let Gemini help as I go")
+                // Turning it on is the yes, so everything it sends is in this sentence.
+                Text("It fixes misheard words and thinks of what a trip needs. Google gets what you say when you add by voice, names from your lists and calendar, and what you're getting ready for. Private and medical things stay on this phone.")
+                    .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if trial.isOn || trial.helps {
+            if let trouble = trial.trouble {
+                Text(trouble).font(Theme.sans(.caption)).foregroundStyle(Theme.accentText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if trial.hasKey {
                 HStack {
                     Text("Your key is on this phone")
