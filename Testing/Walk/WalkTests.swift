@@ -429,7 +429,7 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(app.buttons["Make a list"].firstMatch.waitForExistence(timeout: 80), "no list came up: \(onScreen)")
         sleep(1)
         XCTAssertTrue(has("Gemini put a misheard word right"), "it doesn't say it changed a word")
-        XCTAssertTrue(has("Miami"), "the word wasn't put right")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Pack for Miami'")).firstMatch.exists, "the word wasn't put right")
         shot("gemini-heard")
     }
 
@@ -475,7 +475,8 @@ final class WalkTests: XCTestCase {
             shot("runway-4-pack")
             tap(app.buttons["Add Sunscreen"].firstMatch, "Add Sunscreen")
             XCTAssertTrue(app.staticTexts["1 thing"].waitForExistence(timeout: 3), "it didn't go on the list")
-            tap(app.buttons["Done"].firstMatch, "Done on the list")
+            // The runway's own Done is under this one.
+            app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last { $0.isHittable }?.tap()
         }
         sleep(1)
         XCTAssertTrue(app.staticTexts["Your steps"].exists, "the runway's page went with the list")

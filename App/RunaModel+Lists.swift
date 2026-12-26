@@ -151,16 +151,19 @@ extension RunaModel {
     // MARK: Packing
 
     /// What you took last time, and what else is on your calendar while you're away.
-    func packIdeas(for todo: Todo) -> (from: String?, items: [String]) {
-        guard EventNeeds.isPacking(todo.name), !todo.done else { return (nil, []) }
+    func packIdeas(for todo: Todo) -> (from: String?, items: [String], gemini: [String]) {
+        guard EventNeeds.isPacking(todo.name), !todo.done else { return (nil, [], []) }
         let have = Set(todo.items.map { Lists.plain($0.name) })
         let last = Lists.lastPacked(listsMade(), besides: [todo.id])
         let trip = runways.first { $0.steps.contains { $0.id == todo.id } }?.runway
         var ideas = trip.map { $0.ideas(from: runwayItems, calendar: .current) } ?? []
-        if outside.isHelping { ideas += trip.flatMap { smart.found[$0.id]?.pack } ?? [] }
+        let own = Set(ideas.map(Lists.plain))
+        let gemini = outside.isHelping ? trip.flatMap { smart.found[$0.id]?.pack } ?? [] : []
+        ideas += gemini
         ideas += last?.items ?? (ideas.count < 4 ? Runway.basics : [])
         var seen = have
-        return (last?.name, ideas.filter { seen.insert(Lists.plain($0)).inserted })
+        return (last?.name, ideas.filter { seen.insert(Lists.plain($0)).inserted },
+                gemini.filter { !own.contains(Lists.plain($0)) && !have.contains(Lists.plain($0)) })
     }
 
     /// Every list you've made, for packing again.

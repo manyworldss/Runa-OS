@@ -76,7 +76,7 @@ struct ListSection: View {
                         .font(Theme.sans(.footnote)).foregroundStyle(Theme.muted)
                         .padding(.top, Space.s)
                 }
-                if !ideas.items.isEmpty { suggestions(ideas.from, Array(ideas.items.prefix(Self.ideasShown))) }
+                if !ideas.items.isEmpty { suggestions(ideas.from, Array(ideas.items.prefix(Self.ideasShown)), ideas.gemini) }
                 if !items.isEmpty { LockScreenButton(model: model, todo: todo).padding(.top, Space.s) }
             } else {
                 Button("Make it a list") {
@@ -192,10 +192,16 @@ struct ListSection: View {
     }
 
     /// What you might want, one tap each. Nothing goes on by itself.
-    private func suggestions(_ from: String?, _ names: [String]) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
+    private func suggestions(_ from: String?, _ names: [String], _ gemini: [String]) -> some View {
+        let theirs = names.filter(gemini.contains)
+        return VStack(alignment: .leading, spacing: Space.s) {
             // It says where it got them: "From your Boston list".
-            Theme.label(from.map { "From your \($0 == "last" ? "last" : $0) list, and this trip" } ?? "You might want")
+            HStack(spacing: Space.xs) {
+                Theme.label(from.map { "From your \($0 == "last" ? "last" : $0) list, and this trip" } ?? "You might want")
+                if !theirs.isEmpty {
+                    ModelMark(explanation: "Gemini's ideas for this trip: \(theirs.joined(separator: ", ").lowercased()).", source: .gemini)
+                }
+            }
             WrapRow {
                 ForEach(names, id: \.self) { name in
                     Chip(title: "+ \(name)", selected: false) { model.put([name], on: todo) }
