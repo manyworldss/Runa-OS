@@ -655,6 +655,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### Designing from old tech
+
+- **The owner, Dec 26:** "People are yearning for that 2000s Y2K feel and even like old iPods and zunes. All of our old devices that had excellent UX and design feel." It's mostly for a future project: "I am not saying we should redesign this entire app."
+- **What we did:** drew the same Saturday three ways (a wheel and a list, big words, a see-through day), and today's Runa with one borrowed part. No code changed.
+- **What Runa could borrow, keeping the almanac look:** a wheel that sets a to-do's time. It sits under the time, so your thumb never covers the answer (that's what sank the day graphic on Dec 22). It skips the hours you're busy, and ticks at each step.
+- **What it rests on:** the owner's own taste, and one small lab study. In [earPod](https://www.dgp.toronto.edu/~sszhao/earPod.html) (Zhao and others, 2007) people using a round touchpad that spoke each choice were as accurate as with an iPod-style menu, and faster after about 30 minutes. It was a real touchpad, so it doesn't prove a wheel drawn on a phone works.
+- **Against it:** people already know the iPhone's own time picker. Ours has to be quicker with real people first.
+- **Not the look.** Apple [pulled an app](https://gizmodo.com/apple-kills-app-that-made-iphones-look-like-ipods-becau-1840482716) in 2019 that, by its developer's account, looked too much like an iPod.
+
 ### When there's no room left in the week
 
 - **Seen in a check, Dec 25:** with every evening taken, Runway names the to-dos that had a day and can't fit, then offers only "Got it". It says nothing about the ones with no day, though the button had just offered to lay them out. It's true, but it leaves you nowhere to go. A way forward (drop one, a shorter time, next week) would help. Nobody has asked for it yet.
