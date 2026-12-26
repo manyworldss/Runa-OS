@@ -968,19 +968,21 @@ private struct MenuChip: View {
 /// far to the text line instead.
 ///
 /// The words underneath show exactly what was heard, so a mishearing is caught before anything
-/// is added. Only the words: until Dec 26 it asked for a list, numbered each piece and gave it a
-/// star while you were still talking, so one thing looked like two before you'd finished saying
-/// it (the owner: "it's always looking for a list"). What it means is worked out after.
+/// is added. Only the words: until Dec 26 it asked for a list and numbered each piece while you
+/// were still talking, so one thing looked like two before you'd finished saying it (the owner:
+/// "it's always looking for a list"). What it means is worked out after. The stars stayed (the
+/// owner likes them): one for every few words, so you can see it's hearing you.
 private struct Listening: View {
     let dictation: Dictation
     /// Stop listening and type instead, starting from what was heard.
     let type: (String) -> Void
     let cancel: () -> Void
-    /// The star that appears when you're done, and when it did.
+    /// The stars so far, and when the latest one landed.
     @State private var settled = 0
     @State private var settledAt: Date?
     @State private var finishedAt: Date?
     @State private var listeningAt: Date?
+    private static let wordsForAStar = 4
 
     var body: some View {
         // Read again only when the words change: loudness isn't observed (see
@@ -1045,9 +1047,14 @@ private struct Listening: View {
         .onChange(of: dictation.state == .listening, initial: true) { _, hearing in
             if hearing, listeningAt == nil { listeningAt = Date() }
         }
+        .onChange(of: words.split(separator: " ").count / Self.wordsForAStar) { _, stars in
+            guard stars > settled, settled < VoiceSky.most else { return }
+            settled += 1
+            settledAt = Date()
+        }
         .onChange(of: dictation.state == .finishing) { _, finishing in
             finishedAt = finishing ? Date() : nil
-            if finishing, !words.isEmpty {
+            if finishing, !words.isEmpty, settled == 0 {
                 settled = 1
                 settledAt = Date()
             }
