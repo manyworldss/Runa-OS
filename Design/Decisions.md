@@ -10,6 +10,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### The AI decides, inside guidelines we set · Dec 26
+
+- **The owner:** "It needs to read it and make a decision based on the guidelines that we give on what to nudge or recommend. Otherwise, it's pointless." Not a chat, not "a one button click kind of thing", and "a little more alive."
+- **Decided:** the owner sets the guidelines, not each answer. Runa speaks first. Every choice about it rests on research. No new build for this yet.
+- **Proposed, in `Design/HowRunaThinks.md`:** what a moment is, five steps, nine guidelines, where AI goes in Runa and where it doesn't, and how to test it.
+- **Why the AI is checked by code:** about half of what two leading 2024 models offered without being asked wasn't wanted (Lu et al., 2024), and on our own voice lists the two together beat either one alone.
+- **Still the owner's call:** whether Runa may read the week by itself after one clear yes. "What am I forgetting?" only sends when you tap Ask (Dec 23).
+
 ### Being right comes first · Dec 26
 
 - **The owner:** "The thing we need now is accuracy. We have to make sure that Runa is saying the right things at the right time to gain trust... it's really easy to claim your app can do something, but it's harder to build trust and actually accomplish those things."

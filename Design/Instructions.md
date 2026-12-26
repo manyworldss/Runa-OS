@@ -52,7 +52,7 @@ The examples can't be weeks from the test below, or it's only copying the answer
 
 ## The test weeks
 
-Made up, so none of this is anybody's life. **The answers are Claude's first guess. The owner decides what a good friend would say**, and that judgement is the work.
+Made up, so none of this is anybody's life. The answers are Claude's, from the guidelines in `Design/HowRunaThinks.md`. The owner sets the guidelines and changes an answer only where it looks wrong (Dec 26). The real judge is what people add and what they skip.
 
 | # | Coming up | Already on the list | A good friend would say | And wouldn't say |
 |---|---|---|---|---|
