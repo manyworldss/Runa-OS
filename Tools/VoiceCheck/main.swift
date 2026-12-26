@@ -46,10 +46,10 @@ report("Rules", ruled)
     @Guide(description: "Their words for which day, what time or how long, copied exactly. Empty if they didn't say") var when: String
 }
 @Generable struct SpokenThings {
-    @Guide(description: "One for each thing they want to get done, in the order they said them") var things: [SpokenThing]
+    @Guide(description: "Usually one. More only when they clearly moved on to something else") var things: [SpokenThing]
 }
 
-var raw: [(Said, [(name: String, day: String)])] = [], read = raw, seconds: [Double] = []
+var raw: [(Said, [(name: String, day: String)])] = [], led = raw, read = raw, seconds: [Double] = []
 for said in chosen {
     let session = LanguageModelSession(instructions: SpokenList.instructions)
     let start = Date()
@@ -60,9 +60,12 @@ for said in chosen {
     } catch { print("failed:", error) }
     seconds.append(Date().timeIntervalSince(start))
     raw.append((said, things.map { ($0.name, day(QuickAdd.parse("x " + $0.when, now: now, calendar: calendar).due)) }))
+    let alone = SpokenList.checked(things, said: said.text, leads: true, now: now, calendar: calendar)
+    led.append((said, alone.map { $0.map { ($0.name, day($0.due)) } } ?? ruled[led.count].1))
     let kept = SpokenList.checked(things, said: said.text, now: now, calendar: calendar)
     read.append((said, kept.map { $0.map { ($0.name, day($0.due)) } } ?? ruled[read.count].1))
 }
 report("AI alone", raw, brief: true)
+report("AI deciding how many, made-up things taken out", led, brief: true)
 report("What Runa shows: AI, checked, or the rules", read, seconds: seconds)
 #endif

@@ -16,6 +16,9 @@ struct Said {
     var kept = false
 }
 
+/// Dec 26: three of these wanted two to-dos where the second was "send it to finance" or "take her
+/// to practice". By itself on a list that says nothing, so they're one now (`Thought`).
+///
 /// Thursday, December 24, 2026, 10 in the morning.
 let cases: [Said] = [
     Said(text: "Call the bank, pick up the dry cleaning, and email Sam by Friday.", want: [.init("call bank", "?"), .init("dry cleaning", "?"), .init("email sam", "Fri 25")]),
@@ -25,14 +28,14 @@ let cases: [Said] = [
     Said(text: "Remind me to call my mom because it's her birthday on Saturday.", want: [.init("call mom", "Sat 26")]),
     Said(text: "I need to buy eggs, milk and bread.", want: [.init("eggs milk bread")]),
     Said(text: "Let me think. I need to book the flights. Oh and also the hotel. And I should probably tell my boss I'm going to be out.", want: [.init("flights"), .init("hotel"), .init("boss")]),
-    Said(text: "Pick up Maya at five and then take her to practice.", want: [.init("maya", "?"), .init("practice", "?")]),
+    Said(text: "Pick up Maya at five and then take her to practice.", want: [.init("maya", "?")]),
     Said(text: "Call the dentist no wait call the doctor on Monday.", want: [.init("call doctor", "Mon 28")], never: ["dentist"]),
     Said(text: "I've got a lot going on this week. I need to submit the application by Wednesday, and I want to start packing.", want: [.init("application", "Wed 30"), .init("packing", "?")]),
     Said(text: "Um laundry dishes and take out the trash.", want: [.init("laundry"), .init("dishes"), .init("trash")]),
     Said(text: "Text Ana and Theo about dinner.", want: [.init("text ana theo dinner")]),
     Said(text: "I need to go to the grocery store and I also need to wrap presents and I don't know maybe go for a run.", want: [.init("grocery"), .init("wrap presents"), .init("run")]),
     Said(text: "Actually can you add get an oil change next week and renew my registration.", want: [.init("oil change", "Thu 31"), .init("registration", "?")]),
-    Said(text: "Schedule a meeting with Jordan and send him the slides before Thursday.", want: [.init("meeting jordan", "?"), .init("slides", "?")]),
+    Said(text: "Schedule a meeting with Jordan and send him the slides before Thursday.", want: [.init("meeting jordan", "?")]),
     Said(text: "I need to figure out what I'm doing for New Year's and get back to Chris about it.", want: [.init("new year's", "?"), .init("chris", "?")]),
     Said(text: "Just the car thing and the insurance thing.", want: [.init("car"), .init("insurance")]),
     Said(text: "Clean my room and put my clothes away and vacuum all by tonight.", want: [.init("room", "Thu 24"), .init("clothes", "Thu 24"), .init("vacuum", "Thu 24")]),
@@ -90,7 +93,7 @@ let cases: [Said] = [
     Said(text: "Sign the permission slip tonight, send in the rent, and don't let me forget the library books.", want: [.init("permission slip", "Thu 24"), .init("rent"), .init("library books")]),
     Said(text: "I really should go through my email, I've got like two hundred unread, and answer the one from the bank.", want: [.init("email"), .init("bank")]),
     Said(text: "Gym Monday Wednesday and Friday.", want: [.init("gym", "?")]),
-    Said(text: "Work was a mess this morning but I need to finish the budget and send it to finance by Tuesday.", want: [.init("finish budget", "?"), .init("send finance", "Tue 29")], never: ["mess"]),
+    Said(text: "Work was a mess this morning but I need to finish the budget and send it to finance by Tuesday.", want: [.init("finish budget", "Tue 29")], never: ["mess"]),
     Said(text: "Make a dentist appointment for the kids and one for me.", want: [.init("dentist kids")]),
     Said(text: "Trash goes out tomorrow. Also I need to defrost the turkey.", want: [.init("trash", "Fri 25"), .init("defrost turkey")]),
     Said(text: "Okay first laundry, then dishes, then I'm gonna work on the slides for an hour.", want: [.init("laundry"), .init("dishes"), .init("slides")]),

@@ -1,7 +1,10 @@
 import Foundation
 
-/// A list said out loud, read by an AI on the phone. The rules (`QuickAdd.split`) are always
+/// What someone said out loud, read by an AI on the phone. The rules (`QuickAdd.split`) are always
 /// there first; the AI is better at the way people talk ("and I don't know, maybe go for a run").
+///
+/// Dec 26: it starts from one thing. The first instructions said "list each thing" and "split
+/// it up", so it did, whatever was said.
 ///
 /// Measured on made-up lists by `Tools/VoiceCheck`; see Design/Instructions.md, "Voice".
 public enum SpokenList {
@@ -15,10 +18,11 @@ public enum SpokenList {
     /// No example lists in here: a small model copies them into the answer. The first version had
     /// three, and they turned up on lists of people who never said them (Dec 24).
     public static let instructions = """
-        Someone talked out loud to their phone about what they need to do. You get what the phone wrote down.
-        List each thing they need to do, in the order they said it.
-        Split it up: different things joined by "and" are separate entries. Things to buy on one trip stay together in one entry.
-        name: the thing to do, in their own words, as short as it can be and still make sense. Keep who, what and where. \
+        Someone told their phone what they need to do. You get what the phone wrote down.
+        Usually it is one thing. The phone puts a full stop wherever they take a breath, so more sentences doesn't mean more things.
+        Start with one entry. Add another only when they clearly move on to something else, something that makes sense on a to-do list by itself.
+        Steps of the same errand, details, reasons and questions about it are all part of the one entry. Things to buy on one trip are one entry.
+        name: the thing to do, in their own words. Keep who, what, where and which one. Leave out why. \
         Leave out the day, the time, and words like okay, um, so, just, maybe, I need to, I have to, I should.
         when: their words for which day, what time or how long, copied exactly. Empty if they didn't say. \
         A day said for the whole list goes on every entry. Otherwise it goes only on the thing it was said with.
@@ -35,14 +39,17 @@ public enum SpokenList {
     ///
     /// Nil when nothing in it can be trusted, or it's empty: then the rules' list stays. Losing
     /// what someone said is worse than showing a line they don't need.
-    public static func checked(_ things: [Thing], said text: String, now: Date, calendar: Calendar) -> [QuickAdd]? {
+    /// - Parameter leads: the AI decides what's one thing and what's two, and the check only stops
+    ///   what was never said. For the bigger AI (the owner, Dec 26: not "a basic voice listener
+    ///   that just gets corrected by AI"). The phone's small one still needs a hand with it.
+    public static func checked(_ things: [Thing], said text: String, leads: Bool = false, now: Date, calendar: Calendar) -> [QuickAdd]? {
         let said = QuickAdd.meant(text)
         let heard = words(said)
-        let rules = QuickAdd.split(said, now: now, calendar: calendar).map { Item($0, when: "", heard: heard) }
+        let thoughts = QuickAdd.thoughts(said, now: now, calendar: calendar)
+        let rules = thoughts.map { Item($0.name, when: "", heard: heard) }
         var kept: [Item] = [], dropped: [Item] = []
         for thing in things {
-            // "Schedule a meeting and send the slides" is two.
-            for name in QuickAdd.split(thing.name, now: now, calendar: calendar) {
+            for name in leads ? [thing.name] : QuickAdd.split(thing.name, now: now, calendar: calendar) {
                 let item = Item(name, when: thing.when, heard: heard)
                 if item.own.count * 2 > item.content.count { kept.append(item) } else { dropped.append(item) }
             }
@@ -64,14 +71,16 @@ public enum SpokenList {
         }
         kept.sort { $0.place < $1.place }
         guard !kept.isEmpty else { return nil }
+        if !leads { kept = together(kept, thoughts: thoughts, heard: heard, now: now, calendar: calendar) }
 
         var list: [(item: Item, add: QuickAdd)] = []
         for (index, item) in kept.enumerated() {
             var add = QuickAdd.parse(item.name, now: now, calendar: calendar)
             let others = kept.enumerated().filter { $0.offset != index }.map(\.element.place)
-            let when = belongs(item.when, to: item.place, others: others, heard: heard)
+            let when = (leads ? wasSaid(item.when, heard: heard) : belongs(item.when, to: item.place, others: others, heard: heard))
                 ? QuickAdd.parse("x " + QuickAdd.figures(item.when), now: now, calendar: calendar) : nil
-            let rule = rules.first { $0.shares(item) }.map { QuickAdd.parse($0.name, now: now, calendar: calendar) }
+            // When the AI leads and split it its own way, a day it left off stays off.
+            let rule = leads && kept.count != rules.count ? nil : rules.first { $0.shares(item) }.map { QuickAdd.parse($0.name, now: now, calendar: calendar) }
             add.due = when?.due ?? add.due ?? rule?.due
             add.time = when?.time ?? add.time ?? rule?.time
             add.minutes = when?.minutes ?? add.minutes ?? rule?.minutes
@@ -79,6 +88,28 @@ public enum SpokenList {
             if let last = list.last, let both = oneTrip(last, (item, add), heard: heard) { list[list.count - 1] = both } else { list.append((item, add)) }
         }
         return list.isEmpty ? nil : list.map(\.add)
+    }
+
+    /// One thing stays one thing. "Back up my laptop before I update it" isn't also "update my
+    /// laptop", and "ask Priya for my charger" isn't also "buy a charger", whatever the AI makes
+    /// of them. And something they plainly said to do doesn't go missing.
+    private static func together(_ kept: [Item], thoughts: [Thought], heard: [String], now: Date, calendar: Calendar) -> [Item] {
+        var left = kept, out: [Item] = []
+        for thought in thoughts {
+            let said = words(thought.said)
+            let mine = left.filter { item in item.own.allSatisfy { word in said.contains { alike($0, word) } } }
+            // Nouns run together ("laundry dishes groceries") are the AI's to tell apart.
+            guard thought.isAction else { continue }
+            left.removeAll { item in mine.contains { $0.name == item.name && $0.place == item.place } }
+            let when = mine.map(\.when).first { !$0.isEmpty } ?? ""
+            // The AI's name for it, unless that leaves out which one, or who, or where. Then theirs,
+            // without the day: a day in a name reads as part of the thing.
+            let whole = Item(QuickAdd.parse(thought.name, now: now, calendar: calendar).name, when: when, heard: heard)
+            let named = mine.count == 1 ? mine[0] : nil
+            let isWhole = named.map { said in whole.content.filter { word in said.content.contains { alike($0, word) } }.count * 4 >= whole.content.count * 3 } ?? false
+            out.append(isWhole || thought.name.split(separator: " ").count > 14 ? named ?? whole : whole)
+        }
+        return (out + left).sorted { $0.place < $1.place }
     }
 
     /// The words the phone should expect to hear: short names from your own to-dos and calendar.
@@ -145,6 +176,12 @@ public enum SpokenList {
             let leads = start == 0 || ["and", "then", "so", "but"].contains(heard[start - 1]) || !others.contains { $0 < start }
             return leads && !others.contains { other in other == start }
         }
+    }
+
+    /// Those words, in that order.
+    private static func wasSaid(_ when: String, heard: [String]) -> Bool {
+        let said = words(when)
+        return !said.isEmpty && said.count <= heard.count && (0...heard.count - said.count).contains { Array(heard[$0..<$0 + said.count]) == said }
     }
 
     /// "Get batteries", "get light bulbs", "get a mop", said as one list, is one trip and one to-do.

@@ -96,8 +96,40 @@ final class SpokenListTests: XCTestCase {
         XCTAssertEqual(checked("Remind me to call my mom because it's her birthday on Saturday.", [("call mom", "on Saturday"), ("buy birthday cake", "on Saturday")])?.map(\.name), ["call mom"])
     }
 
-    func testTwoThingsInOneNameAreTwo() {
-        XCTAssertEqual(checked("Schedule a meeting with Jordan and send him the slides before Thursday.", [("Schedule a meeting with Jordan and send him the slides", "before Thursday")])?.count, 2)
+    /// The owner, Dec 26: "Not everything is a list. It's just something you got to do."
+    func testOneThingStaysOneThing() {
+        for (said, one) in [("Schedule a meeting with Jordan and send him the slides", "Schedule a meeting with Jordan and send him the slides"),
+                            ("Return the shoes. They're too small.", "Return the shoes"),
+                            ("Finish the slides. The ones for the design review.", "Finish the slides, the ones for the design review"),
+                            ("Get the drill from the garage and bring it to Theo's.", "Get the drill from the garage and bring it to Theo's"),
+                            ("Call my mom because it's her birthday.", "Call my mom"),
+                            ("Clean and organize the garage", "Clean and organize the garage"),
+                            ("Go to the store and get some milk", "Go to the store and get some milk")] {
+            XCTAssertEqual(split(said), [one])
+        }
+        for (said, count) in [("Call the bank. Water the plants.", 2), ("Laundry. Dishes. Trash.", 3), ("Call the bank and I also need to renew my license", 2),
+                              ("Email Priya then go to the post office", 2)] {
+            XCTAssertEqual(split(said).count, count, said)
+        }
+    }
+
+    /// The small AI on the phone still cuts one thing up, and makes things up beside it.
+    func testTheAIDoesntCutItUpEither() {
+        XCTAssertEqual(checked("Back up my laptop before I update it.", [("back up my laptop", ""), ("update my laptop", "")])?.count, 1)
+        XCTAssertEqual(checked("Print out the forms and sign them and mail them back.", [("print out forms", ""), ("sign forms", ""), ("mail forms back", "")])?.map(\.name),
+                       ["Print out the forms and sign them and mail them back"])
+        XCTAssertEqual(checked("Call the bank. Water the plants.", [("Call the bank", "")])?.count, 2, "nothing said goes missing")
+    }
+
+    /// The bigger one decides for itself.
+    func testTheBiggerAIDecides() {
+        let said = "Schedule a meeting with Jordan and send him the slides before Thursday."
+        let two = SpokenList.checked([.init(name: "Schedule a meeting with Jordan", when: ""), .init(name: "Send Jordan the slides", when: "before Thursday")], said: said, leads: true, now: now, calendar: calendar)
+        XCTAssertEqual(two?.map(\.name), ["Schedule a meeting with Jordan", "Send Jordan the slides"])
+        XCTAssertEqual(two?.map { $0.due != nil }, [false, true])
+        let one = SpokenList.checked([.init(name: "Laundry and dishes", when: "")], said: "Laundry. Dishes.", leads: true, now: now, calendar: calendar)
+        XCTAssertEqual(one?.map(\.name), ["Laundry and dishes"])
+        XCTAssertEqual(SpokenList.checked([.init(name: "Call the bank", when: ""), .init(name: "Buy balloons", when: "")], said: "call the bank", leads: true, now: now, calendar: calendar)?.count, 1)
     }
 
     func testHowTheyFeltIsNotAToDo() {

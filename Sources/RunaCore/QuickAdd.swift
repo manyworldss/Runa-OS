@@ -140,54 +140,22 @@ public struct QuickAdd: Equatable, Sendable {
         return words
     }
 
-    /// Splits a dictated (or pasted) list into one line per to-do.
+    /// What someone said or pasted, as one line for each separate thing in it. One, unless they
+    /// clearly start another (`Thought`).
     ///
-    /// People say lists in several ways: "buy milk, call mom, and the essay due friday",
-    /// "essay due friday. groceries tomorrow, easy", "laundry then call the bank". So it
-    /// splits on sentence ends, new lines, spoken joiners (then, also, after that) and
-    /// commas. A comma is also how people add details ("essay due fri, big"), so any
-    /// piece that is only details (no task words left) joins the piece before it.
-    /// "next" is deliberately not a joiner: "due next week".
+    /// People say several things in several ways: "buy milk, call mom, and the essay due friday",
+    /// "essay due friday. groceries tomorrow, easy", "laundry then call the bank". A comma is
+    /// also how they add details ("essay due fri, big"), so a piece that is only details joins
+    /// the piece before it. "next" is deliberately not a joiner: "due next week".
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
-        var normalized = figures(meant(text))
-        let rules: [(String, String)] = [
-            // How people talk: "um", "no wait", "and I also need to", "and pick up the kids".
-            (#"(?i)\b(?:u+m+|u+h+m*|erm|hmm+)\b,?\s*"#, ""),
-            (#"(?i)[\s,]+and\s+(?=(?:i|i've|i'm)\s+(?:also\s+|still\s+|really\s+|probably\s+)?(?:need|have|got|gotta|should|want|wanna|don't\s+know)\b)"#, "\n"),
-            (#"(?i)[\s,]+and\s+(?=(?:maybe\s+|probably\s+)?(?:"# + verbs + #")\s)"#, "\n"),
-            // "3 p.m." is a time, not the end of a sentence.
-            (#"(?i)\b([ap])\.\s?m\."#, "$1m"),
-            // Common abbreviations aren't sentence endings ("Meet Dr. Smith at 3pm").
-            (#"(?i)\b(dr|mr|mrs|ms|prof|st|jr|sr)\."#, "$1\u{0007}"),
-            (#"(?i)\be\.g\."#, "e\u{0007}g\u{0007}"),
-            (#"(?i)\bi\.e\."#, "i\u{0007}e\u{0007}"),
-            (#"(?i)\betc\."#, "etc\u{0007}"),
-            (#"(?i)\s+(?:and\s+then|and\s+also|after\s+that|then|also)\s+"#, "\n"),
-            (#"(?<!\d)[.!?;]+(?!\d)"#, "\n"),
-            (#","#, "\n,"),
-        ]
-        for (pattern, replacement) in rules {
-            normalized = normalized.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
-        }
-        normalized = normalized.replacingOccurrences(of: "\u{0007}", with: ".")
-        var lines: [String] = []
-        for raw in normalized.split(separator: "\n") {
-            let piece = withoutTalk(raw.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ","))))
-            guard !piece.isEmpty else { continue }
-            let onlyDetails = parse(piece, now: now, calendar: calendar).name.isEmpty
-            if onlyDetails, let previous = lines.last {
-                // "…, hard" or "…. Hard." belong to the to-do before them.
-                lines[lines.count - 1] = previous + ", " + piece
-            } else if !onlyDetails {
-                lines.append(piece)
-            }
-        }
-        return lines
+        thoughts(text, now: now, calendar: calendar).map(\.name)
     }
 
     /// What people say on the way to the thing itself. Only in a spoken list: typed, "just" or
     /// "well" at the front is probably part of the name.
     private static let talk: [[String]] = [
+        "i was thinking", "was thinking", "i think", "i guess", "i feel like", "i really should", "i keep forgetting to", "i'm gonna", "i'm going to",
+        "before that", "first",
         "i don't know", "i also need to", "i also have to", "i still need to", "i still have to", "i really need to",
         "i need to", "i need", "i have to", "i've got to", "i've gotta", "i got to", "i gotta", "gotta", "i should",
         "we need to", "we have to", "we gotta", "we should", "i want to", "i wanna",
@@ -205,7 +173,6 @@ public struct QuickAdd: Equatable, Sendable {
         "pick", "prep", "print", "put", "read", "renew", "reply", "return", "review", "schedule", "send", "sign", "start", "study",
         "submit", "take", "talk", "tell", "text", "vacuum", "walk", "wash", "water", "wrap", "write",
     ]
-    private static let verbs = doing.joined(separator: "|")
 
     /// "so basically I just need to do the dishes" is "do the dishes". Empty when it was only talk.
     static func withoutTalk(_ piece: String) -> String {

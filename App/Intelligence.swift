@@ -450,7 +450,7 @@ struct SpokenThing {
 @available(iOS 26.0, macOS 26.0, *)
 @Generable
 struct SpokenThings {
-    @Guide(description: "One for each thing they want to get done, in the order they said them")
+    @Guide(description: "Usually one. More only when they clearly moved on to something else")
     var things: [SpokenThing]
 }
 #endif

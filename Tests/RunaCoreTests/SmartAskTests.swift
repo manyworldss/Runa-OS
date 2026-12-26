@@ -59,6 +59,39 @@ final class SmartAskTests: XCTestCase {
         XCTAssertEqual(odd?.list?.name, "List")
     }
 
+    private func asks(_ question: String, _ choices: [String] = [], said: String = "call the guy about the thing", things: [(String, String)] = [("Call the guy about the thing", "")],
+                      answers: [HeardAsk.Answer] = []) -> Understood? {
+        HeardAsk.make(said: said, answers: answers)?.understood(json(["heard": said, "things": things.map { ["name": $0.0, "when": $0.1] },
+                                                                      "list": ["name": "", "items": [String]()], "question": question, "choices": choices]), now: now, calendar: calendar)
+    }
+
+    func testItCanAskWhenItDoesntMakeSense() {
+        let found = asks("Which guy?", ["The plumber", "The landlord", "the plumber"])
+        XCTAssertEqual(found?.question, .init(text: "Which guy?", choices: ["The plumber", "The landlord"]))
+        XCTAssertEqual(found?.things?.count, 1, "what they said is there to add as it is")
+        XCTAssertNotNil(asks("What is it you need to do?", things: [])?.question)
+        // Not everything needs a day, and it doesn't ask to be polite.
+        for question in ["", "When do you need to do it?", "What time?", "Which day works?", "Is that right?", "How long will it take?", "Tell me more", "Anything else?"] {
+            XCTAssertNil(asks(question)?.question, question)
+        }
+    }
+
+    func testTheAnswerGoesInTheToDo() {
+        let answer = HeardAsk.Answer(question: "Which guy?", words: "The plumber")
+        XCTAssertTrue(HeardAsk.make(said: "call the guy about the thing", answers: [answer])!.text.contains("You asked: Which guy?\nThey answered: The plumber"))
+        XCTAssertEqual(asks("", things: [("Call the plumber about the thing", "")], answers: [answer])?.things?.map(\.name), ["Call the plumber about the thing"])
+        XCTAssertNil(asks("What thing?", answers: [answer, answer])?.question, "two at most")
+        XCTAssertNil(HeardAsk.make(said: "call the guy about the thing", answers: [.init(question: "Which guy?", words: "my therapist")]), "private words stay")
+    }
+
+    /// The rules see a list here. If the AI says it's one thing to do, it is.
+    func testItSaysWhetherItsAList() {
+        XCTAssertNotNil(SaidList.read("Get batteries, light bulbs and a mop", now: now, calendar: calendar))
+        let found = hear("Get batteries, light bulbs and a mop", things: [("Get batteries, light bulbs and a mop", "")])
+        XCTAssertNil(found?.list)
+        XCTAssertEqual(found?.things?.count, 1)
+    }
+
     func testPrivateWordsStayOnThePhone() {
         XCTAssertNil(HeardAsk.make(said: "pick up my prescription and call my therapist"))
         XCTAssertNil(HeardAsk.make(said: "take my medicine at nine"))
