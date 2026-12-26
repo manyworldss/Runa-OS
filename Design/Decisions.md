@@ -10,6 +10,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa looks for anything that means a trip · Dec 26
+
+- **The owner:** "How are we gonna offer someone travel advice or preparation for travel if we don't even know that they're traveling?... We gotta check for bus ticket, like anything that people would do that would signify that they're going to be traveling."
+- **What was wrong:** Runa found a trip mostly when the event said "flight", "train" or "bus". Of 15 made-up ways to write a flight, 6 came out right.
+- **Now:** flights by airport code or airline, bus and train companies, hotels and Airbnbs, and long drives with a drive back. "MIA" is said as Miami. On 20 titles it had never seen, it found 14, with no false alarms on 30 lookalikes. Then the misses were fixed.
+- **Careful with lookalikes:** "Delta interview", "AS 309" (a class) and "DEN - MIA" (a game) each need a second sign. A packing hint for a trip nobody's taking costs more trust than a missed one.
+- **An old mistake found on the way:** there and back in one day, with both cities written, was taken for a change of planes, so Runa would have said to pack for home.
+- **Still the owner's call:** tickets that are only in someone's email. Claude's pick is sending that one ticket to Runa from the share button, not reading the inbox.
+
 ### How Runa speaks first, and what it remembers · Dec 26
 
 - **Decided (the owner):**
@@ -21,7 +30,6 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **Proposed, in `Design/HowRunaThinks.md`:** hints ride inside the morning note and evening summary, a test for what's worth keeping, "connect things, never guess the story behind them", and the shape of a hint: what's coming, why it matters, what you could do.
 - **Why:** three set times a day left people less stressed than notifications as they come, and none at all made them worry (Fitz et al., 2019). People follow new information when it hooks onto what they already know (Clark & Haviland, 1977).
 - **Still the owner's call:** a trip from start to finish, with a list you can use again, and whether Runway becomes the run-up to one big thing.
-- **For the next build:** Runa missed 8 of 15 made-up ways to write a flight.
 
 ### The AI decides, inside guidelines we set · Dec 26
 

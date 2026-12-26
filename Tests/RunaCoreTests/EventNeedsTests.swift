@@ -125,6 +125,63 @@ final class EventNeedsTests: XCTestCase {
         XCTAssertTrue(find([event("Flight to Dallas", 1, 7, 9), event("Flight home", 1, 18, 20)]).isEmpty)
     }
 
+    /// Runa can't help anyone get ready for a trip it doesn't know about (the owner, Dec 26).
+    func testTicketsWithoutTheWordFlight() {
+        for (out, back) in [
+            ("AA 1234 MCO to MIA", "AA 987 MIA to MCO"), ("AA1234 MCO-MIA", "AA987 MIA-MCO"), ("MCO → MIA", "MIA → MCO"), ("MCO-MIA", "MIA-MCO"),
+            ("✈ MCO-MIA AA 1234", "✈ MIA-MCO AA 987"), ("mco to mia", "mia to mco"), ("Flight: MCO to MIA", "Flight: MIA to MCO"), ("Flight MCO-MIA", "Flight MIA-MCO"),
+            ("Flight AA 1234 MCO-MIA", "Flight AA 987 MIA-MCO"), ("JetBlue: Orlando to Miami", "JetBlue: Miami to Orlando"),
+            ("Southwest 1234 Orlando to Miami", "Southwest 987 Miami to Orlando"), ("United Airlines to Miami", "United Airlines to Orlando"),
+            ("Greyhound to Miami", "Greyhound to Orlando"), ("FlixBus: Orlando → Miami", "FlixBus: Miami → Orlando"), ("RedCoach Orlando to Miami", "RedCoach Miami to Orlando"),
+            ("Amtrak to Miami", "Amtrak to Orlando"), ("Brightline to Miami", "Brightline to Orlando"), ("Drive to Miami", "Drive home"), ("Heading down to Miami", "Driving back to Orlando"),
+            ("DL1622 MCO/MIA", "DL2310 MIA/MCO"), ("Orlando to Miami flight", "Miami to Orlando flight"), ("MIA flight", "MCO flight"), ("Spirit NK 540 to Miami", "Spirit NK 541 to Orlando"),
+            ("Greyhound Orlando-Miami", "Greyhound Miami-Orlando"), ("Road trip to Miami", "Drive home"), ("Orlando ✈️ Miami", "Miami ✈️ Orlando"), ("Orlando to Miami", "Miami to Orlando"),
+            ("Miami flight 7am", "Orlando flight 5pm"), ("FlixBus to Miami 8:15", "FlixBus to Orlando"), ("Drive up to Miami w/ Sam", "Drive back home"), ("Plane to Miami", "Plane home"),
+            ("Travel to Miami", "Travel home"), ("Going to Miami", "Back from Miami"),
+        ] {
+            let found = find([event(out, 2, 8, 11), event(back, 5, 17, 20)])
+            XCTAssertEqual(found.map(\.name), ["Pack for Miami"], out)
+            XCTAssertEqual(found.first?.nights, 3, out)
+        }
+        // No place in it, but still a trip.
+        for title in ["American Airlines 1234", "Delta DL 1234", "Delta 1234", "B6 1234", "Amtrak 92", "Boarding DL 1622", "Depart MCO 7:05 AM"] {
+            XCTAssertEqual(find([event(title, 2, 8, 11)]).map(\.name), ["Pack for your trip"], title)
+        }
+        // A ticket one way, with nothing on the calendar for coming back.
+        for title in ["AA 1234 MCO to MIA", "Greyhound to Miami", "JetBlue: Orlando to Miami"] {
+            XCTAssertEqual(find([event(title, 2, 8, 11)]).map(\.name), ["Pack for Miami"], title)
+        }
+    }
+
+    func testSomewhereToStayIsATrip() {
+        XCTAssertEqual(find([days("Stay at Hampton Inn Miami", 2, 4)]).map(\.name), ["Pack for Miami"])
+        XCTAssertEqual(find([event("Check in: Hampton Inn", 2, 15, 16), event("Check out: Hampton Inn", 5, 11, 12)]).map(\.nights), [3])
+        XCTAssertEqual(find([event("Airbnb check-in", 2, 15, 16)]).map(\.name), ["Pack for your trip"])
+        // The flight and the hotel are one trip.
+        let both = find([event("AA 1234 MCO to MIA", 2, 8, 11), days("Stay at Hampton Inn", 2, 4), event("Check in: Hampton Inn", 2, 15, 16), event("AA 987 MIA to MCO", 5, 17, 20)])
+        XCTAssertEqual(both.map(\.name), ["Pack for Miami"])
+    }
+
+    func testWhatLooksLikeATicketAndIsnt() {
+        for title in ["Delta interview", "Southwest Airlines interview", "Delta sorority meeting", "United Way meeting", "Spirit week", "Spirit Week to Friday",
+                      "Alaska 2027", "American history", "American History 101", "AS 309", "AS 309 exam", "HF 300", "MA 241 homework", "AA meeting", "CS 1234 lab",
+                      "DEN - MIA", "DEN-MIA", "BOS vs MIA", "SAT to ACT", "SAT - SUN", "MON to FRI", "SAT prep", "Breeze to Dev", "Delta project: draft to Sam",
+                      "Greyhound adoption day", "Peter Pan musical", "Drive to Costco", "Drive to Miami", "Leave for work", "Leave for the airport", "Heading to Sam's",
+                      "Check in with Sam", "Dentist check-in", "Delta check-in", "Pick up Sam, AA 1234", "Brightline to Miami", "Emirates stadium tour",
+                      "American Airlines credit card payment", "Turkish Airlines case study", "Dinner at the Marriott", "Frontier internship", "AA 101", "Capstone: MCO to MIA routing", "Orlando to Miami", "Boston - Miami", "Sam's flight", "Going to Miami", "Plane tickets", "Back from lunch",
+                      "Jackson to Madison handover", "TPA to DEN fuel calc", "Southwest region call 4412"] {
+            XCTAssertEqual(find([event(title, 2, 17, 18)], places: ["Miami"]).filter { $0.kind == .pack }.map(\.name), [], title)
+        }
+        // Two games on the road aren't a trip.
+        XCTAssertTrue(find([event("DEN - MIA", 2, 17, 20), event("DEN - BOS", 5, 17, 20)]).isEmpty)
+        XCTAssertTrue(find([days("Conference at Hilton Orlando", 2, 4)]).isEmpty)
+        // There and back in a day.
+        XCTAssertTrue(find([event("AA 1234 MCO to MIA", 2, 7, 9), event("AA 987 MIA to MCO", 2, 18, 20)]).isEmpty)
+        XCTAssertTrue(find([event("Flight from Orlando to Miami", 2, 7, 9), event("Flight from Miami to Orlando", 2, 18, 20)]).isEmpty)
+        // One night, and back before noon.
+        XCTAssertEqual(find([event("AA 1234 MCO to MIA", 2, 18, 20), event("AA 987 MIA to MCO", 3, 9, 11)]).map(\.name), ["Pack for Miami"])
+    }
+
     func testATrainWithANightAwayIsATrip() {
         let found = find([event("Train to Boston", 1, 17, 21), event("Train home", 3, 17, 21)])
         XCTAssertEqual(found.map(\.name), ["Pack for Boston"])
@@ -142,8 +199,8 @@ final class EventNeedsTests: XCTestCase {
     }
 
     func testPlacesReadCleanly() {
-        for (title, place) in [("Flight to miami", "Miami"), ("Fly to New York with Sam", "New York"), ("Flight: JFK to LAX", "LAX"),
-                               ("Flight to Miami (AA 1234)", "Miami"), ("JFK → LAX flight", nil), ("Flight SFO → JFK", "JFK"),
+        for (title, place) in [("Flight to miami", "Miami"), ("Fly to New York with Sam", "New York"), ("Flight: JFK to LAX", "Los Angeles"),
+                               ("Flight to Miami (AA 1234)", "Miami"), ("JFK → LAX flight", "Los Angeles"), ("Flight SFO → JFK", "New York"),
                                ("Flight to San Juan - Terminal 5", "San Juan")] as [(String, String?)] {
             XCTAssertEqual(find([event(title, 2, 8, 11)]).first?.about, place, title)
         }

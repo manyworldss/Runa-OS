@@ -149,21 +149,24 @@ They were right about the samples here, and they've been rewritten. "Thursday's 
 
 **The owner:** "That's going to be half of the way we figure out if someone's traveling."
 
-Runa reads the calendar, not the ticket. If a flight shows in the phone's Calendar app, Runa can see it. Gmail can put flights on a Google calendar by itself, and the iPhone offers to add ones it finds in Mail. Reading the email itself is a later question.
+And the same day: "how are we gonna offer someone travel advice or preparation for travel if we don't even know that they're traveling?" **Decided: Runa looks for anything that means a trip.** Built Dec 26, not in a build yet.
 
-Tried Dec 26 on 15 made-up ways a flight can be written (most with the flight back too). **6 came out right, 1 said "Pack for MIA", and 8 were missed:**
+Runa reads the calendar, not the ticket. If a trip shows in the phone's Calendar app, Runa can see it. What it knows now:
 
-| Written like | Runa |
+| Sign | Like |
 |---|---|
-| Flight to Miami (AA 1234) | Right |
-| Flight from Orlando to Miami | Right |
-| Flight: MCO to MIA | "Pack for MIA" |
-| AA 1234 MCO to MIA | Missed |
-| MCO → MIA | Missed |
-| Delta DL 1234 | Missed |
-| JetBlue: Orlando to New York | Missed |
+| Flights | "AA 1234 MCO to MIA", "JetBlue: Orlando to New York", "Atlanta flight 7am". Over 200 airports, by city |
+| Buses and trains | "Greyhound to Atlanta", "FlixBus: Orlando → Miami", "Amtrak 92" |
+| Long drives | "Drive to Savannah", once there's a drive back on another day |
+| Somewhere to stay | "Stay at Hampton Inn Miami", "Airbnb check-in" |
 
-The rules look for the word "flight". A list of airport codes fixes some. Messy titles are what AI is good at, so this is a fair place to test it. **For the next build, when the owner asks for one.**
+**How well it does, on made-up titles:** before, 6 of the first 15 came out right. On 20 it had never seen, the new version found 14, with no false alarms on 30 that only look like travel ("Delta interview", "DEN - MIA"). The misses were then fixed. Real calendars will have others, so what it misses gets written down.
+
+**What it still can't see:** a ticket that's only in someone's email or Wallet. Gmail can put flights on a Google calendar by itself, and the iPhone offers to add ones it finds in Mail, but plenty of tickets never get there. Three ways in, smallest first:
+
+1. **Ask.** A few clear days in a row with nothing on them: "Are you going anywhere?" Weak, because it's a guess.
+2. **Send it to Runa.** Share the confirmation or a screenshot, the way you'd share a photo, and Runa reads that one ticket on the phone. Nothing else in the inbox is touched. **Claude's pick.**
+3. **Read the email.** Catches the most and asks for the most trust. It would be its own yes, later.
 
 ### A trip, from start to finish
 

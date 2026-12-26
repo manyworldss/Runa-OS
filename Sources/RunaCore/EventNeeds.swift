@@ -121,10 +121,12 @@ public enum EventNeeds {
         let isHome: Bool
         /// A train or a bus is as often a commute as a trip: it takes a night away to count.
         let isFlight: Bool
+        /// Only a trip once the way back is on the calendar too (`Tickets`).
+        var needsReturn = false
     }
 
     private static let notATrip = #"\b(lessons?|training|school|sim|simulator|lab|club|class|line|ops|status|deck|fishing|instructor|review|practice|track|check[- ]?in|refund|pick ?up|drop ?off|arrives?|arrival|arriving|lands?|landing|meet|call|book|buy|cancel(?:led|ed)?|watch)\b|\S's (?:flight|train|bus|trip|vacation|holiday)\b"#
-    private static let travelWords = #"\b(flights?|fly|flying|train|bus|ferry|eurostar|amtrak)\b"#
+    private static let travelWords = #"\b(flights?|fly|flying|plane|train|bus|ferry|eurostar|amtrak)\b"#
     private static let stayWords = #"\b(trip|vacation|vacay|getaway|honeymoon|cruise|camping|travel|traveling|travelling|hotel|airbnb|hostel|resort)\b"#
     /// "Ski trip" isn't a trip to a place called Ski.
     private static let kindsOfTrip: Set<String> = [
@@ -133,11 +135,19 @@ public enum EventNeeds {
         "hotel", "airbnb", "hostel", "resort", "vacation", "trip", "travel", "cruise", "company", "annual", "club",
     ]
 
-    static func leg(_ item: CalendarItem, calendar: Calendar) -> Leg? {
+    static func leg(_ item: CalendarItem, calendar: Calendar, isPlace: (String) -> Bool = { _ in false }) -> Leg? {
         guard nights(of: item, calendar: calendar) == 0 else { return nil }
         let title = spaced(item.title), low = title.lowercased()
-        guard matches(travelWords, low), !matches(notATrip, low) else { return nil }
-        let isFlight = matches(#"\b(flights?|fly|flying)\b"#, low)
+        guard !matches(notATrip, low) else { return nil }
+        if let leg = saidLeg(item, title: title, low: low) { return leg }
+        guard let ticket = Tickets.read(title, isPlace: isPlace) else { return nil }
+        return Leg(item: item, to: ticket.isHome ? nil : ticket.to, from: ticket.from, isHome: ticket.isHome, isFlight: ticket.isLong, needsReturn: ticket.needsReturn)
+    }
+
+    /// One that says how you're going: "Flight to Miami", "Train to Boston".
+    private static func saidLeg(_ item: CalendarItem, title: String, low: String) -> Leg? {
+        guard matches(travelWords, low) else { return nil }
+        let isFlight = matches(#"\b(flights?|fly|flying|plane)\b"#, low)
         let arrow = #"(?:\bto\b|→|->|–)"#
         let to = capture(#"(?i)"# + travelWords + #".*?"# + arrow + #"\s*(.+)$"#, in: title, group: 2).flatMap(place)
         let from = capture(#"(?i)\bfrom\s+(.+?)(?:\s+to\b.*)?$"#, in: title, group: 1).flatMap(place)
@@ -147,15 +157,22 @@ public enum EventNeeds {
         // else with the word in it is left alone.
         let bare = isFlight && (matches(#"^(?:my )?flight$"#, low) || matches(#"\b(?:[a-z]{2}|[a-z]\d|\d[a-z]) ?\d{2,4}\b"#, low))
         guard to != nil || isHome || bare else { return nil }
-        return Leg(item: item, to: isHome ? nil : to, from: from, isHome: isHome, isFlight: isFlight)
+        // "MIA" is Miami, once both ends are airports or it's in capitals.
+        let codes = [to, from].compactMap { $0 }.allSatisfy { Tickets.city($0) != nil } && from != nil
+        func named(_ name: String?) -> String? { name.map { codes || $0 == $0.uppercased() ? Tickets.city($0) ?? $0 : $0 } }
+        // "Flight AA 1234 MCO-MIA" says more than its number.
+        if bare, to == nil, !isHome, let ticket = Tickets.read(title), ticket.to != nil {
+            return Leg(item: item, to: ticket.to, from: ticket.from, isHome: false, isFlight: true)
+        }
+        return Leg(item: item, to: isHome ? nil : named(to), from: named(from), isHome: isHome, isFlight: isFlight)
     }
 
     static func trips(in items: [CalendarItem], now: Date, calendar: Calendar, isPlace: (String) -> Bool) -> [EventNeed] {
         // The same thing three times over is a routine (a flying lesson, a commute).
         let times = Dictionary(grouping: items, by: { plain($0.title) }).mapValues(\.count)
         let once = items.filter { times[plain($0.title), default: 0] < 3 }.sorted { $0.start < $1.start }
-        let legs = once.compactMap { leg($0, calendar: calendar) }
-        var stays = once.compactMap { stay($0, calendar: calendar, isPlace: isPlace) }
+        let legs = once.compactMap { leg($0, calendar: calendar, isPlace: isPlace) }
+        var stays = once.compactMap { stay($0, calendar: calendar, isPlace: isPlace) } + checkIns(in: once, calendar: calendar)
         var found: [EventNeed] = []
 
         var i = 0
@@ -165,7 +182,8 @@ public enum EventNeeds {
             // A change of planes: the next leaves within 18 hours of landing.
             var last = first
             var j = i + 1
-            while j < legs.count, !legs[j].isHome, legs[j].item.start.timeIntervalSince(last.item.end) < 18 * 3600 {
+            // Back to where you started is the way home, however soon it is.
+            while j < legs.count, !legs[j].isHome, !same(legs[j].to, first.from), legs[j].item.start.timeIntervalSince(last.item.end) < 18 * 3600 {
                 last = legs[j]
                 j += 1
             }
@@ -173,6 +191,10 @@ public enum EventNeeds {
             func isBack(_ leg: Leg) -> Bool { leg.isHome || (leg.from != nil && same(leg.from, last.to)) }
             let near = legs[j...].prefix { $0.item.start.timeIntervalSince(last.item.end) < 45 * 86_400 }
             let back = near.firstIndex(where: isBack) ?? near.indices.first
+            if first.needsReturn {
+                // Two airports and nothing else could be two teams, unless you come back.
+                guard let back, same(legs[back].from, last.to), same(legs[back].to, first.from) else { i += 1; continue }
+            }
             var away = back.map { nights(from: first.item.start, to: legs[$0].item.start, calendar: calendar) }
             var about = last.to
             // The stay on the calendar beside it ("Miami", 12 to 26 December).
@@ -187,18 +209,35 @@ public enum EventNeeds {
             i = (back ?? (j - 1)) + 1
         }
         for stay in stays where stay.item.start > now {
+            // The hotel on a trip already found, or the same one written twice.
+            let isPartOfOne = found.contains { trip in
+                (-1 ... max(1, trip.nights ?? 1)).contains(nights(from: trip.event, to: stay.item.start, calendar: calendar))
+            }
+            if isPartOfOne { continue }
             found.append(pack(for: stay.about, called: stay.called, leaving: stay.item.start, allDay: true, nights: stay.nights, calendar: calendar))
         }
         return found
     }
 
+    /// "Check in: Hampton Inn", and the check-out after it if that's there too.
+    private static func checkIns(in items: [CalendarItem], calendar: Calendar) -> [(item: CalendarItem, about: String?, called: String?, nights: Int?)] {
+        items.filter { Tickets.isCheckIn($0.title) }.map { item in
+            let out = items.first { Tickets.isCheckOut($0.title) && (1 ... 45).contains(nights(from: item.start, to: $0.start, calendar: calendar)) }
+            return (item, Tickets.cityNamed(in: spaced(item.title)), nil, out.map { nights(from: item.start, to: $0.start, calendar: calendar) })
+        }
+    }
+
     /// Days in a row on the calendar that are a trip.
     static func stay(_ item: CalendarItem, calendar: Calendar, isPlace: (String) -> Bool)
-        -> (item: CalendarItem, about: String?, called: String?, nights: Int)? {
+        -> (item: CalendarItem, about: String?, called: String?, nights: Int?)? {
         let nights = nights(of: item, calendar: calendar)
         guard nights >= 1, item.isAllDay || nights >= 2 else { return nil }
         let title = spaced(item.title), low = title.lowercased()
         guard !matches(notATrip, low), !matches(#"\S's\b"#, low) else { return nil }
+        // "Stay at Hampton Inn Miami", the way Gmail writes a hotel.
+        if matches(#"^(?:stay|staying)\b.*\b(?:at|in)\b"#, low), matches(Tickets.hotels, low) {
+            return (item, Tickets.cityNamed(in: title), nil, nights)
+        }
         if matches(stayWords, low) {
             let to = capture(#"(?i)"# + stayWords + #"\s+(?:to|in)\s+(.+)$"#, in: title, group: 2).flatMap(place)
                 ?? capture(#"(?i)^(.+?)\s+"# + stayWords, in: title, group: 1).flatMap(place).flatMap { name in
@@ -472,9 +511,9 @@ public enum EventNeeds {
     }
 
     /// A place's name out of the end of a title: "Miami (AA 1234)", "miami with Sam at 9".
-    private static func place(_ text: String) -> String? {
+    static func place(_ text: String) -> String? {
         var name = text
-        for pattern in [#"[(,;|@].*$"#, #"(?i)\s+(?:with|at|on|via|for|from|and back)\s.*$"#, #"\s+[-–]\s.*$"#, #"\s+[A-Z0-9]{2} ?\d{2,4}$"#, #"(?i)\s+(?:and back|flight|trip)$"#] {
+        for pattern in [#"[(,;|@].*$"#, #"(?i)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?$"#, #"(?i)\s+(?:w/|with|at|on|via|for|from|and back)\s.*$"#, #"\s+[-–]\s.*$"#, #"\s+[A-Z0-9]{2} ?\d{2,4}$"#, #"(?i)\s+(?:and back|flight|trip)$"#] {
             name = name.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
         }
         name = name.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols))
@@ -483,11 +522,11 @@ public enum EventNeeds {
         return name.first!.isLowercase ? name.capitalized : name
     }
 
-    private static func matches(_ pattern: String, _ text: String) -> Bool {
+    static func matches(_ pattern: String, _ text: String) -> Bool {
         Patterns.regex(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    private static func capture(_ pattern: String, in text: String, group: Int) -> String? {
+    static func capture(_ pattern: String, in text: String, group: Int) -> String? {
         guard let match = Patterns.regex(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               group < match.numberOfRanges, let range = Range(match.range(at: group), in: text) else { return nil }
         return String(text[range])
