@@ -67,6 +67,23 @@ The owner asked about "Xplo plan" (most likely Exoplan, by its sound and because
 - **Exoplan** sends requests to OpenAI's model, so it's most likely instructions there too. That's a guess. We can't see inside.
 - **What's worth the effort instead:** a set of real and made-up weeks, with what a good reminder would have been for each, and which ones deserve silence. Then any change to the instructions can be tested. The Gemini trial's two weeks of notes are the start of it, and Apple's Evaluations framework (iOS 27) can run it.
 
+# Things (Dec 26, 2026)
+
+The owner asked whether to look into it. Read through search summaries of press, store pages and the makers' blog. We haven't used it for this.
+
+| | Things | Runa |
+|---|---|---|
+| The idea | A place to keep everything you have to do, in projects and lists | Reminds you of what you'd forget, and finds time to do it |
+| Your calendar | Shows events beside your to-dos | Reads the week and finds the free time in it |
+| Who does the noticing | You, or an AI app you connect and ask | Runa |
+| Price | Paid once per device: $9.99 on iPhone, $49.99 on Mac | Not decided |
+
+- **New on Dec 22:** version 3.26 lets ChatGPT and Claude work with your to-dos, as a public beta, off until you turn it on. Reports say the full version runs on the Mac, and the cloud one only adds to-dos for now.
+- **What that means:** "an AI that can see my list" isn't special any more. You still have to ask it. Remembering to ask is the part people forget, and a reminder works best when something brings it up at the right moment (McDaniel & Einstein, 2000). That's Runa's side of it, and the 6 in 10 question is how we find out if it works.
+- **Worth studying:** how little it takes to give a to-do a day, and how much it leaves off the screen.
+- **Not to copy:** projects, areas and headings. They ask people to organise. Runa would become a smaller Things.
+- **Parked: reading to-dos from Things.** Apple's Reminders comes first. It's worth a look if testers say their to-dos live in Things.
+
 # What gets people to pay (Dec 24, 2026)
 
 The owner: "marketing and functionality and taste are the three pillars of what makes somebody want to pay for an app," and "I want something that's going to be worth paying for." Numbers are from press, store pages and the makers' own posts, read through search summaries.
