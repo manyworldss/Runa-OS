@@ -133,10 +133,10 @@ struct WhatsSent: View {
                 if byItself.isEmpty || model.outside.isOn {
                     if !byItself.isEmpty { Theme.label("When you ask what you're forgetting") }
                     sent(ask.text)
-                }
-                if ask.keptBack > 0 {
-                    Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
-                        .font(Theme.sans(.subheadline, .medium))
+                    if ask.keptBack > 0 {
+                        Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
+                            .font(Theme.sans(.subheadline, .medium))
+                    }
                 }
                 ForEach(byItself, id: \.title) { example in
                     Theme.label(example.title)
