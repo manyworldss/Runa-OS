@@ -15,15 +15,15 @@ An iPhone app, in testing on TestFlight.
 
 | It remembers with you | Say it all at once |
 |:---:|:---:|
-| <img src="Docs/screenshots/plan.gif" width="300" alt="Tapping Plan it gives the gift a time. Then Week opens, and Runway lays the open to-dos across the days."> | <img src="Docs/screenshots/say.gif" width="300" alt="Talking to Runa. Each to-do shows up as it's said, then all three are added with one tap."> |
+| <img src="Docs/screenshots/plan.gif" width="300" alt="Tapping Plan it gives the gift a time. Then Week opens, and the open to-dos are laid across the days."> | <img src="Docs/screenshots/say.gif" width="300" alt="Talking to Runa. Each to-do shows up as it's said, then all three are added with one tap."> |
 | A birthday brings up the gift, and a trip brings up packing, with a time that's free. | Say the whole list. Runa sorts it on your phone, and you check it before it's added. |
 
 | See a heavy day early | Lay out your week | "Not now" is fine |
 |:---:|:---:|:---:|
-| <img src="Docs/screenshots/week.png" width="240" alt="Week. The title says One heavy day: Friday. Each day is a line with its events, its hours and how full it is."> | <img src="Docs/screenshots/runway.png" width="240" alt="Runway, a draft. Five to-dos over three days, each with a time, and a button to add them all."> | <img src="Docs/screenshots/not-now.png" width="240" alt="The choices under Not now: Just 30 minutes, Another time, Ask me tomorrow, I'm good, drop it."> |
+| <img src="Docs/screenshots/week.png" width="240" alt="Week. The title says One heavy day: Friday. Each day is a line with its events, its hours and how full it is."> | <img src="Docs/screenshots/runway.png" width="240" alt="A draft of the week. Five to-dos over three days, each with a time, and a button to add them all."> | <img src="Docs/screenshots/not-now.png" width="240" alt="The choices under Not now: Just 30 minutes, Another time, Ask me tomorrow, I'm good, drop it."> |
 | Your to-dos count along with your calendar. | Every open to-do gets a time. It's a draft until you tap. | Half an hour, another time, tomorrow, or drop it. |
 
-Your calendar is read on your phone and isn't sent anywhere. There's no account, no ads and no tracking. (One trial is different: asking Google's Gemini what you're forgetting. It's off, it only works with a key of your own, and it shows what it would send first. [How it works](Docs/Reference.md#trial-asking-gemini-what-youre-forgetting).)
+Your calendar is read on your phone and isn't sent anywhere. There's no account, no ads and no tracking. (One trial is different: asking Google's Gemini for help. It's off, it only works with a key of your own, and it shows you what it sends. [How it works](Docs/Reference.md#trial-asking-gemini-what-youre-forgetting).)
 
 ## Five themes, day and night
 

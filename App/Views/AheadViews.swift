@@ -21,7 +21,8 @@ struct CrunchCard: View {
     var body: some View {
         let calendar = Calendar.current
         VStack(alignment: .leading, spacing: Space.s) {
-            Theme.label("Coming up")
+            // "Coming up" is the big things (`ComingUp`), so this has its own words.
+            Theme.label("Further ahead")
             Text(headline(calendar: calendar))
                 .font(Theme.sans(.body, .medium))
                 .fixedSize(horizontal: false, vertical: true)

@@ -13,7 +13,8 @@ Runa is for the things you mean to do that get lost in a busy week. It reads you
 - **Today** shows what's next, and what could fit in the time you have.
 - **Add something** by typing it, or tap the mic and say a whole list.
 - **Nudges** come up when something's close and nothing's planned for it, like a trip you haven't packed for. If it's a bad time, tap **Not now**.
-- **Week** shows the next seven days. **Runway** (in Week) finds a time for everything on your list at once. You see it before anything is added, and you can undo it.
+- **Week** shows the next seven days, and what's coming up. **Runway** gets you ready for one big thing, like a trip. **Find times** gives everything on your list a time at once. You see it before anything is added, and you can undo it.
+- **Lists.** Say "for the party: ice, plates, candles" and it's one list. You can keep it on your Lock Screen and tick things off there.
 
 Runa suggests. You decide. Nothing goes on your calendar until you tap.
 
@@ -45,7 +46,7 @@ Use your calendar the way you normally do. Don't change anything for Runa.
 - Did Runa ever catch something you'd forgotten, or were about to?
 - Was it ever wrong, or did it suggest a time that made no sense?
 - Did a nudge ever feel pushy, or come at a bad time?
-- Before you tap **Runway** the first time: what do you think it does? Then tap it. Were you right?
+- Before you open a **Runway** the first time: what do you think it's for? Then open it. Were you right?
 - Did any words sound strange, or like a robot wrote them?
 - Was anything slow, or hard to find?
 - What did you stop using, and when?

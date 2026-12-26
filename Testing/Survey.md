@@ -44,7 +44,7 @@ Thanks for trying Runa. Eight questions, and short answers are fine. Please answ
 Two questions, by text, while first impressions are fresh:
 
 > What's one thing that confused you, or that you couldn't find? "Nothing" is fine.
-> Without opening Runa: what do you think Runway does?
+> Without opening Runa: what do you think Runway is for?
 
 The second one tests the name. Ask it here, since after two weeks people know the answer from using it.
 

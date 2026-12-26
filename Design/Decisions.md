@@ -10,20 +10,58 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Every motion does a job · Dec 26
+
+- **The owner:** "Make sure as you're building that you're adding in animations, like micro interactions... pretty but nice motion that kind of help guide the user and confirm things, and just kind of makes it feel more alive."
+- **Decided:** motion comes with the build from now on, instead of waiting for later. The test from Dec 22 still holds: it has to show that something happened.
+- **The five, and the question each one answers:**
+  - **It lands.** What just arrived? Rows come in one after another, so you can count them.
+  - **It glides.** Where did the thing I tapped go? "+ Sunscreen" moves from the suggestion to the list.
+  - **The line runs.** Did my tick count? A line runs from the name into the circle, the same as on a to-do.
+  - **The bar fills.** How far along am I? It sits on the line above the list, next to "3 of 5 left".
+  - **The word is underlined.** What did the AI change? "Miami", when the phone wrote "my ami".
+- **Nothing makes you wait.** A tap counts right away and the motion follows. On the Lock Screen the circle fills under your thumb, before Runa has woken up. With Reduce Motion on, things fade or are simply there.
+- **What it rests on:** the owner's call, and three studies.
+  - Moving pictures often teach no better than still ones. They look most useful for showing something change place or time, when the motion matches the change and is slow enough to follow ([Tversky, Morrison & Bétrancourt, 2002](https://hci.stanford.edu/courses/cs448b/papers/Tversky_AnimationFacilitate_IJHCS02.pdf)). That's why these show a change and nothing plays by itself.
+  - When charts moved from one form to the next instead of jumping, people followed the change better ([Heer & Robertson, 2007](https://idl.uw.edu/papers/animated-transitions)). Those were charts, not lists.
+  - People speed up as they get close to a goal they can see ([Kivetz, Urminsky & Zheng, 2006](https://business.columbia.edu/faculty/research/goal-gradient-hypothesis-resurrected-purchase-acceleration-illusionary-goal)). Those were reward cards, so the bar is a reasonable guess, not a proven one.
+- **Small on purpose:** finishing the whole list gets no big moment. How finishing should feel is still the owner's to answer.
+- **Would change our mind:** someone calls it slow, or waits for it to finish.
+
+### Gemini helps where it takes understanding · Dec 26
+
+- **The owner:** "I think we need to be like intentional about where we use our AI... we're going to use it to try to clean up if something is said the wrong way, or try to interpret things... not just 1 or 2 clicks. Like we're using it to make the app smarter."
+- **The rule:** code does anything with one right answer. The AI does anything that takes understanding.
+- **Three jobs, without a tap each time:**
+  - **What you say.** It fixes words the phone misheard, and tells one list from several to-dos.
+  - **What a trip or big event needs** that rules can't know, like a ride to the airport. Three steps at most.
+  - **What to take** for that trip. Eight things at most.
+- **Code checks every answer.** A fix has to sound like what was heard, and can't touch a day, a time or a number. A thing on your list has to be something you said. A step can't already be on your list, can't be medical, and Runa works out its day.
+- **You see where it helped.** Its ideas have the ✦ mark, a fixed word is underlined, and everything it suggests can be crossed out.
+- **If it's slow or offline, nothing breaks.** For voice, the phone's own AI starts at the same moment and is used if there's no answer in five seconds. For trips, it works ahead while you use Runa, so nobody waits.
+- **Changes two things from Dec 23 and 24,** in the owner's own build only: it no longer runs only when you tap, and it hears what you say. It's behind its own switch, "Let Gemini help as I go", which is off until you turn it on. Private and medical things still never leave the phone, and "See what's sent" shows all of it.
+- **Still true:** it comes out before testers get a build, and Apple's private cloud is the plan for everyone else. This is how we find out which of the three jobs is worth asking Apple's for.
+- **It's working if,** over two weeks of real use: words get fixed more often than they get broken, and at least one in three steps gets added. Those numbers are ours, a guess to start from.
+
 ### Runway is the run-up to one big thing · Dec 26
 
 - **Decided (the owner):** Runway gets you ready for one big thing: a trip, an interview, a wedding. Until now it spread every open to-do over the week.
 - **Why:** it can be said in one line, and the name fits. "What does Runway do?" was still an open question for testers.
 - **What it rests on:** the owner's call, and research on planning backward. People who planned from the finish back to today were more motivated, felt less time pressure and did better than people who planned forward. It helped with complicated goals and made no difference for simple ones (Park, Lu & Hedgcock, 2017, Psychological Science). One later thesis didn't find it for long-term goals.
-- **Proposed, in `Design/HowRunaThinks.md`, with a drawing:** the steps before the day, a list of what to take that starts from last time's, and ticking it off on the Lock Screen.
-- **Proposed for what Runway does now:** keep it on To-dos as a plain button, "Find times for these". It helps in a busy week. It just isn't Runway.
-- **Not built yet.** Waits for the owner to see the drawing and live with build 36.
+- **Built the same day:** big things show under **Coming up** on Week. Each has its own page, with what's offered, your steps, and room to add your own. One gets a line on Today once it has started. Packing is a to-do with a list on it, and starts from your last trip's.
+- **What Runway did before** is on To-dos as a plain button, "Find times for these". It helps in a busy week. It just isn't Runway.
+- **One small thing isn't a runway.** A trip that only needs packing still has one tap, "Plan it". Two or more things get "Get ready", which opens the page.
+- **Waits for the build after 36.**
 
 ### A quick list · Dec 26
 
 - **The owner:** "You're leaving work and you got to run to the grocery store", or "somebody calls you and says, hey, we need this for the party… write these things down." They asked for this on Dec 22 too.
-- **Proposed:** say it in one go, it becomes one list, tick it off on the Lock Screen. It's the same list Runway uses for packing, so it's built once.
-- **Proposed: don't call it Runway.** Runway is for something coming, and finds the time. A quick list is for right now, with nothing to plan. One name for both would undo the decision above.
+- **Decided (the owner):** "A quick one can be a list." So it's called a list, and it isn't a runway. Runway is for something coming, and finds the time. A list is for right now, with nothing to plan.
+- **Built the same day:** say or type it in one go and it's one to-do with things on it, and "Add as 5 to-dos instead" is right there for when it isn't. "Keep on the Lock Screen" lets you tick things off without opening Runa. It goes when the list is done.
+- **Changes Dec 23:** a to-do is still a name and one line, and now it can hold a list too.
+- **The Lock Screen only when you ask,** one list at a time. It shows what you wrote on the list and nothing from your calendar.
+- **What it rests on:** the owner's own life. Picking from things you can see is easier than remembering them (recognition over recall; Nielsen, 1994).
+- **To check:** whether it beats Apple's Reminders for speed, which is the only reason to use ours.
 
 ### Runa looks for anything that means a trip · Dec 26
 
@@ -53,7 +91,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **What it's for (the owner, same day):** "It's about AI making the app come alive. Like, that's the whole point of the AI." It should feel like it knows you. This is a few days of thinking, with no changes to the app.
 - **Proposed, in `Design/HowRunaThinks.md`:** what a moment is, five steps, nine guidelines, where AI goes in Runa and where it doesn't, and how to test it.
 - **Why the AI is checked by code:** about half of what two leading 2024 models offered without being asked wasn't wanted (Lu et al., 2024), and on our own voice lists the two together beat either one alone.
-- **Still the owner's call:** whether Runa may read the week by itself after one clear yes. "What am I forgetting?" only sends when you tap Ask (Dec 23).
+- **Partly settled the same day:** in the owner's own build, one switch lets Gemini look at the big things coming up without a tap each time (*Gemini helps where it takes understanding*). "What am I forgetting?" still only sends when you tap Ask. For everyone else it's still the owner's call.
 
 ### Being right comes first · Dec 26
 
@@ -674,9 +712,9 @@ The owner, Dec 22: look at "what other apps or services Apple has" that could he
 - **For themes:** what makes theirs easy is a small picture of the real screen that changes as you tap. Ours changes the whole app, but you're looking at Settings when it happens. A small Today at the top would fix that.
 - **Three samples made Dec 22** (not in the app): one for adding, one for finishing, one for Runway landing. Made from scratch, one family. The owner on the first set: "They are okay, I'd like them a bit more subtle." The second set is about 7 decibels quieter and a third shorter, starts softer, and has fewer notes. The script and sounds are in `Design/Sounds`.
 
-### Runa's own micro interactions · future development
+### Runa's own micro interactions · the sounds, and the rest
 
-- **When (the owner, Dec 22):** "Just add that to future development." The first one moved up on Dec 23 (*The second colour lands*). The rest, and the sounds, still wait.
+- **When (the owner, Dec 22):** "Just add that to future development." The first one moved up on Dec 23 (*The second colour lands*), and lists and Runway got theirs on Dec 26 (*Every motion does a job*). The sounds still wait.
 - **The idea (the owner, Dec 22):** "We also need our own micro animations... those tiny animations that are subtle but impactful." They noticed them on another app's bottom menu.
 - **The design term:** microinteractions (Dan Saffer's book): something sets it off, a rule decides what happens, and feedback shows you it worked. The feedback is the animation, the sound or the tap you feel.
 - **What Runa has now:** buttons dip when pressed, the circle fills when you finish something, Runway lands one piece at a time, the moon rises as the next thing gets close.

@@ -189,7 +189,7 @@ Everything above meets in one flow:
 
 ![A drawing of Runway for a trip: Runa brings it up, works back from Friday, and the packing list is on the Lock Screen](runway-idea.png)
 
-A drawing, not the app. The trip is made up.
+A drawing, made before it was built. The trip is made up. **Built Dec 26,** for the build after 36.
 
 | | Trip | Interview | Wedding or party |
 |---|---|---|---|
@@ -200,10 +200,10 @@ A drawing, not the app. The trip is made up.
 
 - **It works back from the day.** Planning from the finish back to now left people more motivated and less pressed for time than planning forward, for complicated goals (Park, Lu & Hedgcock, 2017).
 - **Two or three steps, not ten.** A trip shouldn't turn into a project.
-- **You can start one yourself** from any event: "Start a runway".
+- **You can start one yourself** from any event: "Get ready for this".
 - **An exam counts as something to make time for.** What to study stays out of Runa.
 - **What Runway does today** stays on To-dos as a plain button, "Find times for these".
-- **No AI needed to start.** Later, AI adds what's easy to forget for that one event, like something to wear to the wedding.
+- **No AI needed to start.** In the owner's own build, Gemini adds what's easy to forget for that one event, like a ride to the airport.
 
 ### A quick list, for right now
 
@@ -211,8 +211,9 @@ A drawing, not the app. The trip is made up.
 
 **The owner:** "You just never know when you'll need to write a list down and try to do some things."
 
+- **Built Dec 26,** for the build after 36.
 - **The same list as packing, without the planning.** Built once, used twice.
-- **You say it in one go.** When it sounds like one list ("for the party: ice, plates, candles"), Runa offers **Make a list** first. **Add as 5 to-dos** is right beside it, for when it isn't.
+- **You say it in one go.** When it sounds like one list ("for the party: ice, plates, candles"), Runa offers **Make a list** first. **Add as 5 to-dos instead** is right under it, for when it isn't.
 - **On the Lock Screen until you're done,** then gone.
 - **Its own name.** "List" is enough. Runway is for something coming.
 - **To be fair about it:** Apple's Reminders sorts groceries by aisle, free. Runa's list has to win on speed: one tap, say it, go.
@@ -225,7 +226,7 @@ Yes, where the feature fits a job Runa already has. Using one because it's there
 
 | Feature | The job | Now |
 |---|---|---|
-| **Live list on the Lock Screen and Dynamic Island** | Packing, groceries: things with a start and an end. Apple's own rule is that, and under 8 hours. Ticking off right there is allowed | Not built. **First** |
+| **Live list on the Lock Screen and Dynamic Island** | Packing, groceries: things with a start and an end. Apple's own rule is that, and under 8 hours. Ticking off right there is allowed | Built Dec 26, still to try on a real phone |
 | **Tick off from the widget** | Finishing something without opening the app | Not built |
 | **Control Center button** | Say something to Runa from anywhere | Not built |
 | **Siri and the Action button** | Add, ask what's next | Built, still to try on a real phone |
@@ -255,6 +256,8 @@ The rule: it goes anywhere it beats what we have, and we check that it does.
 ## What has to be decided
 
 **To think before you ask, Runa has to read your week without a tap each time.** Today nothing goes to Gemini until you press Ask. This would be one clear yes when you turn it on, a page that always shows what was sent, private things still left out, and off in one tap. **The owner decides.** For everyone else the plan is still Apple's private cloud.
+
+**Tried first in the owner's own build (Dec 26):** one switch, "Let Gemini help as I go". It covers what you say and the big things coming up, not the whole week.
 
 ## How we'll know it works
 
