@@ -14,7 +14,7 @@
 | **Missed** | A good friend would have said something, and it didn't |
 | **Rightly quiet** | Nothing to say, and it said nothing |
 
-A wrong one costs more than a missed one. People stop listening to an alarm that's often wrong (the "cry wolf" effect; Breznitz, 1984).
+A wrong one costs more than a missed one. People stop listening to an alarm that's often wrong (the "cry wolf" effect; Breznitz, 1984). That's about alarms, though. For a card you can skip, it may be the other way round (Kocielnik, Amershi & Bennett, 2019), so count both and see which one the owner minds more.
 
 ## Version 1 · Dec 23 · in the build
 

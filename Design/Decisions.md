@@ -10,6 +10,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Being right comes first · Dec 26
+
+- **The owner:** "The thing we need now is accuracy. We have to make sure that Runa is saying the right things at the right time to gain trust... it's really easy to claim your app can do something, but it's harder to build trust and actually accomplish those things."
+- **What it changes:** what comes next is checking that what Runa already says is right, before it says anything new.
+- **Why:** people drop a computer's advice faster than a person's after seeing it get something wrong, even when the computer does better overall (Dietvorst, Simmons & Massey, 2015).
+- **How we'll know:** the test weeks in `Design/Instructions.md`, with the owner deciding what a good friend would say; the owner's two weeks with build 36; then the 6 in 10 question to testers.
+- **Not settled: is a wrong hint worse than a missed one?** We've been saying yes, from alarms (Breznitz, 1984). A study of an email assistant found the opposite: people liked the version that caught more and was sometimes wrong, and the authors put it down to how easy those mistakes were to fix (Kocielnik, Amershi & Bennett, 2019). **Proposed, the owner hasn't decided:** the more Runa interrupts, the surer it has to be. A notification has to be nearly certain. A card you can skip can take a small chance.
+
 ### A heavy day says why · Dec 25
 
 - **The owner:** "We should say why it was heavy."

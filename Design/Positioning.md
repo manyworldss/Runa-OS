@@ -97,6 +97,14 @@ The owner: "marketing and functionality and taste are the three pillars of what 
 | **Structured** | Over 1,000 downloads in its first month with no ads, then people sharing it, App Store features, and coming up for "day planner". About 15 million downloads now. The free app is useful, and Pro sells what saves repeating yourself: recurring to-dos, calendar import, replanning, AI | How many pay. Two pages say 230,000 and 500,000 |
 | **Sunflower** | Two years of work, about 30,000 people on a waiting list before launch, $4.2 million raised. Free for one inbox, about $10 a month for more | How many pay. It launched this month |
 
+**Why it's worth something to them.** The owner, Dec 26: "The psychology behind why something is valuable to that person is more what I care about than anything else."
+
+- **Our reading, not a finding:** people don't pay for a list. They pay to stop holding it all in their head.
+- **Unfinished things take up room, and a plan frees it.** Making a specific plan for something unfinished stopped it getting in the way of other things (Masicampo & Baumeister, 2011).
+- **Only if you trust where you put it.** People who saved one file remembered the next one better, but not when they thought the saving was unreliable (Storm & Stone, 2015). A lab study with files, so an idea to test and not proof. If it holds for Runa, being right isn't one feature among many. Without it the rest is worth nothing.
+- **Looks count too:** people judge the nicer-looking screen as the easier one (Kurosu & Kashimura, 1995). It gets you tried. Being right gets you kept.
+- **How to find out:** ask people about the last app they paid for, and what was going on the day they did. What somebody did is better evidence than what they say they'd do.
+
 **The three pillars hold up, with two missing.**
 
 - **Function and taste:** what people get out of the free version predicts whether they'll pay (Tyrväinen & Karjaluoto, 2024).
