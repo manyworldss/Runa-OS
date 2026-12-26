@@ -339,9 +339,45 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(find(text("1 of 4 left")), "Undo left them on it")
     }
 
+    /// On the Lock Screen: put there with a tap, ticked there, right in the app after, and gone
+    /// when the list is done.
+    func testListOnTheLockScreen() {
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        add("Party: ice, paper plates, candles, cups")
+        tap(app.buttons["Make a list"].firstMatch, "Make a list")
+        XCTAssertTrue(app.staticTexts["4 things"].waitForExistence(timeout: 5), "its page didn't open")
+        guard tap(app.buttons["Keep on the Lock Screen"].firstMatch, "Keep on the Lock Screen") else { return }
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        sleep(2)
+        shot("lock-1-app")
+        XCTAssertTrue(app.buttons["Take off the Lock Screen"].exists, "it didn't start: \(onScreen)")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("lock-2-island")
+        // Pulled down from the top it's the Lock Screen, with what's on it.
+        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.0)).press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        sleep(2)
+        shot("lock-3-screen")
+        let ice = phone.buttons["Tick off Ice"].firstMatch
+        if ice.waitForExistence(timeout: 4) {
+            ice.tap()
+            XCTAssertTrue(ice.waitForNonExistence(timeout: 6), "the tick didn't take")
+            sleep(1)
+            shot("lock-4-ticked")
+        } else { XCTFail("the list isn't on the Lock Screen: \(phone.buttons.allElementsBoundByIndex.map(\.label).prefix(20))") }
+        app.activate()
+        XCTAssertTrue(app.staticTexts["3 of 4 left"].waitForExistence(timeout: 6), "Runa doesn't know what was ticked there")
+        for thing in ["Paper plates", "Candles", "Cups"] { tap(app.buttons[thing].firstMatch, thing) }
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "finishing the list didn't finish the to-do")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("lock-5-gone")
+        XCTAssertFalse(phone.staticTexts["1 left"].exists, "it stayed after the list was done")
+    }
+
     /// The same by voice, and the two ways to take it when Runa read it wrong.
     func testListByVoice() {
-        app.launchArguments = ["-RunaPictures", "YES", "-RunaQuiet", "YES", "-RunaOpen", "voice",
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaOpen", "voice",
                                "-RunaSay", "Okay for the party I need ice, paper plates, lemonade, and candles."]
         app.launch()
         let make = app.buttons["Make a list"].firstMatch
@@ -360,7 +396,7 @@ final class WalkTests: XCTestCase {
 
     /// Gemini, played by a sample, puts a misheard word right, and the card says so.
     func testGeminiHears() {
-        app.launchArguments = ["-RunaPictures", "YES", "-RunaQuiet", "YES", "-RunaGemini", "sample", "-RunaOpen", "voice",
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaGemini", "sample", "-RunaOpen", "voice",
                                "-RunaSay", "I need to pack for my ami. Bring sunscreen, a charger, and a towel."]
         app.launch()
         XCTAssertTrue(app.buttons["Make a list"].firstMatch.waitForExistence(timeout: 80), "no list came up: \(onScreen)")
@@ -382,15 +418,22 @@ final class WalkTests: XCTestCase {
         shot("runway-1")
         let crosses = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Leave out '")).allElementsBoundByIndex.map(\.label)
         print("WALK offered:", crosses)
-        guard let first = crosses.first, crosses.count > 2 else { return XCTFail("too little to get ready: \(crosses)") }
-        tap(app.buttons[first].firstMatch, first)
-        XCTAssertTrue(app.buttons[first].waitForNonExistence(timeout: 3), "× left it there")
-        tap(app.buttons["Add all \(crosses.count - 1)"].firstMatch, "Add all")
+        guard let first = crosses.first, crosses.count > 1 else { return XCTFail("too little to get ready: \(crosses)") }
+        tap(app.buttons["Add all \(crosses.count)"].firstMatch, "Add all")
         XCTAssertTrue(app.staticTexts["Your steps"].waitForExistence(timeout: 4), "nothing was added")
         sleep(1)
         shot("runway-2-added")
-        XCTAssertTrue(app.buttons["Undo"].exists, "no way to take it back")
         XCTAssertFalse(app.staticTexts["To get ready"].exists, "it offers what was just added")
+        // Taken back, and this time without the first.
+        if tap(app.buttons["Undo"].firstMatch, "Undo") {
+            XCTAssertTrue(app.buttons[first].waitForExistence(timeout: 4), "Undo didn't bring the offer back")
+            let last = crosses[crosses.count - 1]
+            tap(app.buttons[last].firstMatch, last)
+            XCTAssertTrue(app.buttons[last].waitForNonExistence(timeout: 3), "× left it there")
+            tap(app.buttons.matching(NSPredicate(format: "label == 'Add it' OR label BEGINSWITH 'Add all'")).firstMatch, "Add the rest")
+            XCTAssertTrue(app.staticTexts["Your steps"].waitForExistence(timeout: 4), "the rest wasn't added")
+            sleep(1)
+        }
 
         let line = app.textFields["Add a step"].firstMatch
         if tap(line, "the line for a step") {
@@ -419,9 +462,9 @@ final class WalkTests: XCTestCase {
         shot("runway-6-today")
     }
 
-    /// A trip Runa brings up on Today opens the whole of it, and so does the event's own menu.
+    /// A trip that needs several things, brought up on Today, opens the whole of it.
     func testGetReady() {
-        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-19 09:41", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-19 11:20", "-RunaGemini", "sample", "-lastNeedAt", "none"])
         shot("ready-1-today")
         if app.buttons["Get ready"].firstMatch.waitForExistence(timeout: 5) {
             app.buttons["Get ready"].firstMatch.tap()

@@ -477,10 +477,9 @@ private struct FocusCard: View {
             }
         case .need:
             if let found = model.need {
-                // Several things to do for it, or a trip: its page has them all. One thing is
-                // just planned.
+                // Several things to do for it: its page has them all. One thing is just planned.
                 let state = model.runway(for: found.need)
-                let isBig = state.map { !$0.isStarted && ($0.runway.kind == .trip || $0.missing.count > 1) } ?? false
+                let isBig = state.map { !$0.isStarted && $0.missing.count + model.smartSteps(for: $0).count > 1 } ?? false
                 buttons(isBig ? "Get ready" : "Plan it", {
                     if isBig, let state { Haptic.choice.play(); model.openRunway = OpenRunway(runway: state.runway) }
                     else { Haptic.success.play(); model.accept(found, at: found.slot) }
