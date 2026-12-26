@@ -10,6 +10,21 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runway is the run-up to one big thing · Dec 26
+
+- **Decided (the owner):** Runway gets you ready for one big thing: a trip, an interview, a wedding. Until now it spread every open to-do over the week.
+- **Why:** it can be said in one line, and the name fits. "What does Runway do?" was still an open question for testers.
+- **What it rests on:** the owner's call, and research on planning backward. People who planned from the finish back to today were more motivated, felt less time pressure and did better than people who planned forward. It helped with complicated goals and made no difference for simple ones (Park, Lu & Hedgcock, 2017, Psychological Science). One later thesis didn't find it for long-term goals.
+- **Proposed, in `Design/HowRunaThinks.md`, with a drawing:** the steps before the day, a list of what to take that starts from last time's, and ticking it off on the Lock Screen.
+- **Proposed for what Runway does now:** keep it on To-dos as a plain button, "Find times for these". It helps in a busy week. It just isn't Runway.
+- **Not built yet.** Waits for the owner to see the drawing and live with build 36.
+
+### A quick list · Dec 26
+
+- **The owner:** "You're leaving work and you got to run to the grocery store", or "somebody calls you and says, hey, we need this for the party… write these things down." They asked for this on Dec 22 too.
+- **Proposed:** say it in one go, it becomes one list, tick it off on the Lock Screen. It's the same list Runway uses for packing, so it's built once.
+- **Proposed: don't call it Runway.** Runway is for something coming, and finds the time. A quick list is for right now, with nothing to plan. One name for both would undo the decision above.
+
 ### Runa looks for anything that means a trip · Dec 26
 
 - **The owner:** "How are we gonna offer someone travel advice or preparation for travel if we don't even know that they're traveling?... We gotta check for bus ticket, like anything that people would do that would signify that they're going to be traveling."
@@ -29,7 +44,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
   - The owner draws the pictures that know what day it is.
 - **Proposed, in `Design/HowRunaThinks.md`:** hints ride inside the morning note and evening summary, a test for what's worth keeping, "connect things, never guess the story behind them", and the shape of a hint: what's coming, why it matters, what you could do.
 - **Why:** three set times a day left people less stressed than notifications as they come, and none at all made them worry (Fitz et al., 2019). People follow new information when it hooks onto what they already know (Clark & Haviland, 1977).
-- **Still the owner's call:** a trip from start to finish, with a list you can use again, and whether Runway becomes the run-up to one big thing.
+- **Still the owner's call:** a trip from start to finish, with a list you can use again. (Runway: decided the same day, above.)
 
 ### The AI decides, inside guidelines we set · Dec 26
 
@@ -628,6 +643,8 @@ The owner, Dec 22: look at "what other apps or services Apple has" that could he
 - **No: Health and Screen Time.** Health is close to medical, and Screen Time is watching other apps. Both are against Runa's own rules.
 
 ### A list you can take into the store
+
+*Dec 26: now part of "A quick list", above.*
 
 - **Where it came from (the owner, Dec 22):** out Christmas shopping, "oh wait, I gotta go to the grocery store, but I don't have a list." They'd like a quick checklist, with progress on the Lock Screen or at the top of the phone.
 - **What the iPhone allows:** yes to both. It's called a Live Activity: it sits on the Lock Screen and in the Dynamic Island for up to 8 hours, and it can have buttons, so ticking things off there works. Apple suggests keeping it to one button.

@@ -183,7 +183,39 @@ Everything above meets in one flow:
 
 - **Little of this needs AI.** The list, the memory and the time are code. AI helps with step 1, and with step 3 when a wedding means something to wear.
 - **What it changes:** a to-do is a name and one line today (Dec 23). A trip would need a list inside it. The owner's call.
-- **What Runway is:** today it spreads all your to-dos over the week. It could become the run-up to one big thing: a trip, an interview, a wedding. That's easier to explain, and the name fits it better. Claude thinks it's the stronger idea. The owner's call, after living with build 36.
+- **This is Runway now (the owner decided, Dec 26):** the run-up to one big thing. Below.
+
+### Runway: the run-up to one big thing
+
+![A drawing of Runway for a trip: Runa brings it up, works back from Friday, and the packing list is on the Lock Screen](runway-idea.png)
+
+A drawing, not the app. The trip is made up.
+
+| | Trip | Interview | Wedding or party |
+|---|---|---|---|
+| **Runa sees** | A flight, bus, hotel or days away | "Interview" on the calendar | A wedding, birthday or gift swap |
+| **Before** | Pack | An hour to prepare | Get a present |
+| **To take** | Last trip's list, plus what's different | Your own list | Your own list |
+| **Time** | Works back from when you leave | Works back from the interview | While shops are open |
+
+- **It works back from the day.** Planning from the finish back to now left people more motivated and less pressed for time than planning forward, for complicated goals (Park, Lu & Hedgcock, 2017).
+- **Two or three steps, not ten.** A trip shouldn't turn into a project.
+- **You can start one yourself** from any event: "Start a runway".
+- **An exam counts as something to make time for.** What to study stays out of Runa.
+- **What Runway does today** stays on To-dos as a plain button, "Find times for these".
+- **No AI needed to start.** Later, AI adds what's easy to forget for that one event, like something to wear to the wedding.
+
+### A quick list, for right now
+
+![A drawing of a quick list: said in one go, kept as one list, ticked off on the Lock Screen](quick-list-idea.png)
+
+**The owner:** "You just never know when you'll need to write a list down and try to do some things."
+
+- **The same list as packing, without the planning.** Built once, used twice.
+- **You say it in one go.** When it sounds like one list ("for the party: ice, plates, candles"), Runa offers **Make a list** first. **Add as 5 to-dos** is right beside it, for when it isn't.
+- **On the Lock Screen until you're done,** then gone.
+- **Its own name.** "List" is enough. Runway is for something coming.
+- **To be fair about it:** Apple's Reminders sorts groceries by aisle, free. Runa's list has to win on speed: one tap, say it, go.
 
 ### New iPhone features
 
@@ -250,5 +282,6 @@ Links were checked through search. We've read summaries of most of these, not th
 - Ray, D. G., et al. (2019). [On being forgotten](https://abdn.elsevierpure.com/en/publications/on-being-forgotten-memory-and-forgetting-serve-as-signals-of-inte/). *Journal of Personality and Social Psychology, 116*(2).
 - Reis, H. T., Clark, M. S., & Holmes, J. G. (2004). Perceived partner responsiveness as an organizing construct. Read through [later work that uses it](https://journals.sagepub.com/doi/10.1177/0146167221993349).
 - Nielsen, J. (1994). Ten usability heuristics.
+- Park, J., Lu, F.-C., & Hedgcock, W. M. (2017). [Relative effects of forward and backward planning on goal pursuit](https://experts.umn.edu/en/publications/relative-effects-of-forward-and-backward-planning-on-goal-pursuit/). *Psychological Science, 28*, 1620–1630.
 - Pu, K., et al. (2025). [Assistance or disruption?](https://arxiv.org/abs/2502.18658v3) CHI.
 - Tremoulet, P. D., & Feldman, J. (2000). [Perception of animacy from the motion of a single object](https://journals.sagepub.com/doi/10.1068/p3101). *Perception, 29*(8), 943–951.
