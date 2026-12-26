@@ -43,7 +43,7 @@ final class OpenHoursTests: XCTestCase {
             XCTAssertLessThanOrEqual(slot.end, calendar.startOfDay(for: slot.start).addingTimeInterval(17 * 3600))
         }
         // Everywhere Runa picks a time goes through the same rule.
-        let leg = Runway.draft(week: week(now: at(0, 18)), todos: [todo("Call the bank")], planned: [], now: at(0, 18), calendar: calendar).legs.first
+        let leg = WeekPlan.draft(week: week(now: at(0, 18)), todos: [todo("Call the bank")], planned: [], now: at(0, 18), calendar: calendar).legs.first
         XCTAssertEqual(leg?.slot.start, at(1, 9))
     }
 
@@ -76,7 +76,7 @@ final class OpenHoursTests: XCTestCase {
         XCTAssertEqual(hours.expected(.night), hours.rate(.evening))
         XCTAssertGreaterThan(hours.expected(.afternoon), hours.expected(.morning))
         let now = at(0, 17)
-        let leg = Runway.draft(week: week([event(0, 8, 18)], now: now), todos: [todo("Laundry", due: 1)], planned: [], hours: hours,
+        let leg = WeekPlan.draft(week: week([event(0, 8, 18)], now: now), todos: [todo("Laundry", due: 1)], planned: [], hours: hours,
                                now: now, calendar: calendar).legs.first
         XCTAssertEqual(leg?.slot.start, at(0, 18))
     }

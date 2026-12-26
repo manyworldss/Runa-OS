@@ -54,15 +54,24 @@ public struct Todo: Equatable, Sendable, Identifiable {
     /// The day it's due, if it has one. Only dated to-dos count toward a day's load.
     public var due: Date?
     public var done: Bool
+    /// What's on it, if it's a list (`ListItem`).
+    public var items: [ListItem]
+    /// The big thing it's getting you ready for, if you added it there (`Runway`).
+    public var runway: Runway.Tag?
 
-    public init(id: UUID = UUID(), name: String, difficulty: Difficulty, minutes: Int? = nil, due: Date?, done: Bool = false) {
+    public init(id: UUID = UUID(), name: String, difficulty: Difficulty, minutes: Int? = nil, due: Date?, done: Bool = false,
+                items: [ListItem] = [], runway: Runway.Tag? = nil) {
         self.id = id
         self.name = name
         self.difficulty = difficulty
         self.minutes = minutes
         self.due = due
         self.done = done
+        self.items = items
+        self.runway = runway
     }
+
+    public var isList: Bool { !items.isEmpty }
 
     /// "call the bank" as a name in a list: "Call the bank". Speech comes back in lower
     /// case, so spoken to-dos looked unfinished beside typed ones. A word with its own

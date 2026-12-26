@@ -23,9 +23,20 @@ public enum SharedList {
             case (nil, nil): return a.offset < b.offset
             }
         }.map(\.element)
-        let lines = ordered.map { "• " + line($0, calendar: calendar) }
+        let lines = ordered.map { todo in
+            let left = todo.items.filter { !$0.done }.map(\.name)
+            return "• " + line(todo, calendar: calendar) + (left.isEmpty ? "" : ": " + left.joined(separator: ", "))
+        }
         guard !lines.isEmpty else { return "" }
         return ([title].compactMap { $0 } + lines).joined(separator: "\n")
+    }
+
+    /// A list with its things: "For the party\n• Ice\n• Candles". What's ticked off is left
+    /// out: whoever gets it needs what's still wanted.
+    public static func list(_ todo: Todo, calendar: Calendar) -> String {
+        let left = todo.items.filter { !$0.done }
+        guard !left.isEmpty else { return line(todo, calendar: calendar) }
+        return ([line(todo, calendar: calendar)] + left.map { "• \($0.name)" }).joined(separator: "\n")
     }
 
     /// One to-do: "Essay (by Fri, Dec 18)", or just "Call the bank".

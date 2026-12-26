@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// The panel that opens from the menu bar, and the Runa window: Today and Week, as on
-/// the phone. Until Dec 18 the Mac had Today only, so Runway, Looking back and the
+/// the phone. Until Dec 18 the Mac had Today only, so the week plan, Looking back and the
 /// scorecard couldn't be reached there.
 struct PanelView: View {
     let model: RunaModel

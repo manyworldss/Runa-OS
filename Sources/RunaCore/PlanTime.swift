@@ -1,7 +1,7 @@
 import Foundation
 
 /// What counts as a sensible time to suggest. One set of rules for the suggestion on
-/// Today, the times after adding, Push to… and Runway, so they never disagree.
+/// Today, the times after adding, Push to… and the week plan, so they never disagree.
 ///
 /// Before Dec 21 a suggestion was any gap long enough: "4:47–6:17 PM", hard work ending
 /// at 11 PM, or a start two minutes from now. The owner, after testing: "let's not just

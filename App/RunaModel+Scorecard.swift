@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// How Runa's plans turned out (`Scorecard` in RunaCore), worked out on this device from
-/// your calendar's focus blocks and when you ticked to-dos off. It's never shown: Runway
+/// your calendar's focus blocks and when you ticked to-dos off. It's never shown: the week plan
 /// uses it to pick better times. Nothing here is sent anywhere.
 extension RunaModel {
     /// Focus blocks from the last 4 weeks, judged.
@@ -22,7 +22,7 @@ extension RunaModel {
         return Scorecard.blockOutcomes(blocks: blocks, todos: finished, now: Date(), calendar: calendar)
     }
 
-    /// When your planned blocks tend to get done, for Runway.
+    /// When your planned blocks tend to get done, for the week plan.
     func learnedHours() -> Scorecard.Hours {
         Scorecard.hours(blockOutcomes(), calendar: .current)
     }

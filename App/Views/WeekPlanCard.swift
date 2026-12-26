@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The runway you're looking at after it's on your calendar. One you came back to ("See it")
+/// The week plan you're looking at after it's on your calendar. One you came back to ("See it")
 /// has nothing in it but the fact that it's open.
-struct RunwayTaken: Equatable, Identifiable {
+struct WeekPlanTaken: Equatable, Identifiable {
     let id = UUID()
     var eventIDs: [String] = []
     /// To-dos, not blocks: a big one has several.
@@ -20,9 +20,9 @@ struct RunwayTaken: Equatable, Identifiable {
     var needs: [EventNeed] = []
 }
 
-/// Runway on Week (owner, Dec 18): Runa lays your open to-dos across the next 7 days, as
+/// The week plan on Week (owner, Dec 18): Runa lays your open to-dos across the next 7 days, as
 /// a draft you look over first. Three states in one place:
-/// - **The offer**: what Runway does, in one line, and one button.
+/// - **The offer**: what the week plan does, in one line, and one button.
 /// - **The draft**: one sentence, then each to-do under its day with its time. × takes
 ///   one off; Add puts the rest on your calendar. The grid draws them dashed meanwhile.
 /// - **On your calendar**: the same list, now real, until you tap Done. Tap one to see its
@@ -32,10 +32,10 @@ struct RunwayTaken: Equatable, Identifiable {
 /// The offer says what will happen before it happens, and the draft is shown in full
 /// before anything changes: people trust automation they can see into and overrule
 /// (Lee & See, 2004), and Runa's rule is that nothing goes on the calendar without a tap.
-struct RunwayCard: View {
+struct WeekPlanCard: View {
     let model: RunaModel
-    @Binding var draft: Runway.Draft?
-    @Binding var taken: RunwayTaken?
+    @Binding var draft: WeekPlan.Draft?
+    @Binding var taken: WeekPlanTaken?
     /// How many of the draft have landed. They come in one after another, in under a
     /// second, here and on the days at once, so you see your week being laid out (the
     /// owner, Dec 22: "you just do it, and it goes quick").
@@ -57,18 +57,18 @@ struct RunwayCard: View {
     }
 
     /// To-dos with a time this week.
-    private var laidCount: Int { Set(model.runwayLaid.map(\.todo.id)).count }
+    private var laidCount: Int { Set(model.weekPlanLaid.map(\.todo.id)).count }
 
     /// One line and the button.
     private var offer: some View {
-        let open = model.runwayOpen
+        let open = model.weekPlanOpen
         let laid = laidCount
         let placed = "\(laid) to-dos have a time this week."
         return VStack(alignment: .leading, spacing: Space.m) {
             if !framed { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: Space.hair) {
-                    Text("Runway").font(Theme.said(.headline))
+                    Text("Find times for these").font(Theme.said(.headline))
                     Text(offers ? stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week." : placed)
                         .font(Theme.sans(.caption))
                         .foregroundStyle(Theme.muted)
@@ -76,11 +76,11 @@ struct RunwayCard: View {
                 }
                 Spacer(minLength: Space.s)
                 if offers {
-                    PillButton(title: "Build") { build() }
-                        .accessibilityLabel("Build my runway")
+                    PillButton(title: "Find times") { build() }
+                        .accessibilityLabel("Find times for these")
                 } else {
                     QuietPillButton(title: "See it") { see() }
-                        .accessibilityLabel("See my runway")
+                        .accessibilityLabel("See their times")
                 }
             }
             // Some have a time already and more are waiting: both, the older one quieter.
@@ -99,12 +99,12 @@ struct RunwayCard: View {
 
     private func see() {
         Haptic.choice.play()
-        withAnimation(.snappy) { taken = RunwayTaken() }
+        withAnimation(.snappy) { taken = WeekPlanTaken() }
     }
 
     private func build() {
         Haptic.firm.play()
-        let built = model.runwayDraft()
+        let built = model.weekPlanDraft()
         let count = built?.legs.count ?? 0
         landed = reduceMotion || count < 2 ? .max : 0
         withAnimation(.snappy) { draft = built }
@@ -122,7 +122,7 @@ struct RunwayCard: View {
 
     /// Worth offering with two or more open to-dos, or one still open after its block.
     private var offers: Bool {
-        model.week != nil && (model.runwayOpen.count + model.openNeeds.count >= 2 || !model.stillOpenTodos.isEmpty)
+        model.week != nil && (model.weekPlanOpen.count + model.openNeeds.count >= 2 || !model.stillOpenTodos.isEmpty)
     }
 
     /// "“Essay” is still open after yesterday's block." The most recent one, and how
@@ -144,13 +144,13 @@ struct RunwayCard: View {
 
     // MARK: The draft
 
-    private func drafting(_ draft: Runway.Draft) -> some View {
+    private func drafting(_ draft: WeekPlan.Draft) -> some View {
         let calendar = Calendar.current
         let days = Dictionary(grouping: draft.legs) { calendar.startOfDay(for: $0.slot.start) }
             .sorted { $0.key < $1.key }
-        let sentence = model.runwaySentence(draft)
+        let sentence = model.weekPlanSentence(draft)
         return VStack(alignment: .leading, spacing: Space.m) {
-            SectionHeader(title: "Runway", trailing: draft.legs.isEmpty ? nil : "draft")
+            SectionHeader(title: "Times for these", trailing: draft.legs.isEmpty ? nil : "draft")
             if !sentence.isEmpty {
                 Text(sentence)
                     .font(Theme.aside(.body))
@@ -204,7 +204,7 @@ struct RunwayCard: View {
     }
 
     /// Where it comes in the draft, so rows land in the order of the week.
-    private func place(of leg: Runway.Leg, in draft: Runway.Draft) -> Int {
+    private func place(of leg: WeekPlan.Leg, in draft: WeekPlan.Draft) -> Int {
         draft.legs.firstIndex { $0.id == leg.id } ?? 0
     }
 
@@ -214,8 +214,8 @@ struct RunwayCard: View {
         return day.formatted(.dateTime.weekday(.wide).day())
     }
 
-    private func add(_ draft: Runway.Draft) {
-        let result = model.takeRunway(draft.legs)
+    private func add(_ draft: WeekPlan.Draft) {
+        let result = model.takeWeekPlan(draft.legs)
         if result.count == 0 && result.lost == 0 { return }
         if result.count > 0 { Haptic.success.play() } else { Haptic.soft.play() }
         withAnimation(.snappy) {
@@ -226,16 +226,16 @@ struct RunwayCard: View {
 
     // MARK: On your calendar
 
-    private func onCalendar(_ taken: RunwayTaken) -> some View {
+    private func onCalendar(_ taken: WeekPlanTaken) -> some View {
         let calendar = Calendar.current
-        let legs = model.runwayLaid.filter { taken.names.isEmpty || taken.names.contains($0.todo.name) }
+        let legs = model.weekPlanLaid.filter { taken.names.isEmpty || taken.names.contains($0.todo.name) }
         let days = Dictionary(grouping: legs) { calendar.startOfDay(for: $0.slot.start) }
             .sorted { $0.key < $1.key }
         let justAdded = taken.count + taken.lost > 0
         return VStack(alignment: .leading, spacing: Space.m) {
-            SectionHeader(title: "Runway", trailing: legs.isEmpty ? nil : "on your calendar")
+            SectionHeader(title: "Times for these", trailing: legs.isEmpty ? nil : "on your calendar")
             if justAdded || legs.isEmpty {
-                Text(justAdded ? Runway.receipt(placed: taken.count, left: taken.left, lost: taken.lost) : "Nothing has a time this week.")
+                Text(justAdded ? WeekPlan.receipt(placed: taken.count, left: taken.left, lost: taken.lost) : "Nothing has a time this week.")
                     .font(Theme.aside(.body))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -255,7 +255,7 @@ struct RunwayCard: View {
                 if !taken.eventIDs.isEmpty, model.plannedTodos == taken.plans {
                     Button("Undo") {
                         Haptic.soft.play()
-                        model.undoRunway(taken)
+                        model.undoWeekPlan(taken)
                         withAnimation(.snappy) { self.taken = nil }
                     }
                     .buttonStyle(.press)
@@ -274,7 +274,7 @@ struct RunwayCard: View {
 /// One that's on your calendar: a solid mark where the draft's was dashed, its name and its
 /// time. Tapping it opens that day.
 private struct PlacedRow: View {
-    let leg: Runway.Leg
+    let leg: WeekPlan.Leg
     let open: () -> Void
 
     var body: some View {
@@ -307,7 +307,7 @@ private struct PlacedRow: View {
 /// One to-do in the draft: a dashed accent mark (as on the grid), its name, and when,
 /// how hard and when it's due underneath; × takes it off the draft.
 private struct LegRow: View {
-    let leg: Runway.Leg
+    let leg: WeekPlan.Leg
     /// Which sitting of a big one: 2 of 3.
     let part: (number: Int, of: Int)?
     let now: Date
@@ -338,7 +338,7 @@ private struct LegRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.press)
-            .accessibilityLabel("Take “\(leg.todo.name)” off the runway")
+            .accessibilityLabel("Take “\(leg.todo.name)” off this draft")
         }
         .accessibilityElement(children: .contain)
     }
@@ -353,7 +353,7 @@ private struct LegRow: View {
             parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar))
         }
         if let since = leg.stillOpenSince {
-            parts.append("still open after \(RunwayCard.pastDay(since))'s block")
+            parts.append("still open after \(WeekPlanCard.pastDay(since))'s block")
         }
         return parts.joined(separator: " · ")
     }

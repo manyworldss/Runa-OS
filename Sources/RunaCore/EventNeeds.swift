@@ -37,6 +37,7 @@ public struct EventNeed: Equatable, Sendable, Identifiable {
     public var title: String? = nil
     /// "$20", if the event says so.
     public var budget: String? = nil
+    public var isWedding = false
 
     public var id: String { "need|\(kind.rawValue)|\(name.lowercased())|\(Int(event.timeIntervalSince1970))" }
 
@@ -44,6 +45,22 @@ public struct EventNeed: Equatable, Sendable, Identifiable {
     public func todo(calendar: Calendar) -> Todo {
         Todo(name: name, difficulty: .medium, minutes: minutes,
              due: calendar.startOfDay(for: latest.addingTimeInterval(-1)))
+    }
+
+    /// Whether you're on this trip that day. Without the way back on the calendar, that's the
+    /// day you leave and the next.
+    func isAway(on day: Date, calendar: Calendar) -> Bool {
+        kind == .pack && (0 ... (nights ?? 1)).contains(EventNeeds.nights(from: event, to: day, calendar: calendar))
+    }
+
+    /// The same, done before you leave on a trip.
+    func before(_ trip: EventNeed, now: Date, calendar: Calendar) -> EventNeed {
+        let leaving = calendar.startOfDay(for: trip.event), today = calendar.startOfDay(for: now)
+        var sooner = days.filter { $0 < leaving }
+        // A gift is wanted two days ahead of its day; now it's ahead of the trip's.
+        if sooner.isEmpty { sooner = [calendar.date(byAdding: .day, value: -1, to: leaving) ?? leaving, today].filter { $0 >= today && $0 < leaving } }
+        return EventNeed(kind: kind, about: about, name: name, event: event, nights: nights, minutes: minutes, from: from,
+                         days: sooner.isEmpty ? [today] : sooner, latest: min(latest, trip.latest), title: title, budget: budget, isWedding: isWedding)
     }
 }
 
@@ -82,33 +99,56 @@ public enum EventNeeds {
     ///     on-device language tools; without it such an event is left alone.
     public static func find(in items: [CalendarItem], todos: [Todo], now: Date, calendar: Calendar,
                             isPlace: (String) -> Bool = { _ in false }) -> [EventNeed] {
-        // Private stays unread, and Runa's own blocks aren't events.
-        let known = items.filter { !$0.isPrivate && !$0.isMedicine && !$0.title.hasPrefix(Agenda.planPrefix) }
-        let found = trips(in: known, now: now, calendar: calendar, isPlace: isPlace) + birthdays(in: known, now: now, calendar: calendar)
-            + swaps(in: known, now: now, calendar: calendar) + interviews(in: known, now: now, calendar: calendar)
-        return found
+        all(in: items, now: now, calendar: calendar, isPlace: isPlace)
             .filter { $0.from <= now && !isCovered($0, todos: todos, items: items, now: now) }
-            .sorted { $0.event < $1.event }
+    }
+
+    /// Everything the calendar calls for, however far ahead and whether or not you're on it,
+    /// soonest first.
+    static func all(in items: [CalendarItem], now: Date, calendar: Calendar, isPlace: (String) -> Bool = { _ in false }) -> [EventNeed] {
+        let known = readable(items)
+        let trips = trips(in: known, now: now, calendar: calendar, isPlace: isPlace)
+        let rest = birthdays(in: known, now: now, calendar: calendar) + swaps(in: known, now: now, calendar: calendar)
+            + weddings(in: known, now: now, calendar: calendar) + interviews(in: known, now: now, calendar: calendar)
+        // A present for a wedding you're flying to has to be bought before you leave.
+        let inTime = rest.map { need in
+            trips.first { $0.isAway(on: need.event, calendar: calendar) }.map { need.before($0, now: now, calendar: calendar) } ?? need
+        }
+        return (trips + inTime).sorted { $0.event < $1.event }
+    }
+
+    /// Private stays unread, and Runa's own blocks aren't events.
+    static func readable(_ items: [CalendarItem]) -> [CalendarItem] {
+        items.filter { !$0.isPrivate && !$0.isMedicine && !$0.title.hasPrefix(Agenda.planPrefix) }
     }
 
     /// Whether you've already got it in hand: a to-do or an event that says so.
     static func isCovered(_ need: EventNeed, todos: [Todo], items: [CalendarItem], now: Date) -> Bool {
         let titles = todos.map(\.name) + items.filter { $0.end > now && $0.start < need.event }.map(\.title)
-        return titles.contains { title in
-            let words = Set(plain(title).split { !$0.isLetter }.map(String.init))
-            let doing: Set<String>
-            switch need.kind {
-            case .pack: doing = ["pack", "packing"]
-            case .gift: doing = ["gift", "gifts", "present", "presents"]
-            case .prepare: doing = ["prep", "prepare", "preparing", "preparation", "practice", "practise", "practicing", "rehearse", "mock"]
-            }
-            guard !words.isDisjoint(with: doing) else { return false }
-            // "Gift for Dad" says nothing about Maya's, nor "Pack for Boston" about Miami.
-            let about = Set(plain(need.about ?? "").split { !$0.isLetter }.map(String.init))
-            // "Meal prep" isn't getting ready for an interview.
-            if need.kind == .prepare { return !words.isDisjoint(with: about.subtracting(joining).union(["interview"])) }
-            return about.isEmpty || !words.contains("for") || !words.isDisjoint(with: about)
+        return titles.contains { covers(need, $0) }
+    }
+
+    /// Whether something called this takes care of it.
+    static func covers(_ need: EventNeed, _ title: String) -> Bool {
+        let words = Set(plain(title).split { !$0.isLetter }.map(String.init))
+        let doing: Set<String>
+        switch need.kind {
+        case .pack: doing = packing
+        case .gift: doing = ["gift", "gifts", "present", "presents"]
+        case .prepare: doing = ["prep", "prepare", "preparing", "preparation", "practice", "practise", "practicing", "rehearse", "mock"]
         }
+        guard !words.isDisjoint(with: doing) else { return false }
+        // "Gift for Dad" says nothing about Maya's, nor "Pack for Boston" about Miami.
+        let about = Set(plain(need.about ?? "").split { !$0.isLetter }.map(String.init))
+        // "Meal prep" isn't getting ready for an interview.
+        if need.kind == .prepare { return !words.isDisjoint(with: about.subtracting(joining).union(["interview"])) }
+        return about.isEmpty || !words.contains("for") || !words.isDisjoint(with: about)
+    }
+
+    private static let packing: Set<String> = ["pack", "packing"]
+
+    static func isPacking(_ title: String) -> Bool {
+        plain(title).split { !$0.isLetter }.first.map { packing.contains(String($0)) } ?? false
     }
 
     // MARK: Trips
@@ -329,6 +369,32 @@ public enum EventNeeds {
         return who.capitalizedFirst
     }
 
+    // MARK: Weddings
+
+    /// Yours, or something about one rather than the day itself.
+    private static let notTheWedding = #"\b(my|our|anniversary|plan(?:ning|ner)?|dress(?:es)?|suit|tux\w*|venue|cake|cater\w*|photo\w*|vendors?|florist|flowers|band|dj|fitting|alterations?|rsvp|rehearsal|invit\w*|registry|gifts?|present|shower|budget|tasting|consult\w*|meeting|call|email|book|buy|pay|movie|watch|party|brunch|hotel|flight|cancel(?:led|ed)?)\b"#
+
+    /// The owner, Dec 26, about a trip with a wedding in it: connect the two.
+    static func weddings(in items: [CalendarItem], now: Date, calendar: Calendar) -> [EventNeed] {
+        let today = calendar.startOfDay(for: now)
+        // The ceremony and the reception are one wedding.
+        var days = Set<Date>()
+        return items.sorted { $0.start < $1.start }.compactMap { item in
+            let title = spaced(item.title), low = title.lowercased(), day = calendar.startOfDay(for: item.start)
+            guard day > today, matches(#"\bwedding\b"#, low), !matches(notTheWedding, low), days.insert(day).inserted else { return nil }
+            let who = (capture(#"(?i)^(.+?)(?:'s|')?\s+wedding\b"#, in: title, group: 1) ?? capture(#"(?i)^wedding\s*(?:of|for|:|-|–)\s*(.+)$"#, in: title, group: 1))
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)) }
+                .flatMap { name in
+                    let words = plain(name).split(separator: " ")
+                    return (1...4).contains(words.count) && !["the", "a", "family", "friend"].contains(String(words[0])) ? name.capitalizedFirst : nil
+                }
+            return EventNeed(kind: .gift, about: who, name: who.map { "Get a wedding gift for \($0)" } ?? "Get a wedding gift", event: day, nights: nil,
+                             minutes: giftMinutes, from: calendar.date(byAdding: .day, value: -giftFrom, to: day) ?? day,
+                             days: giftDays(before: day, today: today, calendar: calendar), latest: day,
+                             title: who.map { "\($0)\($0.hasSuffix("s") ? "'" : "'s") wedding" } ?? "The wedding", isWedding: true)
+        }
+    }
+
     // MARK: Interviews
 
     private static let joining: Set<String> = ["with", "at", "for", "the", "a", "an", "and", "of", "in", "on", "to", "my", "your", "round"]
@@ -524,6 +590,14 @@ public enum EventNeeds {
 
     static func matches(_ pattern: String, _ text: String) -> Bool {
         Patterns.regex(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    static func regex(_ pattern: String) -> NSRegularExpression? { Patterns.regex(pattern) }
+
+    /// Every group of the first match; nil without one.
+    static func groups(_ pattern: String, in text: String) -> [String?]? {
+        guard let match = Patterns.regex(pattern)?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        return (0..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } }
     }
 
     static func capture(_ pattern: String, in text: String, group: Int) -> String? {

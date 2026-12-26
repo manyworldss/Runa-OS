@@ -1168,7 +1168,7 @@ private struct HeardRow: View {
 /// to-dos made a wall of nine buttons, three of them the same "Today 7 PM" ("let's not just
 /// spam times and dates that don't make sense"). More choices make choosing slower and
 /// leave people less sure of it (Hick, 1952; Iyengar & Lepper, 2000). Now one each, never
-/// the same time twice (`Runway.times`), with "Another time" for your own, to the minute.
+/// the same time twice (`WeekPlan.times`), with "Another time" for your own, to the minute.
 private struct PlacePanel: View {
     let model: RunaModel
     let todos: [Todo]

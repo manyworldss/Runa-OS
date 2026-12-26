@@ -2,7 +2,7 @@ import XCTest
 @testable import RunaCore
 
 /// The scorecard: which planned blocks ended with their to-do done, when in the day that
-/// tends to happen, and Runway leaning toward those hours once there's enough to go on.
+/// tends to happen, and the week plan leaning toward those hours once there's enough to go on.
 final class ScorecardTests: XCTestCase {
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -76,15 +76,15 @@ final class ScorecardTests: XCTestCase {
         XCTAssertNil(even.best, "no part of the day stands out")
     }
 
-    func testRunwayLeansTowardTheHoursThatWork() {
+    func testWeekPlanLeansTowardTheHoursThatWork() {
         let window = Insights.Window(dayStartHour: 8, dayEndHour: 22)
         let essay = Todo(name: "Essay", difficulty: .medium, minutes: 120, due: at(6, 17))
         let week = Insights.week(upcoming: [], past: [], now: now, window: window, todos: [essay], calendar: calendar)
-        let plain = Runway.draft(week: week, todos: [essay], planned: [], now: now, calendar: calendar)
+        let plain = WeekPlan.draft(week: week, todos: [essay], planned: [], now: now, calendar: calendar)
         XCTAssertEqual(calendar.component(.hour, from: plain.legs[0].slot.start), 9, "no record yet: the first time worth offering")
 
         let hours = Scorecard.hours(outcomes(9, kept: 0, missed: 4) + outcomes(14, kept: 4, missed: 0), calendar: calendar)
-        let learned = Runway.draft(week: week, todos: [essay], planned: [], hours: hours, now: now, calendar: calendar)
+        let learned = WeekPlan.draft(week: week, todos: [essay], planned: [], hours: hours, now: now, calendar: calendar)
         XCTAssertEqual(Scorecard.Part(hour: calendar.component(.hour, from: learned.legs[0].slot.start)), .afternoon)
         XCTAssertTrue(calendar.isDate(learned.legs[0].slot.start, inSameDayAs: now), "still today: a better hour, not a later day")
     }

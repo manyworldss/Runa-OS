@@ -73,7 +73,7 @@ final class NightRestTests: XCTestCase {
                 }
             }
             if let plan = brief.plan { XCTAssertGreaterThanOrEqual(plan.slot.start, at(0, 15)) }
-            for leg in Runway.draft(week: week, todos: todos, planned: [], now: now, calendar: calendar).legs {
+            for leg in WeekPlan.draft(week: week, todos: todos, planned: [], now: now, calendar: calendar).legs {
                 XCTAssertGreaterThanOrEqual(leg.slot.start, at(0, 15), leg.todo.name)
             }
         }

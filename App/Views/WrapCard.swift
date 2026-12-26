@@ -98,7 +98,7 @@ private struct WrapDayPart: View {
                     }
                     if !wrap.missedBlocks.isEmpty, let openWeek {
                         QuietPillButton(title: "Find new times") { openWeek() }
-                            .accessibilityHint("Opens Week, where Runway can lay them out again.")
+                            .accessibilityHint("Opens Week, where Runa can find them new times.")
                     }
                     Spacer(minLength: 0)
                 }
@@ -160,7 +160,7 @@ private struct WrapWeekPart: View {
             if let openWeek {
                 HStack {
                     QuietPillButton(title: wrap.openTodos >= 2 ? "Plan the week" : "Open Week") { openWeek() }
-                        .accessibilityHint(wrap.openTodos >= 2 ? "Opens Week, where Runway can lay out your to-dos." : "Opens Week.")
+                        .accessibilityHint(wrap.openTodos >= 2 ? "Opens Week, where Runa can find times for your to-dos." : "Opens Week.")
                     Spacer(minLength: 0)
                 }
                 .padding(.top, Space.xs)

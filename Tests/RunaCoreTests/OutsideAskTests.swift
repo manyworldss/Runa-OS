@@ -37,6 +37,14 @@ import Testing
 
     // MARK: What leaves
 
+    /// What's on a list stays here. The first screen shows to-dos by name, so that's all that goes.
+    @Test func whatsOnAListStaysOnThePhone() {
+        let party = Todo(name: "For the party", difficulty: .medium, due: nil, items: Lists.adding(["Candles", "Sam's surprise"], to: []))
+        let sent = ask([event("Flight to Miami", 27)], [party]).text
+        #expect(sent.contains("For the party"))
+        #expect(!sent.contains("Candles") && !sent.contains("surprise"))
+    }
+
     @Test func theListReadsAsYouWouldSayIt() {
         let trip = CalendarItem(title: "Lisbon", start: at(27), end: at(31), isAllDay: true)
         let ask = ask([event("Flight to Lisbon", 26, 9, hours: 3), trip], [todo("Finish slides", by: 24), todo("Fix the bike")])

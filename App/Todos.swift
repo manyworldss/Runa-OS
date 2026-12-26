@@ -234,7 +234,7 @@ extension RunaModel {
         let own = todoTimes[todo.id].flatMap { time in
             time.start < Date().addingTimeInterval(-5 * 60) || avoiding.contains { $0.start < time.end && $0.end > time.start } ? nil : time
         }
-        return Runway.including(own, in: free, limit: limit, calendar: .current)
+        return WeekPlan.including(own, in: free, limit: limit, calendar: .current)
     }
 
     /// Whether there's any free time for it at all, offered to something else or not.

@@ -65,7 +65,7 @@ enum WeekAudit {
                 let week = Insights.week(upcoming: items.filter { $0.end > now }, past: [], now: now, window: window, todos: todos, calendar: calendar)
                 let forecast = week.days[0]
                 let brief = DayBrief.make(forecast: forecast, items: items.filter { calendar.isDate($0.start, inSameDayAs: now) },
-                                          todos: todos, times: Runway.times(week: week, todos: todos, planned: [], now: now, calendar: calendar),
+                                          todos: todos, times: WeekPlan.times(week: week, todos: todos, planned: [], now: now, calendar: calendar),
                                           now: now, dayStartHour: life.dayStart, dayEndHour: life.dayEnd, calendar: calendar)
                 print("  \(stamp(now)): \(brief.headline)")
                 if let plan = brief.plan, let todo = plan.todo {
@@ -82,7 +82,7 @@ enum WeekAudit {
             print("  times offered: \(offered), during something real it can't see: \(wrong) (\(offered == 0 ? 0 : wrong * 100 / offered)%)")
             let week = Insights.week(upcoming: items, past: [], now: at(0, Double(life.dayStart)), window: window, todos: todos, calendar: calendar)
             print("  runway from Monday:")
-            for leg in Runway.draft(week: week, todos: todos, planned: [], now: at(0, Double(life.dayStart)), calendar: calendar).legs {
+            for leg in WeekPlan.draft(week: week, todos: todos, planned: [], now: at(0, Double(life.dayStart)), calendar: calendar).legs {
                 let clash = unseen.first { $0.1.intersection(with: leg.slot).map { $0.duration > 0 } ?? false }
                 print("     \(leg.todo.name): \(stamp(leg.slot.start))" + (clash.map { "   <-- \($0.0)" } ?? ""))
             }

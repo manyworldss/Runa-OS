@@ -75,7 +75,7 @@ public struct DayBrief: Equatable, Sendable {
     ///   - forecast: the day's forecast (for today, the rest of the day).
     ///   - items: the whole day's events.
     ///   - planned: names of to-dos that already have a focus block somewhere.
-    ///   - times: the time Runa has for each to-do (`Runway.times`). With it, the plan is
+    ///   - times: the time Runa has for each to-do (`WeekPlan.times`). With it, the plan is
     ///     the first of those that falls on this day, and there's none when there isn't one:
     ///     Runa has it down for another day.
     public static func make(

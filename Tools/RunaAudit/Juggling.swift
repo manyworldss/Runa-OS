@@ -39,8 +39,8 @@ enum Juggling {
         let now = at(0, 7.5)
         let week = Insights.week(upcoming: items, past: [], now: now, window: window, todos: todos, calendar: calendar)
         let needs = EventNeeds.find(in: items, todos: todos, now: now, calendar: calendar)
-        let draft = Runway.draft(week: week, todos: todos, planned: [], needs: needs, now: now, calendar: calendar)
-        print("\nRunway, Monday morning: \(Runway.sentence(draft, week: week, now: now, calendar: calendar))")
+        let draft = WeekPlan.draft(week: week, todos: todos, planned: [], needs: needs, now: now, calendar: calendar)
+        print("\nRunway, Monday morning: \(WeekPlan.sentence(draft, week: week, now: now, calendar: calendar))")
         for day in week.days {
             let legs = draft.legs.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) }
             print("  \(day.day.formatted(.dateTime.weekday(.abbreviated)))  " + (legs.isEmpty ? "-" : legs.map { leg in

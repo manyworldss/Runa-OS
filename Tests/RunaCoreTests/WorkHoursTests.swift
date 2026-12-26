@@ -60,7 +60,7 @@ final class WorkHoursTests: XCTestCase {
                 XCTAssertFalse(work.contains { $0.start < slot.end && $0.end > slot.start }, "\(todo.name) at \(slot.start)")
             }
         }
-        for leg in Runway.draft(week: week, todos: todos, planned: [], now: now, calendar: calendar).legs {
+        for leg in WeekPlan.draft(week: week, todos: todos, planned: [], now: now, calendar: calendar).legs {
             XCTAssertFalse(office.times(on: leg.slot.start, calendar: calendar).contains { $0.start < leg.slot.end && $0.end > leg.slot.start })
         }
     }

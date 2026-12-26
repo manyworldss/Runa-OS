@@ -1,40 +1,40 @@
 import Foundation
 
-/// Runway (`Runway` in RunaCore): Runa lays your open to-dos across the next 7 days as a
+/// The week plan (`WeekPlan` in RunaCore): Runa lays your open to-dos across the next 7 days as a
 /// draft, and nothing goes on the calendar until you add it.
 extension RunaModel {
-    /// Open to-dos Runway could lay out: not done, nothing planned ahead.
-    var runwayOpen: [Todo] {
+    /// Open to-dos the week plan could lay out: not done, nothing planned ahead.
+    var weekPlanOpen: [Todo] {
         todos.filter { !$0.done && plannedTodos[$0.name] == nil }
     }
 
     /// The draft for the open to-dos right now, leaning toward the hours your planned
     /// blocks tend to get done (`learnedHours`). Nil without a calendar.
-    func runwayDraft() -> Runway.Draft? {
+    func weekPlanDraft() -> WeekPlan.Draft? {
         guard let week else { return nil }
-        return Runway.draft(week: week, todos: todos, planned: Set(plannedTodos.keys), needs: openNeeds.map(\.need),
+        return WeekPlan.draft(week: week, todos: todos, planned: Set(plannedTodos.keys), needs: openNeeds.map(\.need),
                             stillOpen: stillOpenTodos, hours: learnedHours(), now: Date(), calendar: .current)
     }
 
-    /// The runway as it is on your calendar now.
-    var runwayLaid: [Runway.Leg] {
-        week.map { Runway.laidOut(week: $0, todos: todos, now: now) } ?? []
+    /// The week plan as it is on your calendar now.
+    var weekPlanLaid: [WeekPlan.Leg] {
+        week.map { WeekPlan.laidOut(week: $0, todos: todos, now: now) } ?? []
     }
 
     /// The draft in one line ("5 to-dos over 4 days. …").
-    func runwaySentence(_ draft: Runway.Draft) -> String {
+    func weekPlanSentence(_ draft: WeekPlan.Draft) -> String {
         guard let week else { return "" }
-        return Runway.sentence(draft, week: week, now: Date(), calendar: .current)
+        return WeekPlan.sentence(draft, week: week, now: Date(), calendar: .current)
     }
 
     /// Puts each leg on the calendar as "Focus · name". A leg whose time has passed, or
     /// that something new on the calendar now overlaps, is skipped rather than double-
     /// booked: the draft is what you saw, so Runa doesn't quietly move it. What an event
     /// calls for goes on your list too.
-    func takeRunway(_ legs: [Runway.Leg]) -> RunwayTaken {
+    func takeWeekPlan(_ legs: [WeekPlan.Leg]) -> WeekPlanTaken {
         let now = Date()
         let busy = (week?.itemsByDay.flatMap { $0 } ?? []).filter { !$0.isAllDay && !$0.isMedicine }
-        var taken = RunwayTaken()
+        var taken = WeekPlanTaken()
         var names = Set<String>(), missed = Set<String>()
         together {
             for leg in legs {
@@ -66,8 +66,8 @@ extension RunaModel {
         return taken
     }
 
-    /// Takes a whole runway back: off the calendar, and what it added off your list.
-    func undoRunway(_ taken: RunwayTaken) {
+    /// Takes a whole week plan back: off the calendar, and what it added off your list.
+    func undoWeekPlan(_ taken: WeekPlanTaken) {
         together {
             for eventID in taken.eventIDs { unplace(eventID: eventID) }
             for todo in taken.made { deleteTodo(todo, offeringUndo: false) }

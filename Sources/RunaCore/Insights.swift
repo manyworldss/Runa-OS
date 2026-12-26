@@ -626,7 +626,7 @@ public enum Insights {
             if booked.contains(Todo.blockTitle(for: entry.todo.name)) { continue }
             guard found.filter({ $0.kind == .todoBestTime }).count < 2 else { break }
             let wanted = max(30, min(entry.todo.blockMinutes, 120)) * 60
-            let options = Runway.including(times[entry.todo.id], in: slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used),
+            let options = WeekPlan.including(times[entry.todo.id], in: slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used),
                                            limit: 3, calendar: calendar)
             guard let block = options.first else { continue }
             used.append(block)

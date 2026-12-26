@@ -105,7 +105,7 @@ public enum Wrap {
         /// "First up: “Econ essay” (due Fri), then 2 more in the next 7 days." Nil with
         /// nothing due within the week.
         public let due: String?
-        /// Open to-dos: Runway is offered from 2.
+        /// Open to-dos: finding times is offered from 2.
         public let openTodos: Int
     }
 

@@ -25,10 +25,10 @@ struct WeekView: View {
     @State private var peek: PeekDay?
     /// The to-do you picked, to place in one of the days.
     @State private var picked: UUID?
-    /// The Runway draft being looked at, and what was just added from one.
-    @State private var runway: Runway.Draft?
-    @State private var runwayTaken: RunwayTaken?
-    @State private var runwayLanded = Int.max
+    /// The draft of the week plan being looked at, and what was just added from one.
+    @State private var weekPlan: WeekPlan.Draft?
+    @State private var weekPlanTaken: WeekPlanTaken?
+    @State private var weekPlanLanded = Int.max
     var body: some View {
         let calendar = Calendar.current
         VStack(spacing: 0) {
@@ -52,32 +52,32 @@ struct WeekView: View {
             VStack(alignment: .leading, spacing: Self.gap) {
                 if let week = model.week {
                     // The top, tightened (owner, Dec 18: "not a fan of the week page… the
-                    // top"): the week's hours and the Runway offer share one card.
-                    let runwayBusy = runway != nil || runwayTaken != nil
+                    // top"): the week's hours and the offer to find times share one card.
+                    let weekPlanBusy = weekPlan != nil || weekPlanTaken != nil
                     #if os(iOS)
                     let sentenceAbove = embedded
                     #else
                     let sentenceAbove = false
                     #endif
                     if sentenceAbove {
-                        // The hours are in the title's figures; the Runway offer is its
+                        // The hours are in the title's figures; the offer to find times is its
                         // own one-line card.
-                        if !runwayBusy {
-                            RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, framed: true, openDay: { peek = PeekDay(day: $0) })
+                        if !weekPlanBusy {
+                            WeekPlanCard(model: model, draft: $weekPlan, taken: $weekPlanTaken, landed: $weekPlanLanded, framed: true, openDay: { peek = PeekDay(day: $0) })
                         }
                     } else {
                         VStack(alignment: .leading, spacing: Space.m) {
                             WeekPill(week: week)
-                            if !runwayBusy {
-                                RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, openDay: { peek = PeekDay(day: $0) })
+                            if !weekPlanBusy {
+                                WeekPlanCard(model: model, draft: $weekPlan, taken: $weekPlanTaken, landed: $weekPlanLanded, openDay: { peek = PeekDay(day: $0) })
                             }
                         }
                         .cardFrame()
                     }
-                    if runwayBusy {
-                        RunwayCard(model: model, draft: $runway, taken: $runwayTaken, landed: $runwayLanded, openDay: { peek = PeekDay(day: $0) })
+                    if weekPlanBusy {
+                        WeekPlanCard(model: model, draft: $weekPlan, taken: $weekPlanTaken, landed: $weekPlanLanded, openDay: { peek = PeekDay(day: $0) })
                     }
-                    // One way to place things at a time: while a runway draft is open, the
+                    // One way to place things at a time: while a week plan draft is open, the
                     // one-at-a-time picker waits.
                     #if os(iOS)
                     // The swap is at once, so the days never show through the to-dos.
@@ -86,7 +86,7 @@ struct WeekView: View {
                             // The to-do chips that sat above these went on Dec 21: pick one,
                             // then find a time, was two steps for what To-dos does in one.
                             WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
-                                      draft: runwayLegs)
+                                      draft: weekPlanLegs)
                                 .padding(.horizontal, Space.inside)
                                 .padding(.top, Space.l)
                                 .dayBlock()
@@ -98,11 +98,11 @@ struct WeekView: View {
                     }
                     .transaction { $0.animation = nil }
                     #else
-                    if runway == nil {
+                    if weekPlan == nil {
                         ToPlace(model: model, picked: $picked, plan: commit)
                     }
                     WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
-                              draft: runwayLegs)
+                              draft: weekPlanLegs)
                     #endif
                     if let crunch { CrunchCard(model: model, crunch: crunch) }
                     // Only when there's something in it: a card to say nothing stands out
@@ -155,14 +155,14 @@ struct WeekView: View {
             }
             if let name = DebugTour.argument("pick") { picked = model.todos.first { $0.name == name }?.id }
             if UserDefaults.standard.string(forKey: "RunaPlanner") == "task" { plannerMode = .task }
-            if DebugTour.open == "runway" {
+            if DebugTour.open == "times" {
                 try? await Task.sleep(for: .seconds(1))
-                runway = model.runwayDraft()
+                weekPlan = model.weekPlanDraft()
             }
-            // `-RunaOpen runway:add`: builds one and adds it all, as the two taps would.
-            if DebugTour.argument("runway") == "add" {
+            // `-RunaOpen times:add`: builds one and adds it all, as the two taps would.
+            if DebugTour.argument("times") == "add" {
                 try? await Task.sleep(for: .seconds(1))
-                if let draft = model.runwayDraft() { runwayTaken = model.takeRunway(draft.legs) }
+                if let draft = model.weekPlanDraft() { weekPlanTaken = model.takeWeekPlan(draft.legs) }
             }
         }
         #endif
@@ -179,7 +179,7 @@ struct WeekView: View {
     #endif
 
     /// The draft on the days, as far as it has landed.
-    private var runwayLegs: [Runway.Leg] { Array((runway?.legs ?? []).prefix(runwayLanded)) }
+    private var weekPlanLegs: [WeekPlan.Leg] { Array((weekPlan?.legs ?? []).prefix(weekPlanLanded)) }
 
     private var pickedTodo: Todo? {
         model.todos.first { $0.id == picked && !$0.done && model.plannedTodos[$0.name] == nil }
@@ -290,8 +290,8 @@ private struct WeekLines: View {
     let todo: Todo?
     let open: (Date) -> Void
     let place: (DateInterval) -> Void
-    /// A Runway draft being looked at: drawn dashed on each day's line.
-    var draft: [Runway.Leg] = []
+    /// A week plan draft being looked at: drawn dashed on each day's line.
+    var draft: [WeekPlan.Leg] = []
 
     var body: some View {
         let calendar = Calendar.current
@@ -341,7 +341,7 @@ private struct DayRow: View {
     let todo: Todo?
     let open: () -> Void
     let place: (DateInterval) -> Void
-    var legs: [Runway.Leg] = []
+    var legs: [WeekPlan.Leg] = []
     private static let dateWidth: CGFloat = 36
     @Environment(\.dynamicTypeSize) private var size
     /// At the largest text sizes the day and its hours go above the line. Beside it they broke in
@@ -403,7 +403,7 @@ private struct DayRow: View {
                     .padding(.leading, indent)
             }
             if !legs.isEmpty {
-                Text("Runway: " + legs.map { Formats.time($0.slot.start, calendar: calendar) + " " + Todo.shownName($0.todo.name) }.joined(separator: " · "))
+                Text("Could go here: " + legs.map { Formats.time($0.slot.start, calendar: calendar) + " " + Todo.shownName($0.todo.name) }.joined(separator: " · "))
                     .font(Theme.sans(.footnote))
                     .foregroundStyle(Theme.accentText)
                     .lineLimit(1)
@@ -509,7 +509,7 @@ private struct WeekDayLine: View {
     let free: [DateInterval]
     /// Finished to-dos: their blocks draw in plain ink, not the accent.
     var done: Set<String> = []
-    /// Where a Runway draft would put to-dos: dashed, not on the calendar yet.
+    /// Where a week plan draft would put to-dos: dashed, not on the calendar yet.
     var drafted: [DateInterval] = []
 
     var body: some View {
@@ -573,7 +573,7 @@ private struct WeekDayLine: View {
     ///
     /// Hours Runa won't offer (your work, the sleep after a night up) are a pale band. Until
     /// Dec 23 these themes left them out, so a day with work and a full evening looked open
-    /// while Runway said there was no room in it.
+    /// while the week plan said there was no room in it.
     private static func print(_ events: [DayLine.Event], closed: [DateInterval], in canvas: inout GraphicsContext, size: CGSize, x: (Date) -> Double,
                               now: Date?, done: Set<String>, ink: Color, soon: Color, paper: Color) {
         let middle = Double(size.height) / 2 - 2, tall = 13.0
@@ -778,7 +778,7 @@ struct InsightList: View {
                                     .accessibilityHint("Opens that day, where you can plan a to-do or free up time.")
                             } else if insight.options.isEmpty, insight.day == nil, let onOpenWeek {
                                 QuietPillButton(title: "Open Week") { onOpenWeek() }
-                                    .accessibilityHint("Shows the week, where Runway can lay out your to-dos.")
+                                    .accessibilityHint("Shows the week, where Runa can find times for your to-dos.")
                             }
                             Spacer(minLength: 0)
                         }

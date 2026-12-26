@@ -62,8 +62,8 @@ final class RunaModel {
     @ObservationIgnored var daysBefore: [String: DayBefore] = [:]
     /// To-dos with a focus block ahead (name → when), however far.
     var plannedTodos: [String: Date] = [:]
-    /// The one time Runa has for each open to-do (`Runway.times`). Today's card, Week's
-    /// to-dos, Runway, the menus and the notifications all read this, so a to-do has the
+    /// The one time Runa has for each open to-do (`WeekPlan.times`). Today's card, Week's
+    /// to-dos, the week plan, the menus and the notifications all read this, so a to-do has the
     /// same time everywhere (Dec 22).
     var todoTimes: [UUID: DateInterval] = [:]
     /// Hours of slack for each open to-do due this week (see `Insights.slack`).
@@ -72,7 +72,7 @@ final class RunaModel {
     /// plans any more, so the day line and Week draw them as ordinary events.
     var finishedNames: Set<String> = []
     /// Open to-dos whose last block has passed with nothing ahead (name → when that block
-    /// started), for Runway (`Runway.stillOpen`).
+    /// started), for the week plan (`WeekPlan.stillOpen`).
     var stillOpenTodos: [String: Date] = [:]
     @ObservationIgnored var finishedTodos: [Todo] = []
     /// The insight you just answered, while it can still be undone.
@@ -84,7 +84,7 @@ final class RunaModel {
     @ObservationIgnored var plannedNudges: [String] = []
     /// The slower half of the week, waiting for a pause in your taps (see `updateInsights`).
     @ObservationIgnored var insightsRefresh: Task<Void, Never>?
-    /// Several changes at once (a whole Runway): the week is worked out after the last.
+    /// Several changes at once (a whole week plan): the week is worked out after the last.
     @ObservationIgnored var holdingUpdates = false
     /// The to-do you just added, undoable for a few seconds.
     var recentTodo: RecentTodo?
