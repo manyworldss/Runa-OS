@@ -11,6 +11,14 @@ public struct Understood: Equatable, Sendable {
     /// It was the AI off the phone that read it, which the screen says.
     public var isOutside: Bool
 
+    /// The words that weren't in what the phone heard, in small letters: the ones to check.
+    public func changed(from said: String) -> Set<String> {
+        func words(_ text: String) -> Set<String> {
+            Set(text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init))
+        }
+        return words(text).subtracting(words(said))
+    }
+
     public init(text: String, things: [QuickAdd]? = nil, list: SaidList? = nil, isOutside: Bool = false) {
         self.text = text
         self.things = things

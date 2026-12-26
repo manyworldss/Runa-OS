@@ -358,13 +358,13 @@ final class WalkTests: XCTestCase {
         phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.0)).press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
         sleep(2)
         shot("lock-3-screen")
-        let ice = phone.buttons["Tick off Ice"].firstMatch
+        let ice = phone.descendants(matching: .any)["Tick off Ice"].firstMatch
         if ice.waitForExistence(timeout: 4) {
             ice.tap()
             XCTAssertTrue(ice.waitForNonExistence(timeout: 6), "the tick didn't take")
             sleep(1)
             shot("lock-4-ticked")
-        } else { XCTFail("the list isn't on the Lock Screen: \(phone.buttons.allElementsBoundByIndex.map(\.label).prefix(20))") }
+        } else { XCTFail("the list isn't on the Lock Screen: \(phone.switches.allElementsBoundByIndex.map(\.label).prefix(20))") }
         app.activate()
         XCTAssertTrue(app.staticTexts["3 of 4 left"].waitForExistence(timeout: 6), "Runa doesn't know what was ticked there")
         for thing in ["Paper plates", "Candles", "Cups"] { tap(app.buttons[thing].firstMatch, thing) }

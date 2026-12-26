@@ -78,8 +78,8 @@ struct Composer: View {
     /// Set while the list in review was spoken (not split from a typed line): its
     /// sentence of what Runa heard shows above it.
     @State private var spokenList = false
-    /// The bigger AI put a misheard word right, so the card says so.
-    @State private var wasFixed = false
+    /// The misheard words the bigger AI put right. The card says so and underlines them.
+    @State private var fixed: Set<String> = []
     /// The line as one list, if it reads as one: "Party: ice, plates, candles".
     @State private var typedList: SaidList?
     /// How to take back what was added to lists you already had.
@@ -115,7 +115,7 @@ struct Composer: View {
                 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard, wasFixed: wasFixed,
+                HeardList(items: $heard, fixed: fixed,
                           start: { eventTime(for: $0) }, add: addHeard,
                           cancel: {
                               reviewTask?.cancel()
@@ -404,7 +404,7 @@ struct Composer: View {
         focused = false
         line = ""
         refined = nil
-        wasFixed = false
+        fixed = []
         spokenList = false
         reviewTask?.cancel()
         heard = rows(for: list, others: nil, isOutside: false)
@@ -440,7 +440,7 @@ struct Composer: View {
         guard !lines.isEmpty || said.things != nil || said.list != nil else { return }
         typing = false
         focused = false
-        wasFixed = said.wasFixed
+        fixed = said.fixed
         if let list = list(in: said) {
             reviewTask?.cancel()
             spokenList = true
@@ -575,7 +575,7 @@ struct Composer: View {
             return HeardItem(add: parsed, source: piece, kind: parsed.time != nil ? .event : .todo)
         }
         spokenList = spoken
-        if !spoken { wasFixed = false }
+        if !spoken { fixed = [] }
         reviewTask?.cancel()
         reviewTask = Task { @MainActor in
             // Let the model tidy names and fill days it can read, item by item.
@@ -1095,6 +1095,8 @@ private struct VoiceControl: View {
 private struct EditableName: View {
     let name: String
     var font: Font = Theme.sans(.body, .medium)
+    /// A word in it was misheard and put right, so it's the one to check.
+    var isFixed = false
     let commit: (String) -> Void
     @State private var editing = false
     @State private var draft = ""
@@ -1117,6 +1119,7 @@ private struct EditableName: View {
             Text(name)
                 .font(font)
                 .lineLimit(2)
+                .modifier(Underlined(isOn: isFixed))
                 .contentShape(Rectangle())
                 .onTapGesture(perform: start)
                 .onLongPressGesture(perform: start)
@@ -1147,8 +1150,8 @@ private struct EditableName: View {
 /// that's rarely needed; that's in the row's menu.
 private struct HeardList: View {
     @Binding var items: [HeardItem]
-    /// A misheard word was put right, by the bigger AI.
-    var wasFixed = false
+    /// Misheard words put right by the bigger AI: a line is drawn under them.
+    var fixed: Set<String> = []
     /// When an event would start (the time said, or the next hour).
     let start: (QuickAdd) -> Date
     let add: () -> Void
@@ -1156,8 +1159,14 @@ private struct HeardList: View {
     /// How many there were. The list empties as the card leaves, and it said "Got 0 things" on
     /// its way out (Dec 24, seen in a film for GitHub).
     @State private var last = 0
+    /// The rows have come in, so from here on they only change places.
+    @State private var settled = false
+    @Namespace private var places
 
     private var count: Int { items.isEmpty ? last : items.count }
+    private func isFixed(_ name: String) -> Bool {
+        !fixed.isEmpty && !fixed.isDisjoint(with: name.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init))
+    }
     /// What the list was called before it came apart, for putting it back.
     @State private var listName = "List"
 
@@ -1173,7 +1182,7 @@ private struct HeardList: View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.hair) {
                 if isList {
-                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3)) { items[0].add.name = $0 }
+                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), isFixed: isFixed(items[0].add.name)) { items[0].add.name = $0 }
                         .accessibilityAddTraits(.isHeader)
                 } else {
                     Text(count == 1 ? "Got it" : "Got \(count) things")
@@ -1183,7 +1192,7 @@ private struct HeardList: View {
                 // Showing it back is half of understanding each other; the other half
                 // is a way to fix what was misheard (Clark & Brennan, 1991).
                 Text([isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
-                      wasFixed ? "Gemini put a misheard word right." : nil, "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
+                      fixed.isEmpty ? nil : "Gemini put a misheard word right.", "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1192,9 +1201,11 @@ private struct HeardList: View {
                 VStack(spacing: 0) {
                     if isList { things }
                     else { ForEach($items) { $item in
-                        HeardRow(item: $item, start: start(item.add)) {
+                        HeardRow(item: $item, start: start(item.add), isFixed: isFixed(item.add.name)) {
                             withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
                         }
+                        .glides(Composer.thing(item.add.name), in: places)
+                        .lands(items.firstIndex { $0.id == item.id } ?? 0, when: !settled)
                     } }
                 }
             }
@@ -1226,6 +1237,10 @@ private struct HeardList: View {
         .padding(.top, Space.inside)
         .padding(.bottom, Space.m)
         .panelGlass(cornerRadius: 28)
+        .task {
+            try? await Task.sleep(for: .milliseconds(900))
+            settled = true
+        }
         .onChange(of: items.count, initial: true) { _, now in if now > 0 { last = now } }
         .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
     }
@@ -1234,7 +1249,7 @@ private struct HeardList: View {
     private var things: some View {
         ForEach(Array(items[0].things.enumerated()), id: \.element) { index, thing in
             HStack(spacing: Space.s) {
-                EditableName(name: thing) { name in
+                EditableName(name: thing, isFixed: isFixed(thing)) { name in
                     if !items.isEmpty, items[0].things.indices.contains(index) { items[0].things[index] = name }
                 }
                 Spacer(minLength: Space.s)
@@ -1254,7 +1269,9 @@ private struct HeardList: View {
                 .buttonStyle(.press)
                 .accessibilityLabel("Take off \(thing)")
             }
+            .glides(thing, in: places)
             .hairlineAbove()
+            .lands(index, when: !settled)
         }
     }
 
@@ -1284,6 +1301,8 @@ private struct HeardRow: View {
     @Binding var item: HeardItem
     /// When it goes on your calendar, as an event.
     let start: Date
+    /// A word in its name was put right.
+    var isFixed = false
     let remove: () -> Void
 
     var body: some View {
@@ -1293,7 +1312,7 @@ private struct HeardRow: View {
             : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
-            EditableName(name: Todo.titled(item.add.name)) { name in
+            EditableName(name: Todo.titled(item.add.name), isFixed: isFixed) { name in
                 item.add.name = name
                 item.renamed = true
                 item.byModel = false

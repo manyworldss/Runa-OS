@@ -57,6 +57,26 @@ private struct ListActivityHeader: View {
     }
 }
 
+/// A circle that fills the moment you touch it. iOS shows a toggle's new state at once and runs
+/// what it does after, so the Lock Screen answers your thumb before Runa has woken up.
+private struct TickStyle: ToggleStyle {
+    let onBlack: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: configuration.isOn ? "circle.inset.filled" : "circle")
+                .font(.system(size: 17, weight: .light))
+                .foregroundStyle(configuration.isOn ? (onBlack ? .white : WidgetPalette.text) : (onBlack ? .white.opacity(0.7) : WidgetPalette.muted))
+                .contentTransition(.symbolEffect(.replace))
+            configuration.label
+                .strikethrough(configuration.isOn)
+                .foregroundStyle((onBlack ? .white : WidgetPalette.text).opacity(configuration.isOn ? 0.5 : 1))
+        }
+        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
 private struct ListActivityRows: View {
     let todoID: String
     let state: ListActivityAttributes.ContentState
@@ -67,19 +87,12 @@ private struct ListActivityRows: View {
         VStack(alignment: .leading, spacing: 0) {
             LazyVGrid(columns: state.rows.count > 3 ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible())] : [GridItem(.flexible())], alignment: .leading, spacing: 0) {
                 ForEach(state.rows) { row in
-                    Button(intent: TickListItem(todoID: todoID, itemID: row.id)) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "circle").font(.system(size: 17, weight: .light))
-                                .foregroundStyle(onBlack ? .white.opacity(0.7) : WidgetPalette.muted)
-                            Text(row.name).font(WidgetType.sans(15))
-                                .foregroundStyle(onBlack ? .white : WidgetPalette.text)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                        .contentShape(Rectangle())
+                    Toggle(isOn: false, intent: TickListItem(todoID: todoID, itemID: row.id)) {
+                        Text(row.name).font(WidgetType.sans(15)).lineLimit(1)
                     }
-                    .buttonStyle(.plain)
+                    .toggleStyle(TickStyle(onBlack: onBlack))
                     .accessibilityLabel("Tick off \(row.name)")
+                    .transition(.opacity)
                 }
             }
             if more > 0 {

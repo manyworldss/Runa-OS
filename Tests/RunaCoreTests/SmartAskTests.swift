@@ -120,4 +120,10 @@ final class SmartAskTests: XCTestCase {
             XCTAssertEqual((contents[0]["parts"] as? [[String: Any]])?[0]["text"] as? String, call.text)
         }
     }
+
+    /// The card underlines these, so it has to be the new words and nothing else.
+    func testTheWordsThatWerePutRight() {
+        XCTAssertEqual(Understood(text: "Pack for Miami, sunscreen").changed(from: "pack for my ami, sunscreen"), ["miami"])
+        XCTAssertEqual(Understood(text: "Call Mom.").changed(from: "call mom"), [])
+    }
 }

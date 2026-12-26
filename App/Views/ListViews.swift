@@ -47,6 +47,8 @@ struct ListSection: View {
     @State private var started = false
     @FocusState private var adding: Bool
     @FocusState private var renaming: Bool
+    /// A tapped idea glides from its chip to its row.
+    @Namespace private var places
     private static let ideasShown = 8
 
     var body: some View {
@@ -69,7 +71,11 @@ struct ListSection: View {
                     }
                 }
                 .frame(minHeight: Metrics.target)
-                ForEach(items) { item in row(item) }
+                if !items.isEmpty {
+                    // Over the first row's own line, and it takes no room.
+                    FillRule(done: items.filter(\.done).count, of: items.count).frame(height: 0).zIndex(1)
+                }
+                ForEach(items) { item in row(item).transition(.landing) }
                 field(first: items.isEmpty)
                 if isTheirs {
                     Text("Kept in your list in Reminders.")
@@ -90,7 +96,7 @@ struct ListSection: View {
                 .frame(minHeight: Metrics.target)
             }
         }
-        .animation(.snappy(duration: 0.25), value: items)
+        .animation(Motion.settle, value: items)
         #if DEBUG && targetEnvironment(simulator)
         .task { await tour() }
         #endif
@@ -119,12 +125,10 @@ struct ListSection: View {
                             .foregroundStyle(item.done ? Theme.muted : Theme.text)
                             .strikethrough(item.done, color: Theme.muted)
                             .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        ZStack {
-                            ControlShape.tick.strokeBorder(item.done ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
-                            if item.done { ControlShape.tick.fill(Theme.accent).padding(4) }
-                        }
-                        .frame(width: 22, height: 22)
+                            .layoutPriority(1)
+                            .glides(item.name, in: places)
+                        RunLine(done: item.done)
+                        FillCircle(done: item.done)
                     }
                     .frame(minHeight: Metrics.target)
                     .contentShape(Rectangle())
@@ -204,7 +208,8 @@ struct ListSection: View {
             }
             WrapRow {
                 ForEach(names, id: \.self) { name in
-                    Chip(title: "+ \(name)", selected: false) { model.put([name], on: todo) }
+                    Chip(title: "+ \(name)", selected: false) { withAnimation(Motion.settle) { _ = model.put([name], on: todo) } }
+                        .glides(name, in: places)
                         .accessibilityLabel("Add \(name)")
                 }
             }
@@ -238,9 +243,12 @@ private struct LockScreenButton: View {
                 if isOn { LockScreenList.stop(model) } else { LockScreenList.start(todo, model) }
             } label: {
                 HStack(spacing: Space.s) {
-                    RunaIcon(.phone, size: 18)
+                    // Its colour lands when it's there.
+                    LandingIcon(glyph: .phone, size: 18, picked: isOn)
                     Text(isOn ? "Take off the Lock Screen" : "Keep on the Lock Screen")
+                        .contentTransition(.opacity)
                 }
+                .animation(.easeOut(duration: 0.2), value: isOn)
                 .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.accentText)
                 .frame(minHeight: Metrics.target)

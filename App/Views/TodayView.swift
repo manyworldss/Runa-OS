@@ -66,7 +66,7 @@ struct TodayView: View {
                                 .padding(.horizontal, Space.inside)
                                 .padding(.vertical, Space.xs)
                                 .dayBlock()
-                                .transition(.opacity)
+                                .transition(.landing)
                         }
                         // What the block above already says isn't said again in the list.
                         DayList(model: model, day: day, isToday: isToday, above: isToday ? model.lead.row?.id : nil, openTodos: openTodos,

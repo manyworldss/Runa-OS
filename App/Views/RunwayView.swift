@@ -15,6 +15,10 @@ struct RunwayPage: View {
     @State private var crossed: Set<String> = []
     @State private var text = ""
     @FocusState private var adding: Bool
+    /// What's offered glides down to your steps when you add it, and back with Undo.
+    @Namespace private var places
+    /// It has come in, so from here on things only change places.
+    @State private var settled = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -47,8 +51,12 @@ struct RunwayPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if state.isStarted {
                         Theme.label("Your steps").padding(.bottom, Space.xs)
+                        FillRule(done: state.steps.filter(\.done).count, of: state.steps.count).frame(height: 0).zIndex(1)
                         ForEach(state.steps) { step in
-                            TodoCard(model: model, todo: step, quiet: true).hairlineAbove()
+                            TodoCard(model: model, todo: step, quiet: true)
+                                .glides(step.name, in: places)
+                                .hairlineAbove()
+                                .transition(.landing)
                         }
                     }
                     field(empty: !state.isStarted && drafts.isEmpty && smart.isEmpty)
@@ -57,9 +65,9 @@ struct RunwayPage: View {
             .padding(.horizontal, Space.words)
             .padding(.top, Space.xl)
             .padding(.bottom, Space.xxl)
-            .animation(.snappy(duration: 0.28), value: state)
-            .animation(.snappy(duration: 0.28), value: crossed)
-            .animation(.snappy(duration: 0.28), value: smart)
+            .animation(Motion.settle, value: state)
+            .animation(Motion.settle, value: crossed)
+            .animation(Motion.settle, value: smart)
         }
         .overlay(alignment: .bottom) { ReceiptBar(model: model).padding(Space.m) }
         .runaSurface()
@@ -67,7 +75,11 @@ struct RunwayPage: View {
         .presentationDragIndicator(.visible)
         // A step's own page, over this one (`TodoPage` leaves it to the page on top).
         .sheet(item: $model.openTodo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
-        .task { model.lookAhead(for: runway) }
+        .task {
+            model.lookAhead(for: runway)
+            try? await Task.sleep(for: .milliseconds(700))
+            settled = true
+        }
         #if DEBUG && targetEnvironment(simulator)
         // `-RunaOpen runway:start`: adds what's offered, as the tap would.
         .task {
@@ -92,25 +104,25 @@ struct RunwayPage: View {
         let count = drafts.count + smart.count
         return VStack(alignment: .leading, spacing: 0) {
             Theme.label(state.isStarted ? "You might need this too" : "To get ready").padding(.bottom, Space.xs)
-            ForEach(drafts) { draft in
-                row(draft.need.name, draft.slot.map { PlanTap.when($0.start, now: model.now).capitalizedFirst } ?? "No free time for it yet", byModel: false) {
+            ForEach(Array(drafts.enumerated()), id: \.element.id) { index, draft in
+                row(index, draft.need.name, draft.slot.map { PlanTap.when($0.start, now: model.now).capitalizedFirst } ?? "No free time for it yet", byModel: false) {
                     crossed.insert(draft.id)
                 }
             }
-            ForEach(smart) { step in
-                row(step.name, TodoLoad.duePhrase(step.by, now: model.now, calendar: calendar).capitalizedFirst, byModel: true) {
+            ForEach(Array(smart.enumerated()), id: \.element.id) { index, step in
+                row(drafts.count + index, step.name, TodoLoad.duePhrase(step.by, now: model.now, calendar: calendar).capitalizedFirst, byModel: true) {
                     model.cross(step, from: state.runway)
                 }
             }
             PillButton(title: count == 1 ? "Add it" : "Add all \(count)") {
-                Haptic.success.play()
+                Motion.tap(count)
                 model.start(state, without: crossed, extra: smart)
             }
             .padding(.top, Space.m)
         }
     }
 
-    private func row(_ name: String, _ detail: String, byModel: Bool, cross: @escaping () -> Void) -> some View {
+    private func row(_ index: Int, _ name: String, _ detail: String, byModel: Bool, cross: @escaping () -> Void) -> some View {
         HStack(alignment: .center, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(spacing: Space.xs) {
@@ -131,8 +143,10 @@ struct RunwayPage: View {
             .accessibilityLabel("Leave out \(name)")
         }
         .padding(.vertical, Space.s)
+        .glides(name, in: places)
         .hairlineAbove()
-        .transition(.opacity)
+        .lands(index, when: !settled)
+        .transition(.landing)
     }
 
     // MARK: Your own
