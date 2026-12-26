@@ -1362,7 +1362,9 @@ private struct AskedBack: View {
             if !asking.question.choices.isEmpty {
                 WrapRow {
                     ForEach(asking.question.choices, id: \.self) { choice in
+                        // The one you tapped stays lit while it's read.
                         QuietPillButton(title: choice) { answer(choice) }
+                            .opacity(asking.isThinking && asking.answers.last?.words != choice ? 0.4 : 1)
                     }
                 }
             }
@@ -1380,8 +1382,8 @@ private struct AskedBack: View {
             }
             .hairlineAbove()
         }
-        .disabled(asking.isThinking)
-        .opacity(asking.isThinking ? 0.55 : 1)
+        // Not `.disabled`, which would fade the one you tapped too.
+        .allowsHitTesting(!asking.isThinking)
         .onChange(of: asking.question) { own = "" }
     }
 }

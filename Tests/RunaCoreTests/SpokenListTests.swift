@@ -124,6 +124,14 @@ final class SpokenListTests: XCTestCase {
         XCTAssertEqual(QuickAdd.parse("pay the 1,200 deposit", now: now, calendar: calendar).name, "pay the 1,200 deposit")
     }
 
+    func testNoDayIsMadeUp() {
+        XCTAssertEqual(QuickAdd.parse("get groceries at some point", now: now, calendar: calendar).name, "get groceries")
+        XCTAssertNil(QuickAdd.parse("get groceries at some point", now: now, calendar: calendar).due)
+        let saturday = day(26).addingTimeInterval(10 * 3600)
+        XCTAssertEqual(QuickAdd.parse("get groceries this weekend", now: saturday, calendar: calendar).due, day(27))
+        XCTAssertEqual(QuickAdd.parse("get groceries this weekend", now: now, calendar: calendar).due, day(26))
+    }
+
     /// The small AI on the phone still cuts one thing up, and makes things up beside it.
     func testTheAIDoesntCutItUpEither() {
         XCTAssertEqual(checked("Back up my laptop before I update it.", [("back up my laptop", ""), ("update my laptop", "")])?.count, 1)

@@ -56,7 +56,9 @@ public struct QuickAdd: Equatable, Sendable {
     }()
 
     static func withoutAsides(_ line: String) -> String {
-        asides.reduce(line) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
+        // "Get groceries at some point" is "get groceries": they're saying it can wait.
+        (asides + [#"(?i)(?<=\w)[\s,]+(?:at\s+some\s+point|sometime\s+soon|when(?:ever)?\s+i\s+(?:can|get\s+a\s+chance|have\s+(?:the\s+)?time))(?=[\s,.]|$)"#])
+            .reduce(line) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
     }
 
     /// Words that only introduce a date: dropped when a date follows.
@@ -369,7 +371,8 @@ public struct QuickAdd: Equatable, Sendable {
         }
         take(#"(?:(?:due|by|on|for|before|at|over|during)\s+)?(?:the\s+|this\s+)?weekend"#) { _ in
             let current = calendar.component(.weekday, from: today)
-            due = due ?? (current == 1 ? today : coming(7))
+            // Said on the Saturday, there's still Sunday: "this weekend" isn't "today".
+            due = due ?? (current == 1 ? today : current == 7 ? days(1) : coming(7))
         }
         take(lead + #"(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month"#) { _ in
             if due == nil, let range = calendar.range(of: .day, in: .month, for: today) {

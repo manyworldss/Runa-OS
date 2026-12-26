@@ -564,7 +564,8 @@ extension Dictation {
                 while state == .listening, Date().timeIntervalSince(start) < 90 { try? await Task.sleep(for: .milliseconds(200)) }
                 return
             }
-            let lastWord = Double(words.count - 1) * 2.5
+            // A moment before the first word, as with anyone.
+            let quiet = 1.5, lastWord = quiet + Double(words.count - 1) * 2.5
             while state == .listening {
                 let t = Date().timeIntervalSince(start)
                 if t > lastWord + 3 + 2 {
@@ -575,7 +576,7 @@ extension Dictation {
                 // phrases of syllables with breaths between them.
                 let phrase = max(0, sin(t * 1.3))
                 level = 0.12 + 0.55 * phrase * (0.6 + 0.4 * abs(sin(t * 9)))
-                let said = min(words.count, Int(t / 2.5) + 1)
+                let said = t < quiet ? 0 : min(words.count, Int((t - quiet) / 2.5) + 1)
                 let now = words.prefix(said).joined()
                 if now != transcript { transcript = now; listenForBreath() }
                 try? await Task.sleep(for: .milliseconds(50))
