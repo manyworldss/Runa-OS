@@ -65,6 +65,34 @@ No name, no face, no chat. The research says it doesn't need them.
 
 **The risk:** the more alive something seems, the more people expect of it, and the harder a mistake lands (Khadpe et al., 2020, for chatbots). So being right comes first.
 
+## Feeling like it knows you
+
+**The owner:** "It's about AI making the app come alive. Like, that's the whole point of the AI... it really feels like it knows you, and it doesn't feel like a chatbot."
+
+- **What "knows you" is made of:** in research on close relationships, people feel close to someone who seems to understand them, takes them seriously and looks out for them. It's called perceived responsiveness (Reis, Clark & Holmes, 2004).
+- **Being remembered counts.** Being remembered tells you that you matter to someone, and being forgotten tells you that you don't (Ray et al., 2019). Both of these are about people, so for an app they're ideas to test.
+- **What turns it creepy:** mostly not knowing where it got something. That comes from research on ads. So Runa uses only what you put in or connected, and says which.
+- **It isn't only the AI.** What the owner liked about Sunflower was also the sounds, the small movements, and lines that "felt like somebody wrote every single one." Sunflower also has an assistant you type to, called Sunny. That part we're leaving out.
+
+### Ideas to think over
+
+Nothing here is decided. None of it is being built.
+
+| Idea | What it could be like | Needs AI? |
+|---|---|---|
+| **It answers when you add something** | You add "Miami, Friday". A moment later, under it: "Thursday's packed. Wednesday's your night to pack." | Yes, past trips and birthdays |
+| **It notices what only someone who read the whole week would** | "First free evening since Sunday." "The wedding's the same week as the move. Worth getting the present now." | Sums for the first, AI for the second |
+| **It remembers last time** | "Last trip, you added a charger the morning you left. Put it on the list now?" Only from your own to-dos in Runa | Yes |
+| **It knows when to leave you alone** | On a heavy day Today gets shorter, and hints wait until evening | No |
+| **It looks out for you after** | You land Sunday night: "Monday's clear until noon." No question, nothing to answer | A little |
+| **The picture knows what day it is** | The night before a flight, a small light crosses the sky. On a birthday, a window is lit. The owner's to draw | No |
+| **A page for the week ahead** | On the evening before your week starts, a few lines like an almanac entry, about your week and nobody else's | Yes |
+| **You see it notice** | A new hint arrives with one small movement in the picture, not a badge | No |
+
+**Claude's pick to try first:** answering when you add something. It's the closest to the study with the babies, it happens while you're looking, and it can't interrupt you.
+
+**While the owner lives with build 36:** write down each time a good friend would have said something and Runa didn't. That's a diary study, a standard way to find out what people need in real life, and it's better than guessing here.
+
 ## Where AI should go, and where it shouldn't
 
 The rule: it goes anywhere it beats what we have, and we check that it does.
@@ -102,5 +130,7 @@ Links were checked through search. We've read summaries of most of these, not th
 - Khadpe, P., et al. (2020). Conceptual metaphors impact perceptions of human-AI collaboration. CSCW.
 - Lu, Y., et al. (2024). [Proactive Agent](https://arxiv.org/pdf/2410.12361). The numbers come from [PRISM's slides](https://iclr.cc/media/iclr-2026/Slides/10007161.pdf), ICLR 2026.
 - Nahum-Shani, I., et al. (2018). [Just-in-time adaptive interventions in mobile health](https://academic.oup.com/abm/article/52/6/446/4733473). *Annals of Behavioral Medicine, 52*(6), 446–462.
+- Ray, D. G., et al. (2019). [On being forgotten](https://abdn.elsevierpure.com/en/publications/on-being-forgotten-memory-and-forgetting-serve-as-signals-of-inte/). *Journal of Personality and Social Psychology, 116*(2).
+- Reis, H. T., Clark, M. S., & Holmes, J. G. (2004). Perceived partner responsiveness as an organizing construct. Read through [later work that uses it](https://journals.sagepub.com/doi/10.1177/0146167221993349).
 - Pu, K., et al. (2025). [Assistance or disruption?](https://arxiv.org/abs/2502.18658v3) CHI.
 - Tremoulet, P. D., & Feldman, J. (2000). [Perception of animacy from the motion of a single object](https://journals.sagepub.com/doi/10.1068/p3101). *Perception, 29*(8), 943–951.

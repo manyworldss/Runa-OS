@@ -14,6 +14,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 - **The owner:** "It needs to read it and make a decision based on the guidelines that we give on what to nudge or recommend. Otherwise, it's pointless." Not a chat, not "a one button click kind of thing", and "a little more alive."
 - **Decided:** the owner sets the guidelines, not each answer. Runa speaks first. Every choice about it rests on research. No new build for this yet.
+- **What it's for (the owner, same day):** "It's about AI making the app come alive. Like, that's the whole point of the AI." It should feel like it knows you. This is a few days of thinking, with no changes to the app.
 - **Proposed, in `Design/HowRunaThinks.md`:** what a moment is, five steps, nine guidelines, where AI goes in Runa and where it doesn't, and how to test it.
 - **Why the AI is checked by code:** about half of what two leading 2024 models offered without being asked wasn't wanted (Lu et al., 2024), and on our own voice lists the two together beat either one alone.
 - **Still the owner's call:** whether Runa may read the week by itself after one clear yes. "What am I forgetting?" only sends when you tap Ask (Dec 23).
