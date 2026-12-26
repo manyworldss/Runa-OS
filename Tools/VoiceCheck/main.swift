@@ -40,6 +40,13 @@ let ruled = chosen.map { said in
 }
 report("Rules", ruled)
 
+/// What the AI answered, one line for each: its things, then how long it took. Kept in a file with
+/// `VOICE_ANSWERS=<file>`, and read from it again if it's there, so the check around the AI can be
+/// worked on without asking it a hundred times over.
+let file = ProcessInfo.processInfo.environment["VOICE_ANSWERS"]
+var kept: [String: [[String]]] = file.flatMap { FileManager.default.contents(atPath: $0) }.flatMap { try? JSONDecoder().decode([String: [[String]]].self, from: $0) } ?? [:]
+var seconds: [Double] = []
+
 #if canImport(FoundationModels)
 @Generable struct SpokenThing {
     @Guide(description: "The thing to do, short, in their own words, without the day") var name: String
@@ -49,23 +56,29 @@ report("Rules", ruled)
     @Guide(description: "Usually one. More only when they clearly moved on to something else") var things: [SpokenThing]
 }
 
-var raw: [(Said, [(name: String, day: String)])] = [], led = raw, read = raw, seconds: [Double] = []
-for said in chosen {
+for said in chosen where kept[said.text] == nil {
     let session = LanguageModelSession(instructions: SpokenList.instructions)
     let start = Date()
-    var things: [SpokenList.Thing] = []
     do {
         let answer = try await session.respond(to: SpokenList.prompt(said.text), generating: SpokenThings.self, options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 400))
-        things = answer.content.things.map { SpokenList.Thing(name: $0.name, when: $0.when) }
+        kept[said.text] = answer.content.things.map { [$0.name, $0.when] }
     } catch { print("failed:", error) }
     seconds.append(Date().timeIntervalSince(start))
-    raw.append((said, things.map { ($0.name, day(QuickAdd.parse("x " + $0.when, now: now, calendar: calendar).due)) }))
-    let alone = SpokenList.checked(things, said: said.text, leads: true, now: now, calendar: calendar)
-    led.append((said, alone.map { $0.map { ($0.name, day($0.due)) } } ?? ruled[led.count].1))
-    let kept = SpokenList.checked(things, said: said.text, now: now, calendar: calendar)
-    read.append((said, kept.map { $0.map { ($0.name, day($0.due)) } } ?? ruled[read.count].1))
 }
-report("AI alone", raw, brief: true)
-report("AI deciding how many, made-up things taken out", led, brief: true)
-report("What Runa shows: AI, checked, or the rules", read, seconds: seconds)
+if let file { try JSONEncoder().encode(kept).write(to: URL(fileURLWithPath: file)) }
 #endif
+
+if !kept.isEmpty {
+    var raw: [(Said, [(name: String, day: String)])] = [], led = raw, read = raw
+    for said in chosen {
+        let things = (kept[said.text] ?? []).map { SpokenList.Thing(name: $0[0], when: $0[1]) }
+        raw.append((said, things.map { ($0.name, day(QuickAdd.parse("x " + $0.when, now: now, calendar: calendar).due)) }))
+        let alone = SpokenList.checked(things, said: said.text, leads: true, now: now, calendar: calendar)
+        led.append((said, alone.map { $0.map { ($0.name, day($0.due)) } } ?? ruled[led.count].1))
+        let checked = SpokenList.checked(things, said: said.text, now: now, calendar: calendar)
+        read.append((said, checked.map { $0.map { ($0.name, day($0.due)) } } ?? ruled[read.count].1))
+    }
+    report("AI alone", raw, brief: true)
+    report("AI deciding how many, made-up things taken out", led, brief: true)
+    report("What Runa shows: AI, checked, or the rules", read, seconds: seconds)
+}

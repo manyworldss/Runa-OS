@@ -82,7 +82,10 @@ public struct QuickAdd: Equatable, Sendable {
 
     private static func words(in line: String, today: Date, calendar: Calendar) -> QuickAdd {
         // Keep the original words for the name; match on lowercased, punctuation-free ones.
-        let tokens = line.split(whereSeparator: { $0 == " " || $0 == "," || $0 == ";" }).map(String.init)
+        // A comma stays with the word before it: "put the new filter in, the one under the sink"
+        // means something else without it.
+        let spaced = line.replacingOccurrences(of: ";", with: ",").replacingOccurrences(of: #"\s*,(?!\d)\s*"#, with: ", ", options: .regularExpression)
+        let tokens = spaced.split(separator: " ").map(String.init).filter { $0 != "," }
         let keys = tokens.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
         var used = Set<Int>()
         var result = QuickAdd(name: "")

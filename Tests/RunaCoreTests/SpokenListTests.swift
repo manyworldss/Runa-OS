@@ -113,6 +113,16 @@ final class SpokenListTests: XCTestCase {
         }
     }
 
+    /// "Put the new filter in the one under the sink" is something else.
+    func testACommaStaysInTheName() {
+        XCTAssertEqual(checked("Put the new filter in. The one under the sink.", [("Put the new filter in", "")])?.map(\.name), ["Put the new filter in, the one under the sink"])
+        let maya = checked("Buy a present for Maya, something for her new kitchen, by Saturday.", [("Buy a present for Maya, something for her new kitchen", "by Saturday")])?.first
+        XCTAssertEqual(maya?.name, "Buy a present for Maya, something for her new kitchen")
+        XCTAssertEqual(maya?.due, day(26))
+        XCTAssertEqual(QuickAdd.parse("econ essay, fri, 2 hours", now: now, calendar: calendar).name, "econ essay")
+        XCTAssertEqual(QuickAdd.parse("pay the 1,200 deposit", now: now, calendar: calendar).name, "pay the 1,200 deposit")
+    }
+
     /// The small AI on the phone still cuts one thing up, and makes things up beside it.
     func testTheAIDoesntCutItUpEither() {
         XCTAssertEqual(checked("Back up my laptop before I update it.", [("back up my laptop", ""), ("update my laptop", "")])?.count, 1)
