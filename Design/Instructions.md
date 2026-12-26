@@ -79,13 +79,34 @@ Weeks 7 and 8 are the interesting ones, because people will disagree.
 
 **From real life:** the owner's two weeks with it go here as counts only. No event or to-do names, because this file is public.
 
-## Voice: turning talking into a list
+## Voice: working out what you said
 
 A different job from the one above, and a different AI: Apple's, on the phone. What you said never leaves it. The instructions are in `Sources/RunaCore/SpokenList.swift`, and `Tools/VoiceCheck` runs them against made-up lists.
 
 **Why (the owner, Dec 24):** "It's pretty bad. It just doesn't work the way that I need it to work." They were right. The rules got 8 of the first 30 lists.
 
-**How it works now:** the AI reads what you said, and code checks its answer before you see it. Anything you didn't say comes out. A day stays with the thing it was said with. What you took back stays out. If the AI isn't there, or takes more than 8 seconds, the rules do it. It starts whenever you stop for a breath, so most of the wait happens while you're still talking.
+**How it works now (Dec 26):** the AI reads all of it and decides how many things you said, starting from one. Code checks the answer before you see it. Anything you didn't say comes out. A day stays with the thing it was said with. What you took back stays out. One thing isn't cut in pieces, and nothing you said to do goes missing. If the AI isn't there, or takes more than 8 seconds, the rules do it. It starts whenever you stop for a breath, so most of the wait happens while you're still talking.
+
+### Dec 26: started over
+
+The owner, on build 36: "It's always looking for a list." Every example above was a list, so the table couldn't show it. We wrote 60 new ones, mostly one thing each, the way people say it: "Return the shoes. They're too small." Half were kept aside and scored once, at the end.
+
+| Dec 26 | Examples | Rules | AI alone | What Runa shows |
+|---|---|---|---|---|
+| Build 36 | 30, worked on | 15 | 3 | 19 |
+| Now | the same 30 | 30 | 17 | **30** |
+| Build 36 | 30 kept aside | 15 | 3 | 17 |
+| Now | the same 30 | 28 | 18 | **28** |
+| Now | the older 70 | 52 | 45 | **69** (was 65) |
+
+Usually 1.7 seconds, 5.3 at most.
+
+- **The instructions were the problem.** They said "list each thing" and "split it up", so it did. Now they say "usually it is one thing" and when to add another. Nothing else about the AI changed.
+- **The rules were overruling good answers.** With the new instructions the AI splits well. What it gets wrong is the day: it puts "today" on things nobody gave a day. So it does the splitting, and code does the days.
+- **We tested what we'd thought of.** Seventy lists said the voice was fine. One person using it for a day said it wasn't.
+- **The two it missed:** "Let Dana know I can't make it Saturday" gets a Saturday date, and "Get the bike out of storage and pump up the tires" comes out as two.
+
+### Dec 24
 
 | Dec 24 | Lists | Rules | AI alone | What Runa shows |
 |---|---|---|---|---|
@@ -106,4 +127,4 @@ Usually 2 seconds, 6.6 at most, on the owner's Mac. "AI alone" is strict: a list
 - **Count only lists it hasn't seen.** Each time we fixed something, we wrote ten new ones first.
 - **The hearing is next.** Read out loud, "go for a run" came back as "go for Iran" and "suit" as "soup". The AI can't fix those, because it only gets the words. The screen after lets you tap a name and fix it.
 
-**What this doesn't show:** made-up lists aren't how you talk, and the Mac's voice in silence isn't you in a kitchen. That needs a real phone.
+**What this doesn't show:** made-up examples aren't how you talk, and the Mac's voice in silence isn't you in a kitchen. That needs a real phone.

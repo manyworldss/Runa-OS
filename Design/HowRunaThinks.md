@@ -36,7 +36,7 @@ The first three are about the hint. The fourth is about you. This is the shape u
 **Why the AI doesn't get the last word.** Two reasons:
 
 - **AI talks too much.** In a test built for this, about half of what two leading 2024 models offered wasn't wanted (Lu et al., 2024; PRISM, 2026). Newer models may do better, and we'd have to check. Staying quiet has to be designed.
-- **Our own numbers say both together win.** On 70 made-up voice lists, the rules alone got 45, the AI alone got 24, and the AI checked by the rules got 65 (`Design/Instructions.md`).
+- **Our own numbers say both together win.** On 70 made-up voice lists, the rules alone got 52, the AI alone got 45, and the AI with code checking it got 69. On 30 everyday ones nobody had worked on, it was 28, 18 and 28 (`Design/Instructions.md`). What matters is who does which part: the AI works out what you meant, code makes sure you said it.
 
 ## The guidelines the AI gets
 
@@ -248,7 +248,7 @@ The rule: it goes anywhere it beats what we have, and we check that it does.
 | **When to say it** | Mostly when you open the app | The best moment for that hint |
 | **What goes together** | Nothing | "You're out near the shop on Thursday" kinds of links, from the calendar only |
 | **To-dos too vague to start** | Nothing | A first step for "taxes" or "the garage". Never for schoolwork or writing |
-| **Voice** | AI and rules together | Keep going. The hearing is the weak part |
+| **Voice** | The AI decides what you meant, code checks you said it | One question when it doesn't make sense, in the owner's build first. The hearing is the weak part |
 | **Private events and deadlines** | AI and rules together | Keep |
 | **Free time, hours, whether a day is heavy** | Arithmetic | **No AI.** It has to be exactly right, and sums already are |
 | **What Runa sounds like** | Written by a person | **Stays that way.** The AI picks what to bring up. The words around it are ours |

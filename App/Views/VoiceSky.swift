@@ -8,8 +8,9 @@ import SwiftUI
 /// - the sun or moon comes up once Runa can hear you, and not before;
 /// - its rays turn while it listens, and they, the water or the hills follow your voice, so you
 ///   can see you're being heard;
-/// - each to-do it understands leaves the light and stays as a star, so the stars count what
-///   it has caught (visibility of system status; Nielsen, 1994).
+/// - every few words, a star leaves the light and stays, so you can see it's hearing you
+///   (visibility of system status; Nielsen, 1994). They don't count to-dos: how many you said is
+///   worked out once you're done (Dec 26).
 ///
 /// Loudness is read from `Dictation.energy` as each frame is drawn, rather than passed in,
 /// so your voice redraws only this. The ruled sky behind it doesn't move, so it's drawn once.

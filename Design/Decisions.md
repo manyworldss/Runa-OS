@@ -10,6 +10,24 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### The AI listens first, and one thing is one thing · Dec 26
+
+- **The owner, on build 36:** "It's always looking for a list... Not everything is a list. Not everything requires a date and a time. It's just something you got to do." And: "We can't just have like a basic voice listener that just gets corrected by AI... It doesn't really need to say anything back. Maybe it just confirms, or maybe it'll ask a question or two if what you said doesn't make sense."
+- **They were right, and it was our mistake.** The screen said "Say your list" and numbered each line as you talked. The rules cut at every pause, comma and "and". The AI was told to "list each thing" and "split it up". And our 70 test examples were nearly all lists, so the score looked fine.
+- **Decided:**
+  - **The AI reads all of it first and decides how many things you said.** It starts from one. Code no longer overrules it: it only takes out what you never said, and works out the days.
+  - **The test for a second thing:** would it make sense on your list by itself? "Bring it to Theo's" wouldn't. "Call the bank" would.
+  - **No day, no time, no problem.** Something said without a day goes on your list and that's the end of it. Before, Runa offered it a time.
+  - **It can ask, in writing, on the card.** Only when what you said wouldn't make sense to you tomorrow: "Which guy?" Tap an answer, type one, or add it the way you said it. Never about a day or a time, and two questions at most.
+  - **The listening screen shows your words and nothing else.** The stars stay (the owner likes them), one for every few words, so you can see it's hearing you. They no longer count to-dos.
+  - **A list is when you say so,** or name three or more things to get.
+- **What it did to the score:** 30 examples kept aside until the end, mostly one thing each. Build 36 got 17 right. This gets 28. The older 70 went from 65 to 69. All made up by us, and read by Apple's AI on a Mac.
+- **What it rests on:** the owner's feedback, our own scores, and [Horvitz, 1999](https://www.erichorvitz.com/chi99horvitz.pdf): when a helper isn't sure what someone wants, it should ask, and weigh that against the cost of bothering them. So asking is there, and it's rare.
+- **Which AI:** Apple's, on the phone, for everyone. Gemini in the owner's own build, once "Let Gemini help as I go" is on. Only Gemini asks questions for now. The phone's small AI would ask too often.
+- **What we don't know:** how Gemini scores. `voicecheck gemini` measures it, and needs the owner's key.
+- **Would change our mind:** two things often land as one. That's the mistake this makes easier, and "it cut mine in two" was the one people would notice more. A card with two things on it has "It's one thing".
+- **Waits for the build after 36.**
+
 ### Every motion does a job · Dec 26
 
 - **The owner:** "Make sure as you're building that you're adding in animations, like micro interactions... pretty but nice motion that kind of help guide the user and confirm things, and just kind of makes it feel more alive."
@@ -735,6 +753,8 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 26 | 36 | Said (the owner) | "The voice agent doesn't work... it's always looking for a list... Not everything requires a date and a time." | Started over: the AI decides, from one thing up, and no time is pushed |
+| Dec 26 | 36 | Said (the owner) | "Maybe it'll ask a question or two if what you said doesn't make sense... in text. That way you're not just going back and forth with it like a chat bot." | One question on the card, answered with a tap |
 | Dec 24 | 32 | Said (the owner) | "The voice section might have to be in AI... It's pretty bad. It just doesn't work the way that I need it to work." | The phone's own AI sorts what you say |
 | Dec 24 | 32 | Said (the owner) | "I do like what you did with the voice, where it adds like the stars... I like little tiny interactions like that... we should continue to do things like that." | Kept. The next one is what finishing a to-do feels like |
 | Dec 24 | 32 | Said (the owner) | "Where it says groceries from yesterday and new date… it just looks off." | Buttons in their own column, on the right |
