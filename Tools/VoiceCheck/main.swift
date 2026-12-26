@@ -17,8 +17,12 @@ func day(_ date: Date?) -> String { date.map(short.string) ?? "" }
 // `voicecheck kept` runs only the lists kept aside, `voicecheck seen` only the others: a minute or two each.
 // `voicecheck aloud`: the Mac's voice reads every other list into a file, and Runa's speech engine
 // writes down what it hears. A clean voice in silence, so it's the best case, not a real one.
-let part = CommandLine.arguments.dropFirst().first
-var chosen = cases.enumerated().filter { part == nil || (part == "aloud" ? $0.offset % 2 == 0 : $0.element.kept == (part == "kept")) }.map(\.element)
+// `voicecheck plain`: mostly one thing each. `voicecheck plain seen` leaves out the ones kept aside.
+var words = Array(CommandLine.arguments.dropFirst())
+let isPlain = words.first == "plain"
+if isPlain { words.removeFirst() }
+let part = words.first
+var chosen = (isPlain ? plain : cases).enumerated().filter { part == nil || (part == "aloud" ? $0.offset % 2 == 0 : $0.element.kept == (part == "kept")) }.map(\.element)
 #if os(macOS)
 if part == "aloud" {
     for index in chosen.indices {
