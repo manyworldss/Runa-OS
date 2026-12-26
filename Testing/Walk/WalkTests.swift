@@ -676,7 +676,10 @@ final class WalkTests: XCTestCase {
             if name == "one" {
                 // No day was said, so it's added and that's the end of it.
                 button.tap()
-                XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Added 1 to-do'")).firstMatch.waitForExistence(timeout: 6), "nothing says it was added")
+                // From the second run on, the test phone has it already, and Runa says so.
+                let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Added 1 to-do' OR label CONTAINS 'Already on your list'")).firstMatch
+                XCTAssertTrue(said.waitForExistence(timeout: 6), "nothing says it was added")
+                print("WALK voice one:", said.label)
                 shot("voice-one-added")
                 XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Plan '")).firstMatch.isHittable && app.buttons["Later"].exists, "it pushed a time")
             } else {
