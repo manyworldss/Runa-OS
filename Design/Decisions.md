@@ -10,6 +10,19 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### How Runa speaks first, and what it remembers · Dec 26
+
+- **Decided (the owner):**
+  - Speak first, in moderation: not "10 notifications a day", and nothing that has people "constantly checking the app."
+  - Remember what's relevant, not "random things or everything."
+  - Connect things in someone's week without seeming to know too much.
+  - Say things clearly. "Thursday's packed. Like, what does that mean?"
+  - The owner draws the pictures that know what day it is.
+- **Proposed, in `Design/HowRunaThinks.md`:** hints ride inside the morning note and evening summary, a test for what's worth keeping, "connect things, never guess the story behind them", and the shape of a hint: what's coming, why it matters, what you could do.
+- **Why:** three set times a day left people less stressed than notifications as they come, and none at all made them worry (Fitz et al., 2019). People follow new information when it hooks onto what they already know (Clark & Haviland, 1977).
+- **Still the owner's call:** a trip from start to finish, with a list you can use again, and whether Runway becomes the run-up to one big thing.
+- **For the next build:** Runa missed 8 of 15 made-up ways to write a flight.
+
 ### The AI decides, inside guidelines we set · Dec 26
 
 - **The owner:** "It needs to read it and make a decision based on the guidelines that we give on what to nudge or recommend. Otherwise, it's pointless." Not a chat, not "a one button click kind of thing", and "a little more alive."

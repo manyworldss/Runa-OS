@@ -80,11 +80,11 @@ Nothing here is decided. None of it is being built.
 
 | Idea | What it could be like | Needs AI? |
 |---|---|---|
-| **It answers when you add something** | You add "Miami, Friday". A moment later, under it: "Thursday's packed. Wednesday's your night to pack." | Yes, past trips and birthdays |
-| **It notices what only someone who read the whole week would** | "First free evening since Sunday." "The wedding's the same week as the move. Worth getting the present now." | Sums for the first, AI for the second |
-| **It remembers last time** | "Last trip, you added a charger the morning you left. Put it on the list now?" Only from your own to-dos in Runa | Yes |
+| **It answers when you add something** | You add "Miami, Friday". A moment later, under it: "You leave for Miami on Friday. Thursday is full, so Wednesday evening is a good time to pack." | Yes, past trips and birthdays |
+| **It notices what only someone who read the whole week would** | "Tonight is your first free evening since Sunday." "The wedding is the same week as your move, so this weekend is a good time to get the present." | Sums for the first, AI for the second |
+| **It remembers last time** | "You're going to Miami on Friday. Want to start from your Boston list?" Only from your own lists in Runa | Yes |
 | **It knows when to leave you alone** | On a heavy day Today gets shorter, and hints wait until evening | No |
-| **It looks out for you after** | You land Sunday night: "Monday's clear until noon." No question, nothing to answer | A little |
+| **It looks out for you after** | "You land late on Sunday. Nothing is planned on Monday until noon." No question, nothing to answer | A little |
 | **The picture knows what day it is** | The night before a flight, a small light crosses the sky. On a birthday, a window is lit. The owner's to draw | No |
 | **A page for the week ahead** | On the evening before your week starts, a few lines like an almanac entry, about your week and nobody else's | Yes |
 | **You see it notice** | A new hint arrives with one small movement in the picture, not a badge | No |
@@ -92,6 +92,115 @@ Nothing here is decided. None of it is being built.
 **Claude's pick to try first:** answering when you add something. It's the closest to the study with the babies, it happens while you're looking, and it can't interrupt you.
 
 **While the owner lives with build 36:** write down each time a good friend would have said something and Runa didn't. That's a diary study, a standard way to find out what people need in real life, and it's better than guessing here.
+
+## What the owner said next (Dec 26), and what it means
+
+Proposals, unless it says the owner decided.
+
+### Say it so it makes sense
+
+**The owner:** "The last thing you want is somebody to open the app and they're like, Thursday's packed. Like, what does that mean?... We need to be able to connect those statements together."
+
+They were right about the samples here, and they've been rewritten. "Thursday's packed. Wednesday's your night to pack" used one word for two things, and left the reader to work out how the sentences fit.
+
+- **The research:** people take in something new by hooking it onto something they already know (Haviland & Clark, 1974; Clark & Haviland, 1977). So start with what they know, then say what's new.
+- **The shape of a hint:** what's coming, why it matters, what you could do. "You leave for Miami on Friday. Thursday is full, so Wednesday evening is a good time to pack."
+- **Joined with a "so" or a "because".** Short is good. Missing the link isn't.
+- **Next to what it's about.** A hint about Miami sits by Miami, so the eye makes the connection too.
+- The owner's friend goes over the final words.
+
+### What Runa should remember
+
+**The owner:** "Remembering things that it needs to remember, and not just random things or everything."
+
+- **The research:** people using AI that remembers want to see what it kept and have a say in it (Jones et al., 2025; a 2026 study of ChatGPT's memory). In another study people often couldn't tell which memory an answer came from.
+- **The test:** would it change what Runa does for you next time? If not, it isn't kept. This is value of information, from the owner's November notes (Howard, 1966).
+
+| Keep | Don't keep |
+|---|---|
+| What you put on a trip's list | Who you went with |
+| That you skip gift ideas for coworkers | Why |
+| The part of the day you get things done in | How you seemed that week |
+
+- **Shown when it's used:** "from your Boston list".
+- **One page with all of it,** where you can delete any line.
+
+### Speaking first without being annoying
+
+**The owner:** "I don't think it needs to be sending 10 notifications a day... We don't want them constantly checking the app."
+
+- **The research:** 237 people got their phone's notifications as usual, in batches, or not at all. Three set times a day left people less stressed and more in control. Getting none made them worry about what they were missing (Fitz et al., 2019).
+- **Today:** a morning note on days with something to do, an evening summary, and a reminder before a block you planned. All optional.
+- **Proposed:** hints ride inside the morning note and the evening summary. They don't get notifications of their own. The one exception is something that can't wait until the next one, at most once in a day. Nothing to say means nothing sent.
+
+### Helpful, or knows too much
+
+**The owner:** "You have to find a balance between it feeling weird to know too much information and it connecting things the right way."
+
+- **The research, from ads:** people pull back when they find out information was collected without them knowing (Aguirre et al., 2015). It's less about how much is known than whether they can tell where it came from.
+- **The rule: connect things from your own calendar, never guess the story behind them.** You'd know right away how Runa knew.
+
+| Fine | Too much |
+|---|---|
+| "You're in Miami Friday to Sunday, and Sam's wedding is on Saturday. Do you need to pack something to wear to it?" | "Excited to see Sam get married?" |
+| "Sam's wedding is in two weeks. Do you want to add a present?" Once | A list of ten wedding ideas |
+
+### Flights
+
+**The owner:** "That's going to be half of the way we figure out if someone's traveling."
+
+Runa reads the calendar, not the ticket. If a flight shows in the phone's Calendar app, Runa can see it. Gmail can put flights on a Google calendar by itself, and the iPhone offers to add ones it finds in Mail. Reading the email itself is a later question.
+
+Tried Dec 26 on 15 made-up ways a flight can be written (most with the flight back too). **6 came out right, 1 said "Pack for MIA", and 8 were missed:**
+
+| Written like | Runa |
+|---|---|
+| Flight to Miami (AA 1234) | Right |
+| Flight from Orlando to Miami | Right |
+| Flight: MCO to MIA | "Pack for MIA" |
+| AA 1234 MCO to MIA | Missed |
+| MCO → MIA | Missed |
+| Delta DL 1234 | Missed |
+| JetBlue: Orlando to New York | Missed |
+
+The rules look for the word "flight". A list of airport codes fixes some. Messy titles are what AI is good at, so this is a fair place to test it. **For the next build, when the owner asks for one.**
+
+### A trip, from start to finish
+
+**The owner:** "Maybe that could be what Runway is... This is what you did last time. Do you want to add anything else?... Something that takes the burden off of them."
+
+Everything above meets in one flow:
+
+1. **Runa sees the trip** on the calendar.
+2. **It offers a start.** "You leave for Miami on Friday. Want to start from your Boston list?" The first time, it's a short basic list.
+3. **You add what's different.** Picking from a list is easier than remembering one, an old rule in interface design: recognition rather than recall (Nielsen, 1994).
+4. **It finds the time.** Wednesday evening, because Thursday is full.
+5. **You pack from a live list** on the Lock Screen: "6 of 11", ticking as you go.
+6. **It keeps the list** for next time.
+
+- **Little of this needs AI.** The list, the memory and the time are code. AI helps with step 1, and with step 3 when a wedding means something to wear.
+- **What it changes:** a to-do is a name and one line today (Dec 23). A trip would need a list inside it. The owner's call.
+- **What Runway is:** today it spreads all your to-dos over the week. It could become the run-up to one big thing: a trip, an interview, a wedding. That's easier to explain, and the name fits it better. Claude thinks it's the stronger idea. The owner's call, after living with build 36.
+
+### New iPhone features
+
+**The owner:** "We need to take advantage of all that stuff."
+
+Yes, where the feature fits a job Runa already has. Using one because it's there is how apps get cluttered.
+
+| Feature | The job | Now |
+|---|---|---|
+| **Live list on the Lock Screen and Dynamic Island** | Packing, groceries: things with a start and an end. Apple's own rule is that, and under 8 hours. Ticking off right there is allowed | Not built. **First** |
+| **Tick off from the widget** | Finishing something without opening the app | Not built |
+| **Control Center button** | Say something to Runa from anywhere | Not built |
+| **Siri and the Action button** | Add, ask what's next | Built, still to try on a real phone |
+
+### What Sunflower gets right
+
+**The owner:** "It just gives you an overview of the most important things... it's not overload." And on privacy, "I believe them."
+
+- **When you open it, it has already done the reading.** For Runa: the first line on Today says what matters most right now, and why.
+- **It says what it does with your data, plainly, and nothing in the app makes you doubt it.**
 
 ## Where AI should go, and where it shouldn't
 
@@ -124,13 +233,19 @@ The rule: it goes anywhere it beats what we have, and we check that it does.
 Links were checked through search. We've read summaries of most of these, not the full papers, so read the paper before quoting numbers in an interview.
 
 - Adamczyk, P. D., & Bailey, B. P. (2004). If not now, when? CHI.
+- Aguirre, E., et al. (2015). [Unraveling the personalization paradox](https://openaccess.city.ac.uk/id/eprint/15747/1/AGUIRRE%20et%20al%20%202015%20%282%29.pdf). *Journal of Retailing*.
 - Amershi, S., et al. (2019). [Guidelines for human-AI interaction](https://www.microsoft.com/en-us/research/articles/guidelines-for-human-ai-interaction-eighteen-best-practices-for-human-centered-ai-design/). CHI.
+- Apple. [Live Activities](https://developer.apple.com/design/human-interface-guidelines/live-activities), Human Interface Guidelines.
+- Clark, H. H., & Haviland, S. E. (1977). [Comprehension and the given-new contract](https://web.stanford.edu/~clark/1970s/Clark,%20H.H.%20_%20Haviland,%20S.E.%20_Comprehension%20and%20the%20given-new%20contract_%201977.pdf). It builds on Haviland & Clark (1974), *Journal of Verbal Learning and Verbal Behavior, 13*, 512–521.
+- Fitz, N., et al. (2019). [Batching smartphone notifications can improve well-being](https://scholars.duke.edu/publication/1402953). *Computers in Human Behavior, 101*, 84–94.
 - Horvitz, E. (1999). [Principles of mixed-initiative user interfaces](https://erichorvitz.com/uiact.htm). CHI.
 - Johnson, S., Slaughter, V., & Carey, S. (1998). [Whose gaze will infants follow?](https://www.harvardlds.org/wp-content/uploads/2018/05/Johnson-Whose-gaze-would-infants-follow-The-elicitation-of-gaze-following-in-12-month-olds.pdf) *Developmental Science, 1*(2), 233–238.
+- Jones, B., et al. (2025). [Users' expectations and practices with agent memory](https://younghokim.net/files/papers/jones-agent-memory-chi25lbw.pdf). CHI, late-breaking work. The other two: [ChatGPT's memory](https://dl.acm.org/doi/10.1145/3772318.3791635) (read through a paper that cites it) and [telling which memory was used](https://dl.acm.org/doi/10.1145/3841580.3841621).
 - Khadpe, P., et al. (2020). Conceptual metaphors impact perceptions of human-AI collaboration. CSCW.
 - Lu, Y., et al. (2024). [Proactive Agent](https://arxiv.org/pdf/2410.12361). The numbers come from [PRISM's slides](https://iclr.cc/media/iclr-2026/Slides/10007161.pdf), ICLR 2026.
 - Nahum-Shani, I., et al. (2018). [Just-in-time adaptive interventions in mobile health](https://academic.oup.com/abm/article/52/6/446/4733473). *Annals of Behavioral Medicine, 52*(6), 446–462.
 - Ray, D. G., et al. (2019). [On being forgotten](https://abdn.elsevierpure.com/en/publications/on-being-forgotten-memory-and-forgetting-serve-as-signals-of-inte/). *Journal of Personality and Social Psychology, 116*(2).
 - Reis, H. T., Clark, M. S., & Holmes, J. G. (2004). Perceived partner responsiveness as an organizing construct. Read through [later work that uses it](https://journals.sagepub.com/doi/10.1177/0146167221993349).
+- Nielsen, J. (1994). Ten usability heuristics.
 - Pu, K., et al. (2025). [Assistance or disruption?](https://arxiv.org/abs/2502.18658v3) CHI.
 - Tremoulet, P. D., & Feldman, J. (2000). [Perception of animacy from the motion of a single object](https://journals.sagepub.com/doi/10.1068/p3101). *Perception, 29*(8), 943–951.
