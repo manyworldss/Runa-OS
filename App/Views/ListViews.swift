@@ -83,7 +83,7 @@ struct ListSection: View {
                         .padding(.top, Space.s)
                 }
                 if !ideas.items.isEmpty { suggestions(ideas.from, Array(ideas.items.prefix(Self.ideasShown)), ideas.gemini) }
-                if !items.isEmpty { LockScreenButton(model: model, todo: todo).padding(.top, Space.s) }
+                if items.contains(where: { !$0.done }) { LockScreenButton(model: model, todo: todo).padding(.top, Space.s) }
             } else {
                 Button("Make it a list") {
                     Haptic.choice.play()

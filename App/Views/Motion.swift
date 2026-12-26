@@ -169,24 +169,37 @@ struct FillRule: View {
 
 // MARK: The word is underlined
 
-/// Draws a line under a name an AI put right, so you see which one to check.
+/// Draws a line under the words an AI put right, so you see which one to check. It's the same
+/// text again with only its underline showing, so it stays under the right word on two lines.
 struct Underlined: ViewModifier {
-    let isOn: Bool
+    let name: String
+    /// The words that were put right, in small letters.
+    let words: Set<String>
     @State private var drawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var line: AttributedString {
+        var line = AttributedString(name)
+        line.foregroundColor = .clear
+        for word in words {
+            if let range = line.range(of: word, options: .caseInsensitive) {
+                line[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Theme.soon)
+            }
+        }
+        return line
+    }
+
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .bottomLeading) {
-                if isOn {
-                    Rectangle().fill(Theme.soon).frame(height: 2)
-                        .scaleEffect(x: drawn || reduceMotion ? 1 : 0, anchor: .leading)
-                        .offset(y: 3)
+            .overlay(alignment: .topLeading) {
+                if !words.isEmpty {
+                    Text(line)
+                        .mask(alignment: .leading) { Rectangle().padding(-4).scaleEffect(x: drawn || reduceMotion ? 1 : 0, anchor: .leading) }
                         .accessibilityHidden(true)
                 }
             }
             .onAppear {
-                guard isOn, !reduceMotion else { return }
+                guard !words.isEmpty, !reduceMotion else { return }
                 // Once the card has come up, or nobody would see it.
                 withAnimation(.easeInOut(duration: 0.45).delay(0.5)) { drawn = true }
             }

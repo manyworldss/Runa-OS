@@ -1095,8 +1095,8 @@ private struct VoiceControl: View {
 private struct EditableName: View {
     let name: String
     var font: Font = Theme.sans(.body, .medium)
-    /// A word in it was misheard and put right, so it's the one to check.
-    var isFixed = false
+    /// Words in it that were misheard and put right, so they're the ones to check.
+    var marked: Set<String> = []
     let commit: (String) -> Void
     @State private var editing = false
     @State private var draft = ""
@@ -1119,7 +1119,7 @@ private struct EditableName: View {
             Text(name)
                 .font(font)
                 .lineLimit(2)
-                .modifier(Underlined(isOn: isFixed))
+                .modifier(Underlined(name: name, words: marked))
                 .contentShape(Rectangle())
                 .onTapGesture(perform: start)
                 .onLongPressGesture(perform: start)
@@ -1164,8 +1164,9 @@ private struct HeardList: View {
     @Namespace private var places
 
     private var count: Int { items.isEmpty ? last : items.count }
-    private func isFixed(_ name: String) -> Bool {
-        !fixed.isEmpty && !fixed.isDisjoint(with: name.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init))
+    /// The words in a name that were put right.
+    private func marked(_ name: String) -> Set<String> {
+        fixed.intersection(name.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init))
     }
     /// What the list was called before it came apart, for putting it back.
     @State private var listName = "List"
@@ -1182,7 +1183,7 @@ private struct HeardList: View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.hair) {
                 if isList {
-                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), isFixed: isFixed(items[0].add.name)) { items[0].add.name = $0 }
+                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), marked: marked(items[0].add.name)) { items[0].add.name = $0 }
                         .accessibilityAddTraits(.isHeader)
                 } else {
                     Text(count == 1 ? "Got it" : "Got \(count) things")
@@ -1201,7 +1202,7 @@ private struct HeardList: View {
                 VStack(spacing: 0) {
                     if isList { things }
                     else { ForEach($items) { $item in
-                        HeardRow(item: $item, start: start(item.add), isFixed: isFixed(item.add.name)) {
+                        HeardRow(item: $item, start: start(item.add), marked: marked(item.add.name)) {
                             withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
                         }
                         .glides(Composer.thing(item.add.name), in: places)
@@ -1249,7 +1250,7 @@ private struct HeardList: View {
     private var things: some View {
         ForEach(Array(items[0].things.enumerated()), id: \.element) { index, thing in
             HStack(spacing: Space.s) {
-                EditableName(name: thing, isFixed: isFixed(thing)) { name in
+                EditableName(name: thing, marked: marked(thing)) { name in
                     if !items.isEmpty, items[0].things.indices.contains(index) { items[0].things[index] = name }
                 }
                 Spacer(minLength: Space.s)
@@ -1301,8 +1302,8 @@ private struct HeardRow: View {
     @Binding var item: HeardItem
     /// When it goes on your calendar, as an event.
     let start: Date
-    /// A word in its name was put right.
-    var isFixed = false
+    /// The words in its name that were put right.
+    var marked: Set<String> = []
     let remove: () -> Void
 
     var body: some View {
@@ -1312,7 +1313,7 @@ private struct HeardRow: View {
             : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
-            EditableName(name: Todo.titled(item.add.name), isFixed: isFixed) { name in
+            EditableName(name: Todo.titled(item.add.name), marked: marked) { name in
                 item.add.name = name
                 item.renamed = true
                 item.byModel = false
