@@ -97,8 +97,9 @@ extension RunaModel {
 
     /// What you said, understood: by the bigger AI if you've turned its help on and it answers
     /// in time, else by the phone's own, else by the rules. Each is checked against your words.
-    func understand(_ said: String) async -> Understood {
-        if outside.isHelping, let ask = HeardAsk.make(said: said, names: namesToSend) {
+    /// - Parameter answers: what it asked about this already, and what you told it.
+    func understand(_ said: String, answers: [HeardAsk.Answer] = []) async -> Understood {
+        if outside.isHelping, let ask = HeardAsk.make(said: said, names: namesToSend, answers: answers) {
             // The phone's AI starts too, so nothing's lost if the answer doesn't come.
             intelligence.startSorting(said)
             if let reply = await outside.answer(ask.call, within: 5), let found = ask.understood(reply, now: now, calendar: .current) {

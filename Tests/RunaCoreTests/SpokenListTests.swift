@@ -79,8 +79,9 @@ final class SpokenListTests: XCTestCase {
     func testAShoppingListIsOneToDo() {
         let read = checked("Get batteries, light bulbs and a new mop from Target on Saturday.",
                            [("get batteries", "on Saturday"), ("get light bulbs", "on Saturday"), ("get a new mop", "on Saturday")])
-        XCTAssertEqual(read?.map(\.name), ["get batteries, light bulbs and a new mop"])
+        XCTAssertEqual(read?.map(\.name), ["Get batteries, light bulbs and a new mop from Target"])
         XCTAssertEqual(read?.first?.due, day(26))
+        XCTAssertEqual(checked("Um laundry dishes and take out the trash.", [("wash laundry", "today"), ("do dishes", "today"), ("take out the trash", "today")])?.map(\.name), ["laundry", "do dishes", "take out the trash"])
         XCTAssertEqual(checked("get gas and get a haircut", [("get gas", ""), ("get a haircut", "")])?.count, 2)
     }
 

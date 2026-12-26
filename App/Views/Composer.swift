@@ -96,6 +96,8 @@ struct Composer: View {
     @State private var kind: EntryKind?
     /// Places to be from a spoken list, already on your calendar (for Undo all).
     @State private var addedEvents: [AddedEvent] = []
+    /// Something you said doesn't make sense yet, and Runa asked about it.
+    @State private var asking: Asking?
     /// Background model pass over a reviewed list; cancelled on close/add/cancel.
     @State private var reviewTask: Task<Void, Never>?
     /// The line to type in is showing. Only with the keyboard: see `QuickAddOverlay`.
@@ -115,9 +117,10 @@ struct Composer: View {
                 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard, fixed: fixed,
+                HeardList(items: $heard, fixed: fixed, asking: asking, answer: answer,
                           start: { eventTime(for: $0) }, add: addHeard,
                           cancel: {
+                              asking = nil
                               reviewTask?.cancel()
                               reviewTask = nil
                               if spokenList {
@@ -255,7 +258,7 @@ struct Composer: View {
                 RoundButton(symbol: "keyboard.chevron.compact.down", label: "Close", filled: false) { putAway() }
             }
             if trimmed.isEmpty || dictation.isActive {
-                RoundButton(symbol: "stop.fill", glyph: dictation.isActive ? nil : .mic, label: dictation.isActive ? "Stop listening" : "Say a list",
+                RoundButton(symbol: "stop.fill", glyph: dictation.isActive ? nil : .mic, label: dictation.isActive ? "Stop listening" : "Say it",
                             filled: dictation.isActive) {
                     Haptic.firm.play()
                     typing = false
@@ -436,11 +439,14 @@ struct Composer: View {
     /// Runa heard. Until Dec 17 a single thing went into the text field and raised the
     /// keyboard, so talking to Runa ended in typing.
     private func received(_ said: Dictation.Heard) {
-        let lines = QuickAdd.split(said.text, now: model.now, calendar: .current)
+        var lines = QuickAdd.split(said.text, now: model.now, calendar: .current)
+        // Nothing in it to do yet, but it asked: what you said is there to add as it is.
+        if lines.isEmpty, said.question != nil { lines = [said.text] }
         guard !lines.isEmpty || said.things != nil || said.list != nil else { return }
         typing = false
         focused = false
         fixed = said.fixed
+        asking = said.question.map { Asking(question: $0, said: said.text, answers: said.answers) }
         if let list = list(in: said) {
             reviewTask?.cancel()
             spokenList = true
@@ -462,11 +468,38 @@ struct Composer: View {
         AccessibilityNotification.Announcement(readback).post()
     }
 
-    /// One list with things on it, if that's what you said. The rules find most of them, the
-    /// same on every iPhone. Said with no pauses ("ice plates lemonade"), they can't tell where
-    /// one thing ends, and an AI can.
+    /// What you told it. The AI reads all of it again with your answer in it. If it can't be
+    /// reached, or your answer is private, the answer goes in the to-do as you said it.
+    private func answer(_ words: String) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var now = asking, !now.isThinking, !words.isEmpty else { return }
+        Haptic.choice.play()
+        now.answers.append(HeardAsk.Answer(question: now.question.text, words: words))
+        now.isThinking = true
+        withAnimation(.snappy) { asking = now }
+        let ask = now
+        reviewTask?.cancel()
+        reviewTask = Task { @MainActor in
+            let found = await model.understand(ask.said, answers: ask.answers)
+            guard !Task.isCancelled, asking != nil else { return }
+            withAnimation(.snappy) {
+                if found.isOutside {
+                    received(Dictation.Heard(text: found.text, things: found.things, list: found.list, fixed: found.changed(from: ask.said),
+                                             isOutside: true, question: found.question, answers: ask.answers))
+                } else {
+                    asking = nil
+                    if let last = heard.indices.last { heard[last].add.name += ", " + words.prefix(1).lowercased() + words.dropFirst() }
+                }
+            }
+        }
+    }
+
+    /// One list with things on it, if that's what you said. The bigger AI says whether it is. On
+    /// the phone the rules do: its AI only reads things to do. Said with no pauses ("ice plates
+    /// lemonade"), rules can't tell where one thing ends, and an AI can.
     private func list(in said: Dictation.Heard) -> SaidList? {
-        guard var list = said.list ?? SaidList.read(said.text, now: model.now, calendar: .current) else { return nil }
+        if said.isOutside, said.things != nil { return said.list }
+        guard var list = said.list ?? SaidList.read(said.text, now: model.now, calendar: .current).flatMap({ $0.isClear ? $0 : nil }) else { return nil }
         if list.ranTogether, let things = said.things, things.count > 1 { list.items = things.map { Self.thing($0.name) } }
         return list
     }
@@ -557,7 +590,7 @@ struct Composer: View {
 
     /// What Runa heard, in one sentence, for VoiceOver.
     private var readback: String {
-        Readback.sentence(heard.map { (item: HeardItem) -> Readback.Item in
+        (asking.map { $0.question.text + " " } ?? "") + Readback.sentence(heard.map { (item: HeardItem) -> Readback.Item in
             Readback.Item(name: ([item.add.name] + (item.things.isEmpty ? [] : [item.things.joined(separator: ", ")])).joined(separator: ": "), isEvent: item.kind == .event, due: item.add.due,
                           start: item.kind == .event ? eventTime(for: item.add) : nil)
         }, now: model.now, calendar: .current)
@@ -621,6 +654,16 @@ struct Composer: View {
             placed = [:]
             heard = []
         }
+        asking = nil
+        // Nothing with a day: it's on your list, and that's all there is to do. "Not everything
+        // requires a date and a time. It's just something you got to do" (the owner, Dec 26).
+        // Undo is on the line that says so.
+        if addedEvents.isEmpty, listUndos.isEmpty, !placing.contains(where: \.hasATime) {
+            let known = placing.allSatisfy { already.contains($0.id) }
+            placing = []; already = []
+            onDismiss?()
+            if known { model.say("Already on your list") }
+        }
     }
 
     /// A list on its own opens, so you see it and can add what you forgot. One you had already
@@ -666,6 +709,20 @@ struct Composer: View {
         model.updateTodo(changed)
         if let index = placing.firstIndex(where: { $0.id == todo.id }) { placing[index].name = name }
     }
+}
+
+/// Runa's one question about something you said, and what's been answered.
+struct Asking: Equatable {
+    var question: Understood.Question
+    let said: String
+    var answers: [HeardAsk.Answer] = []
+    /// Your answer is being read.
+    var isThinking = false
+}
+
+private extension Todo {
+    /// You gave it a day or a length, so a time for it means something.
+    var hasATime: Bool { due != nil || minutes != nil }
 }
 
 struct EventDraft: Identifiable {
@@ -910,34 +967,32 @@ private struct MenuChip: View {
 /// text line is hidden, so there's one way to finish; "Type" hands what was heard so
 /// far to the text line instead.
 ///
-/// Each to-do heard becomes a star. The words underneath show exactly what was heard, so
-/// a mishearing is caught before anything is added.
+/// The words underneath show exactly what was heard, so a mishearing is caught before anything
+/// is added. Only the words: until Dec 26 it asked for a list, numbered each piece and gave it a
+/// star while you were still talking, so one thing looked like two before you'd finished saying
+/// it (the owner: "it's always looking for a list"). What it means is worked out after.
 private struct Listening: View {
     let dictation: Dictation
     /// Stop listening and type instead, starting from what was heard.
     let type: (String) -> Void
     let cancel: () -> Void
-    /// To-dos finished so far (one star each), and when the latest settled.
+    /// The star that appears when you're done, and when it did.
     @State private var settled = 0
     @State private var settledAt: Date?
     @State private var finishedAt: Date?
     @State private var listeningAt: Date?
 
-    /// Lines of what was heard shown at once; earlier ones fold into "and 2 before".
-    private static let shown = 4
-    private static let numberWidth: CGFloat = 14
-
     var body: some View {
         // Read again only when the words change: loudness isn't observed (see
         // `Dictation.level`), so this panel isn't rebuilt 50 times a second.
-        let pieces = QuickAdd.split(dictation.transcript, now: Date(), calendar: .current)
+        let words = dictation.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(spacing: Space.l) {
             VStack(spacing: Space.xs) {
                 Text(title)
                     .font(Theme.said(.title2))
                     .foregroundStyle(Theme.text)
                     .contentTransition(.opacity)
-                Text(subtitle(heardAnything: !pieces.isEmpty))
+                Text(subtitle(heardAnything: !words.isEmpty))
                     .font(Theme.aside())
                     .foregroundStyle(Theme.text.opacity(0.86))
                     .multilineTextAlignment(.center)
@@ -953,8 +1008,17 @@ private struct Listening: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.rule).frame(height: 1) }
                 .padding(.horizontal, -Space.l)
 
-            if !pieces.isEmpty {
-                heard(pieces)
+            if !words.isEmpty {
+                Text(words)
+                    .font(Theme.aside(.body))
+                    .foregroundStyle(Theme.text)
+                    // The latest words stay in sight; a long one loses its start.
+                    .lineLimit(6)
+                    .truncationMode(.head)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity)
+                    .accessibilityLabel("Heard: " + words)
             }
 
             HStack(alignment: .top) {
@@ -981,53 +1045,13 @@ private struct Listening: View {
         .onChange(of: dictation.state == .listening, initial: true) { _, hearing in
             if hearing, listeningAt == nil { listeningAt = Date() }
         }
-        .onChange(of: pieces.count) { old, new in
-            // A new piece started, so the one before it is finished: it becomes a star.
-            if new > old, new > 1 {
-                settled = min(new - 1, VoiceSky.most)
-                settledAt = Date()
-                Haptic.soft.play()
-            }
-        }
         .onChange(of: dictation.state == .finishing) { _, finishing in
             finishedAt = finishing ? Date() : nil
-            // The last one is finished too.
-            if finishing, pieces.count > settled {
-                settled = min(pieces.count, VoiceSky.most)
+            if finishing, !words.isEmpty {
+                settled = 1
                 settledAt = Date()
             }
         }
-    }
-
-    /// What was heard, one line per to-do, numbered; the latest in
-    /// muted ink while it's still being said.
-    private func heard(_ pieces: [String]) -> some View {
-        let hidden = max(0, pieces.count - Self.shown)
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            if hidden > 0 {
-                Text("and \(hidden) before")
-                    .font(Theme.sans(.caption))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.leading, Self.numberWidth + Space.s)
-            }
-            ForEach(Array(pieces.enumerated().dropFirst(hidden)), id: \.offset) { index, piece in
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text("\(index + 1)")
-                        .font(Theme.mono(.caption2))
-                        .foregroundStyle(Theme.accentText)
-                        .frame(width: Self.numberWidth, alignment: .leading)
-                    Text(piece)
-                        .font(Theme.aside(.body))
-                        .foregroundStyle(index == pieces.count - 1 ? Theme.muted : Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .transition(.opacity.combined(with: .offset(y: 4)))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeOut(duration: 0.25), value: pieces.count)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Heard: " + pieces.joined(separator: ", "))
     }
 
     private var title: String {
@@ -1046,7 +1070,7 @@ private struct Listening: View {
         if dictation.state == .finishing { return "Checking what you said" }
         return heardAnything
             ? "Pause when you're done, or tap Done."
-            : "Say your list, like “Taxes by Friday. Groceries tomorrow.”"
+            : "What do you need to do?"
     }
 }
 
@@ -1152,6 +1176,9 @@ private struct HeardList: View {
     @Binding var items: [HeardItem]
     /// Misheard words put right by the bigger AI: a line is drawn under them.
     var fixed: Set<String> = []
+    /// Runa's question, when what you said doesn't make sense yet.
+    var asking: Asking? = nil
+    var answer: (String) -> Void = { _ in }
     /// When an event would start (the time said, or the next hour).
     let start: (QuickAdd) -> Date
     let add: () -> Void
@@ -1182,7 +1209,12 @@ private struct HeardList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.hair) {
-                if isList {
+                if let asking {
+                    Text(asking.question.text)
+                        .font(Theme.said(.title3))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                } else if isList {
                     EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), marked: marked(items[0].add.name)) { items[0].add.name = $0 }
                         .accessibilityAddTraits(.isHeader)
                 } else {
@@ -1192,11 +1224,15 @@ private struct HeardList: View {
                 }
                 // Showing it back is half of understanding each other; the other half
                 // is a way to fix what was misheard (Clark & Brennan, 1991).
-                Text([isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
+                Text(asking != nil ? "Or add it the way you said it." : [isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
                       fixed.isEmpty ? nil : "Gemini put a misheard word right.", "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let asking {
+                AskedBack(asking: asking, answer: answer)
+                    .transition(.opacity)
             }
             ScrollView {
                 VStack(spacing: 0) {
@@ -1217,6 +1253,8 @@ private struct HeardList: View {
             // The other way to take it, when Runa read it the wrong way.
             if isList {
                 other("Add as \(items[0].things.count) to-dos instead", splitUp)
+            } else if items.count == 2, items.allSatisfy({ $0.kind == .todo && $0.things.isEmpty }) {
+                other("It's one thing", makeOne)
             } else if couldBeList {
                 other("Make it one list", putTogether)
             }
@@ -1287,6 +1325,20 @@ private struct HeardList: View {
         .buttonStyle(.press)
     }
 
+    /// Runa cut one thing in two.
+    private func makeOne() {
+        guard items.count > 1 else { return }
+        var one = items[0].add
+        for next in items.dropFirst().map(\.add) {
+            // "Sign the forms" in the middle of it is "sign the forms"; Priya stays Priya.
+            let starts = next.name.split(separator: " ").first.map { QuickAdd.doing.contains($0.lowercased()) } ?? false
+            one.name += " and " + (starts ? next.name.prefix(1).lowercased() + next.name.dropFirst() : next.name)
+            one.due = one.due ?? next.due
+            one.minutes = one.minutes ?? next.minutes
+        }
+        items = [HeardItem(add: one, source: one.name)]
+    }
+
     private func splitUp() {
         guard let list = items.first else { return }
         listName = list.add.name
@@ -1295,6 +1347,42 @@ private struct HeardList: View {
 
     private func putTogether() {
         items = [HeardItem(add: QuickAdd(name: listName), source: listName, things: items.map { Composer.thing($0.add.name) })]
+    }
+}
+
+/// The answers to tap, and room for your own. One question at a time, about this one thing, and
+/// then it's over: Runa isn't somewhere to chat.
+private struct AskedBack: View {
+    let asking: Asking
+    let answer: (String) -> Void
+    @State private var own = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if !asking.question.choices.isEmpty {
+                WrapRow {
+                    ForEach(asking.question.choices, id: \.self) { choice in
+                        QuietPillButton(title: choice) { answer(choice) }
+                    }
+                }
+            }
+            HStack(spacing: Space.s) {
+                TextField(asking.question.choices.isEmpty ? "Tell Runa" : "Something else", text: $own)
+                    .textFieldStyle(.plain)
+                    .font(Theme.sans(.body))
+                    .submitLabel(.done)
+                    .onSubmit { answer(own) }
+                    .frame(minHeight: Metrics.target)
+                if asking.isThinking {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel("Reading your answer")
+                }
+            }
+            .hairlineAbove()
+        }
+        .disabled(asking.isThinking)
+        .opacity(asking.isThinking ? 0.55 : 1)
+        .onChange(of: asking.question) { own = "" }
     }
 }
 
@@ -1487,6 +1575,8 @@ private struct PlacePanel: View {
 
     /// The time offered for it, unless something you've just placed is on it.
     private func time(for todo: Todo) -> DateInterval? {
+        // You gave no day, so none is pushed on it. "Pick a time" is there if you want one.
+        guard todo.hasATime else { return nil }
         let others = placed.filter { $0.key != todo.id }.map(\.value.slot)
         return [offered[todo.id], model.todoTimes[todo.id]].compactMap { $0 }
             .first { time in !others.contains { $0.start < time.end && $0.end > time.start } }
@@ -1569,7 +1659,7 @@ private struct PlaceRow: View {
                         .accessibilityLabel("Pick your own time for \(todo.name)")
                     }
                 }
-                if open, time == nil {
+                if open, time == nil, todo.hasATime {
                     Text(PlanTap.noRoom(for: todo, now: model.now).capitalizedFirst)
                         .font(Theme.sans(.footnote))
                         .foregroundStyle(Theme.muted)

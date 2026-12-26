@@ -157,6 +157,7 @@ public struct QuickAdd: Equatable, Sendable {
     /// What people say on the way to the thing itself. Only in a spoken list: typed, "just" or
     /// "well" at the front is probably part of the name.
     private static let talk: [[String]] = [
+        "what do i need to do", "what else do i need to do", "what do i have to do", "what else",
         "i was thinking", "was thinking", "i think", "i guess", "i feel like", "i really should", "i keep forgetting to", "i'm gonna", "i'm going to",
         "before that", "first",
         "i don't know", "i also need to", "i also have to", "i still need to", "i still have to", "i really need to",

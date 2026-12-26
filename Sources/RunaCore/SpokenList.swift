@@ -67,7 +67,9 @@ public enum SpokenList {
         }
         // Half made up, but about something they did say: their own words instead.
         for item in dropped where !item.own.isEmpty && !kept.contains(where: { $0.shares(item) }) {
-            if let theirs = rules.first(where: { $0.shares(item) }), !kept.contains(where: { $0.shares(theirs) }) { kept.append(theirs) }
+            guard let theirs = rules.first(where: { $0.shares(item) }) else { continue }
+            // "Wash laundry", of "laundry dishes": the part they said.
+            kept.append(kept.contains { $0.shares(theirs) } ? Item(item.own.joined(separator: " "), when: item.when, heard: heard) : theirs)
         }
         kept.sort { $0.place < $1.place }
         guard !kept.isEmpty else { return nil }
@@ -77,7 +79,7 @@ public enum SpokenList {
         for (index, item) in kept.enumerated() {
             var add = QuickAdd.parse(item.name, now: now, calendar: calendar)
             let others = kept.enumerated().filter { $0.offset != index }.map(\.element.place)
-            let when = (leads ? wasSaid(item.when, heard: heard) : belongs(item.when, to: item.place, others: others, heard: heard))
+            let when = belongs(item.when, to: item.place, others: others, heard: heard)
                 ? QuickAdd.parse("x " + QuickAdd.figures(item.when), now: now, calendar: calendar) : nil
             // When the AI leads and split it its own way, a day it left off stays off.
             let rule = leads && kept.count != rules.count ? nil : rules.first { $0.shares(item) }.map { QuickAdd.parse($0.name, now: now, calendar: calendar) }
@@ -90,26 +92,32 @@ public enum SpokenList {
         return list.isEmpty ? nil : list.map(\.add)
     }
 
-    /// One thing stays one thing. "Back up my laptop before I update it" isn't also "update my
-    /// laptop", and "ask Priya for my charger" isn't also "buy a charger", whatever the AI makes
-    /// of them. And something they plainly said to do doesn't go missing.
+    /// The AI's split stands, with two things held to what they said. One thing stays one:
+    /// "back up my laptop before I update it" isn't also "update my laptop". And something they
+    /// plainly said to do doesn't go missing.
     private static func together(_ kept: [Item], thoughts: [Thought], heard: [String], now: Date, calendar: Calendar) -> [Item] {
-        var left = kept, out: [Item] = []
-        for thought in thoughts {
+        var list = kept
+        for thought in thoughts where thought.isAction {
             let said = words(thought.said)
-            let mine = left.filter { item in item.own.allSatisfy { word in said.contains { alike($0, word) } } }
-            // Nouns run together ("laundry dishes groceries") are the AI's to tell apart.
-            guard thought.isAction else { continue }
-            left.removeAll { item in mine.contains { $0.name == item.name && $0.place == item.place } }
-            let when = mine.map(\.when).first { !$0.isEmpty } ?? ""
-            // The AI's name for it, unless that leaves out which one, or who, or where. Then theirs,
-            // without the day: a day in a name reads as part of the thing.
-            let whole = Item(QuickAdd.parse(thought.name, now: now, calendar: calendar).name, when: when, heard: heard)
-            let named = mine.count == 1 ? mine[0] : nil
-            let isWhole = named.map { said in whole.content.filter { word in said.content.contains { alike($0, word) } }.count * 4 >= whole.content.count * 3 } ?? false
-            out.append(isWhole || thought.name.split(separator: " ").count > 14 ? named ?? whole : whole)
+            let mine = list.filter { item in !item.own.isEmpty && item.own.allSatisfy { word in said.contains { alike($0, word) } } }
+            // In their words, without the day: a day in a name reads as part of the thing.
+            let name = QuickAdd.parse(thought.name, now: now, calendar: calendar).name
+            let whole = Item(name, when: mine.map(\.when).first { !$0.isEmpty } ?? "", heard: heard)
+            guard !whole.content.isEmpty else { continue }
+            if mine.isEmpty {
+                if !list.contains(where: { item in whole.own.contains { word in item.own.contains { alike($0, word) } } }) { list.append(whole) }
+            } else if mine.count > 1 || (!thought.isRoundabout && !covers(mine[0], whole)) {
+                // Cut up, or it lost which one, or who, or where.
+                list.removeAll { item in mine.contains { $0.name == item.name && $0.place == item.place } }
+                list.append(whole)
+            }
         }
-        return (out + left).sorted { $0.place < $1.place }
+        return list.sorted { $0.place < $1.place }
+    }
+
+    /// It says most of what they said about it.
+    private static func covers(_ item: Item, _ whole: Item) -> Bool {
+        whole.content.filter { word in item.content.contains { alike($0, word) } }.count * 4 >= whole.content.count * 3
     }
 
     /// The words the phone should expect to hear: short names from your own to-dos and calendar.
@@ -176,12 +184,6 @@ public enum SpokenList {
             let leads = start == 0 || ["and", "then", "so", "but"].contains(heard[start - 1]) || !others.contains { $0 < start }
             return leads && !others.contains { other in other == start }
         }
-    }
-
-    /// Those words, in that order.
-    private static func wasSaid(_ when: String, heard: [String]) -> Bool {
-        let said = words(when)
-        return !said.isEmpty && said.count <= heard.count && (0...heard.count - said.count).contains { Array(heard[$0..<$0 + said.count]) == said }
     }
 
     /// "Get batteries", "get light bulbs", "get a mop", said as one list, is one trip and one to-do.

@@ -4,7 +4,7 @@ import Foundation
 import Observation
 import Speech
 
-/// Saying a list out loud: "essay due friday. groceries tomorrow."
+/// Telling Runa what you need to do, out loud.
 ///
 /// Recognition runs on this phone only: nothing you say is sent to a server, which
 /// keeps Runa's rule that what you say or type stays on your devices.
@@ -46,6 +46,10 @@ final class Dictation {
         var fixed: Set<String> = []
         /// Read by the AI off the phone.
         var isOutside = false
+        /// What it needs to know before it makes sense.
+        var question: Understood.Question? = nil
+        /// What it asked about this before, and what you told it.
+        var answers: [HeardAsk.Answer] = []
     }
 
     private(set) var state: State = .idle
@@ -123,7 +127,7 @@ final class Dictation {
         energy = 0
         state = .starting
         guard await Self.permitted() else {
-            state = .unavailable("To hear a list, Runa needs the microphone and speech recognition. Turn them on in Settings → Runa.")
+            state = .unavailable("To hear you, Runa needs the microphone and speech recognition. Turn them on in Settings → Runa.")
             return
         }
         if #available(iOS 26, *), SpeechTranscriber.isAvailable,
@@ -132,7 +136,7 @@ final class Dictation {
             return
         }
         guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            state = .unavailable("This phone can't recognise speech on-device for your language, and Runa won't send your voice anywhere. Use the keyboard's mic instead: say your list there and Runa splits it.")
+            state = .unavailable("This phone can't recognise speech on-device for your language, and Runa won't send your voice anywhere. Use the keyboard's mic instead.")
             return
         }
         do {
@@ -176,7 +180,7 @@ final class Dictation {
             // Cancelled while the model downloaded.
             guard isActive else { await listener?.cancel(); return }
             guard let listener else {
-                state = .unavailable("Couldn't get voice ready on this iPhone. Try again in a moment, or use the keyboard's mic: say your list there and Runa splits it.")
+                state = .unavailable("Couldn't get voice ready on this iPhone. Try again in a moment, or use the keyboard's mic.")
                 return
             }
             modern = listener
@@ -327,7 +331,7 @@ final class Dictation {
             guard !Task.isCancelled, let self, self.state == .finishing else { return }
             self.sorting = nil
             self.state = .idle
-            self.heard = Heard(text: found.text, things: found.things, list: found.list, fixed: found.changed(from: text), isOutside: found.isOutside)
+            self.heard = Heard(text: found.text, things: found.things, list: found.list, fixed: found.changed(from: text), isOutside: found.isOutside, question: found.question)
         }
     }
 

@@ -136,4 +136,15 @@ final class ListsTests: XCTestCase {
                        "To-dos\n• For the party: Plates, Candles\n• Call the bank")
         XCTAssertEqual(SharedList.list(Todo(name: "Call the bank", difficulty: .medium, due: nil), calendar: calendar), "Call the bank")
     }
+
+    /// Said out loud, one trip for two things is one to-do, and "bring it to Theo's" isn't a thing to get.
+    func testNotEverythingIsAList() {
+        for said in ["Get the drill from the garage and bring it to Theo's.", "Buy a present for Maya, something for her new kitchen, by Saturday."] {
+            XCTAssertNil(read(said), said)
+        }
+        XCTAssertEqual(read("Get wrapping paper and tape from the store.")?.isClear, false)
+        for said in ["I need to buy eggs, milk and bread.", "Make a list for the party: ice, plates", "For the party we need ice and plates", "Groceries: milk, eggs"] {
+            XCTAssertEqual(read(said)?.isClear, true, said)
+        }
+    }
 }

@@ -18,6 +18,10 @@ public struct SaidList: Equatable, Sendable {
     /// The things ran together with nothing between them ("milk eggs bread"), so they're one
     /// item until something better splits them (the phone's AI).
     public var ranTogether = false
+    /// They said it's a list, or what it's for, or named at least three things to get. Anything
+    /// less, said out loud, is one thing to do: "get wrapping paper and tape" (the owner, Dec 26:
+    /// "it's always looking for a list… not everything is a list"). Typed, it's still offered.
+    public var isClear = true
 
     // MARK: Reading
 
@@ -68,7 +72,15 @@ public struct SaidList: Equatable, Sendable {
             guard let groups = EventNeeds.groups(#"(?is)"# + pattern, in: text) else { continue }
             let (kind, about, body) = parts(groups)
             guard let body else { continue }
-            if let list = make(kind: kind?.lowercased(), about: about, body: body, asked: index < 2, now: now, calendar: calendar) { return list }
+            guard var list = make(kind: kind?.lowercased(), about: about, body: body, asked: index < 2, now: now, calendar: calendar) else { continue }
+            // "Get …": to get, or to get and do something with?
+            if index == 6 || index == 7 {
+                let words = list.items.map { $0.lowercased().split(separator: " ").map(String.init) }
+                // "…and bring it to Theo's", "…something for her new kitchen".
+                guard !words.contains(where: { ["it", "them", "something", "somewhere", "someone", "maybe"].contains($0.first ?? "") }) else { return nil }
+                list.isClear = words.count > 2 && words.allSatisfy { $0.count <= 3 }
+            }
+            return list
         }
         return nil
     }

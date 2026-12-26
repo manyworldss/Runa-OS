@@ -206,7 +206,7 @@ struct OutsideSetting: View {
             VStack(alignment: .leading, spacing: Space.hair) {
                 Text("Let Gemini help as I go")
                 // Turning it on is the yes, so everything it sends is in this sentence.
-                Text("It fixes misheard words and thinks of what a trip needs. Google gets what you say when you add by voice, names from your lists and calendar, and what you're getting ready for. Private and medical things stay on this phone.")
+                Text("It works out what you mean when you talk to Runa, asks if something isn't clear, and thinks of what a trip needs. Google gets what you say and what you answer, names from your lists and calendar, and what you're getting ready for. Private and medical things stay on this phone.")
                     .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }

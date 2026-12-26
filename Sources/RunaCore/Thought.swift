@@ -16,6 +16,12 @@ struct Thought: Equatable {
     var said: String
     /// It starts with something to do ("call"), so it's surely a to-do. "Laundry" may be one.
     var isAction: Bool
+
+    /// They took the long way round: "we're out of dog food so I need to grab some". An AI's
+    /// shorter name says it better.
+    var isRoundabout: Bool {
+        QuickAdd.owes(name) || QuickAdd.isStatement(name) || name.split(separator: " ").count > 14
+    }
 }
 
 extension QuickAdd {
@@ -37,7 +43,9 @@ extension QuickAdd {
             // How people talk: "um", "no wait", "and I also need to", "and pick up the kids".
             (#"(?i)\b(?:u+m+|u+h+m*|erm|hmm+)\b,?\s*"#, ""),
             (#"(?i)[\s,]+and\s+(?=(?:i|i've|i'm)\s+(?:also\s+|still\s+|really\s+|probably\s+)?(?:need|have|got|gotta|should|want|wanna|don't\s+know)\b)"#, Joint.strong.mark),
-            (#"(?i)[\s,]+and\s+(?=(?:maybe\s+|probably\s+)?(?:"# + (doing + alsoDoing).joined(separator: "|") + #")\s)"#, Joint.and.mark),
+            (#"(?i)[\s,]+and\s+(?=(?:maybe\s+|probably\s+)?(?:"# + (doing + alsoDoing).joined(separator: "|") + #")(?:\s|$|[.,]))"#, Joint.and.mark),
+            // "…, and in the afternoon pick up my suit", "and then Saturday wash the car".
+            (#"(?i)[\s,]+and\s+(?=(?:in\s+the\s+(?:morning|afternoon|evening)|(?:tomorrow|tonight|later|on\s+\w+day|\w+day)(?:\s+(?:morning|afternoon|evening|night))?)\s+(?:"# + (doing + alsoDoing).joined(separator: "|") + #")\s)"#, Joint.strong.mark),
             // "3 p.m." is a time, not the end of a sentence.
             (#"(?i)\b([ap])\.\s?m\."#, "$1m"),
             // Common abbreviations aren't sentence endings ("Meet Dr. Smith at 3pm").
@@ -110,6 +118,9 @@ extension QuickAdd {
                ["to", "by", "over", "into", "through", "back"].contains(before[1]), fetching.contains(core[0]) { return .part(" and ") }
             return .own
         }
+        // One trip: "get batteries, light bulbs and a new mop from Target on Saturday".
+        if joint == .comma, let verb = before.first, ["get", "buy", "grab", "order", "bring", "pack"].contains(verb), before.count > 1,
+           !["due", "by"].contains(where: bare.contains), !bare.contains(where: chores.contains) { return .part(", ") }
         // "They're too small", "we ran out". But "we're out of milk" is something to get.
         if statements.contains(first) { return said.range(of: #"(?i)\bout\s+of\s+\w"#, options: .regularExpression) == nil ? .aside : .own }
         if joint == .strong || hasDay { return .own }
@@ -143,8 +154,14 @@ extension QuickAdd {
     }
 
     /// "I need to", "we should": they said it's something to do.
-    private static func owes(_ said: String) -> Bool {
+    static func owes(_ said: String) -> Bool {
         said.range(of: #"(?i)\b(?:i|we)(?:'ve|'ll|'m)?\s+(?:(?:also|still|really|just|probably|do|definitely)\s+)*(?:need|have\s+to|got\s+to|gotta|should|want\s+to|wanna|must|gonna|going\s+to)\b|\b(?:remind\s+me|remember|don't\s+forget|don't\s+let\s+me\s+forget)\b"#, options: .regularExpression) != nil
+    }
+
+    /// It starts with how things are, not what to do: "my sister's flight lands at six so…".
+    static func isStatement(_ said: String) -> Bool {
+        guard let first = keys(said).first else { return false }
+        return statements.contains(first) || ["my", "our", "the"].contains(first)
     }
 
     private static func keys(_ text: String) -> [String] {
@@ -169,6 +186,10 @@ extension QuickAdd {
         "mop", "move", "open", "organize", "paint", "plan", "plant", "practice", "pump", "register", "remind", "remove", "replace", "reschedule",
         "research", "respond", "scan", "sell", "set", "ship", "shred", "sort", "sweep", "swing", "switch", "thank", "throw", "try", "turn", "unpack",
         "update", "upload", "visit", "wipe", "work",
+    ]
+    /// Things that are to-dos by themselves, so not one more thing to buy.
+    private static let chores: Set<String> = [
+        "laundry", "dishes", "groceries", "trash", "recycling", "gym", "homework", "essay", "report", "paper", "rent", "bills", "bill", "workout", "vacuum", "appointment",
     ]
     private static let fetching: Set<String> = ["get", "grab", "buy", "pick", "return", "drop", "mail", "ask", "see", "find", "look", "throw", "donate", "ship", "send"]
 

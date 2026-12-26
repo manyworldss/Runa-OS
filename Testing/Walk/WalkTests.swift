@@ -654,29 +654,54 @@ final class WalkTests: XCTestCase {
     /// how well it hears is checked on a real phone.
     func testVoice() {
         for (name, said, things) in [
+            ("one", "Return the shoes. They're too small.", ["shoes"]),
+            ("two-breaths", "Finish the slides. The ones for the design review.", ["design review"]),
             ("list", "Okay so I need to call the bank tomorrow and then I gotta pick up the dry cleaning and um probably get groceries at some point this weekend.", ["bank", "dry cleaning", "groceries"]),
             ("changed", "I've been so tired lately but I still need to go to the gym and water the plants, no wait, wash the car.", ["gym", "car"]),
         ] {
             app.launchArguments = ["-RunaOpen", "voice", "-RunaSay", said]
             app.launch()
-            let checking = text("Checking what you said")
-            XCTAssertTrue(checking.waitForExistence(timeout: 60), "never finished listening")
-            let start = Date()
-            shot("voice-\(name)-checking")
+            // What it says while it listens, before anything's been said.
+            if text("What do you need to do?").waitForExistence(timeout: 10), name == "one" { shot("voice-listening") }
             let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add all' OR label == 'Add it'")).firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 20), "no list came up")
-            print("WALK voice \(name): list after \(String(format: "%.1f", Date().timeIntervalSince(start))) s, \(button.label)")
-            shot("voice-\(name)")
-            XCTAssertEqual(button.label, "Add all \(things.count)")
+            XCTAssertTrue(button.waitForExistence(timeout: 80), "nothing came up for “\(name)”")
+            print("WALK voice \(name): \(button.label)")
+            XCTAssertEqual(button.label, things.count == 1 ? "Add it" : "Add all \(things.count)")
             sleep(1)
             shot("voice-\(name)")
             let names = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'More for '")).allElementsBoundByIndex.map(\.label)
             print("WALK voice \(name):", names)
-            for thing in things { XCTAssertTrue(names.contains { $0.contains(thing) }, "\(thing) isn't in the list") }
-            XCTAssertFalse(names.contains { $0.contains("plants") || $0.contains("tired") }, "something that isn't a to-do is in the list")
-            app.buttons["Cancel"].firstMatch.tap()
+            for thing in things { XCTAssertTrue(names.contains { $0.contains(thing) }, "\(thing) isn't there") }
+            XCTAssertFalse(names.contains { $0.contains("plants") || $0.contains("tired") || $0.contains("small") }, "something that isn't a to-do is there")
+            if name == "one" {
+                // No day was said, so it's added and that's the end of it.
+                button.tap()
+                XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Added 1 to-do'")).firstMatch.waitForExistence(timeout: 6), "nothing says it was added")
+                shot("voice-one-added")
+                XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Plan '")).firstMatch.isHittable && app.buttons["Later"].exists, "it pushed a time")
+            } else {
+                app.buttons["Cancel"].firstMatch.tap()
+            }
             app.terminate()
         }
+    }
+
+    /// Something that wouldn't make sense tomorrow: Runa asks once, in words, and it's answered with a tap.
+    func testVoiceAsks() {
+        app.launchArguments = ["-RunaOpen", "voice", "-RunaGemini", "sample", "-RunaSay", "call the guy about the sink"]
+        app.launch()
+        XCTAssertTrue(text("Which guy?").waitForExistence(timeout: 80), "it didn't ask")
+        sleep(1)
+        shot("asks")
+        XCTAssertTrue(app.buttons["Add it"].exists, "you can't add it as you said it")
+        tap(app.buttons["The plumber"].firstMatch, "The plumber")
+        shot("asks-thinking")
+        let more = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'More for Call the plumber about the sink'")).firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the answer didn't go in")
+        XCTAssertFalse(text("Which guy?").exists, "still asking")
+        sleep(1)
+        shot("asks-answered")
+        app.buttons["Add it"].firstMatch.tap()
     }
 
     /// Setup from the start, to the end.

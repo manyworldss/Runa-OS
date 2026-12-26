@@ -19,6 +19,11 @@ func day(_ date: Date?) -> String { date.map(short.string) ?? "" }
 // writes down what it hears. A clean voice in silence, so it's the best case, not a real one.
 // `voicecheck plain`: mostly one thing each. `voicecheck plain seen` leaves out the ones kept aside.
 var words = Array(CommandLine.arguments.dropFirst())
+// `voicecheck gemini`: all of them, read by Gemini. It asks for a key.
+if words.first == "gemini" {
+    await askGemini(plain.filter { !$0.kept } + cases, now: now, calendar: calendar, day: day)
+    exit(0)
+}
 let isPlain = words.first == "plain"
 if isPlain { words.removeFirst() }
 let part = words.first
@@ -39,6 +44,8 @@ let ruled = chosen.map { said in
     })
 }
 report("Rules", ruled)
+// Without the bigger AI, the rules say whether it was a list of things to get.
+for said in chosen { if let list = SaidList.read(said.text, now: now, calendar: calendar), list.isClear { print("  a list:", said.text, "->", list.name, list.items) } }
 
 /// What the AI answered, one line for each: its things, then how long it took. Kept in a file with
 /// `VOICE_ANSWERS=<file>`, and read from it again if it's there, so the check around the AI can be

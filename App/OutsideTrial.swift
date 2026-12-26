@@ -221,6 +221,14 @@ private struct SampleAsker: Asker {
         case .heard:
             // Hears one word right, and leaves the rest to be read by the rules.
             let said = call.text.split(separator: "\n").dropFirst().first.map(String.init) ?? ""
+            // "Call the guy about the sink": which guy? Then it knows.
+            if said.lowercased().contains("the guy") {
+                let told = call.text.range(of: "They answered: ").map { String(call.text[$0.upperBound...].prefix { $0 != "\n" }) }
+                let name = told.map { "Call \($0.lowercased()) about the sink" } ?? "Call the guy about the sink"
+                let answer: [String: Any] = ["heard": said, "things": [["name": name, "when": ""]], "list": ["name": "", "items": [String]()] as [String: Any],
+                                             "question": told == nil ? "Which guy?" : "", "choices": told == nil ? ["The plumber", "The landlord"] : []]
+                return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
+            }
             let answer: [String: Any] = ["heard": said.replacingOccurrences(of: "my ami", with: "Miami", options: .caseInsensitive),
                                          "things": [String](), "list": ["name": "", "items": [String]()] as [String: Any]]
             return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
