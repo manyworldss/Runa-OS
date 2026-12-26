@@ -69,7 +69,7 @@ The owner asked about "Xplo plan" (most likely Exoplan, by its sound and because
 
 # Things (Dec 26, 2026)
 
-The owner asked whether to look into it. Read through search summaries of press, store pages and the makers' blog. We haven't used it for this.
+The owner wanted to see what it's doing, because it's "on a bunch of lists and clearly it did something well." To know what's out there, not to build from it. Read through search summaries of press, store pages and the makers' blog. We haven't used it for this.
 
 | | Things | Runa |
 |---|---|---|
@@ -78,11 +78,14 @@ The owner asked whether to look into it. Read through search summaries of press,
 | Who does the noticing | You, or an AI app you connect and ask | Runa |
 | Price | Paid once per device: $9.99 on iPhone, $49.99 on Mac | Not decided |
 
+- **Why it's on the lists:** Apple named it Mac App of the Year this month. Reviews keep praising the same things: how it looks and moves, how easy it is to give a to-do a date, that it stays in step on every device, and that you pay once. It got there by getting better slowly, not by starting over.
+- **What people miss:** sharing lists, and anything that isn't Apple. Both are fine for Runa to leave out for now.
 - **New on Dec 22:** version 3.26 lets ChatGPT and Claude work with your to-dos, as a public beta, off until you turn it on. Reports say the full version runs on the Mac, and the cloud one only adds to-dos for now.
 - **What that means:** "an AI that can see my list" isn't special any more. You still have to ask it. Remembering to ask is the part people forget, and a reminder works best when something brings it up at the right moment (McDaniel & Einstein, 2000). That's Runa's side of it, and the 6 in 10 question is how we find out if it works.
 - **Worth studying:** how little it takes to give a to-do a day, and how much it leaves off the screen.
 - **Not to copy:** projects, areas and headings. They ask people to organise. Runa would become a smaller Things.
-- **Parked: reading to-dos from Things.** Apple's Reminders comes first. It's worth a look if testers say their to-dos live in Things.
+- **Runa's edge (the owner, Dec 26):** it finds free time, looks ahead, offers hints, and looks at *what* you're doing, not just when. "Maybe remember to pack because they're going on a trip."
+- **Where to be careful with that:** no single part of it is ours alone. Composed writes prep steps for an event too. What we haven't seen in the apps we've checked is the whole of it: noticing, checking what's already on your list, then finding the time.
 
 # What gets people to pay (Dec 24, 2026)
 
