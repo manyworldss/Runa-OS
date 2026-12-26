@@ -30,6 +30,8 @@ final class ListsTests: XCTestCase {
             ("I need to buy milk, eggs and bread", "Shopping", ["Milk", "Eggs", "Bread"]),
             ("Shopping list, milk, eggs, bread", "Shopping", ["Milk", "Eggs", "Bread"]),
             ("Pack my charger, headphones and shoes for Miami", "Pack for Miami", ["My charger", "Headphones", "Shoes"]),
+            ("I need to pack for Miami. Bring sunscreen, a charger, and a towel.", "Pack for Miami", ["Sunscreen", "Charger", "Towel"]),
+            ("Pack for the ski trip, gloves, goggles and a hat", "Pack for the ski trip", ["Gloves", "Goggles", "Hat"]),
             ("Packing list for Miami: charger, headphones, shoes", "Pack for Miami", ["Charger", "Headphones", "Shoes"]),
             ("Get ice and plates for the party", "For the party", ["Ice", "Plates"]),
             ("Party: ice, plates, candles", "Party", ["Ice", "Plates", "Candles"]),

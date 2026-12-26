@@ -1080,6 +1080,15 @@ struct TodoPage: ViewModifier {
     }
 }
 
+private struct PageHeight: ViewModifier {
+    let isTall: Bool
+    @Binding var height: PresentationDetent
+
+    func body(content: Content) -> some View {
+        if isTall { content.presentationDetents([.large]) } else { content.presentationDetents([.medium, .large], selection: $height) }
+    }
+}
+
 /// A to-do's own page: its name, its day and its time. Each tap happens at once, on your list
 /// and on your calendar, and what you picked is what's filled in.
 ///
@@ -1096,7 +1105,9 @@ struct TodoEditor: View {
     @State private var pickingDay = false
     /// Picking the exact time.
     @State private var choosing = false
-    @State private var height: PresentationDetent
+    @State private var height: PresentationDetent = .medium
+    /// A list wants the room. An ordinary to-do leaves the page in view behind it.
+    private let isTall: Bool
     @FocusState private var naming: Bool
     /// Times to choose from, besides the one it has.
     private static let offers = 3
@@ -1106,9 +1117,7 @@ struct TodoEditor: View {
         self.todo = todo
         self.focusName = focusName
         _name = State(initialValue: todo.name)
-        // A list wants the room. An ordinary to-do leaves the page in view behind it.
-        let isList = !model.list(of: todo).isEmpty || model.isInReminders(todo.name) || EventNeeds.isPacking(todo.name) || todo.isList
-        _height = State(initialValue: isList ? .large : .medium)
+        isTall = !model.list(of: todo).isEmpty || model.isInReminders(todo.name) || EventNeeds.isPacking(todo.name) || todo.isList
     }
 
     /// As it is now, not as it was when this opened.
@@ -1163,7 +1172,8 @@ struct TodoEditor: View {
             .animation(.snappy(duration: 0.25), value: planned)
         }
         .runaSurface()
-        .presentationDetents([.medium, .large], selection: $height)
+        // Only the one height for a list: with both, iOS opens at half whatever it's asked for.
+        .modifier(PageHeight(isTall: isTall, height: $height))
         .presentationDragIndicator(.visible)
         .onDisappear(perform: rename)
         #if DEBUG && targetEnvironment(simulator)

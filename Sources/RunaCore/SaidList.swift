@@ -50,6 +50,8 @@ public struct SaidList: Equatable, Sendable {
              { ($0[1], nil, $0[2]) }),
             // "For the party we need ice, plates and candles."
             (ask + #"for\s+(.{2,40}?)"# + gap + #"(.+)$"#, { (nil, $0[1], $0[2]) }),
+            // "I need to pack for Miami. Bring sunscreen, a charger and a towel."
+            (ask + #"(?:"# + need + #"\s+)?(?:pack|packing|to\s+pack)\s+for\s+(.{2,40}?)"# + gap + #"(.+)$"#, { ("packing", $0[1], $0[2]) }),
             // "Pack a charger, headphones and shoes for Miami."
             (ask + #"(?:"# + need + #"\s+)?(pack|packing|to\s+pack)\s*[:,]?\s+(.+?)(?:\s+for\s+([^,]{2,40}?))?[.!]?$"#, { ("packing", $0[3], $0[2]) }),
             // "Groceries: milk, eggs."

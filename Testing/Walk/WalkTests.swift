@@ -375,6 +375,31 @@ final class WalkTests: XCTestCase {
         XCTAssertFalse(phone.staticTexts["1 left"].exists, "it stayed after the list was done")
     }
 
+    /// Five taps on the version open the trial and go to it; five more put it away. Both of
+    /// its switches are off until someone turns one on, and it says what's sent.
+    func testTrial() {
+        open(["-outsideTrialRevealed", "NO", "-outsideTrialOn", "NO", "-outsideTrialHelps", "NO"])
+        tap(app.buttons["Settings"].firstMatch, "Settings")
+        let version = text("Version ")
+        guard find(version) else { return XCTFail("no version in Settings") }
+        version.tap(withNumberOfTaps: 5, numberOfTouches: 1)
+        sleep(2)
+        shot("trial-1")
+        let help = app.switches.matching(NSPredicate(format: "label CONTAINS 'Let Gemini help as I go'")).firstMatch
+        XCTAssertTrue(help.exists && help.isHittable, "Settings didn't go to the trial")
+        XCTAssertEqual(help.value as? String, "0", "it's on before anyone turned it on")
+        if help.exists {
+            help.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            sleep(1)
+            XCTAssertTrue(app.secureTextFields.firstMatch.exists || app.textFields.firstMatch.exists, "nowhere to put a key")
+            shot("trial-2-on")
+        }
+        find(version)
+        version.tap(withNumberOfTaps: 5, numberOfTouches: 1)
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["Trial"].exists, "five more taps didn't put it away")
+    }
+
     /// The same by voice, and the two ways to take it when Runa read it wrong.
     func testListByVoice() {
         app.launchArguments = ["-RunaPictures", "YES", "-RunaOpen", "voice",
@@ -391,7 +416,9 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 3), "it didn't go back together")
         make.tap()
         XCTAssertTrue(app.staticTexts["4 things"].waitForExistence(timeout: 5), "its page didn't open")
+        sleep(1)
         shot("listvoice-3-page")
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.isHittable, "a list's page isn't tall enough to see all of it")
     }
 
     /// Gemini, played by a sample, puts a misheard word right, and the card says so.
@@ -420,12 +447,9 @@ final class WalkTests: XCTestCase {
         print("WALK offered:", crosses)
         guard let first = crosses.first, crosses.count > 1 else { return XCTFail("too little to get ready: \(crosses)") }
         tap(app.buttons["Add all \(crosses.count)"].firstMatch, "Add all")
-        XCTAssertTrue(app.staticTexts["Your steps"].waitForExistence(timeout: 4), "nothing was added")
-        sleep(1)
-        shot("runway-2-added")
-        XCTAssertFalse(app.staticTexts["To get ready"].exists, "it offers what was just added")
-        // Taken back, and this time without the first.
-        if tap(app.buttons["Undo"].firstMatch, "Undo") {
+        // Taken back at once (the note leaves after 3.5 seconds), and this time without the last.
+        if app.buttons["Undo"].firstMatch.waitForExistence(timeout: 4) {
+            app.buttons["Undo"].firstMatch.tap()
             XCTAssertTrue(app.buttons[first].waitForExistence(timeout: 4), "Undo didn't bring the offer back")
             let last = crosses[crosses.count - 1]
             tap(app.buttons[last].firstMatch, last)
@@ -433,7 +457,9 @@ final class WalkTests: XCTestCase {
             tap(app.buttons.matching(NSPredicate(format: "label == 'Add it' OR label BEGINSWITH 'Add all'")).firstMatch, "Add the rest")
             XCTAssertTrue(app.staticTexts["Your steps"].waitForExistence(timeout: 4), "the rest wasn't added")
             sleep(1)
-        }
+        } else { XCTFail("no way to take it back") }
+        XCTAssertFalse(app.staticTexts["To get ready"].exists, "it offers what was just added")
+        shot("runway-2-added")
 
         let line = app.textFields["Add a step"].firstMatch
         if tap(line, "the line for a step") {

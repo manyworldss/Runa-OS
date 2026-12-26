@@ -1158,6 +1158,8 @@ private struct HeardList: View {
     @State private var last = 0
 
     private var count: Int { items.isEmpty ? last : items.count }
+    /// What the list was called before it came apart, for putting it back.
+    @State private var listName = "List"
 
     /// The whole of what you said was one list: its name on top, and what's on it under that.
     private var isList: Bool { items.count == 1 && !items[0].things.isEmpty }
@@ -1269,11 +1271,12 @@ private struct HeardList: View {
 
     private func splitUp() {
         guard let list = items.first else { return }
+        listName = list.add.name
         items = list.things.map { HeardItem(add: QuickAdd(name: $0, due: list.add.due), source: $0) }
     }
 
     private func putTogether() {
-        items = [HeardItem(add: QuickAdd(name: "List"), source: "List", things: items.map { Composer.thing($0.add.name) })]
+        items = [HeardItem(add: QuickAdd(name: listName), source: listName, things: items.map { Composer.thing($0.add.name) })]
     }
 }
 

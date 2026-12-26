@@ -20,6 +20,10 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        ScrollViewReader { reader in page(reader) }
+    }
+
+    private func page(_ reader: ScrollViewProxy) -> some View {
         VerticalPage {
             // Lazy: building every look, colour and icon up front held the screen still for
             // over a second the first time Settings opened (simulator, Dec 22).
@@ -141,7 +145,7 @@ struct SettingsView: View {
 
                 #if os(iOS)
                 if OutsideTrial.isIncluded, model.outside.isRevealed {
-                    SettingsGroup("Trial", .chip) { OutsideSetting(model: model) }
+                    SettingsGroup("Trial", .chip) { OutsideSetting(model: model) }.id("trial")
                 }
                 #endif
 
@@ -182,7 +186,17 @@ struct SettingsView: View {
                             // A finger's height to tap, and no more room on the page.
                             .padding(.vertical, Space.m)
                             .contentShape(Rectangle())
-                            .onTapGesture(count: 5) { Haptic.success.play(); withAnimation(.snappy) { model.outside.reveal() } }
+                            .onTapGesture(count: 5) {
+                                Haptic.success.play()
+                                withAnimation(.snappy) { model.outside.reveal() }
+                                // It opens further up, out of sight: go to it (the owner,
+                                // Dec 25: "im not seeing anywhere to put an api key?").
+                                guard model.outside.isRevealed else { return }
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .milliseconds(150))
+                                    withAnimation(.snappy) { reader.scrollTo("trial", anchor: .center) }
+                                }
+                            }
                             .padding(.vertical, -Space.m)
                     }
                     Text("Icons from Phosphor. Type set in Besley, Source Serif, Inter and Martian Mono.")

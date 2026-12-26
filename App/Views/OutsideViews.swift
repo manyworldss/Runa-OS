@@ -118,7 +118,8 @@ struct WhatsSent: View {
     var body: some View {
         // Read once as it opens, so what you're reading doesn't change under you.
         let ask = model.outsideAsk
-        let byItself = send == nil && model.outside.isHelping ? examples : []
+        // Before there's a key too: reading this is how you decide to put one in.
+        let byItself = send == nil && model.outside.helps ? examples : []
         VerticalPage {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack(alignment: .firstTextBaseline) {
@@ -129,8 +130,10 @@ struct WhatsSent: View {
                         .font(Theme.sans(.body, .semibold))
                         .foregroundStyle(Theme.accentText)
                 }
-                if !byItself.isEmpty { Theme.label("When you ask what you're forgetting") }
-                sent(ask.text)
+                if byItself.isEmpty || model.outside.isOn {
+                    if !byItself.isEmpty { Theme.label("When you ask what you're forgetting") }
+                    sent(ask.text)
+                }
                 if ask.keptBack > 0 {
                     Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
                         .font(Theme.sans(.subheadline, .medium))
@@ -254,7 +257,7 @@ struct OutsideSetting: View {
     private func save() {
         guard !key.isEmpty else { return }
         couldntSave = !model.outside.save(key: key)
-        if !couldntSave { key = ""; Haptic.success.play() }
+        if !couldntSave { key = ""; Haptic.success.play(); model.lookAhead() }
     }
 }
 #endif
