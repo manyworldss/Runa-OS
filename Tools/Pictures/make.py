@@ -132,6 +132,20 @@ def themes(name):
     save(canvas, name)
 
 
+def talking(name):
+    """Every theme's picture while it listens, at night."""
+    column = 480
+    canvas = Image.new("RGB", (column * 5, 1040))
+    face = ImageFont.truetype(str(fonts / "Besley-SemiBold.ttf"), 44)
+    for n, (look, title) in enumerate(THEMES):
+        shot = screen(f"listening-{look}")
+        panel = Image.new("RGB", (column, 1040), page_colour(shot))
+        ImageDraw.Draw(panel).text((column / 2, 74), title, font=face, fill="#FFFFFF", anchor="mm")
+        place(panel, phone(shot, 392), 44, 145)
+        canvas.paste(panel, (n * column, 0))
+    save(canvas, name)
+
+
 def stills():
     hero("hero-day.png", "week", "today-slate-light", "voice")
     hero("hero-night.png", "week-dark", "today-slate-dark", "voice-dark")
