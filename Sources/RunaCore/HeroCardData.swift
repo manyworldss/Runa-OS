@@ -82,7 +82,7 @@ public struct HeroCardData: Equatable, Sendable {
         now: Date,
         calendar: Calendar
     ) -> HeroCardData {
-        let openTodos = todos.filter { !$0.done }
+        let openTodos = todos.filter(\.comesUp)
         let totalOpenMinutes = Int((freeStretches.reduce(0.0) { $0 + $1.duration } / 60).rounded())
         let baseline = Self.baselineLine(profile: profile, week: week)
 

@@ -12,6 +12,8 @@ public struct SaidList: Equatable, Sendable {
     public var name: String
     public var items: [String]
     public var due: Date?
+    /// They said it can wait (`Todo.noRush`).
+    public var noRush = false
     /// What else was said, before and after it: to-dos of their own.
     public var before = ""
     public var after = ""
@@ -45,7 +47,11 @@ public struct SaidList: Equatable, Sendable {
     private static let gap = #"(?:\s*[:,.;–-]+\s*(?:"# + need + #"\s+)?|\s+(?:"# + need + #"|with|like)\s+)"#
     private static let shops = #"(?:the\s+)?(?:grocery\s+store|grocery|supermarket|groceries)"#
 
-    private static func opening(_ text: String, now: Date, calendar: Calendar) -> SaidList? {
+    private static func opening(_ whole: String, now: Date, calendar: Calendar) -> SaidList? {
+        // "At some point I need to get batteries, light bulbs and a mop."
+        let first = matches(#"[.!?\n]"#, in: whole).first.map { String(whole[..<$0.lowerBound]) } ?? whole
+        let (awake, waits) = QuickAdd.resting(first)
+        let text = waits ? awake + whole.dropFirst(first.count) : whole
         let patterns: [(String, (([String?]) -> (kind: String?, about: String?, body: String?)))] = [
             // "Make a list for the party: ice, plates", "Grocery list. Milk, eggs."
             (ask + #"(?:make|start|create|write|do|add|new)?\s*(?:me\s+)?(?:a|an|my|the|one)?\s*(?:new\s+|quick\s+|little\s+|short\s+)*(grocery|groceries|shopping|packing|\w+)?\s*\blist\b\s*(?:for|called|named)\s+(.{2,40}?)"# + gap + #"(.+)$"#,
@@ -80,6 +86,7 @@ public struct SaidList: Equatable, Sendable {
                 guard !words.contains(where: { ["it", "them", "something", "somewhere", "someone", "maybe"].contains($0.first ?? "") }) else { return nil }
                 list.isClear = words.count > 2 && words.allSatisfy { $0.count <= 3 }
             }
+            list.noRush = waits && list.due == nil
             return list
         }
         return nil

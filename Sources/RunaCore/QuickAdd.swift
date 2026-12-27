@@ -20,6 +20,9 @@ public struct QuickAdd: Equatable, Sendable {
     /// usually an appointment, not a to-do, so the composer offers to put it on your
     /// calendar. A time on a deadline ("due fri 5pm") isn't kept: that's still a to-do.
     public var time: Clock?
+    /// They said it can wait: "at some point", "no rush", "it's not that important"
+    /// (`Todo.noRush`). Never with a day or a time.
+    public var noRush: Bool
 
     public struct Clock: Equatable, Sendable {
         public var hour: Int
@@ -30,11 +33,12 @@ public struct QuickAdd: Equatable, Sendable {
         }
     }
 
-    public init(name: String, minutes: Int? = nil, due: Date? = nil, time: Clock? = nil) {
+    public init(name: String, minutes: Int? = nil, due: Date? = nil, time: Clock? = nil, noRush: Bool = false) {
         self.name = name
         self.minutes = minutes
         self.due = due
         self.time = time
+        self.noRush = noRush && due == nil && time == nil
     }
 
     /// When it would start as an event: the day said (today if none) at the time said.
@@ -56,8 +60,8 @@ public struct QuickAdd: Equatable, Sendable {
     }()
 
     static func withoutAsides(_ line: String) -> String {
-        // "Get groceries at some point" is "get groceries": they're saying it can wait.
-        (asides + [#"(?i)(?<=\w)[\s,]+(?:at\s+some\s+point|sometime\s+soon|when(?:ever)?\s+i\s+(?:can|get\s+a\s+chance|have\s+(?:the\s+)?time))(?=[\s,.]|$)"#])
+        // "Call the bank when I get a chance" is "call the bank".
+        (asides + [#"(?i)(?<=\w)[\s,]+(?:sometime\s+soon|when(?:ever)?\s+i\s+(?:can|get\s+a\s+chance|have\s+(?:the\s+)?time))(?=[\s,.]|$)"#])
             .reduce(line) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
     }
 
@@ -69,7 +73,8 @@ public struct QuickAdd: Equatable, Sendable {
         // A time of day first, so "3pm" is never read as a size or a date. Then phrases
         // ("end of the week", "a couple hours", "next friday"), then single words, then
         // Apple's date reader for anything else that looks like a date.
-        let (timeless, time) = clock(in: withoutAsides(line))
+        let (awake, waits) = resting(line)
+        let (timeless, time) = clock(in: withoutAsides(awake))
         let (rest, phraseMinutes, phraseDue) = phrases(in: timeless, today: today, calendar: calendar)
         var result = words(in: rest, today: today, calendar: calendar)
         result.time = time
@@ -79,7 +84,47 @@ public struct QuickAdd: Equatable, Sendable {
             result.due = date
             result.name = remaining
         }
+        // "Get groceries at some point this weekend" has a day, and the day wins.
+        result.noRush = waits && result.due == nil && result.time == nil
         return result
+    }
+
+    // MARK: It can wait
+
+    /// Only words that say it plainly. "When I get a chance" isn't here: putting something away
+    /// that they wanted to be reminded of is the worse mistake, and the other one is a tap.
+    private static let waits = #"(?:at\s+some\s+point|eventually|some\s?day|one\s+of\s+these\s+days|no\s+(?:rush|hurry)|not\s+(?:(?:that|all|super|very|really|too|so)\s+)*(?:important|urgent|a\s+(?:priority|big\s+deal)))"#
+    private static let itIs = #"(?:(?:it|this|that|there)(?:'s|\s+is)\s+)?(?:really\s+)?"#
+    private static let onTheWay = #"(?:(?:and|so|okay|ok|also|maybe|but|oh|well|then|just)[\s,]+)*"#
+
+    /// A line without the words that say it can wait, and whether it had them: "get a new
+    /// microphone at some point", "new headset, no rush", "eventually fix the blinds".
+    static func resting(_ line: String) -> (text: String, waits: Bool) {
+        let plain = line.replacingOccurrences(of: "\u{2019}", with: "'")
+        var rules = [
+            // After it.
+            #"(?i)(?<=[\w)"”])[\s,.;:–—-]+"# + onTheWay + itIs + waits + #"(?:\s+(?:though|or\s+anything|really))?(?=\s*[,.;!]|\s*$)"#,
+            // Before it: "Eventually I need to…".
+            #"(?i)^[\s,.]*"# + onTheWay + itIs + waits + #"[\s,.:;–—-]+(?:(?:but|and)\s+)?(?=\w)"#,
+            // In the middle of it: "I should eventually replace the filter".
+            #"(?i)(?<=\w)[\s,]+(?:at\s+some\s+point|eventually)(?=\s)"#,
+        ]
+        // "Tell Sam there's no rush" is what to tell Sam.
+        if plain.range(of: #"(?i)^\W*(?:tell|text|email|message|let|say|remind)\b.*\b(?:no\s+(?:rush|hurry)|not\b.*\b(?:important|urgent))"#, options: .regularExpression) != nil { rules = Array(rules.suffix(1)) }
+        let left = rules.reduce(plain) { $0.replacingOccurrences(of: $1, with: "", options: .regularExpression) }
+        return left == plain ? (line, false) : (left.trimmingCharacters(in: .whitespacesAndNewlines), true)
+    }
+
+    /// Nothing but that: "It's not that important." It's about the thing said before it.
+    static func isOnlyWaiting(_ said: String) -> Bool {
+        said.replacingOccurrences(of: "\u{2019}", with: "'")
+            .range(of: #"(?i)^\W*"# + onTheWay + itIs + waits + #"(?:\s+(?:though|or\s+anything|really))?\W*$"#, options: .regularExpression) != nil
+    }
+
+    /// Those words, as they were said.
+    static func waitingWords(in said: String) -> [String] {
+        guard let pattern = try? NSRegularExpression(pattern: #"(?i)\b"# + waits + #"\b"#) else { return [] }
+        return pattern.matches(in: said, range: NSRange(said.startIndex..., in: said)).compactMap { Range($0.range, in: said).map { String(said[$0]) } }
     }
 
     private static func words(in line: String, today: Date, calendar: Calendar) -> QuickAdd {
@@ -153,7 +198,8 @@ public struct QuickAdd: Equatable, Sendable {
     /// also how they add details ("essay due fri, big"), so a piece that is only details joins
     /// the piece before it. "next" is deliberately not a joiner: "due next week".
     public static func split(_ text: String, now: Date, calendar: Calendar) -> [String] {
-        thoughts(text, now: now, calendar: calendar).map(\.name)
+        // Each is read again on its own, so it keeps the words that say it can wait.
+        thoughts(text, now: now, calendar: calendar).map { $0.waits ? $0.name + ", no rush" : $0.name }
     }
 
     /// What people say on the way to the thing itself. Only in a spoken list: typed, "just" or
@@ -191,7 +237,11 @@ public struct QuickAdd: Equatable, Sendable {
     }
 
     /// What they said, without what they took back or how they felt about it.
-    static func meant(_ text: String) -> String { withoutTakeBacks(withoutChatter(text)) }
+    static func meant(_ text: String) -> String {
+        // "It's not important but I need a new headset": how they feel about it, and it matters.
+        withoutTakeBacks(withoutChatter(text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(
+            of: #"(?i)(^|[.!?\n]\s*)"# + onTheWay + #"(?:it|this|that)(?:'s|\s+is)\s+(?:really\s+)?"# + waits + #"[\s,]+but\s+"#, with: "$1at some point ", options: .regularExpression)))
+    }
 
     /// "I've been so tired lately but I still need to go to the gym" is "I still need to go to the
     /// gym". Left alone when the first half has something to do in it ("I have to call Mom but…").

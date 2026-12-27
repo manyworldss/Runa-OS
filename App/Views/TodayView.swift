@@ -525,6 +525,11 @@ private struct FocusCard: View {
                         if let todo = plan.todo, let other = Todo.orderInstead(todo.name) {
                             choice("\(other) instead", "bag") { model.orderInstead(todo) }
                         }
+                        // It has no day, so whether it matters now is yours to say, and this is when
+                        // you'd say it. One with a day would lose it.
+                        if let todo = plan.todo, todo.due == nil {
+                            choice("No rush, stop bringing it up", "tortoise") { model.setNoRush(todo) }
+                        }
                         Divider()
                         choice(card.kind == .tomorrow ? "Leave tomorrow as it is" : "Leave today as it is", "moon") {
                             model.respond(to: card, with: "notNow")
@@ -544,7 +549,7 @@ private struct FocusCard: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         case .clear:
-            if model.todos.contains(where: { !$0.done && model.plannedTodos[$0.name] == nil }) {
+            if model.todos.contains(where: { $0.comesUp && model.plannedTodos[$0.name] == nil }) {
                 buttons("Plan the week", openWeek) { EmptyView() }
             } else {
                 buttons("Add a to-do", openVoice) { EmptyView() }

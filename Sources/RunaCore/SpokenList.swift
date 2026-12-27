@@ -49,7 +49,7 @@ public enum SpokenList {
         let rules = thoughts.map { Item($0.name, when: "", heard: heard) }
         var kept: [Item] = [], dropped: [Item] = []
         for thing in things {
-            for name in leads ? [thing.name] : QuickAdd.split(thing.name, now: now, calendar: calendar) {
+            for name in leads ? [QuickAdd.resting(thing.name).text] : QuickAdd.thoughts(thing.name, now: now, calendar: calendar).map(\.name) {
                 let item = Item(name, when: thing.when, heard: heard)
                 if item.own.count * 2 > item.content.count { kept.append(item) } else { dropped.append(item) }
             }
@@ -75,6 +75,7 @@ public enum SpokenList {
         guard !kept.isEmpty else { return nil }
         if !leads { kept = together(kept, thoughts: thoughts, heard: heard, now: now, calendar: calendar) }
 
+        let waiting = QuickAdd.waitingWords(in: said)
         var list: [(item: Item, add: QuickAdd)] = []
         for (index, item) in kept.enumerated() {
             var add = QuickAdd.parse(item.name, now: now, calendar: calendar)
@@ -86,6 +87,8 @@ public enum SpokenList {
             add.due = when?.due ?? add.due ?? rule?.due
             add.time = when?.time ?? add.time ?? rule?.time
             add.minutes = when?.minutes ?? add.minutes ?? rule?.minutes
+            // Read from what they said, whether or not the AI passed it on.
+            add.noRush = add.due == nil && add.time == nil && waiting.contains { belongs($0, to: item.place, others: others, heard: heard) }
             guard !add.name.isEmpty, !list.contains(where: { $0.add.name.lowercased() == add.name.lowercased() }) else { continue }
             if let last = list.last, let both = oneTrip(last, (item, add), heard: heard) { list[list.count - 1] = both } else { list.append((item, add)) }
         }
@@ -195,6 +198,7 @@ public enum SpokenList {
         var add = a.add
         add.name = one.joined(separator: " ").replacingOccurrences(of: " and ", with: ", ") + " and " + two.dropFirst().joined(separator: " ")
         add.due = a.add.due ?? b.add.due
+        add.noRush = add.due == nil && (a.add.noRush || b.add.noRush)
         return (b.item, add)
     }
 

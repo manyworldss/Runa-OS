@@ -68,8 +68,9 @@ public enum Agenda {
                 return Row(item: item, todo: todo, isPlan: isPlan, state: state)
             }
 
-        // Today: what's open and has no time. Another day: only what's due then.
-        let waiting = open.filter { planned[$0.name] == nil }
+        // Today: what's open and has no time. Another day: only what's due then. What can wait is
+        // on Week's list and nowhere else.
+        let waiting = open.filter { $0.comesUp && planned[$0.name] == nil }
         let listed = isToday ? waiting : waiting.filter { $0.due.map { calendar.isDate($0, inSameDayAs: day) } ?? false }
         return Day(
             earlier: isToday ? rows.filter { $0.state == .past } : [],

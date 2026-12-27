@@ -46,7 +46,7 @@ public enum LooseEnds {
         let limit = calendar.date(byAdding: .day, value: daysAhead + 1, to: today) ?? today
         // Two with one name share a block on the calendar, and said twice they sound like a mistake.
         var names = Set<String>()
-        let waiting = todos.filter { !$0.done && planned[$0.name] == nil }
+        let waiting = todos.filter { $0.comesUp && planned[$0.name] == nil }
             .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
             .filter { names.insert($0.name.lowercased()).inserted }
         let soon = waiting.filter { $0.due.map { $0 >= today && $0 < limit } ?? false }

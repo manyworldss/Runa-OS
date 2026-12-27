@@ -216,7 +216,7 @@ private struct ToPlace: View {
 
     var body: some View {
         let open = model.todos
-            .filter { !$0.done && model.plannedTodos[$0.name] == nil }
+            .filter { $0.comesUp && model.plannedTodos[$0.name] == nil }
             .sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         let visible = expanded ? open : Array(open.prefix(Self.limit))
         let hidden = max(0, open.count - visible.count)

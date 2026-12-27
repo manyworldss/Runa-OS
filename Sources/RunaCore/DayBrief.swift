@@ -213,7 +213,7 @@ public struct DayBrief: Equatable, Sendable {
                                hard: hard, urgent: urgent, minimum: minimumPlan)
         }
         if !free.isEmpty {
-            let pressing = todos.filter { !$0.done && !planned.contains($0.name) }.sorted { a, b in
+            let pressing = todos.filter { $0.comesUp && !planned.contains($0.name) }.sorted { a, b in
                 switch (a.due, b.due) {
                 case let (x?, y?): return x != y ? x < y : a.difficulty.rawValue > b.difficulty.rawValue
                 case (.some, nil): return true

@@ -16,6 +16,8 @@ struct Thought: Equatable {
     var said: String
     /// It starts with something to do ("call"), so it's surely a to-do. "Laundry" may be one.
     var isAction: Bool
+    /// They said it can wait (`Todo.noRush`).
+    var waits = false
 
     /// They took the long way round: "we're out of dog food so I need to grab some". An AI's
     /// shorter name says it better.
@@ -63,11 +65,18 @@ extension QuickAdd {
         normalized = normalized.replacingOccurrences(of: "\u{0007}", with: ".")
 
         var found: [Thought] = [], joint = Joint.comma
+        // "Not that important, but I need a new headset": said first, about what comes next.
+        var waitsNext = false
         for line in normalized.split(separator: "\n") {
             var raw = line[...]
             if let first = raw.first, let mark = Joint(first) { joint = max(joint, mark); raw = raw.dropFirst() }
             let said = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let piece = withoutTalk(said)
+            if isOnlyWaiting(said) {
+                if found.isEmpty { waitsNext = true } else { found[found.count - 1].waits = true; found[found.count - 1].said += ", " + said }
+                continue
+            }
+            let (awake, waits) = resting(withoutTalk(said))
+            let piece = waits ? withoutTalk(awake) : awake
             guard !piece.isEmpty else { continue }
             defer { joint = .comma }
             let read = parse(piece, now: now, calendar: calendar)
@@ -85,13 +94,15 @@ extension QuickAdd {
                     continue
                 case .part(let glue):
                     // "And the blue blanket": its "and" is in the glue already.
-                    let words = glue == ", " ? withoutLeads(said) : piece
+                    let words = glue == ", " ? withoutLeads(resting(said).text) : piece
+                    if waits { found[found.count - 1].waits = true }
                     found[found.count - 1].name += glue + (words.first.map { $0.isUppercase && !keepsCapital(words) } == true ? words.prefix(1).lowercased() + words.dropFirst() : words)
                     found[found.count - 1].said += ", " + said
                     continue
                 }
             }
-            found.append(Thought(name: piece, said: said, isAction: acts))
+            found.append(Thought(name: piece, said: said, isAction: acts, waits: (waits || waitsNext) && read.due == nil && read.time == nil))
+            waitsNext = false
         }
         return found.map { thought in
             var thought = thought

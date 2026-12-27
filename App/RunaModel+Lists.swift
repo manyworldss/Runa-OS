@@ -56,7 +56,8 @@ extension RunaModel {
         var made: Todo?
         var takeBack: @MainActor () -> Void = {}
         together {
-            made = addTodo(name: name, due: said.due, runway: runways.first { state in state.runway.needs.contains { EventNeeds.covers($0, name) } }?.runway.tag)
+            made = addTodo(name: name, due: said.due, runway: runways.first { state in state.runway.needs.contains { EventNeeds.covers($0, name) } }?.runway.tag,
+                           noRush: said.noRush)
             if let made { takeBack = put(said.items, on: made) }
         }
         guard let made else { return nil }

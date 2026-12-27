@@ -58,9 +58,15 @@ public struct Todo: Equatable, Sendable, Identifiable {
     public var items: [ListItem]
     /// The big thing it's getting you ready for, if you added it there (`Runway`).
     public var runway: Runway.Tag?
+    /// It can wait: a new microphone, a cake tin. It stays on your list and Runa never brings it
+    /// up. The owner, Dec 27: "still worth having on there. It's just not something that I want
+    /// popping in front of my face."
+    ///
+    /// It takes the place of a day, so a to-do never has both (`RunaModel.setNoRush`).
+    public var noRush: Bool
 
     public init(id: UUID = UUID(), name: String, difficulty: Difficulty, minutes: Int? = nil, due: Date?, done: Bool = false,
-                items: [ListItem] = [], runway: Runway.Tag? = nil) {
+                items: [ListItem] = [], runway: Runway.Tag? = nil, noRush: Bool = false) {
         self.id = id
         self.name = name
         self.difficulty = difficulty
@@ -69,7 +75,12 @@ public struct Todo: Equatable, Sendable, Identifiable {
         self.done = done
         self.items = items
         self.runway = runway
+        self.noRush = noRush && due == nil
     }
+
+    /// Open, and Runa may bring it up: on Today, on the card, in a summary, out loud. Every rule
+    /// that picks something to mention asks this, not only whether it's done.
+    public var comesUp: Bool { !done && !noRush }
 
     public var isList: Bool { !items.isEmpty }
 

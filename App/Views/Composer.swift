@@ -135,7 +135,7 @@ struct Composer: View {
                 Preview(draft: current, byModel: modelRead == trimmed, kind: entryKind,
                         start: eventTime(for: current), listCount: pieces.count, things: typedList?.items.count ?? 0,
                         setKind: { choice in withAnimation(.snappy(duration: 0.2)) { kind = choice } },
-                        setDue: { setDue($0) }, addEvent: openEvent, split: splitLine, list: listLine)
+                        setDue: { setDue($0, noRush: $1) }, addEvent: openEvent, split: splitLine, list: listLine)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if !placing.isEmpty || !addedEvents.isEmpty {
                 PlacePanel(model: model, todos: placing, already: already, events: addedEvents, placed: $placed, done: finishPlacing,
@@ -326,9 +326,10 @@ struct Composer: View {
         return morning
     }
 
-    private func setDue(_ due: Date?) {
+    private func setDue(_ due: Date?, noRush: Bool = false) {
         var draft = current
         draft.due = due
+        draft.noRush = noRush
         refined = (trimmed, draft)
     }
 
@@ -363,7 +364,7 @@ struct Composer: View {
         let before = Set(model.todos.map(\.id))
         var added: Todo?
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            added = model.addTodo(name: draft.name, minutes: draft.minutes, due: draft.due)
+            added = model.addTodo(name: draft.name, minutes: draft.minutes, due: draft.due, noRush: draft.noRush)
         }
         line = ""
         refined = nil
@@ -512,7 +513,7 @@ struct Composer: View {
                 return HeardItem(add: read, source: piece, isOutside: isOutside, kind: read.time != nil ? .event : .todo)
             }
         }
-        let row = HeardItem(add: QuickAdd(name: list.name, due: list.due), source: list.name, isOutside: isOutside, things: list.items)
+        let row = HeardItem(add: QuickAdd(name: list.name, due: list.due, noRush: list.noRush), source: list.name, isOutside: isOutside, things: list.items)
         guard let others else { return todos(list.before) + [row] + todos(list.after) }
         // The AI's own to-dos, without the ones that are the list again.
         let onIt = list.items + [list.name]
@@ -640,7 +641,7 @@ struct Composer: View {
         let events = heard.filter { $0.kind == .event }
         let before = Set(model.todos.map(\.id))
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            let made = lists.compactMap { model.addList(SaidList(name: $0.add.name, items: $0.things, due: $0.add.due)) }
+            let made = lists.compactMap { model.addList(SaidList(name: $0.add.name, items: $0.things, due: $0.add.due, noRush: $0.add.noRush)) }
             listUndos = made.filter { !$0.isNew }.map(\.undo)
             placing = made.map(\.todo) + model.addTodos(todos)
             already = before.intersection(placing.map(\.id))
@@ -669,7 +670,7 @@ struct Composer: View {
     /// A list on its own opens, so you see it and can add what you forgot. One you had already
     /// says what went on it, with Undo.
     private func makeList(_ item: HeardItem) {
-        guard let made = model.addList(SaidList(name: item.add.name, items: item.things, due: item.add.due)) else { return }
+        guard let made = model.addList(SaidList(name: item.add.name, items: item.things, due: item.add.due, noRush: item.add.noRush)) else { return }
         let count = item.things.count
         heard = []
         onDismiss?()
@@ -806,7 +807,7 @@ private struct Preview: View {
     /// How many things are on it, if it reads as one list.
     let things: Int
     let setKind: (EntryKind) -> Void
-    let setDue: (Date?) -> Void
+    let setDue: (Date?, _ noRush: Bool) -> Void
     let addEvent: () -> Void
     let split: () -> Void
     let list: () -> Void
@@ -826,7 +827,7 @@ private struct Preview: View {
                 if byModel { ModelMark(explanation: ModelMark.readLine) }
                 Spacer(minLength: Space.s)
                 if kind == .todo {
-                    DueMenu(due: draft.due, set: setDue)
+                    DueMenu(due: draft.due, noRush: draft.noRush, set: setDue)
                     if let minutes = draft.minutes {
                         Text(DayForecast.duration(minutes))
                             .font(Theme.sans(.footnote))
@@ -920,26 +921,29 @@ private struct EventButton: View {
 
 private struct DueMenu: View {
     let due: Date?
-    let set: (Date?) -> Void
+    let noRush: Bool
+    let set: (Date?, _ noRush: Bool) -> Void
 
     var body: some View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
+        let none = noRush ? "No rush" : "No date"
         Menu {
-            Button("No date") { set(nil) }
+            Button("No date") { set(nil, false) }
+            Button("No rush") { set(nil, true) }
             ForEach(0..<7, id: \.self) { offset in
                 if let day = calendar.date(byAdding: .day, value: offset, to: today) {
-                    Button(offset == 0 ? "Today" : offset == 1 ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide))) { set(day) }
+                    Button(offset == 0 ? "Today" : offset == 1 ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide))) { set(day, false) }
                 }
             }
             if let week = calendar.date(byAdding: .day, value: 7, to: today) {
-                Button("Next week") { set(week) }
+                Button("Next week") { set(week, false) }
             }
         } label: {
-            MenuChip(text: due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? "No date",
+            MenuChip(text: due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? none,
                      glyph: .calendar)
         }
-        .accessibilityLabel("\(due.map { TodoLoad.duePhrase($0, now: Date(), calendar: calendar).capitalizedFirst } ?? "No date"). Change")
+        .accessibilityLabel("\(due.map { TodoLoad.duePhrase($0, now: Date(), calendar: calendar).capitalizedFirst } ?? none). Change")
     }
 }
 
@@ -1341,6 +1345,7 @@ private struct HeardList: View {
             let starts = next.name.split(separator: " ").first.map { QuickAdd.doing.contains($0.lowercased()) } ?? false
             one.name += " and " + (starts ? next.name.prefix(1).lowercased() + next.name.dropFirst() : next.name)
             one.due = one.due ?? next.due
+            one.noRush = one.due == nil && (one.noRush || next.noRush)
             one.minutes = one.minutes ?? next.minutes
         }
         items = [HeardItem(add: one, source: one.name)]
@@ -1349,11 +1354,11 @@ private struct HeardList: View {
     private func splitUp() {
         guard let list = items.first else { return }
         listName = list.add.name
-        items = list.things.map { HeardItem(add: QuickAdd(name: $0, due: list.add.due), source: $0) }
+        items = list.things.map { HeardItem(add: QuickAdd(name: $0, due: list.add.due, noRush: list.add.noRush), source: $0) }
     }
 
     private func putTogether() {
-        items = [HeardItem(add: QuickAdd(name: listName), source: listName, things: items.map { Composer.thing($0.add.name) })]
+        items = [HeardItem(add: QuickAdd(name: listName, noRush: items.allSatisfy(\.add.noRush)), source: listName, things: items.map { Composer.thing($0.add.name) })]
     }
 }
 
@@ -1407,7 +1412,7 @@ private struct HeardRow: View {
         let calendar = Calendar.current
         let details = item.kind == .event
             ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar)) · on your calendar"
-            : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst }, item.add.minutes.map { DayForecast.duration($0) }]
+            : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? (item.add.noRush ? "No rush" : nil), item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
             EditableName(name: Todo.titled(item.add.name), marked: marked) { name in
@@ -1428,6 +1433,12 @@ private struct HeardRow: View {
                 if !item.things.isEmpty {
                     // A list is something to do; there's no time for it to be an event at.
                 } else if item.kind == .todo {
+                    if item.add.due == nil {
+                        Button(item.add.noRush ? "Bring it up" : "No rush", systemImage: item.add.noRush ? "sun.horizon" : "tortoise") {
+                            Haptic.choice.play()
+                            withAnimation(.snappy(duration: 0.2)) { item.add.noRush.toggle() }
+                        }
+                    }
                     Button("Make it an event", systemImage: "calendar") { set(.event) }
                 } else {
                     Button("Make it a to-do", systemImage: "circle") { set(.todo) }
@@ -1644,6 +1655,7 @@ private struct PlaceRow: View {
         let before = placement == nil ? model.plannedTodos[todo.name] : nil
         let open = placement == nil && before == nil && model.week != nil
         let facts = [already ? "already on your list" : nil,
+                     todo.noRush ? "no rush, on Week" : nil,
                      before == nil || !already ? todo.due.map { TodoLoad.duePhrase($0, now: model.now, calendar: .current) } : nil,
                      before.map { (already ? "" : "one is planned ") + PlanTap.when($0, now: model.now) }]
             .compactMap { $0 }.joined(separator: " · ")

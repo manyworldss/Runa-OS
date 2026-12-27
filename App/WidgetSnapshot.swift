@@ -58,7 +58,7 @@ extension RunaModel {
             days: days,
             weekLine: weekLine,
             topInsight: insights.first?.title,
-            openTodos: todos.filter { !$0.done }.count
+            openTodos: todos.filter(\.comesUp).count
         )
         if snapshot.save() {
             WidgetCenter.shared.reloadTimelines(ofKind: RunaSnapshot.widgetKind)

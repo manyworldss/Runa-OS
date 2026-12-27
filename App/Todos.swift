@@ -22,6 +22,8 @@ final class TodoEntry {
     var listData: Data?
     /// The big thing it's a step of (`Runway.Tag`). Dec 26.
     var runwayTag: String?
+    /// It can wait (`Todo.noRush`). Dec 27.
+    var noRush: Bool = false
 
     init(_ todo: Todo) {
         uuid = todo.id
@@ -31,6 +33,7 @@ final class TodoEntry {
         done = todo.done
         listData = Lists.data(todo.items)
         runwayTag = todo.runway?.text
+        noRush = todo.noRush
     }
 
     /// The day it's needed by, still the same day in another time zone.
@@ -48,7 +51,8 @@ final class TodoEntry {
             due: day,
             done: done,
             items: Lists.items(listData),
-            runway: runwayTag.flatMap(Runway.Tag.init)
+            runway: runwayTag.flatMap(Runway.Tag.init),
+            noRush: noRush
         )
     }
 }
@@ -91,30 +95,43 @@ extension RunaModel {
     /// so undoing should be too. Cheaper than a confirm step on every add.
     /// Returns what was added, so the composer can offer times for it.
     @discardableResult
-    func addTodo(name: String, minutes: Int? = nil, due: Date?, runway: Runway.Tag? = nil) -> Todo? {
+    func addTodo(name: String, minutes: Int? = nil, due: Date?, runway: Runway.Tag? = nil, noRush: Bool = false) -> Todo? {
         let trimmed = Todo.titled(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !trimmed.isEmpty else { return nil }
         isFreshInstall = false
         if let known = Todo.repeated(trimmed, due: due, in: todos, calendar: .current) {
-            let same = keep(known, due: due, runway: runway)
+            let same = keep(known, due: due, runway: runway, noRush: noRush)
             saveTodos()
             say("“\(known.name)” is already on your list")
             return same
         }
-        let todo = Todo(name: trimmed, difficulty: .medium, minutes: minutes, due: due, runway: runway)
+        let todo = Todo(name: trimmed, difficulty: .medium, minutes: minutes, due: due, runway: runway, noRush: noRush)
         context.insert(TodoEntry(todo))
         saveTodos()
-        showReceipt(RecentTodo(change: .added([todo.id]), summary: "Added “\(trimmed)”"))
+        showReceipt(RecentTodo(change: .added([todo.id]), summary: addedLine([todo])))
         return todo
     }
 
+    /// What was added. One that can wait isn't on Today, so it says where it went: gone without a
+    /// word would look like it wasn't saved.
+    private func addedLine(_ added: [Todo]) -> String {
+        let waits = added.allSatisfy(\.noRush)
+        if added.count == 1 { return "Added “\(added[0].name)”" + (waits ? " to No rush, on Week" : "") }
+        return "Added \(added.count) to-dos" + (waits ? " to No rush, on Week" : "")
+    }
+
     /// One you added again: a due day said this time is kept if it had none, and so is what
-    /// it's getting you ready for.
-    private func keep(_ known: Todo, due: Date?, runway: Runway.Tag? = nil) -> Todo {
+    /// it's getting you ready for. That it can wait is kept too, unless it has a day or a time.
+    private func keep(_ known: Todo, due: Date?, runway: Runway.Tag? = nil, noRush: Bool = false) -> Todo {
         var changed = known
         if known.due == nil, let due {
             todoEntry(known.id)?.day = due
+            todoEntry(known.id)?.noRush = false
             changed.due = due
+            changed.noRush = false
+        } else if noRush, known.due == nil, plannedTodos[known.name] == nil {
+            todoEntry(known.id)?.noRush = true
+            changed.noRush = true
         }
         if known.runway == nil, let runway {
             todoEntry(known.id)?.runwayTag = runway.text
@@ -137,6 +154,29 @@ extension RunaModel {
         say("\(todo.name) · \(dayText(change))", undo: { [weak self] in
             change.undo()
             self?.saveTodos()
+        })
+    }
+
+    /// It can wait: it stays on your list, under **No rush** on Week, and Runa never brings it
+    /// up. The day and the time it had go, since having either is the opposite of that. One Undo
+    /// puts all of it back.
+    func setNoRush(_ todo: Todo) {
+        guard let entry = todoEntry(todo.id), !entry.noRush else { return }
+        let before = entry.day, block = plannedBlock(for: todo)
+        do {
+            if let block { _ = try calendarService.removeEvent(titled: block.title, startingAt: block.start) }
+        } catch {
+            return noteError("Couldn't take its time off your calendar: \(error.localizedDescription)")
+        }
+        entry.day = nil
+        entry.noRush = true
+        saveTodos()
+        say("\(todo.name) · no rush, on Week", undo: { [weak self] in
+            guard let self else { return }
+            todoEntry(todo.id)?.noRush = false
+            todoEntry(todo.id)?.day = before
+            if let block { _ = try? calendarService.protect(DateInterval(start: block.start, end: block.end), title: block.title) }
+            saveTodos()
         })
     }
 
@@ -167,9 +207,15 @@ extension RunaModel {
         guard let entry = todoEntry(todo.id) else { return nil }
         let before = entry.day
         let due = day.map { day in before.map { TodoLoad.moved($0, to: day, calendar: calendar) } ?? calendar.startOfDay(for: day) }
-        guard due != before else { return nil }
+        // "No date" on one that could wait is a change too: Runa may bring it up again.
+        let waited = entry.noRush
+        guard due != before || waited else { return nil }
         entry.day = due
-        var change = DayChange(due: due, undo: { [weak self] in self?.todoEntry(todo.id)?.day = before })
+        entry.noRush = false
+        var change = DayChange(due: due, undo: { [weak self] in
+            self?.todoEntry(todo.id)?.day = before
+            self?.todoEntry(todo.id)?.noRush = waited
+        })
         guard !todo.done, let due, let block = plannedBlock(for: todo) else { return change }
         let was = DateInterval(start: block.start, end: block.end)
         let time = DayAndTime.time(was, from: before, to: due,
@@ -227,10 +273,10 @@ extension RunaModel {
             let trimmed = Todo.titled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines))
             guard !trimmed.isEmpty else { continue }
             if let again = Todo.repeated(trimmed, due: draft.due, in: todos + added, calendar: .current) {
-                if !(added + known).contains(where: { $0.id == again.id }) { known.append(keep(again, due: draft.due)) }
+                if !(added + known).contains(where: { $0.id == again.id }) { known.append(keep(again, due: draft.due, noRush: draft.noRush)) }
                 continue
             }
-            let todo = Todo(name: trimmed, difficulty: .medium, minutes: draft.minutes, due: draft.due)
+            let todo = Todo(name: trimmed, difficulty: .medium, minutes: draft.minutes, due: draft.due, noRush: draft.noRush)
             context.insert(TodoEntry(todo))
             added.append(todo)
         }
@@ -238,7 +284,7 @@ extension RunaModel {
         isFreshInstall = false
         saveTodos()
         guard !added.isEmpty else { return known }
-        showReceipt(RecentTodo(change: .added(added.map(\.id)), summary: added.count == 1 ? "Added 1 to-do" : "Added \(added.count) to-dos"))
+        showReceipt(RecentTodo(change: .added(added.map(\.id)), summary: addedLine(added)))
         return added + known
     }
 
@@ -289,11 +335,13 @@ extension RunaModel {
     /// had, or nil if nothing changed.
     private func followDay(of todo: Todo, to start: Date) -> DayBefore? {
         guard let entry = todoEntry(todo.id) else { return nil }
-        let before = entry.day, after = DayAndTime.day(before, afterPlanning: start, calendar: .current)
-        guard after != before else { return nil }
+        let before = entry.day, after = DayAndTime.day(before, afterPlanning: start, calendar: .current), waited = entry.noRush
+        guard after != before || waited else { return nil }
         entry.day = after
+        // It has a time now, so it isn't one that can wait.
+        entry.noRush = false
         saveDays()
-        return DayBefore(id: todo.id, due: before)
+        return DayBefore(id: todo.id, due: before, noRush: waited)
     }
 
     /// Takes a time back off your calendar, and puts the day back if it had moved for it.
@@ -301,6 +349,7 @@ extension RunaModel {
         try calendarService.removeEvent(withID: eventID)
         guard let before = daysBefore.removeValue(forKey: eventID) else { return }
         todoEntry(before.id)?.day = before.due
+        todoEntry(before.id)?.noRush = before.noRush
         saveDays()
     }
 
@@ -420,7 +469,7 @@ extension RunaModel {
         let trimmed = todo.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { entry.name = trimmed }
         entry.sizeMinutes = SaidLength.stored(todo.minutes)
-        _ = changeDay(of: Todo(id: todo.id, name: oldName, difficulty: .medium, due: entry.day, done: entry.done), to: todo.due)
+        if todo.due != entry.day { _ = changeDay(of: Todo(id: todo.id, name: oldName, difficulty: .medium, due: entry.day, done: entry.done), to: todo.due) }
         saveTodos()
         // Renamed: its time on your calendar ("Focus · old name") follows, or the plan
         // would come loose and the to-do would read as unplanned. Before Dec 17 it did.
@@ -505,7 +554,7 @@ extension RunaModel {
                         guard let self else { return }
                         _ = try? calendarService.moveEvent(titled: before.title, startingAt: slot.start,
                                                            to: DateInterval(start: before.start, end: before.end))
-                        if let day { todoEntry(todo.id)?.day = day.due }
+                        if let day { todoEntry(todo.id)?.day = day.due; todoEntry(todo.id)?.noRush = day.noRush }
                         saveTodos()
                     }
                 })
@@ -606,6 +655,7 @@ struct RecentTodo: Equatable {
 struct DayBefore {
     let id: UUID
     let due: Date?
+    var noRush = false
 }
 
 /// A block you just added from an insight, undoable while its receipt shows.

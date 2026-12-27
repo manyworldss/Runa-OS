@@ -417,8 +417,9 @@ private struct TodoGroups {
         }
         let soon = todos.filter { (gap($0) ?? 99) <= 1 }
         let week = todos.filter { (2...6).contains(gap($0) ?? 99) }
-        let later = todos.filter { (gap($0) ?? 99) >= 7 }
-        sections = [Section(title: "DUE SOON", todos: soon), Section(title: "THIS WEEK", todos: week), Section(title: "LATER", todos: later)]
+        let later = todos.filter { !$0.noRush && (gap($0) ?? 99) >= 7 }
+        sections = [Section(title: "DUE SOON", todos: soon), Section(title: "THIS WEEK", todos: week), Section(title: "LATER", todos: later),
+                    Section(title: "NO RUSH", todos: todos.filter(\.noRush))]
             .filter { !$0.todos.isEmpty }
     }
 }
@@ -565,6 +566,9 @@ struct TodoCard: View {
                     }
                 }
             }
+            if !todo.done, !todo.noRush, todo.due == nil {
+                Button("No rush", systemImage: "tortoise") { Haptic.success.play(); model.setNoRush(todo) }
+            }
             #if os(iOS)
             Button("Rename", systemImage: "pencil") { HoldTodoTip().invalidate(reason: .actionPerformed); openPage(renaming: true) }
             #endif
@@ -703,7 +707,7 @@ extension TodoCard {
             return Under(words: with(PlanTap.when(start, now: now).capitalizedFirst), planned: true)
         } else {
             let wentBy = todo.due.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) } ?? false
-            let finding = offersTimes
+            let finding = offersTimes && !todo.noRush
             let time = finding ? model.todoTimes[todo.id] : nil
             let day: String? = todo.due.flatMap { due in
                 wentBy ? TodoLoad.dueLabel(due, now: now, calendar: calendar)
@@ -811,6 +815,7 @@ extension TodoCard {
                 Button("Pick a day…") { openPage() }
                 #endif
                 Button("No date") { redate(nil) }
+                Button("No rush") { Haptic.success.play(); model.setNoRush(todo) }
             }
         } label: { label() }
             .menuIndicator(.hidden)
@@ -962,7 +967,7 @@ private struct QuickAddField: View {
                     if let confirmed {
                         Haptic.firm.play()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            model.addTodo(name: confirmed.name, minutes: confirmed.minutes, due: confirmed.due)
+                            model.addTodo(name: confirmed.name, minutes: confirmed.minutes, due: confirmed.due, noRush: confirmed.due == nil && confirmed.noRush)
                         }
                         line = ""
                     }
@@ -1156,6 +1161,12 @@ struct TodoEditor: View {
                     VStack(alignment: .leading, spacing: Space.m) {
                         days(todo)
                         if pickingDay { dayPicker(todo) }
+                        if todo.noRush {
+                            Text("It stays on your list, and Runa won't bring it up.")
+                                .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .transition(.opacity)
+                        }
                     }
                     if model.week != nil { times(todo, planned) }
                 }
@@ -1251,7 +1262,12 @@ struct TodoEditor: View {
                 }
             }
             .accessibilityHint("Opens a calendar")
-            Chip(title: "No date", selected: todo.due == nil) { move(todo, to: nil) }
+            Chip(title: "No date", selected: todo.due == nil && !todo.noRush) { move(todo, to: nil) }
+            Chip(title: "No rush", selected: todo.noRush) {
+                model.setNoRush(todo)
+                withAnimation(.snappy(duration: 0.25)) { pickingDay = false }
+            }
+            .accessibilityHint("Stays on your list. Runa won't bring it up.")
         }
     }
 
@@ -1267,7 +1283,8 @@ struct TodoEditor: View {
 
     /// The time it has, a few it could have, or your own.
     private func times(_ todo: Todo, _ planned: Date?) -> some View {
-        let offered = model.pushOptions(for: todo).prefix(Self.offers)
+        // One that can wait isn't offered times. "Pick a time" is there if you want one.
+        let offered = todo.noRush ? [] : model.pushOptions(for: todo).prefix(Self.offers)
         // In the order they come, the one it has among them, so a pick doesn't shuffle the row.
         let all = (Array(offered).map { (start: $0.start, slot: Optional($0)) } + (planned.map { [(start: $0, slot: nil)] } ?? []))
             .sorted { $0.start < $1.start }

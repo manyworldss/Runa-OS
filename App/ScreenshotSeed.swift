@@ -102,7 +102,11 @@ extension RunaModel {
                 let agenda = agenda(for: day(n)), name = Todo.shownName(todo.name)
                 let timed = (agenda.rows + agenda.earlier).filter { $0.todo?.id == todo.id || $0.name == name }.count
                 expect(timed == (planned.map { calendar.isDate($0, inSameDayAs: day(n)) } == true ? 1 : 0), "day \(n) lists it \(timed) times")
-                if planned != nil { expect(!agenda.todos.contains { $0.id == todo.id }, "day \(n) still says it needs a time") }
+                if planned != nil || todo.noRush { expect(!agenda.todos.contains { $0.id == todo.id }, "day \(n) still says it needs a time") }
+            }
+            if todo.noRush {
+                expect(todoTimes[todo.id] == nil, "a time was picked for one that can wait")
+                expect(suggestion?.plan.todo?.id != todo.id, "the top card brings up one that can wait")
             }
             expect(week?.todos.first { $0.id == todo.id }?.due == todo.due, "Week has another day")
             if planned != nil { expect(!insights.contains { $0.blockTitle == todo.name }, "Worth knowing still asks about it") }
@@ -123,6 +127,16 @@ extension RunaModel {
         check("no date", timed: true)
         if let start = plannedTodos[now().name] { freeUp(FreeUp(title: Todo.blockTitle(for: now().name), start: start)) }
         check("time taken off", timed: false)
+        push(now(), to: slot(1, 20))
+        setNoRush(now())
+        check("no rush", timed: false)
+        undoReceipt()
+        check("no rush, undone", timed: false)
+        setNoRush(now())
+        _ = place(now(), at: slot(2, 9))
+        check("no rush, then given a time", timed: true)
+        redate(now(), to: nil)
+        if let start = plannedTodos[now().name] { freeUp(FreeUp(title: Todo.blockTitle(for: now().name), start: start)) }
         redate(now(), to: day(5))
         planTodo(now())
         check("Runa's own time", timed: true)

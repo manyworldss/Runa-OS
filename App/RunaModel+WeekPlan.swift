@@ -5,7 +5,7 @@ import Foundation
 extension RunaModel {
     /// Open to-dos the week plan could lay out: not done, nothing planned ahead.
     var weekPlanOpen: [Todo] {
-        todos.filter { !$0.done && plannedTodos[$0.name] == nil }
+        todos.filter { $0.comesUp && plannedTodos[$0.name] == nil }
     }
 
     /// The draft for the open to-dos right now, leaning toward the hours your planned

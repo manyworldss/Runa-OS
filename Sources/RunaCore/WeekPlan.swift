@@ -136,7 +136,7 @@ public enum WeekPlan {
         // block, then hard before easy, big before small, so the hardest pick first.
         // One of each name: a time on the calendar is known by its name, so two would be one.
         var names = Set<String>()
-        let open = todos.filter { !$0.done && !planned.contains($0.name) && names.insert($0.name).inserted }
+        let open = todos.filter { $0.comesUp && !planned.contains($0.name) && names.insert($0.name).inserted }
             .sorted { a, b in
                 let aDue = a.due.map { calendar.startOfDay(for: $0) } ?? .distantFuture
                 let bDue = b.due.map { calendar.startOfDay(for: $0) } ?? .distantFuture
@@ -272,7 +272,7 @@ public enum WeekPlan {
                           now: now, calendar: calendar)
         var times = Dictionary(draft.legs.map { ($0.todo.id, $0.slot) }, uniquingKeysWith: { first, _ in first })
         var taken = draft.legs.map(\.slot)
-        for todo in todos where !todo.done && !planned.contains(todo.name) && times[todo.id] == nil {
+        for todo in todos where todo.comesUp && !planned.contains(todo.name) && times[todo.id] == nil {
             if let need = ready[todo.id], let last = week.days.last?.day, need.days.allSatisfy({ $0 > last }) { continue }
             guard let slot = Insights.slots(for: todo, in: week, now: now, calendar: calendar, avoiding: taken).first else { continue }
             times[todo.id] = slot
@@ -328,7 +328,7 @@ public enum WeekPlan {
                                  now: Date, calendar: Calendar) -> [String: Date] {
         let since = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: now)) ?? now
         var result: [String: Date] = [:]
-        for todo in todos where !todo.done && !planned.contains(todo.name) {
+        for todo in todos where todo.comesUp && !planned.contains(todo.name) {
             let title = Todo.blockTitle(for: todo.name)
             let last = earlier
                 .filter { $0.title == title && $0.end <= now && $0.start >= since }

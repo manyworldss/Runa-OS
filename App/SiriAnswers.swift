@@ -137,7 +137,8 @@ extension RunaModel {
 
     /// The to-do you named, or the one with the least time left, and when.
     func timeToOffer(for id: UUID?) -> (todo: Todo, slot: DateInterval)? {
-        let waiting = todos.filter { !$0.done && plannedTodos[$0.name] == nil && (id == nil || $0.id == id) }
+        // One that can wait only when you name it.
+        let waiting = todos.filter { !$0.done && plannedTodos[$0.name] == nil && (id == nil ? $0.comesUp : $0.id == id) }
             .sorted { (todoSlack[$0.id] ?? .infinity) < (todoSlack[$1.id] ?? .infinity) }
         for todo in waiting {
             if let slot = todoTimes[todo.id] ?? slots(for: todo, avoiding: [], limit: 1).first { return (todo, slot) }
@@ -150,7 +151,7 @@ extension RunaModel {
             if let start = plannedTodos[todo.name] { return "\(todo.name) already has a time: \(whenText(start))." }
             return "There's no free stretch long enough for \(todo.name) this week."
         }
-        let waiting = todos.contains { !$0.done && plannedTodos[$0.name] == nil }
+        let waiting = todos.contains { $0.comesUp && plannedTodos[$0.name] == nil }
         return waiting ? "There's no free stretch long enough this week." : "Everything on your list has a time."
     }
 }

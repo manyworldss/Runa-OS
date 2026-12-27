@@ -144,7 +144,7 @@ public enum Wrap {
             else { ahead += " About your usual." }
         }
 
-        let open = todos.filter { !$0.done }
+        let open = todos.filter(\.comesUp)
         let weekEnd = calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: now)) ?? now
         let dueSoon = open.filter { ($0.due.map { $0 < weekEnd }) ?? false }
             .sorted { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
