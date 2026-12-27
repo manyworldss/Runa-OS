@@ -12,6 +12,26 @@ final class AgendaTests: XCTestCase {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 14 + day, hour: hour, minute: minute))!
     }
 
+    /// Someone else looking at the phone couldn't tell why a to-do weeks away was the main thing on
+    /// it (Dec 27).
+    func testABroughtUpToDoSaysWhy() {
+        var calendar = calendar
+        calendar.locale = Locale(identifier: "en_US")
+        let far = Todo(name: "Send the application", difficulty: .medium, minutes: 60, due: at(26, 0))
+        let near = Todo(name: "Call the bank", difficulty: .easy, minutes: 30, due: at(2, 0))
+        let waiting = Todo(name: "New headset", difficulty: .easy, minutes: 30, due: nil)
+        func why(_ todo: Todo, _ open: [Todo]) -> String { TodoLoad.reason(for: todo, among: open, now: at(0, 9), calendar: calendar) }
+        XCTAssertEqual(why(far, [far, waiting]), "by Jan 9, the next date on your list")
+        XCTAssertEqual(why(far, [far, near]), "by Jan 9", "something comes sooner, so it isn't the next")
+        XCTAssertEqual(why(near, [far, near]), "by Wed, the next date on your list")
+        XCTAssertEqual(why(waiting, [far, waiting]), "no date on it")
+        XCTAssertEqual(why(Todo(name: "Groceries", difficulty: .easy, minutes: 30, due: at(0, 0)), [far]), "it's for today")
+        XCTAssertEqual(why(Todo(name: "Groceries", difficulty: .easy, minutes: 30, due: at(-1, 0)), [far]), "still open from yesterday")
+        XCTAssertTrue(TodoLoad.isFarOff(far.due, now: at(0, 9), calendar: calendar))
+        XCTAssertFalse(TodoLoad.isFarOff(at(6, 0), now: at(0, 9), calendar: calendar))
+        XCTAssertFalse(TodoLoad.isFarOff(nil, now: at(0, 9), calendar: calendar))
+    }
+
     private func event(_ title: String, _ day: Int, _ from: Int, _ to: Int) -> CalendarItem {
         CalendarItem(title: title, start: at(day, from), end: at(day, to))
     }

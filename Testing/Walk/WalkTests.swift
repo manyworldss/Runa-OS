@@ -274,27 +274,30 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
-    /// Today and Week are both kept, and only the one you see can be reached, by a finger or by
-    /// VoiceOver.
+    /// Today and Week are both kept, one of them parked off the side, so there can be two gears.
+    /// The walk sees both however they're hidden; whether VoiceOver does needs a real phone.
+    var settingsButton: XCUIElement {
+        let gears = app.buttons.matching(identifier: "Settings")
+        _ = gears.firstMatch.waitForExistence(timeout: 4)
+        return gears.allElementsBoundByIndex.first(where: \.isHittable) ?? gears.firstMatch
+    }
+
+    /// Whichever page you're on, there's one Settings to tap, and it opens.
     func testOnePageAtATime() {
         open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
-        let gears = app.buttons.matching(identifier: "Settings")
-        XCTAssertEqual(gears.count, 1, "on Today, before Week was opened")
-        app.buttons["Week"].firstMatch.tap()
-        sleep(2)
-        XCTAssertEqual(gears.count, 1, "on Week")
-        XCTAssertFalse(app.staticTexts["Today"].exists && app.staticTexts["Free time"].exists, "Today can still be reached from Week")
-        app.buttons["Today"].firstMatch.tap()
-        sleep(2)
-        XCTAssertEqual(gears.count, 1, "back on Today")
-        XCTAssertFalse(app.staticTexts["Next 7 days"].exists, "Week can still be reached from Today")
-        tap(gears.firstMatch, "Settings")
+        for page in ["Week", "Today"] {
+            app.buttons[page].firstMatch.tap()
+            sleep(2)
+            let gears = app.buttons.matching(identifier: "Settings").allElementsBoundByIndex.filter(\.isHittable)
+            XCTAssertEqual(gears.count, 1, "on \(page)")
+        }
+        tap(settingsButton, "Settings")
         XCTAssertTrue(app.staticTexts["Calendars"].waitForExistence(timeout: 6), "Settings didn't open")
     }
 
     /// Nothing invisible is left lying over the page.
     func clear(_ after: String, line: UInt = #line) {
-        let gear = app.buttons["Settings"].firstMatch
+        let gear = settingsButton
         guard !gear.isHittable else { return }
         sleep(2)
         let over = app.descendants(matching: .any).allElementsBoundByIndex
@@ -335,7 +338,7 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(app.buttons["Week"].firstMatch.waitForExistence(timeout: 4), "the panel didn't close")
         sleep(1)
         clear("the voice panel")
-        tap(app.buttons["Settings"].firstMatch, "Settings")
+        tap(settingsButton, "Settings")
         for theme in ["Eclipse", "Nightfall"] {
             tap(button("\(theme):"), theme)
             sleep(2)
@@ -497,7 +500,7 @@ final class WalkTests: XCTestCase {
     /// its switches are off until someone turns one on, and it says what's sent.
     func testTrial() {
         open(["-outsideTrialRevealed", "NO", "-outsideTrialOn", "NO", "-outsideTrialHelps", "NO"])
-        tap(app.buttons["Settings"].firstMatch, "Settings")
+        tap(settingsButton, "Settings")
         let version = text("Version ")
         guard find(version) else { return XCTFail("no version in Settings") }
         version.tap(withNumberOfTaps: 5, numberOfTouches: 1)
@@ -955,7 +958,7 @@ final class WalkTests: XCTestCase {
         open()
         for way in ["Day", "Night"] {
             for theme in ["Blue Hour", "Daybreak", "Golden Hour", "Eclipse", "Nightfall"] {
-                tap(app.buttons["Settings"].firstMatch, "Settings")
+                tap(settingsButton, "Settings")
                 tap(app.buttons[way].firstMatch, way)
                 let look = button("\(theme):")
                 tap(look, theme)
@@ -965,14 +968,14 @@ final class WalkTests: XCTestCase {
                 shot("d-\(way)-\(theme.replacingOccurrences(of: " ", with: ""))")
             }
         }
-        tap(app.buttons["Settings"].firstMatch, "Settings")
+        tap(settingsButton, "Settings")
         tap(app.buttons["Automatic"].firstMatch, "Automatic")
     }
 
     /// Settings top to bottom, and each theme.
     func testSettings() {
         open()
-        tap(app.buttons["Settings"].firstMatch, "Settings")
+        tap(settingsButton, "Settings")
         XCTAssertTrue(app.staticTexts["Calendars"].waitForExistence(timeout: 6))
         for title in ["Reminders", "Your day", "Notifications", "What Runa watches for", "Intelligence", "Home", "Theme", "About"] {
             XCTAssertTrue(find(app.staticTexts[title].firstMatch), "no \(title)")

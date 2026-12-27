@@ -220,6 +220,28 @@ public enum TodoLoad {
         return day == "today" || isPastDue(due, now: now, calendar: calendar) ? day : "by " + day
     }
 
+    /// Why this to-do is the one Runa brings up, beside its length on Today's big block. Someone
+    /// who picked up the owner's phone couldn't tell why a to-do weeks away was the main thing on
+    /// it (Dec 27). Only what's true: Runa goes by dates and free time, and never says a thing is
+    /// important, because it doesn't know that.
+    public static func reason(for todo: Todo, among open: [Todo], now: Date, calendar: Calendar) -> String {
+        guard let due = todo.due else { return "no date on it" }
+        let phrase = duePhrase(due, now: now, calendar: calendar)
+        if isPastDue(due, now: now, calendar: calendar) { return "still open " + phrase }
+        let day = calendar.startOfDay(for: due)
+        if day == calendar.startOfDay(for: now) { return "it's for today" }
+        let isNext = !open.contains { other in
+            other.id != todo.id && other.comesUp && other.due.map { calendar.startOfDay(for: $0) < day } == true
+        }
+        return isNext ? phrase + ", the next date on your list" : phrase
+    }
+
+    /// A week or more away: doing it now is getting ahead, and Runa says so.
+    public static func isFarOff(_ due: Date?, now: Date, calendar: Calendar) -> Bool {
+        guard let due else { return false }
+        return (calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: due)).day ?? 0) >= 7
+    }
+
     /// Due on a day that's already gone.
     public static func isPastDue(_ due: Date, now: Date, calendar: Calendar) -> Bool {
         calendar.startOfDay(for: due) < calendar.startOfDay(for: now)

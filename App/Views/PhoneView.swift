@@ -177,25 +177,6 @@ struct PhoneView: View {
     }
 }
 
-/// Hides the parts of a page from VoiceOver while the other page is up. Hiding the page as a
-/// whole wasn't enough: once Week had been open, its buttons were still there from Today, off
-/// the side of the screen (Dec 27).
-struct OnlyWhenShown: ViewModifier {
-    @Environment(\.pageShown) private var pageShown
-
-    func body(content: Content) -> some View { content.accessibilityHidden(!pageShown) }
-}
-
-private struct PageShownKey: EnvironmentKey { static let defaultValue = true }
-
-extension EnvironmentValues {
-    /// Whether the page this is on is the one you see. Today and Week are both kept.
-    var pageShown: Bool {
-        get { self[PageShownKey.self] }
-        set { self[PageShownKey.self] = newValue }
-    }
-}
-
 private extension View {
     /// The screen you're on, or the other one, kept as it was. The other one also moves off
     /// to the side, so a tap on the status bar scrolls the page you can see.
@@ -204,7 +185,6 @@ private extension View {
             .offset(x: on ? 0 : 3000)
             .allowsHitTesting(on)
             .accessibilityHidden(!on)
-            .environment(\.pageShown, on)
             .transaction(value: on) { $0.animation = nil }
     }
 }

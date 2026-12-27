@@ -254,8 +254,7 @@ extension View {
     /// The top of Today and Week, up to the edge of the phone. The page scrolls under it. In
     /// the five themes it's the head of a printed page: the same paper, and two thin rules.
     func topPanel() -> some View {
-        modifier(OnlyWhenShown())
-        .background {
+        background {
             if Theme.look.isAlmanac {
                 Theme.background.ignoresSafeArea(edges: .top)
             } else {
@@ -514,10 +513,11 @@ private struct FocusCard: View {
             }
             let start = plan.slot.start
             let when = calendar.isDate(start, inSameDayAs: now) ? time(start) : model.whenText(start)
-            var details = [Agenda.span(Int(plan.slot.duration / 60))]
-            if let due = todo.due { details.append(dueText(due)) }
+            let details = [Agenda.span(Int(plan.slot.duration / 60)),
+                           TodoLoad.reason(for: todo, among: model.todos, now: now, calendar: calendar)]
+            let day = calendar.isDate(start, inSameDayAs: now) ? "today" : TodoLoad.dayText(start, now: now, calendar: calendar)
             // Not "a good time for this": it's a free time, and whether it's good is yours to say.
-            return Face(eyebrow: "Could fit \(calendar.isDate(start, inSameDayAs: now) ? "today" : TodoLoad.dayText(start, now: now, calendar: calendar))", title: "\(todo.name) at \(when)?",
+            return Face(eyebrow: "\(TodoLoad.isFarOff(todo.due, now: now, calendar: calendar) ? "Room to get ahead" : "Could fit") \(day)", title: "\(todo.name) at \(when)?",
                         detail: details.joined(separator: " · "), moon: 0.42)
         case .next(let row):
             let away = row.start.timeIntervalSince(now)
@@ -527,10 +527,6 @@ private struct FocusCard: View {
         case .clear:
             return Face(eyebrow: "Rest of today", title: "Nothing else booked", detail: model.tomorrowLine, moon: 1)
         }
-    }
-
-    private func dueText(_ due: Date) -> String {
-        TodoLoad.duePhrase(due, now: model.now, calendar: .current)
     }
 
     @ViewBuilder private func actions(for lead: Agenda.Lead) -> some View {
