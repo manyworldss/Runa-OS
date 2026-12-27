@@ -658,10 +658,12 @@ Good ideas for later, with what we know so far. Not promises.
 ### Designing from old tech
 
 - **The owner, Dec 26:** "People are yearning for that 2000s Y2K feel and even like old iPods and zunes. All of our old devices that had excellent UX and design feel." It's mostly for a future project: "I am not saying we should redesign this entire app."
-- **What we did:** drew the same Saturday three ways (a wheel and a list, big words, a see-through day), and today's Runa with one borrowed part. No code changed.
-- **What Runa could borrow, keeping the almanac look:** a wheel that sets a to-do's time. It sits under the time, so your thumb never covers the answer (that's what sank the day graphic on Dec 22). It skips the hours you're busy, and ticks at each step.
-- **What it rests on:** the owner's own taste, and one small lab study. In [earPod](https://www.dgp.toronto.edu/~sszhao/earPod.html) (Zhao and others, 2007) people using a round touchpad that spoke each choice were as accurate as with an iPod-style menu, and faster after about 30 minutes. It was a real touchpad, so it doesn't prove a wheel drawn on a phone works.
-- **Against it:** people already know the iPhone's own time picker. Ours has to be quicker with real people first.
+- **First try:** the same Saturday three ways (a wheel and a list, big words, a see-through day), and today's Runa with a wheel for picking a time. The owner: "They are cool but we'd need to modernize them and create our own style using both." So the wheels and the plastic are out.
+- **Second try, "almanac tech":** the owner's name for it. "I feel like that's what dune computers interface would look?" One lit window in the middle of a plain page. Your day slides through it, and whatever's in it is big and lit. The button in the window does the one obvious thing. A thin engraved scale shows where you are in the day. The same parts work for a week, a list, your voice, and a music player.
+- **What it keeps from old devices:** one way to move everywhere, the thing you're on is the thing that's lit, and a tick for every step. Your thumb moves the list from below, so it never covers the answer (that's what sank the day graphic on Dec 22).
+- **What it gives up:** you see one thing well and the rest small. On a day with a dozen things, a plain list is quicker to scan. Test that before it goes near Today.
+- **Where it stands:** a mockup. No code changed.
+- **What it rests on:** the owner's own taste, and one small lab study. In [earPod](https://www.dgp.toronto.edu/~sszhao/earPod.html) (Zhao and others, 2007) people using a round touchpad that spoke each choice were as accurate as with an iPod-style menu, and faster after about 30 minutes. It was a real touchpad, so all it tells us is that one control with good feedback gets quick with practice.
 - **Not the look.** Apple [pulled an app](https://gizmodo.com/apple-kills-app-that-made-iphones-look-like-ipods-becau-1840482716) in 2019 that, by its developer's account, looked too much like an iPod.
 
 ### When there's no room left in the week
