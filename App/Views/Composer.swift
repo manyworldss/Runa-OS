@@ -1658,7 +1658,8 @@ private struct PlaceRow: View {
         // and leave it there. (A second Groceries said "Likely closed whenever you're free";
         // the real reason was the Groceries already planned for 2 PM.)
         let before = placement == nil ? model.plannedTodos[todo.name] : nil
-        let open = placement == nil && before == nil && model.week != nil
+        // Something that can wait isn't asked for a time. Its page has them.
+        let open = placement == nil && before == nil && model.week != nil && !todo.noRush
         let facts = [already ? "already on your list" : nil,
                      todo.noRush ? "no rush, on Week" : nil,
                      before == nil || !already ? todo.due.map { TodoLoad.duePhrase($0, now: model.now, calendar: .current) } : nil,

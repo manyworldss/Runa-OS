@@ -230,17 +230,21 @@ final class WalkTests: XCTestCase {
     /// A day brings it back, and Undo puts it away again.
     func testNoRush() {
         let name = "Fix the shelf \(Int.random(in: 100...999))"
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none", "-showsNoRush", "NO"])
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
         add("\(name) at some point")
         sleep(2)
         shot("n1-added")
         XCTAssertTrue(has("no rush"), "nothing says it can wait: \(onScreen)")
+        XCTAssertFalse(app.buttons["Pick your own time for \(name)"].exists, "it can wait, and Runa asks for a time")
         closeAdding()
         XCTAssertFalse(app.staticTexts[name].exists, "it's on Today")
 
         openTodos()
         let folded = button("No rush, ")
         XCTAssertTrue(find(folded), "no No rush on Week")
+        // Runa keeps it the way you left it, so an earlier run can have left it open. (Setting it
+        // from here doesn't work: a launch argument wins over what a tap saves.)
+        if folded.value as? String == "Open" { folded.tap(); sleep(1) }
         shot("n2-folded")
         XCTAssertFalse(app.staticTexts[name].exists, "No rush was open")
         tap(folded, "No rush")
@@ -272,6 +276,17 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
+    /// Nothing invisible is left lying over the page.
+    func clear(_ after: String, line: UInt = #line) {
+        let gear = app.buttons["Settings"].firstMatch
+        guard !gear.isHittable else { return }
+        sleep(2)
+        let over = app.descendants(matching: .any).allElementsBoundByIndex
+            .filter { $0.frame.contains(CGPoint(x: gear.frame.midX, y: gear.frame.midY)) }
+            .map { "\($0.elementType.rawValue) \($0.label.prefix(30)) \(Int($0.frame.width))x\(Int($0.frame.height))" }
+        XCTAssertTrue(gear.isHittable, "Settings can't be tapped after \(after): \(gear.frame), \(app.buttons.matching(identifier: "Settings").count) of them. There: \(over)", line: line)
+    }
+
     /// Every motion once, to film (Tools/Pictures/film.sh). It checks that each one ends where
     /// it should.
     func testMotion() {
@@ -283,24 +298,27 @@ final class WalkTests: XCTestCase {
             usleep(1_300_000)
         }
         XCTAssertTrue(app.staticTexts["Today"].exists, "it isn't back on today")
+        clear("changing days")
         if app.buttons["Plan it"].waitForExistence(timeout: 3) {
             app.buttons["Plan it"].firstMatch.tap()
             sleep(3)
             shot("m1-planned")
             XCTAssertTrue(app.buttons["Undo"].exists, "nothing was planned")
+            clear("a to-do flew to its day")
         }
         app.buttons["Week"].firstMatch.tap()
         sleep(2)
         shot("m2-week")
         app.buttons["Today"].firstMatch.tap()
         sleep(1)
+        clear("Week")
         app.buttons["Add"].firstMatch.tap()
         sleep(5)
         shot("m3-voice")
         tap(app.buttons["Cancel"].firstMatch, "Cancel")
         XCTAssertTrue(app.buttons["Week"].firstMatch.waitForExistence(timeout: 4), "the panel didn't close")
         sleep(1)
-        XCTAssertTrue(app.buttons["Week"].firstMatch.isHittable, "something is left over the page")
+        clear("the voice panel")
         tap(app.buttons["Settings"].firstMatch, "Settings")
         for theme in ["Eclipse", "Nightfall"] {
             tap(button("\(theme):"), theme)
