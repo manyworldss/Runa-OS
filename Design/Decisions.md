@@ -10,6 +10,13 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa keeps its layout; the type and the themes are what's in question · Dec 26
+
+- **The owner, on "almanac tech":** "I do like it but it's not a fit for Runa. Runa looks good as is. My only concern is the themes and fonts."
+- **Decided:** almanac tech is kept for a future project and stays out of Runa. Where things sit in Runa, and how big they are, doesn't change. Only type, colours, icons and the pictures are up for a new look.
+- **What it rests on:** the owner's own taste. No tester has said anything about the fonts or the themes yet.
+- **Next:** a mockup of today's Runa in graphite, signal orange and a little volt (under Parked). Nothing in the app changes until the owner picks something.
+
 ### The AI listens first, and one thing is one thing · Dec 26
 
 - **The owner, on build 36:** "It's always looking for a list... Not everything is a list. Not everything requires a date and a time. It's just something you got to do." And: "We can't just have like a basic voice listener that just gets corrected by AI... It doesn't really need to say anything back. Maybe it just confirms, or maybe it'll ask a question or two if what you said doesn't make sense."
@@ -655,6 +662,18 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### Runa in graphite
+
+- **The owner, Dec 26:** "Let's do a prototype of what we currently have but in different fonts and colors, for example do something in graphite, signal orange and then a slight neon green or volt color. Change the icons to be minimal tech and the drawings to technical animations instead."
+- **What it is:** a working mockup of Today, Week, talking, a runway and the theme page, laid out as the app is now. Four sets of type (wide, square, machine, and what we have) and three mixes of the same colours, by day and at night. Left out: "Find times for these", Reminders and the to-do's own page.
+- **Each colour has a job.** Orange is what you tap and what's yours. Volt is where you are now and what's coming up, and nothing else. Volt can't be read on a light page, so by day it only sits on graphite.
+- **Icons:** one thin line and one solid dot.
+- **Each drawing says one thing.** Today's is the sun's path, with the light at the time it is now and your events along the ground. The voice line moves with your voice, then marks what it heard. A runway is a line that fills in as you finish steps. The hatching stays, from almanac print to technical drawing.
+- **What to watch:** Structured is the orange planner, so orange with nothing else going on would look like theirs. Black, orange and dials was turned down before as too much ("flight deck"), so it's one drawing to a screen and no gauges. The voice line is closer to what other voice apps have than the sunrise is.
+- **What it rests on:** the owner's taste, and one study on type. In a driving simulator, men spent 10.6% less time looking at a menu in an open, rounded typeface than in a square one; for women the difference was small or not there ([Reimer and others, 2014](https://dspace.mit.edu/handle/1721.1/96509)). It was one pair of typefaces, read in a car, so it's a reason to be careful: a square face can say the big line, never the small text.
+- **Fonts:** all of them are free to ship in an app (SIL Open Font License).
+- **Where it stands:** a mockup. No code changed.
+
 ### Designing from old tech
 
 - **The owner, Dec 26:** "People are yearning for that 2000s Y2K feel and even like old iPods and zunes. All of our old devices that had excellent UX and design feel." It's mostly for a future project: "I am not saying we should redesign this entire app."
@@ -664,7 +683,7 @@ Good ideas for later, with what we know so far. Not promises.
 - **What it gives up:** you see one thing well and the rest small. On a day with a dozen things, a plain list is quicker to scan. Test that before it goes near Today.
 - **The whole app, drawn that way (Dec 26):** the owner asked "how would you change the entire app if you had to prototype that." Every screen became the same screen: the day, the week, a trip, packing, settings and setup are all one list sliding through the window. "What am I forgetting?" sits at the top of the day with a number beside it. Picking a time is sliding through the times you're free. When Runa isn't sure, it asks where the page's sentence is, and the answers slide through the window. It works in all five themes.
 - **What that didn't solve:** a very full day, fixing a word Runa heard wrong, typing instead of talking, the largest text size, and VoiceOver.
-- **Where it stands:** a mockup. No code changed.
+- **Where it stands:** a mockup, and not for Runa (the owner, Dec 26). It's saved for a future project. No code changed.
 - **What it rests on:** the owner's own taste, and one small lab study. In [earPod](https://www.dgp.toronto.edu/~sszhao/earPod.html) (Zhao and others, 2007) people using a round touchpad that spoke each choice were as accurate as with an iPod-style menu, and faster after about 30 minutes. It was a real touchpad, so all it tells us is that one control with good feedback gets quick with practice.
 - **Not the look.** Apple [pulled an app](https://gizmodo.com/apple-kills-app-that-made-iphones-look-like-ipods-becau-1840482716) in 2019 that, by its developer's account, looked too much like an iPod.
 
