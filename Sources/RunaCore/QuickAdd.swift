@@ -430,6 +430,38 @@ public struct QuickAdd: Equatable, Sendable {
                 due = days(range.count - day)
             }
         }
+        // "By September 4th", "on Jan 9", "the 4th of March 2027". Apple's reader knows these too,
+        // but it isn't everywhere, and a day this plain shouldn't be left to it. "May" and "march"
+        // are also words, so they need "4th", or "by" or "on" in front.
+        let monthNames = #"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"#
+        func onThe(_ month: String, _ day: String, _ year: String, sure: Bool) -> Date? {
+            guard let number = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].firstIndex(of: String(month.prefix(3))),
+                  sure || !["may", "mar", "march"].contains(month), let day = Int(day), (1...31).contains(day) else { return nil }
+            let thisYear = calendar.component(.year, from: today)
+            func date(_ year: Int) -> Date? {
+                // February 30th isn't a day, and the calendar would make it March 2.
+                guard let date = calendar.date(from: DateComponents(year: year, month: number + 1, day: day)), calendar.component(.day, from: date) == day else { return nil }
+                return calendar.startOfDay(for: date)
+            }
+            if let said = Int(year) { return date(said) }
+            // Gone by this year: the next one. A few days ago is more likely the one they mean.
+            guard let first = date(thisYear) else { return date(thisYear + 1) }
+            return first < (days(-14) ?? today) ? date(thisYear + 1) : first
+        }
+        let introduced = #"((?:due|by|on|for|before)\s+)?"#
+        for (pattern, month, day, year, ending) in [
+            (introduced + monthNames + #"\s+(?:the\s+)?(\d{1,2})(st|nd|rd|th)?(?!\d|:|\s*(?:am|pm|hours?|minutes?|mins?|%))(?:,?\s+(20\d\d))?"#, 2, 3, 5, 4),
+            (introduced + #"(?:the\s+)?(\d{1,2})(st|nd|rd|th)?\s+(?:of\s+)?"# + monthNames + #"(?:,?\s+(20\d\d))?"#, 4, 2, 5, 3),
+        ] where due == nil {
+            guard let regex = Patterns.regex(#"(?i)\b(?:"# + pattern + #")(?!\w)"#),
+                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let whole = Range(match.range, in: text) else { continue }
+            func group(_ index: Int) -> String { Range(match.range(at: index), in: text).map { String(text[$0]).lowercased() } ?? "" }
+            guard let date = onThe(group(month), group(day), group(year), sure: !group(1).isEmpty || !group(ending).isEmpty) else { continue }
+            due = date
+            text.replaceSubrange(whole, with: " ")
+            // "College by September 4th, …" shouldn't leave "College , …".
+            text = text.replacingOccurrences(of: #"\s+(?=[,.;])"#, with: "", options: .regularExpression)
+        }
         take(lead + #"in\s+(a|an|one|two|three|four|five|six|seven|\d+)\s+(day|days|week|weeks)"#) { groups in
             guard due == nil, let n = numberWords[groups[1]] ?? Int(groups[1]) else { return }
             due = days(groups[2].hasPrefix("week") ? n * 7 : n)
@@ -481,12 +513,12 @@ public struct QuickAdd: Equatable, Sendable {
             // Read the day where it was meant (local time), then make it a day in `calendar`.
             let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
             guard let day = calendar.date(from: parts) else { continue }
-            var remaining = text
-            remaining.replaceSubrange(range, with: " ")
-            let words = remaining.split(separator: " ").map(String.init)
-            let cleaned = (words.last.map { dateLeadIns.contains($0.lowercased()) } ?? false) ? Array(words.dropLast()) : words
-            return (calendar.startOfDay(for: day),
-                    cleaned.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)))
+            // "By" goes with the day it was said with, wherever in the line that was.
+            var words = text[..<range.lowerBound].split(separator: " ").map(String.init)
+            if let last = words.last, dateLeadIns.contains(last.lowercased()) { words.removeLast() }
+            let rest = text[range.upperBound...].split(separator: " ").joined(separator: " ")
+            let name = words.joined(separator: " ") + (rest.first.map { ",.;".contains($0) } == true ? "" : " ") + rest
+            return (calendar.startOfDay(for: day), name.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)))
         }
         #endif
         return nil

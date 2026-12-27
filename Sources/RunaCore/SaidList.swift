@@ -42,7 +42,7 @@ public struct SaidList: Equatable, Sendable {
 
     private static let need = #"(?:(?:we|i|you|they|he|she)(?:'ll|'re|'m)?\s+)?(?:still\s+|also\s+|just\s+|really\s+)?(?:gonna\s+|going\s+to\s+|have\s+to\s+|got\s+to\s+|gotta\s+)?(?:need|needs|want|should|have|gotta|got)(?:\s+to)?(?:\s+(?:get|buy|grab|pick\s+up|bring|pack|remember))?"#
     private static let getting = #"(?:get|buy|grab|pick\s+up)"#
-    private static let ask = #"^(?:(?:hey|ok|okay|so|and|also|oh|please|can\s+you|could\s+you|i\s+need\s+to|i\s+want\s+to|i\s+have\s+to|let's|let\s+me)[\s,]+)*"#
+    private static let ask = #"^(?:(?:hey|ok|okay|so|and|also|oh|please|can\s+you|could\s+you|i\s+need\s+to|i\s+want\s+to|i\s+have\s+to|let's|let\s+me|here's|here\s+is|this\s+is|it's|i've\s+got|i\s+have|i\s+got|start\s+with)[\s,]+)*"#
     /// Between what it's for and what's on it.
     private static let gap = #"(?:\s*[:,.;–-]+\s*(?:"# + need + #"\s+)?|\s+(?:"# + need + #"|with|like)\s+)"#
     private static let shops = #"(?:the\s+)?(?:grocery\s+store|grocery|supermarket|groceries)"#
@@ -53,6 +53,9 @@ public struct SaidList: Equatable, Sendable {
         let (awake, waits) = QuickAdd.resting(first)
         let text = waits ? awake + whole.dropFirst(first.count) : whole
         let patterns: [(String, (([String?]) -> (kind: String?, about: String?, body: String?)))] = [
+            // "Here's a list of groceries. Milk, eggs, bread."
+            (ask + #"(?:make|start|create|write|do|add|new)?\s*(?:me\s+)?(?:a|an|my|the|one)?\s*(?:new\s+|quick\s+|little\s+|short\s+)*\blist\s+of\s+(?:the\s+|my\s+|some\s+)?(groceries|supplies|snacks|ingredients|things|stuff|items)(?:\s+(?:that\s+)?(?:i|we)\s+(?:need|have|want)(?:\s+to\s+(?:get|buy|bring|pack|pick\s+up))?|\s+to\s+(?:get|buy|bring|pack|pick\s+up))?(?:"# + gap + #"|\s+)(.+)$"#,
+             { (["things", "stuff", "items"].contains($0[1]?.lowercased() ?? "") ? "list" : $0[1], nil, $0[2]) }),
             // "Make a list for the party: ice, plates", "Grocery list. Milk, eggs."
             (ask + #"(?:make|start|create|write|do|add|new)?\s*(?:me\s+)?(?:a|an|my|the|one)?\s*(?:new\s+|quick\s+|little\s+|short\s+)*(grocery|groceries|shopping|packing|\w+)?\s*\blist\b\s*(?:for|called|named)\s+(.{2,40}?)"# + gap + #"(.+)$"#,
              { ($0[1], $0[2], $0[3]) }),
@@ -78,9 +81,9 @@ public struct SaidList: Equatable, Sendable {
             guard let groups = EventNeeds.groups(#"(?is)"# + pattern, in: text) else { continue }
             let (kind, about, body) = parts(groups)
             guard let body else { continue }
-            guard var list = make(kind: kind?.lowercased(), about: about, body: body, asked: index < 2, now: now, calendar: calendar) else { continue }
+            guard var list = make(kind: kind?.lowercased(), about: about, body: body, asked: index < 3, now: now, calendar: calendar) else { continue }
             // "Get …": to get, or to get and do something with?
-            if index == 6 || index == 7 {
+            if index == 7 || index == 8 {
                 let words = list.items.map { $0.lowercased().split(separator: " ").map(String.init) }
                 // "…and bring it to Theo's", "…something for her new kitchen".
                 guard !words.contains(where: { ["it", "them", "something", "somewhere", "someone", "maybe"].contains($0.first ?? "") }) else { return nil }
@@ -96,7 +99,8 @@ public struct SaidList: Equatable, Sendable {
     private static func make(kind: String?, about: String?, body: String, asked: Bool, now: Date, calendar: Calendar) -> SaidList? {
         var due: Date?
         var name: String?
-        if let about {
+        // "A list for me" isn't what it's for.
+        if let about, !["me", "us", "myself", "today", "now"].contains(about.lowercased().trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))) {
             let read = QuickAdd.parse(about, now: now, calendar: calendar)
             // "For tomorrow, gym and laundry" is a day, not a list.
             guard !read.name.isEmpty, read.name.split(separator: " ").count <= 5 else { return nil }

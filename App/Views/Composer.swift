@@ -1084,9 +1084,8 @@ private struct Listening: View {
             return "A one-time download from Apple."
         }
         if dictation.state == .finishing { return "Checking what you said" }
-        return heardAnything
-            ? "Pause when you're done, or tap Done."
-            : "What do you need to do?"
+        guard heardAnything else { return "What do you need to do?" }
+        return dictation.isWaiting ? "Still listening. Keep going, or tap Done." : "Tap Done when you're finished."
     }
 }
 
@@ -1137,9 +1136,14 @@ private struct EditableName: View {
     var font: Font = Theme.sans(.body, .medium)
     /// Words in it that were misheard and put right, so they're the ones to check.
     var marked: Set<String> = []
+    /// Kept as you type, so tapping Add without pressing return adds what you see. Not for a row
+    /// that's known by its name: it would become another row with every letter.
+    var asYouType = false
     let commit: (String) -> Void
     @State private var editing = false
     @State private var draft = ""
+    /// The name it had, for when everything's deleted.
+    @State private var before = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -1151,6 +1155,10 @@ private struct EditableName: View {
                 .submitLabel(.done)
                 .onSubmit(finish)
                 .onChange(of: focused) { _, now in if !now { finish() } }
+                .onChange(of: draft) { _, now in
+                    let typed = now.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if asYouType, editing, !typed.isEmpty, typed != name { commit(typed) }
+                }
                 .task {
                     try? await Task.sleep(for: .milliseconds(60))
                     focused = true
@@ -1171,14 +1179,16 @@ private struct EditableName: View {
     private func start() {
         Haptic.choice.play()
         draft = name
+        before = name
         editing = true
     }
 
     private func finish() {
         guard editing else { return }
         editing = false
-        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty && trimmed != name { commit(trimmed) }
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wanted = typed.isEmpty ? before : typed
+        if wanted != name { commit(wanted) }
     }
 }
 
@@ -1231,7 +1241,9 @@ private struct HeardList: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                 } else if isList {
-                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), marked: marked(items[0].add.name)) { items[0].add.name = $0 }
+                    EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), marked: marked(items[0].add.name), asYouType: true) { name in
+                        if !items.isEmpty { items[0].add.name = name }
+                    }
                         .accessibilityAddTraits(.isHeader)
                 } else {
                     Text(count == 1 ? "Got it" : "Got \(count) things")
@@ -1253,8 +1265,8 @@ private struct HeardList: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if isList { things }
-                    else { ForEach($items) { $item in
-                        HeardRow(item: $item, start: start(item.add), marked: marked(item.add.name)) {
+                    else { ForEach(items) { item in
+                        HeardRow(item: own(item), start: start(item.add), marked: marked(item.add.name)) {
                             withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
                         }
                         .glides(Composer.thing(item.add.name), in: places)
@@ -1285,7 +1297,15 @@ private struct HeardList: View {
                 }
                 .buttonStyle(.press)
                 Spacer()
-                PillButton(title: isList ? "Make a list" : count == 1 ? "Add it" : "Add all \(count)", action: add)
+                PillButton(title: isList ? "Make a list" : count == 1 ? "Add it" : "Add all \(count)") {
+                    // A thing on the list that's still open closes first, so it's added as typed.
+                    #if os(iOS)
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    Task { @MainActor in if !items.isEmpty { add() } }
+                    #else
+                    add()
+                    #endif
+                }
             }
         }
         .padding(.horizontal, Space.inside)
@@ -1300,6 +1320,14 @@ private struct HeardList: View {
         .onChange(of: items.isEmpty) { _, empty in if empty { cancel() } }
     }
 
+    /// A row finds its own item again each time. One tied to its place in the list crashed Runa:
+    /// tap Add with a name still open, the list empties, and the closing row wrote to a place
+    /// that wasn't there (found Dec 27, `testFixANameThenAdd`).
+    private func own(_ item: HeardItem) -> Binding<HeardItem> {
+        Binding(get: { items.first { $0.id == item.id } ?? item },
+                set: { new in if let index = items.firstIndex(where: { $0.id == item.id }) { items[index] = new } })
+    }
+
     /// What's on the list, each to fix or take off.
     private var things: some View {
         ForEach(Array(items[0].things.enumerated()), id: \.element) { index, thing in
@@ -1310,6 +1338,7 @@ private struct HeardList: View {
                 Spacer(minLength: Space.s)
                 Button {
                     Haptic.soft.play()
+                    guard !items.isEmpty else { return }
                     withAnimation(.snappy) {
                         items[0].things.removeAll { $0 == thing }
                         if items[0].things.isEmpty { items = [] }
@@ -1420,7 +1449,7 @@ private struct HeardRow: View {
             : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? (item.add.noRush ? "No rush" : nil), item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
-            EditableName(name: Todo.titled(item.add.name), marked: marked) { name in
+            EditableName(name: Todo.titled(item.add.name), marked: marked, asYouType: true) { name in
                 item.add.name = name
                 item.renamed = true
                 item.byModel = false

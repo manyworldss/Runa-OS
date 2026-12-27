@@ -15,31 +15,34 @@ final class SpeechPauseTests: XCTestCase {
         var pause = SpeechPause(now: start)
         listen(&pause, from: 0, to: 1, level: 0.6, dips: true)
         pause.word(at: after(1))
-        listen(&pause, from: 1, to: 8, level: 0.6, dips: true)
-        XCTAssertFalse(pause.isOver(at: after(8)), "seven seconds with no new words, but still talking")
+        listen(&pause, from: 1, to: 30, level: 0.6, dips: true)
+        XCTAssertFalse(pause.isOver(at: after(30)), "half a minute with no new words, but still talking")
+        XCTAssertFalse(pause.isQuiet(at: after(30)))
     }
 
-    func testARealSilenceEndsIt() {
+    /// The owner, Dec 27: "it'll just cut off while I'm talking". Stopping to think isn't the end.
+    func testThinkingDoesNotEndIt() {
         var pause = SpeechPause(now: start)
         listen(&pause, from: 0, to: 2, level: 0.6, dips: true)
         pause.word(at: after(2))
-        listen(&pause, from: 2, to: 5, level: 0.12)
-        XCTAssertFalse(pause.isOver(at: after(5)), "three seconds is thinking of the next one")
-        listen(&pause, from: 5, to: 7, level: 0.12)
-        XCTAssertTrue(pause.isOver(at: after(7)))
+        listen(&pause, from: 2, to: 17, level: 0.12)
+        XCTAssertTrue(pause.isQuiet(at: after(6)), "it says it's still listening")
+        XCTAssertFalse(pause.isOver(at: after(17)), "fifteen seconds of thinking")
+        pause.word(at: after(17))
+        XCTAssertFalse(pause.isQuiet(at: after(18)))
     }
 
-    func testANoisyRoomStillEnds() {
+    func testNobodyThereEndsIt() {
         var pause = SpeechPause(now: start)
-        pause.word(at: after(1))
-        listen(&pause, from: 1, to: 13, level: 0.5)
-        XCTAssertTrue(pause.isOver(at: after(13)))
-    }
-
-    func testTimeToThinkOfTheFirstWord() {
-        var pause = SpeechPause(now: start)
-        listen(&pause, from: 0, to: 8, level: 0.12)
-        XCTAssertFalse(pause.isOver(at: after(8)))
-        XCTAssertTrue(pause.isOver(at: after(9.5)))
+        pause.word(at: after(2))
+        listen(&pause, from: 2, to: 23, level: 0.12)
+        XCTAssertTrue(pause.isOver(at: after(23)))
+        var noisy = SpeechPause(now: start)
+        noisy.word(at: after(1))
+        listen(&noisy, from: 1, to: 47, level: 0.5)
+        XCTAssertTrue(noisy.isOver(at: after(47)), "a noisy room is never silent")
+        let never = SpeechPause(now: start)
+        XCTAssertFalse(never.isOver(at: after(15)), "time to think of the first word")
+        XCTAssertTrue(never.isOver(at: after(21)))
     }
 }

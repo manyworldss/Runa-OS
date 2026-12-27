@@ -1,19 +1,21 @@
 import Foundation
 
-/// When someone saying a list has finished it: a real silence, after some words.
+/// When nobody's talking to it any more.
 ///
-/// Until Dec 23 only new words counted as talking. Apple's transcriber can be a few seconds
-/// behind you, so it stopped people in the middle of a sentence it hadn't written down yet
-/// (the owner: "it turns off really fast"). Your voice counts now as well. And the silence is
-/// longer than it was: Done is on screen the whole time, so waiting costs a tap, and being cut
-/// off costs saying it again.
+/// It isn't for guessing when you've finished: you say that, with Done. Runa guessed until
+/// Dec 27, from a pause of 2 seconds and then of 4.5, and the owner was cut off each time ("it
+/// turns off really fast", Dec 23; "it'll just cut off while I'm talking", Dec 27). A pause to
+/// think and a pause because you're finished sound the same. Waiting costs a tap. Being cut off
+/// costs saying it all again.
+///
+/// Your voice counts as well as your words: Apple's transcriber can be a few seconds behind you.
 public struct SpeechPause: Sendable {
-    /// Silence that ends the list.
-    public static let silence: TimeInterval = 4.5
-    /// Before the first word: time to think of it.
-    public static let beforeTheFirstWord: TimeInterval = 9
+    /// Long enough to say it's still listening.
+    public static let pause: TimeInterval = 3
+    /// Nobody's there: the phone's been put down, or you've walked off.
+    public static let silence: TimeInterval = 20
     /// A noisy room is never silent, so this long without a new word ends it too.
-    public static let withoutWords: TimeInterval = 11
+    public static let withoutWords: TimeInterval = 45
 
     private var lastSound: Date
     private var lastWord: Date
@@ -38,9 +40,10 @@ public struct SpeechPause: Sendable {
         lastSound = now
     }
 
+    /// You've stopped for a moment.
+    public func isQuiet(at now: Date) -> Bool { anyWords && now.timeIntervalSince(lastSound) >= Self.pause }
+
     public func isOver(at now: Date) -> Bool {
-        let quiet = now.timeIntervalSince(lastSound), wordless = now.timeIntervalSince(lastWord)
-        guard anyWords else { return wordless >= Self.beforeTheFirstWord && quiet >= Self.silence || wordless >= Self.withoutWords * 2 }
-        return quiet >= Self.silence || wordless >= Self.withoutWords
+        now.timeIntervalSince(lastSound) >= Self.silence || now.timeIntervalSince(lastWord) >= Self.withoutWords
     }
 }

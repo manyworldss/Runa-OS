@@ -48,6 +48,10 @@ extension QuickAdd {
             (#"(?i)[\s,]+and\s+(?=(?:maybe\s+|probably\s+)?(?:"# + (doing + alsoDoing).joined(separator: "|") + #")(?:\s|$|[.,]))"#, Joint.and.mark),
             // "…, and in the afternoon pick up my suit", "and then Saturday wash the car".
             (#"(?i)[\s,]+and\s+(?=(?:in\s+the\s+(?:morning|afternoon|evening)|(?:tomorrow|tonight|later|on\s+\w+day|\w+day)(?:\s+(?:morning|afternoon|evening|night))?)\s+(?:"# + (doing + alsoDoing).joined(separator: "|") + #")\s)"#, Joint.strong.mark),
+            // "Apply by September 4th this is a tough one": how it feels, run on without a breath.
+            (#"(?i)(?<=\dst|\dnd|\drd|\dth|day|tomorrow|tonight|week|month|weekend)\s+(?=(?:this|that|it)(?:'s|\s+is|\s+was|'ll\s+be|\s+will\s+be)\s)"#, Joint.sentence.mark),
+            // "I have a paper due Friday" is "paper due Friday".
+            (#"(?i)(?<=^|[.!?\n]\s|\bso\s)i(?:\s+have|'ve\s+got|\s+got|\s+have\s+got)\s+(?:an?|my|this|the)\s+(?=(?:\w+\s+){1,4}due\b)"#, ""),
             // "3 p.m." is a time, not the end of a sentence.
             (#"(?i)\b([ap])\.\s?m\."#, "$1m"),
             // Common abbreviations aren't sentence endings ("Meet Dr. Smith at 3pm").
@@ -70,7 +74,10 @@ extension QuickAdd {
         for line in normalized.split(separator: "\n") {
             var raw = line[...]
             if let first = raw.first, let mark = Joint(first) { joint = max(joint, mark); raw = raw.dropFirst() }
-            let said = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            var said = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            // "Here's my list." says what's coming. It isn't on the list.
+            said = said.replacingOccurrences(of: opener, with: "", options: .regularExpression)
+            guard !said.isEmpty else { continue }
             if isOnlyWaiting(said) {
                 if found.isEmpty { waitsNext = true } else { found[found.count - 1].waits = true; found[found.count - 1].said += ", " + said }
                 continue
@@ -113,6 +120,9 @@ extension QuickAdd {
         }
     }
 
+    /// "Here's my list", "here's a list of errands:", "okay so this is what I need to do", "list:".
+    private static let opener = #"(?i)^(?:(?:so|okay|ok|alright|all\s+right|well|um|hey|and)[\s,]+)*(?:(?:here(?:'s|\s+is|\s+are)|this\s+is|these\s+are|it's|i(?:'ve\s+got|\s+have|\s+got))\s+(?:(?:an?|my|the|some|this)\s+)?(?:(?:quick|little|short|long|whole|new)\s+)*(?:\w+\s+)?(?:list|things|stuff|to-?dos?|errands)(?:\s+of\s+(?:the\s+)?(?:things|stuff|errands|chores|to-?dos?|what))?(?:\s+(?:that\s+)?i(?:'ve\s+got|\s+need|\s+have|\s+gotta|\s+want)?(?:\s+to(?:\s+(?:do|get\s+done))?)?)?(?:\s+(?:for\s+)?(?:today|tomorrow|this\s+week))?|(?:here(?:'s|\s+is)|this\s+is)\s+what\s+i(?:'ve\s+got|\s+need|\s+have|\s+gotta)\s*(?:to\s+(?:do|get\s+done))?|(?:my\s+)?(?:to-?do\s+)?list)\s*(?::\s*|[.,]*$)"#
+
     private enum Place { case own, aside, part(String) }
 
     /// Whether what came next is another thing, more about the one before, or only why.
@@ -132,6 +142,9 @@ extension QuickAdd {
         // One trip: "get batteries, light bulbs and a new mop from Target on Saturday".
         if joint == .comma, let verb = before.first, ["get", "buy", "grab", "order", "bring", "pack"].contains(verb), before.count > 1,
            !["due", "by"].contains(where: bare.contains), !bare.contains(where: chores.contains) { return .part(", ") }
+        // "This is a tough one", "that'll take a while": about it, and no part of its name.
+        if ["this", "that", "this'll", "that'll", "which"].contains(first), bare.count > 1,
+           first.hasSuffix("'ll") || ["is", "was", "will", "might", "could", "should", "takes", "took", "has", "needs", "one", "one's", "won't", "isn't"].contains(bare[1]) { return .aside }
         // "They're too small", "we ran out". But "we're out of milk" is something to get.
         if statements.contains(first) { return said.range(of: #"(?i)\bout\s+of\s+\w"#, options: .regularExpression) == nil ? .aside : .own }
         if joint == .strong || hasDay { return .own }

@@ -3,6 +3,7 @@ import AVFoundation
 import Foundation
 import Observation
 import Speech
+import UIKit
 
 /// Telling Runa what you need to do, out loud.
 ///
@@ -18,7 +19,8 @@ import Speech
 ///   If the phone can't do that for your language, voice is off rather than sending
 ///   audio anywhere.
 ///
-/// Listening stops by itself after a pause, so a list is: tap, talk, stop talking.
+/// You end it, with Done. Runa stopped by itself after a pause until Dec 27, and people were cut
+/// off while they talked (`SpeechPause`). Now it only stops when nobody's been there for a while.
 @MainActor
 @Observable
 final class Dictation {
@@ -87,10 +89,23 @@ final class Dictation {
     @ObservationIgnored var headStart: ((String) -> Void)?
     @ObservationIgnored private var breath: Task<Void, Never>?
 
-    /// Decides when you've finished: a real silence, not the transcriber falling behind.
+    /// Notices when nobody's there any more.
     @ObservationIgnored private var speech = SpeechPause(now: Date())
-    /// Times the microphone changed while listening (`carryOn`).
-    @ObservationIgnored private var switches = 0
+    /// You've stopped for a moment. It's still listening, and the panel says so.
+    private(set) var isWaiting = false
+    /// Goes up each time listening starts or is called off, so a start that was still getting
+    /// ready can tell it's no longer wanted. It used to open the microphone after you'd cancelled.
+    @ObservationIgnored private var turn = 0
+    /// Which recogniser is being heard (`hearOn`): a late word from the one before doesn't count.
+    @ObservationIgnored private var part = 0
+    /// What was said before the recogniser had to start again.
+    @ObservationIgnored private var earlier = ""
+    @ObservationIgnored private var partBegan = Date()
+    /// Recognisers in a row that gave up at once.
+    @ObservationIgnored private var strikes = 0
+    /// When the microphone last gave anything at all.
+    @ObservationIgnored private var lastAudio = Date()
+    @ObservationIgnored private var changing: Task<Void, Never>?
 
     /// Words this person actually uses: their to-do names and calendar titles. Passed
     /// to the recogniser as `contextualStrings`, which biases it toward these phrases,
@@ -98,7 +113,11 @@ final class Dictation {
     @ObservationIgnored var vocabulary: [String] = []
 
     @ObservationIgnored private let recognizer = SFSpeechRecognizer(locale: .current)
-    @ObservationIgnored private let engine = AVAudioEngine()
+    /// A new one each time the microphone opens. One that's kept remembers the microphone it met
+    /// first, and connecting it to another kind (headphones, a car) stops the app: that's an
+    /// exception Swift can't catch. Seen on Apple's forums, where the answer is the same
+    /// (developer.apple.com/forums/thread/705706).
+    @ObservationIgnored private var engine: AVAudioEngine?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var quiet: Task<Void, Never>?
@@ -108,6 +127,7 @@ final class Dictation {
     @ObservationIgnored private var audioActive = false
     @ObservationIgnored private var interruptionObserver: NSObjectProtocol?
     @ObservationIgnored private var routeObserver: NSObjectProtocol?
+    @ObservationIgnored private var awayObserver: NSObjectProtocol?
 
     var isActive: Bool {
         switch state {
@@ -122,95 +142,119 @@ final class Dictation {
 
     func start() async {
         guard !isActive else { return }
+        turn += 1
+        let turn = turn
         transcript = ""
+        earlier = ""
+        strikes = 0
+        isWaiting = false
         level = 0
         energy = 0
         state = .starting
-        guard await Self.permitted() else {
+        let allowed = await Self.permitted()
+        guard isOn(turn) else { return }
+        guard allowed else {
             state = .unavailable("Runa can't hear you yet. Turn on the microphone and speech recognition in Settings → Runa.")
             return
         }
-        if #available(iOS 26, *), SpeechTranscriber.isAvailable,
-           let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) {
-            await startModern(locale: locale)
-            return
-        }
-        guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            state = .unavailable("This iPhone can't listen in your language without sending your voice out, so Runa doesn't. Use the keyboard's mic instead.")
-            return
+        await listen(turn)
+    }
+
+    /// Still the same listen, and nobody called it off.
+    private func isOn(_ turn: Int) -> Bool { turn == self.turn && isActive }
+
+    /// Opens a recogniser and the microphone into it: at the start, and again if the recogniser
+    /// stops while you're still talking.
+    private func listen(_ turn: Int) async {
+        part += 1
+        let part = part
+        partBegan = Date()
+        let hear: @Sendable (String?, Bool) -> Void = { [weak self] text, final in
+            Task { @MainActor in self?.received(text, final: final, part: part) }
         }
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
-            audioActive = true
-            observeAudioInterruptions()
-
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.shouldReportPartialResults = true
-            request.requiresOnDeviceRecognition = true
-            request.addsPunctuation = true
-            request.taskHint = .dictation
-            request.contextualStrings = Array(vocabulary.prefix(100))
-            self.request = request
-
-            try openMicrophone()
-            task = Self.recognize(with: recognizer, request: request) { [weak self] text, final in
-                Task { @MainActor in self?.received(text, final: final) }
+            if #available(iOS 26, *), SpeechTranscriber.isAvailable,
+               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) {
+                // Downloads the speech model the first time, shown as "Getting voice ready".
+                let listener = try await ModernListener.make(locale: locale, vocabulary: vocabulary) { [weak self] fraction in
+                    guard let self, self.isOn(turn), self.state != .listening else { return }
+                    self.state = .preparing(fraction)
+                }
+                guard isOn(turn) else { await listener?.cancel(); return }
+                guard let listener else { return failed("Voice isn't ready yet. Try again in a moment, or use the keyboard's mic.") }
+                modern = listener
+                try wakeMicrophone()
+                try await listener.begin(update: hear)
+                guard isOn(turn) else { await listener.cancel(); return }
+            } else {
+                guard isOn(turn) else { return }
+                guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+                    return failed("This iPhone can't listen in your language without sending your voice out, so Runa doesn't. Use the keyboard's mic instead.")
+                }
+                try wakeMicrophone()
+                let request = SFSpeechAudioBufferRecognitionRequest()
+                request.shouldReportPartialResults = true
+                request.requiresOnDeviceRecognition = true
+                request.addsPunctuation = true
+                request.taskHint = .dictation
+                request.contextualStrings = Array(vocabulary.prefix(100))
+                self.request = request
+                task = Self.recognize(with: recognizer, request: request, update: hear)
             }
-            state = .listening
-            waitForPause()
+            // Done was tapped while it was getting ready: there's nothing more to hear.
+            guard state != .finishing else { return }
+            try openMicrophone()
+            if state != .listening {
+                state = .listening
+                waitForPause()
+            }
         } catch {
-            stopAudio()
-            state = .unavailable("Couldn't start listening: \(error.localizedDescription)")
+            guard isOn(turn) else { return }
+            failed("Couldn't start listening: \(error.localizedDescription)")
         }
     }
 
-    /// The iOS 26 engine: downloads the speech model the first time (shown as
-    /// "Getting voice ready"), then streams the microphone into it. Results arrive as
-    /// finished stretches plus the words still being worked out, joined into one live
-    /// transcript, so the panel shows what you're saying as you say it.
-    @available(iOS 26, *)
-    private func startModern(locale: Locale) async {
-        do {
-            let listener = try await ModernListener.make(locale: locale, vocabulary: vocabulary) { [weak self] fraction in
-                guard let self, self.isActive else { return }
-                self.state = .preparing(fraction)
-            }
-            // Cancelled while the model downloaded.
-            guard isActive else { await listener?.cancel(); return }
-            guard let listener else {
-                state = .unavailable("Voice isn't ready yet. Try again in a moment, or use the keyboard's mic.")
-                return
-            }
-            modern = listener
+    /// It can't go on. What you've said so far isn't lost.
+    private func failed(_ why: String) {
+        if !transcript.isEmpty { return deliver() }
+        closeRecogniser()
+        stopAudio()
+        state = .unavailable(why)
+    }
 
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
-            audioActive = true
-            observeAudioInterruptions()
-
-            try await listener.begin { [weak self] text, final in
-                Task { @MainActor in self?.received(text, final: final) }
-            }
-            try openMicrophone()
-            state = .listening
-            waitForPause()
-        } catch {
-            if let listener = modern as? ModernListener { await listener.cancel() }
-            modern = nil
-            stopAudio()
-            state = .unavailable("Couldn't start listening: \(error.localizedDescription)")
+    private func closeRecogniser() {
+        task?.cancel()
+        task = nil
+        if #available(iOS 26, *), let listener = modern as? ModernListener {
+            Task { await listener.cancel() }
         }
+        modern = nil
+    }
+
+    /// The recogniser ended without being asked to. You're still talking, so another one takes
+    /// over, and the words so far stay. Until Dec 27 this was taken for the end of what you were
+    /// saying, and the card came up in the middle of a sentence.
+    private func hearOn() {
+        strikes = Date().timeIntervalSince(partBegan) < 1.5 ? strikes + 1 : 0
+        guard strikes < 3 else { return deliver() }
+        earlier = transcript
+        closeRecogniser()
+        closeMicrophone()
+        request?.endAudio()
+        request = nil
+        let turn = turn
+        Task { await listen(turn) }
     }
 
     /// Stop listening and hand over what was heard.
     func stop() {
-        guard isActive else { return }
+        guard isActive, state != .finishing else { return }
         quiet?.cancel()
-        if case .preparing = state {
-            // Still downloading: nothing was heard yet, so there's nothing to hand over.
+        changing?.cancel()
+        changing = nil
+        isWaiting = false
+        if state != .listening {
+            // Still getting ready: nothing was heard yet, so there's nothing to hand over.
             cancel()
             return
         }
@@ -231,16 +275,16 @@ final class Dictation {
 
     /// Throw away what was heard.
     func cancel() {
+        turn += 1
+        part += 1
         sorting?.cancel()
         sorting = nil
         breath?.cancel()
         quiet?.cancel()
-        task?.cancel()
-        task = nil
-        if #available(iOS 26, *), let listener = modern as? ModernListener {
-            Task { await listener.cancel() }
-        }
-        modern = nil
+        changing?.cancel()
+        changing = nil
+        isWaiting = false
+        closeRecogniser()
         stopAudio()
         transcript = ""
         state = .idle
@@ -250,13 +294,18 @@ final class Dictation {
         if case .unavailable = state { state = .idle }
     }
 
-    private func received(_ text: String?, final: Bool) {
-        if let text, !text.isEmpty, text != transcript {
-            transcript = text
-            speech.word(at: Date())
-            listenForBreath()
+    private func received(_ text: String?, final: Bool, part: Int) {
+        guard part == self.part, state == .listening || state == .finishing else { return }
+        if let text, !text.isEmpty {
+            let whole = earlier.isEmpty ? text : earlier + " " + text.trimmingCharacters(in: .whitespaces)
+            if whole != transcript {
+                transcript = whole
+                isWaiting = false
+                speech.word(at: Date())
+                listenForBreath()
+            }
         }
-        if final { deliver() }
+        if final { state == .listening ? hearOn() : deliver() }
     }
 
     private func listenForBreath() {
@@ -269,40 +318,93 @@ final class Dictation {
         }
     }
 
+    /// Ready to record, and told when something else needs the sound.
+    private func wakeMicrophone() throws {
+        guard !audioActive else { return }
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        audioActive = true
+        observeAudioInterruptions()
+    }
+
     /// The microphone, into whichever recogniser is in use.
     private func openMicrophone() throws {
+        closeMicrophone()
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        // While a microphone is changing there can be none, or one that doesn't match itself yet.
+        // Listening to it then is what stops the app, so it's asked first.
+        let hardware = input.inputFormat(forBus: 0), format = input.outputFormat(forBus: 0)
+        guard hardware.sampleRate > 0, format.channelCount > 0, format.sampleRate == hardware.sampleRate else { throw Self.noMicrophone }
+        self.engine = engine
         let heard: @Sendable (Double) -> Void = { [weak self] level in
-            Task { @MainActor in self?.level = level }
+            Task { @MainActor in
+                self?.lastAudio = Date()
+                self?.level = level
+            }
         }
         if #available(iOS 26, *), let listener = modern as? ModernListener {
-            try Self.installTap(on: engine.inputNode, converting: listener.format, into: listener.input, level: heard)
+            Self.installTap(on: input, format: format, converting: listener.format, into: listener.input, level: heard)
         } else if let request {
-            Self.installTap(on: engine.inputNode, feeding: request, level: heard)
+            Self.installTap(on: input, format: format, feeding: request, level: heard)
         }
         engine.prepare()
         try engine.start()
+        lastAudio = Date()
+        routeObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.carryOn() }
+        }
     }
+
+    private func closeMicrophone() {
+        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver); self.routeObserver = nil }
+        guard let engine else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        self.engine = nil
+    }
+
+    private static let noMicrophone = NSError(domain: "Runa.Dictation", code: 1, userInfo: [NSLocalizedDescriptionKey: "Runa can't use this microphone."])
 
     /// The microphone changed: headphones, a car, or the phone settling on one just after it
     /// starts. The system stops the audio when that happens, and until Dec 23 Runa took it as the
-    /// end of what you were saying. Now it carries on with the new one.
+    /// end of what you were saying. Now it carries on with the new one, which can take a moment
+    /// to be there.
     private func carryOn() {
-        guard state == .listening else { return }
-        switches += 1
-        guard switches <= 5 else { return stop() }
-        do { try openMicrophone() } catch { stop() }
+        guard state == .listening, changing == nil else { return }
+        // Something changed and the sound kept coming.
+        if engine?.isRunning == true, Date().timeIntervalSince(lastAudio) < 1 { return }
+        changing = Task { @MainActor [weak self] in
+            for wait in [100, 400, 1000, 2000] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                guard !Task.isCancelled, let self, self.state == .listening else { return }
+                do {
+                    try self.openMicrophone()
+                    self.changing = nil
+                    return
+                } catch { continue }
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.changing = nil
+            self.stop()
+        }
     }
 
-    /// Looks a few times a second for the silence that ends the list (`SpeechPause`).
+    /// Looks a few times a second for a pause, for a microphone that's gone quiet on its own, and
+    /// for nobody being there (`SpeechPause`).
     private func waitForPause() {
         speech = SpeechPause(now: Date())
-        switches = 0
         quiet?.cancel()
         quiet = Task { @MainActor [weak self] in
             while true {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, let self, self.state == .listening else { return }
-                if self.speech.isOver(at: Date()) { return self.stop() }
+                let now = Date()
+                if now.timeIntervalSince(self.lastAudio) > 2 { self.carryOn() }
+                if self.speech.isOver(at: now) { return self.stop() }
+                let waiting = !self.transcript.isEmpty && self.speech.isQuiet(at: now)
+                if waiting != self.isWaiting { self.isWaiting = waiting }
             }
         }
     }
@@ -311,12 +413,10 @@ final class Dictation {
         guard state == .finishing || state == .listening, sorting == nil else { return }
         breath?.cancel()
         quiet?.cancel()
-        task?.cancel()
-        task = nil
-        if #available(iOS 26, *), let listener = modern as? ModernListener {
-            Task { await listener.cancel() }
-        }
-        modern = nil
+        changing?.cancel()
+        changing = nil
+        isWaiting = false
+        closeRecogniser()
         stopAudio()
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         level = 0
@@ -341,30 +441,29 @@ final class Dictation {
         interruptionObserver = center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let typeValue = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             guard typeValue == AVAudioSession.InterruptionType.began.rawValue else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.state == .listening else { return }
-                if self.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    self.cancel()
-                } else {
-                    self.stop()
-                }
-            }
+            Task { @MainActor [weak self] in self?.calledAway() }
         }
-        routeObserver = center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.carryOn() }
+        // Runa isn't allowed the microphone once you've left it.
+        awayObserver = center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.calledAway() }
         }
+    }
+
+    /// A call, or another app. What you'd said so far is there when you're back.
+    private func calledAway() {
+        guard isActive, state != .finishing else { return }
+        transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? cancel() : stop()
     }
 
     private func removeAudioObservers() {
         let center = NotificationCenter.default
         if let interruptionObserver { center.removeObserver(interruptionObserver); self.interruptionObserver = nil }
-        if let routeObserver { center.removeObserver(routeObserver); self.routeObserver = nil }
+        if let awayObserver { center.removeObserver(awayObserver); self.awayObserver = nil }
     }
 
     private func stopAudio() {
         removeAudioObservers()
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        closeMicrophone()
         request?.endAudio()
         request = nil
         if audioActive {
@@ -386,11 +485,9 @@ final class Dictation {
         return await AVAudioApplication.requestRecordPermission()
     }
 
-    nonisolated private static func installTap(on input: AVAudioInputNode,
+    nonisolated private static func installTap(on input: AVAudioInputNode, format: AVAudioFormat,
                                                feeding request: SFSpeechAudioBufferRecognitionRequest,
                                                level: @escaping @Sendable (Double) -> Void) {
-        let format = input.outputFormat(forBus: 0)
-        input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
             level(loudness(of: buffer))
@@ -400,18 +497,15 @@ final class Dictation {
     /// The microphone into the iOS 26 analyzer. It doesn't convert audio itself, so
     /// each buffer is converted to the format it asked for (usually 16 kHz mono).
     @available(iOS 26, *)
-    nonisolated private static func installTap(on input: AVAudioInputNode, converting format: AVAudioFormat,
+    nonisolated private static func installTap(on input: AVAudioInputNode, format source: AVAudioFormat, converting format: AVAudioFormat,
                                                into stream: AsyncStream<AnalyzerInput>.Continuation,
-                                               level: @escaping @Sendable (Double) -> Void) throws {
-        let source = input.outputFormat(forBus: 0)
-        guard let converter = AVAudioConverter(from: source, to: format) else {
-            throw NSError(domain: "Runa.Dictation", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Runa can't use this microphone."])
-        }
-        input.removeTap(onBus: 0)
+                                               level: @escaping @Sendable (Double) -> Void) {
+        let made = Converting()
         input.installTap(onBus: 0, bufferSize: 1024, format: source) { buffer, _ in
             level(loudness(of: buffer))
-            let ratio = format.sampleRate / source.sampleRate
+            // For the sound that came, whatever was promised.
+            guard buffer.format.sampleRate > 0, let converter = made.converter(from: buffer.format, to: format) else { return }
+            let ratio = format.sampleRate / buffer.format.sampleRate
             let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 16
             guard let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return }
             // Each buffer is handed to the converter once. A small box rather than a
@@ -450,6 +544,17 @@ final class Dictation {
         let rms = sqrt(sum / Float(count))
         let decibels = 20 * log10(max(rms, 0.000_01))
         return Double(min(max((decibels + 50) / 50, 0), 1))
+    }
+}
+
+/// The converter for the sound that's coming in, made again if that changes (see `installTap`).
+/// Only the microphone's own thread uses it.
+private final class Converting: @unchecked Sendable {
+    private var kept: AVAudioConverter?
+    func converter(from source: AVAudioFormat, to format: AVAudioFormat) -> AVAudioConverter? {
+        if let kept, kept.inputFormat == source { return kept }
+        kept = AVAudioConverter(from: source, to: format)
+        return kept
     }
 }
 
@@ -509,23 +614,25 @@ final class ModernListener {
     func begin(update: @escaping @Sendable (String, Bool) -> Void) async throws {
         let results = transcriber.results
         reading = Task {
-            var settled = ""
+            var settled = "", pending = ""
             do {
                 for try await result in results {
                     guard !Task.isCancelled else { return }
                     let text = String(result.text.characters)
                     if result.isFinal {
                         settled += text
-                        update(settled, false)
+                        pending = ""
                     } else {
-                        update(settled + text, false)
+                        pending = text
                     }
+                    update(settled + pending, false)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
             }
             guard !Task.isCancelled else { return }
-            update(settled, true)
+            // If it broke off, the last words were still being worked out. They count too.
+            update(settled + pending, true)
         }
         try await analyzer.start(inputSequence: stream)
     }
@@ -549,8 +656,8 @@ final class ModernListener {
 extension Dictation {
     /// Listening without a microphone: a voice that rises and falls, and a list that
     /// arrives a piece at a time, so the voice animation can be seen in the simulator.
-    /// Like the real thing, a pause after the last words ends it and hands the list over,
-    /// so the heard card and its readback can be seen too (it listened forever before).
+    /// Five seconds after the last words it hands over what was said, as Done does, so the card
+    /// can be seen too.
     func fakeListening() {
         state = .listening
         // `-RunaSay "…"`: that instead, a few words at a time.
