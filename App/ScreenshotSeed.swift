@@ -127,11 +127,11 @@ extension RunaModel {
         check("no date", timed: true)
         if let start = plannedTodos[now().name] { freeUp(FreeUp(title: Todo.blockTitle(for: now().name), start: start)) }
         check("time taken off", timed: false)
-        push(now(), to: slot(1, 20))
+        _ = place(now(), at: slot(1, 20))
         setNoRush(now())
         check("no rush", timed: false)
         undoReceipt()
-        check("no rush, undone", timed: false)
+        check("no rush, undone", timed: true)
         setNoRush(now())
         _ = place(now(), at: slot(2, 9))
         check("no rush, then given a time", timed: true)

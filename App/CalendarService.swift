@@ -484,6 +484,17 @@ final class CalendarService {
     /// focus block), only when you tap Free up. Returns its time, for Undo, or nil if
     /// it's no longer there.
     func removeEvent(titled title: String, startingAt start: Date) throws -> DateInterval? {
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn {
+            var gone: DateInterval?
+            wrote { rows in
+                guard let at = rows.firstIndex(where: { $0.title == title && abs($0.start.timeIntervalSince(start)) < 60 }) else { return }
+                gone = DateInterval(start: rows[at].start, end: rows[at].end)
+                rows.remove(at: at)
+            }
+            return gone
+        }
+        #endif
         let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-60),
                                                  end: start.addingTimeInterval(86_400), calendars: nil)
         guard let event = store.events(matching: predicate)

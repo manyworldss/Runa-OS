@@ -225,6 +225,90 @@ final class WalkTests: XCTestCase {
         shot("8-deleted")
     }
 
+    /// Something that can wait (the owner, Dec 27: a new microphone isn't "something that I want
+    /// popping in front of my face"). Said so, it's under No rush on Week and nowhere on Today.
+    /// A day brings it back, and Undo puts it away again.
+    func testNoRush() {
+        let name = "Fix the shelf \(Int.random(in: 100...999))"
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none", "-showsNoRush", "NO"])
+        add("\(name) at some point")
+        sleep(2)
+        shot("n1-added")
+        XCTAssertTrue(has("no rush"), "nothing says it can wait: \(onScreen)")
+        closeAdding()
+        XCTAssertFalse(app.staticTexts[name].exists, "it's on Today")
+
+        openTodos()
+        let folded = button("No rush, ")
+        XCTAssertTrue(find(folded), "no No rush on Week")
+        shot("n2-folded")
+        XCTAssertFalse(app.staticTexts[name].exists, "No rush was open")
+        tap(folded, "No rush")
+        sleep(1)
+        let row = app.staticTexts[name].firstMatch
+        XCTAssertTrue(find(row), "it isn't under No rush")
+        shot("n3-open")
+
+        // Its page: chosen, no times offered, and a day ends it.
+        guard openPage(row, "the to-do") else { return }
+        XCTAssertTrue(app.buttons["No rush"].firstMatch.isSelected, "No rush isn't the one picked")
+        XCTAssertFalse(app.buttons["No date"].firstMatch.isSelected, "No date is picked too")
+        shot("n4-page")
+        tap(app.buttons["Tomorrow"].firstMatch, "Tomorrow")
+        sleep(1)
+        XCTAssertFalse(app.buttons["No rush"].firstMatch.isSelected, "it has a day and still says No rush")
+        // And back, from its page.
+        tap(app.buttons["No rush"].firstMatch, "No rush")
+        sleep(1)
+        XCTAssertTrue(app.buttons["No rush"].firstMatch.isSelected, "No rush didn't take")
+        XCTAssertFalse(app.buttons["Tomorrow"].firstMatch.isSelected, "it kept its day")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        if app.buttons["Undo"].waitForExistence(timeout: 3) {
+            app.buttons["Undo"].firstMatch.tap()
+            sleep(1)
+            shot("n5-undone")
+            XCTAssertTrue(has("omorrow"), "Undo didn't bring its day back")
+        } else { XCTFail("no Undo after No rush") }
+        delete(name)
+    }
+
+    /// Every motion once, to film (Tools/Pictures/film.sh). It checks that each one ends where
+    /// it should.
+    func testMotion() {
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        sleep(3)
+        let days = app.buttons.matching(NSPredicate(format: "value ENDSWITH 'percent full' OR value == 'Open'"))
+        for index in [2, 5, 1, 0] {
+            days.element(boundBy: index).tap()
+            usleep(1_300_000)
+        }
+        XCTAssertTrue(app.staticTexts["Today"].exists, "it isn't back on today")
+        if app.buttons["Plan it"].waitForExistence(timeout: 3) {
+            app.buttons["Plan it"].firstMatch.tap()
+            sleep(3)
+            shot("m1-planned")
+            XCTAssertTrue(app.buttons["Undo"].exists, "nothing was planned")
+        }
+        app.buttons["Week"].firstMatch.tap()
+        sleep(2)
+        shot("m2-week")
+        app.buttons["Today"].firstMatch.tap()
+        sleep(1)
+        app.buttons["Add"].firstMatch.tap()
+        sleep(5)
+        shot("m3-voice")
+        tap(app.buttons["Cancel"].firstMatch, "Cancel")
+        XCTAssertTrue(app.buttons["Week"].firstMatch.waitForExistence(timeout: 4), "the panel didn't close")
+        sleep(1)
+        XCTAssertTrue(app.buttons["Week"].firstMatch.isHittable, "something is left over the page")
+        tap(app.buttons["Settings"].firstMatch, "Settings")
+        for theme in ["Eclipse", "Nightfall"] {
+            tap(button("\(theme):"), theme)
+            sleep(2)
+            shot("m4-\(theme)")
+        }
+    }
+
     /// Build, take one off, add all, a day, Done, the way back, Undo leaves nothing behind.
     func testFindTimes() {
         // Its own to-dos, with no day, so there's always something to lay out.
