@@ -770,6 +770,36 @@ final class WalkTests: XCTestCase {
         }
     }
 
+    /// Fix a name on the card and tap Add without pressing return. The card empties while the
+    /// name is still open, and what you typed has to be what's added (Dec 27).
+    func testFixANameThenAdd() {
+        let number = Int.random(in: 100...999)
+        for (what, said, name, button) in [
+            ("one", "Walk the dog \(number)", "Walk the dog \(number)", "Add it"),
+            ("several", "Write to Ana \(number). Then sort the photos \(number).", "Write to Ana \(number)", "Add all 2"),
+            ("a list", "Grocery list. Milk, eggs, bread.", "Groceries", "Make a list"),
+        ] {
+            app.launchArguments = ["-RunaOpen", "voice", "-RunaSay", said]
+            app.launch()
+            let add = app.buttons[button].firstMatch
+            guard add.waitForExistence(timeout: 80) else { shot("fix-none"); XCTFail("no “\(button)” for \(what)"); continue }
+            sleep(1)
+            guard tap(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch, "the name") else { continue }
+            let field = app.textFields.firstMatch
+            guard field.waitForExistence(timeout: 5) else { shot("fix-nofield"); XCTFail("the name didn't open"); continue }
+            sleep(1)
+            field.typeText(" again")
+            shot("fix-typed-\(button.count)")
+            add.tap()
+            sleep(3)
+            shot("fix-added-\(button.count)")
+            XCTAssertEqual(app.state, .runningForeground, "it crashed after a name was fixed, for \(what)")
+            guard app.state == .runningForeground else { continue }
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name + " again")).firstMatch.waitForExistence(timeout: 4) || { openTodos(); return find(app.staticTexts[name + " again"].firstMatch) }(),
+                          "what was typed isn't what was added, for \(what)")
+        }
+    }
+
     /// A list said the way people talk, sorted by the phone's AI (or the rules, where there's no
     /// Apple Intelligence). The words are typed in for it: the simulator has no microphone, so
     /// how well it hears is checked on a real phone.
