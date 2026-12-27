@@ -35,7 +35,7 @@ The widget target and the App Group `group.com.runaOS.Runa` are already set up. 
 TestFlight uses iCloud's **production** database, which only changes when you deploy. After adding or changing anything that syncs (a `@Model`):
 
 1. Add the type to `RunaApp.syncedModels`.
-2. Run a debug build with the schema initializer on. On iPhone (cable connected): `xcrun devicectl device process launch --device <UDID> --terminate-existing --console com.runaOS.Runa -- -initializeCloudKitSchema YES`. It prints `Runa: CloudKit schema initialized`.
+2. Run a debug build with `-initializeCloudKitSchema YES`. On the Mac: `Runa.app/Contents/MacOS/Runa -initializeCloudKitSchema YES`. It prints `Runa: CloudKit schema initialized` and quits. It uses an empty store, so it never touches your to-dos. The Mac is the better place: a debug build on an iPhone replaces the TestFlight one.
 3. In the [CloudKit Console](https://icloud.developer.apple.com): Development → **Deploy Schema Changes**.
 
 Waiting to be deployed, all on `TodoEntry`: `listData`, `runwayTag`, `noRush`.

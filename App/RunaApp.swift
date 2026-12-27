@@ -130,23 +130,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension RunaApp {
     /// Developer tool: creates every synced type in iCloud's Development schema, so it
     /// can be deployed to Production (CloudKit Console → Deploy Schema Changes) before
-    /// TestFlight. Runs once when asked, from Terminal:
-    ///   defaults write com.runaOS.Runa initializeCloudKitSchema -bool YES
-    /// then launch the app. Needed after adding or changing a @Model.
+    /// TestFlight. Runs when launched with `-initializeCloudKitSchema YES`, then quits. Needed
+    /// after adding or changing a @Model.
+    ///
+    /// It works on an empty store of its own. Until Dec 27 it opened the real one, and went on to
+    /// start the app: your to-dos would have been matched with the wrong iCloud database.
     /// Apple's pattern: "Syncing model data across a person's devices" (SwiftData docs).
     static func initializeCloudKitSchemaIfAsked() {
         let key = "initializeCloudKitSchema"
         guard UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(false, forKey: key)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("schema-\(UUID().uuidString)", isDirectory: true)
+        var worked = false
         do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try autoreleasepool {
-                let config = ModelConfiguration()
-                let description = NSPersistentStoreDescription(url: config.url)
+                let description = NSPersistentStoreDescription(url: folder.appendingPathComponent("Runa.store"))
                 description.cloudKitContainerOptions =
                     NSPersistentCloudKitContainerOptions(containerIdentifier: "iCloud.com.runaOS.Runa")
                 description.shouldAddStoreAsynchronously = false
                 guard let model = NSManagedObjectModel.makeManagedObjectModel(
-                    for: Self.syncedModels) else { return }
+                    for: Self.syncedModels) else { throw CocoaError(.persistentStoreOpen) }
                 let container = NSPersistentCloudKitContainer(name: "Runa", managedObjectModel: model)
                 container.persistentStoreDescriptions = [description]
                 var loadError: Error?
@@ -157,10 +160,13 @@ extension RunaApp {
                     try container.persistentStoreCoordinator.remove(store)
                 }
             }
+            worked = true
             NSLog("Runa: CloudKit schema initialized")
         } catch {
             NSLog("Runa: CloudKit schema initialization failed: %@", String(describing: error))
         }
+        try? FileManager.default.removeItem(at: folder)
+        exit(worked ? 0 : 1)
     }
 }
 #endif
