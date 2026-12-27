@@ -24,6 +24,14 @@ if words.first == "gemini" {
     await askGemini(plain.filter { !$0.kept } + cases, now: now, calendar: calendar, day: day)
     exit(0)
 }
+#if os(macOS)
+// `voicecheck pause`: someone who stops to think, for 5 and then 12 seconds. Does Apple's engine wait?
+if words.first == "pause" {
+    print(try await aloud("I have to apply to State College. [[slnc 5000]] by September fourth. [[slnc 12000]] This is a tough task."))
+    print(try await aloud("Here's a list of groceries. [[slnc 5000]] Milk. [[slnc 12000]] Eggs, bread and chicken."))
+    exit(0)
+}
+#endif
 let isPlain = words.first == "plain"
 if isPlain { words.removeFirst() }
 let part = words.first

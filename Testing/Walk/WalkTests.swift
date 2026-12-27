@@ -770,6 +770,22 @@ final class WalkTests: XCTestCase {
         }
     }
 
+    /// The owner's two examples (Dec 27, with other names): one thing with how it feels, and a
+    /// list. Same button for both, and the other way to read it is always one tap away.
+    func testOneThingOrAList() {
+        app.launchArguments = ["-RunaOpen", "voice", "-RunaSay", "I have to apply to State College by September 4th. This is a tough task."]
+        app.launch()
+        XCTAssertTrue(app.buttons["Add it"].firstMatch.waitForExistence(timeout: 80), "it isn't one thing")
+        shot("say-one")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sep 4'")).firstMatch.exists, "the day is missing")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'tough'")).firstMatch.exists, "how it feels isn't its name")
+        app.launchArguments = ["-RunaOpen", "voice", "-RunaSay", "Here's a list of groceries. Milk, eggs, bread and chicken."]
+        app.launch()
+        XCTAssertTrue(app.buttons["Make a list"].firstMatch.waitForExistence(timeout: 80), "it isn't a list")
+        shot("say-list")
+        XCTAssertTrue(app.buttons["Add as 4 to-dos instead"].firstMatch.exists, "no way to read it as to-dos")
+    }
+
     /// Fix a name on the card and tap Add without pressing return. The card empties while the
     /// name is still open, and what you typed has to be what's added (Dec 27).
     func testFixANameThenAdd() {

@@ -160,17 +160,16 @@ final class Dictation {
         await listen(turn)
     }
 
-    /// Still the same listen, and nobody called it off.
-    private func isOn(_ turn: Int) -> Bool { turn == self.turn && isActive }
+    /// Still the same listen, and nobody called it off or tapped Done.
+    private func isOn(_ turn: Int) -> Bool { turn == self.turn && isActive && state != .finishing }
 
     /// Opens a recogniser and the microphone into it: at the start, and again if the recogniser
     /// stops while you're still talking.
     private func listen(_ turn: Int) async {
         part += 1
         let part = part
-        partBegan = Date()
         let hear: @Sendable (String?, Bool) -> Void = { [weak self] text, final in
-            Task { @MainActor in self?.received(text, final: final, part: part) }
+            Task { @MainActor [weak self] in self?.received(text, final: final, part: part) }
         }
         do {
             if #available(iOS 26, *), SpeechTranscriber.isAvailable,
@@ -201,9 +200,13 @@ final class Dictation {
                 self.request = request
                 task = Self.recognize(with: recognizer, request: request, update: hear)
             }
-            // Done was tapped while it was getting ready: there's nothing more to hear.
-            guard state != .finishing else { return }
-            try openMicrophone()
+            // Headphones that are just connecting can take a second to be there.
+            for wait in [0, 150, 400, 1000] {
+                try await Task.sleep(for: .milliseconds(wait))
+                guard isOn(turn) else { return }
+                do { try openMicrophone(); break } catch { if wait == 1000 { throw error } }
+            }
+            partBegan = Date()
             if state != .listening {
                 state = .listening
                 waitForPause()
@@ -222,7 +225,9 @@ final class Dictation {
         state = .unavailable(why)
     }
 
+    /// Whatever it says after this is late, and doesn't count: being closed is itself an ending.
     private func closeRecogniser() {
+        part += 1
         task?.cancel()
         task = nil
         if #available(iOS 26, *), let listener = modern as? ModernListener {
@@ -238,6 +243,8 @@ final class Dictation {
         strikes = Date().timeIntervalSince(partBegan) < 1.5 ? strikes + 1 : 0
         guard strikes < 3 else { return deliver() }
         earlier = transcript
+        changing?.cancel()
+        changing = nil
         closeRecogniser()
         closeMicrophone()
         request?.endAudio()
@@ -276,7 +283,6 @@ final class Dictation {
     /// Throw away what was heard.
     func cancel() {
         turn += 1
-        part += 1
         sorting?.cancel()
         sorting = nil
         breath?.cancel()
@@ -339,7 +345,7 @@ final class Dictation {
         guard hardware.sampleRate > 0, format.channelCount > 0, format.sampleRate == hardware.sampleRate else { throw Self.noMicrophone }
         self.engine = engine
         let heard: @Sendable (Double) -> Void = { [weak self] level in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.lastAudio = Date()
                 self?.level = level
             }
@@ -372,7 +378,8 @@ final class Dictation {
     /// end of what you were saying. Now it carries on with the new one, which can take a moment
     /// to be there.
     private func carryOn() {
-        guard state == .listening, changing == nil else { return }
+        // With no recogniser, another is on its way and brings the microphone with it (`hearOn`).
+        guard state == .listening, changing == nil, modern != nil || request != nil else { return }
         // Something changed and the sound kept coming.
         if engine?.isRunning == true, Date().timeIntervalSince(lastAudio) < 1 { return }
         changing = Task { @MainActor [weak self] in
@@ -646,7 +653,7 @@ final class ModernListener {
     func cancel() async {
         input.finish()
         reading?.cancel()
-        try? await analyzer.cancelAndFinishNow()
+        await analyzer.cancelAndFinishNow()
     }
 }
 

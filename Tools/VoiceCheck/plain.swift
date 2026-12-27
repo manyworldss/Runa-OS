@@ -32,6 +32,14 @@ let plain: [Said] = [
     Said(text: "Buy a present for Maya, something for her new kitchen, by Saturday.", want: [.init("present maya", "Sat 26")]),
     Said(text: "Write down everything I spent on the trip.", want: [.init("write spent trip")]),
     Said(text: "Back up my laptop before I update it.", want: [.init("back laptop")]),
+    // One thing, and how they feel about it (the owner, Dec 27, with other names).
+    Said(text: "I have to apply to State College by September 4th. This is a tough task.", want: [.init("apply state college", "Sat 4")]),
+    Said(text: "Um, so I have to finish my application by January 15th. It's going to be a hard one.", want: [.init("finish application", "Fri 15")]),
+    Said(text: "Clean out the garage. That'll take all day.", want: [.init("garage")]),
+    Said(text: "Renew my passport by March 3rd, this one's important.", want: [.init("renew passport", "Wed 3")]),
+    Said(text: "I have a paper due Friday. It's a big one.", want: [.init("paper", "Fri 25")]),
+    // They said it's a list, and then things to do.
+    Said(text: "Here's my list. Call the bank. Get the oil changed. Email my advisor.", want: [.init("call bank"), .init("oil changed"), .init("email advisor")]),
     // More than one, said clearly.
     Said(text: "Call the bank. Also I need to take the trash out.", want: [.init("call bank"), .init("trash")]),
     Said(text: "Water the plants, feed the cat, and lock the back door.", want: [.init("water plants"), .init("feed cat"), .init("lock door")]),
