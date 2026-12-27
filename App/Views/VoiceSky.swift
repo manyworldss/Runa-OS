@@ -42,11 +42,13 @@ struct VoiceSky: View {
         let picture = AccentStore.shared.accent.picture
         let inks = Plate.Inks(AccentStore.shared.accent, on: Theme.look)
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 / 20 : 1 / 60)) { context in
-            let now = context.date
+            // `Date()`, not the timeline's: it's what the moments below were noted with, and in a
+            // picture for GitHub Runa's clock is a made-up one (the sun never came up, Dec 27).
+            let now = Date()
             Canvas { canvas, size in
                 // In Double throughout: mixing CGFloat into these sums slows the compiler down.
                 let width = Double(size.width), height = Double(size.height)
-                let time = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
+                let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
                 let plate = Plate(width: width, height: height, lightAt: width / 2,
                                   up: Self.ease(progress(listeningAt, now, over: 0.9)) * (0.62 + 0.38 * Self.ease(progress(finishedAt, now, over: 0.45))),
                                   inks: inks,

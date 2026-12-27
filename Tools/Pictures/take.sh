@@ -47,7 +47,7 @@ picture voice-dark 25 -RunaLook slate -appearance dark -RunaOpen voice \
 # Only when named (`week-tide`, `list-midnight-light`, `listening-ember`…).
 if (( ${#wanted} )); then
   for look in tide grove ember midnight; do
-    picture week-$look 3 -RunaLook $look -appearance dark -RunaOpen week
+    picture week-$look 6 -RunaLook $look -appearance dark -RunaOpen week
     picture list-$look 3 -RunaLook $look -appearance dark -RunaOpen bottom
     picture list-$look-light 3 -RunaLook $look -appearance light -RunaOpen bottom
     picture listening-$look 7 -RunaLook $look -appearance dark -RunaOpen voice \

@@ -64,12 +64,16 @@ struct RunaIcon: View {
     @Environment(\.colorScheme) private var scheme
 
     /// A theme's light has to be nearly solid at night: at half strength over purple, amber
-    /// turns brown (Dec 22). By day the page is white and a light wash is enough.
-    private var moonlit: Bool { tint == nil && scheme == .dark && AccentStore.shared.accent.isLit }
+    /// turns brown (Dec 22). By day too in the themes with a strong second ink (Dec 27): a wash
+    /// of coral on pale blue was a dull pink. Nightfall keeps its light wash by day.
+    private var solid: Bool {
+        let accent = AccentStore.shared.accent
+        return tint == nil && accent.isLit && (scheme == .dark || accent != .iris)
+    }
 
     var body: some View {
         ZStack {
-            glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(moonlit ? max(strength, 0.88) : strength)
+            glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(solid ? max(strength, 0.88) : strength)
                 .offset(x: size * 0.16 * slip, y: size * 0.13 * slip)
             glyph.line.resizable()
         }

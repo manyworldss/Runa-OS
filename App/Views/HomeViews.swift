@@ -760,11 +760,14 @@ extension TodoCard {
     }
 
     private func fact(_ text: String, _ glyph: Glyph? = nil, soon: Bool = false) -> some View {
-        HStack(spacing: Space.xs) {
-            if let glyph { RunaIcon(glyph, size: 16) }
+        let ink = soon ? (Theme.soonIsATag ? Theme.onAccent : Theme.soon) : Theme.muted
+        return HStack(spacing: Space.xs) {
+            // Its own ink at half strength inside: in the second ink, solid, at night the clock's
+            // hands were lost in it (Dec 27).
+            if let glyph { RunaIcon(glyph, size: 16, tint: soon ? ink : nil) }
             Text(text).font(Theme.sans(.subheadline)).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(soon ? (Theme.soonIsATag ? Theme.onAccent : Theme.soon) : Theme.muted)
+        .foregroundStyle(ink)
         .background {
             // Wider than the words but not taller, so the row and its left edge stay where they are.
             if soon, Theme.soonIsATag {
