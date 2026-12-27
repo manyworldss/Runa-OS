@@ -214,6 +214,9 @@ def film(name, rate, stretches, longest=1.7, width=440):
 
 if part in ("all", "stills"):
     stills()
+if part == "themes":    # after a change to the themes: only the two pictures that show them all
+    themes("themes.png")
+    talking("themes-talking.png")
 if part in ("all", "films"):
     for entry in sys.argv[5:]:
         name, rate, kept = entry.split(":")
