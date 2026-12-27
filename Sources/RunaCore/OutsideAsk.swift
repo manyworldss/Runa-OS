@@ -91,7 +91,9 @@ public struct OutsideAsk: Equatable, Sendable {
 
         var list: [String] = []
         var names = Set<String>()
-        for todo in todos where !todo.done && names.insert(todo.name.lowercased()).inserted {
+        // What can wait isn't sent: the answer doesn't need it. `ideas(in:)` still knows it's on
+        // your list, so it isn't suggested either.
+        for todo in todos where todo.comesUp && names.insert(todo.name.lowercased()).inserted {
             let words = TitleWords.reading(todo.name), name = sendable(todo.name)
             guard !words.personal, !words.medicine, !readsPrivate(todo.name), !name.isEmpty else {
                 keptBack += 1

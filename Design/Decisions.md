@@ -10,6 +10,49 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### No rush: on your list, never in your face · Dec 27
+
+- **The owner:** "Maybe I need a new microphone... It's not that important, but at the same time, it's still worth having on there. It's just not something that I want popping in front of my face."
+- **Decided:** a to-do can be **No rush**. It's kept on Week, in a group of its own at the bottom, folded shut with a count. Runa never brings it up: not on Today, in the morning note, in "What am I forgetting?", in Find times, on the widget, or in a notification. It isn't sent to Gemini in the owner's own build either.
+- **How it gets there:** say it or type it ("a new headset at some point"), or pick it on the to-do's page, in its menu, or under Not now. Runa never decides that something isn't important. If you didn't say so, it asks nothing and leaves it as a normal to-do.
+- **What takes it out:** a day or a time. Undo puts it back.
+- **Why "No rush" and not "Not important":** "not important" is a judgment you'd have to make about your own things, and it reads a little like a scolding later. "No rush" only says when. The name is my pick, for the owner to change.
+- **Why no levels** (high, medium, low): the day already says what matters now, and Runa works out the rest from your free time. Levels ask you to sort everything. This asks about one thing, once, and only if you want to.
+- **What it rests on:**
+  - The owner's own life.
+  - [Zhu, Yang & Hsee, 2018](https://hub.jhu.edu/2018/05/31/meeting-deadlines-time-management-behaviors): in five experiments, people picked a task that felt urgent over one that was worth more to them. So a microphone placed beside a real deadline isn't harmless. It can win.
+  - Ancker and others, 2017: doctors followed fewer reminders the more often the same ones came back. Every nudge about a microphone makes the next real one easier to ignore. That was doctors and medical alerts, so it's a neighbour of our case, not proof.
+- **What we don't know:** whether people ever open the folded group again. A list nobody opens is a drawer.
+- **Would change our mind:** if testers say they lost something in there, Runa could mention the group once, on a quiet weekend. That would be the owner's call.
+
+### New names, and a ring of colour in Eclipse · Dec 27
+
+- **The owner:** "I'm not feeling the names outside of Nightfall... Seed Time just sounds weird." And on New Moon: "I would add a little bit of slight color." After seeing red, blue and green side by side: "It would be nice if it's talking... if it flipped from the green to the blue to the red... Just that little outer ring part."
+- **Decided:** High Tide is **Blue Hour**. Seedtime is **Daybreak**. Harvest is **Golden Hour**. New Moon is **Eclipse**. Nightfall stays.
+- **Why these:** Nightfall is a moment when the light changes, so the others are too. All five are words people already know, and each says what its colours look like. Harvest and Seedtime only made sense if you knew about almanacs. The names are my picks, for the owner to change.
+- **The colour:** Eclipse is still black and white. The thin ring round the covered sun is rose. While you talk it moves on to green, then blue, then rose, one step for every few words Runa hears.
+- **Why the ring and nothing else:** it's the one part of an eclipse that has a colour, and it carries news: it only moves when Runa heard something ("visibility of system status", Nielsen, 1994). With Reduce Motion it changes without blending.
+- **One thing it doesn't colour:** the day on your soonest to-do. Everywhere else that takes the second colour. Here it would be a red date, and red dates say "late", which Runa never does. It keeps its black or white tag.
+- **What it rests on:** the owner's taste, and measured contrast (4.5:1 for the rose, by day and at night).
+- **Nobody loses their theme:** the app saves an id, and only the label changed.
+
+### The motion from the mockups goes in the app · Dec 27
+
+- **The owner, on the four themes we turned down:** "Let's pull that beautiful motion that you added to those other designs... That's what I'm talking about when I say motion."
+- **Decided:** the motion comes over, the designs don't. It works the same in all five themes.
+- **What moves, and the question each one answers:**
+  - **Only the words that changed move.** "Free until 2 PM" turns into "Free until 4 PM" and just the 4 PM changes. *What's different now?*
+  - **The ring slides between days,** its front edge first, like something with weight. *Where did I just go?*
+  - **A planned to-do flies to its day** at the top, and that circle fills as it lands. *Where did it go?*
+  - **The voice panel opens out of the mic** and goes back into it. *Where did this come from?*
+  - **A new theme spreads from where you tapped.** *What did I change?*
+  - **The sun comes up once** when you open the app. *Is it ready?*
+  - **The week draws itself** left to right, a day at a time. *Which way does time run?*
+- **What it rests on:** when a picture blinked while it changed, people took a long time to find even a large change, and pointing at the spot fixed it ([Rensink, O'Regan & Clark, 1997](https://www2.psych.ubc.ca/~rensink/publications/abs.96.2.html); it's called change blindness). Swapping a whole sentence at once is that blink. Moving only the new words is the pointing. The study used photos, so whether it holds for a line of text is our guess.
+- **The rules stay:** it has to show that something happened, it never makes you wait, and with Reduce Motion it fades instead.
+- **Left out:** the split-flap letters, the needle and the dial. Those belonged to the designs we dropped.
+- **Would change our mind:** the third day. Motion that's lovely on Monday can be slow on Thursday. If the owner starts tapping before something has finished, it's too long.
+
 ### The four themes get upgraded, not replaced · Dec 27
 
 - **The owner, on the four new ones:** "They're pretty cool, and they're interesting, but I think Nightfall is pretty good. The Eclipse one is good, like as far as the scheme, and the animations are nice, but the other ones don't really fit with Runa... We can upgrade those instead of starting over."
@@ -25,6 +68,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **Two small fixes on the way,** in Nightfall as well where it applies: the clock on the soonest to-do lost its hands at night, and in the other themes the icons were washed out by day.
 - **What it rests on:** the owner's taste for the look. The contrast is measured: every word reaches the level for normal text in the accessibility rules ([WCAG 2.1, 1.4.3](https://www.w3.org/TR/WCAG21/#contrast-minimum)), on every theme, by day and at night. That flat tones make the pictures easier to tell apart is our guess.
 - **Not checked yet:** a real phone in daylight. No tester has said anything about the themes.
+- **The names in this entry changed the same day** (above): High Tide is Blue Hour, Seedtime is Daybreak, Harvest is Golden Hour, New Moon is Eclipse.
 - **Would change our mind:** show five people the small pictures in Settings and ask which two look most alike. If they hesitate, the themes still aren't different enough. If nearly everyone stays on Nightfall, fewer themes is the better answer.
 
 ### Nightfall stays as it is, and the other themes start over · Dec 26
@@ -831,6 +875,10 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 27 | 36 | Said (the owner) | "It's still worth having on there. It's just not something that I want popping in front of my face, that I have to buy a microphone." | **No rush**: kept on Week, never brought up |
+| Dec 27 | Pictures | Said (the owner) | "I'm not feeling the names outside of Nightfall... Seed Time just sounds weird." | Blue Hour, Daybreak, Golden Hour, Eclipse |
+| Dec 27 | Pictures | Said (the owner) | "It would be nice if it's talking... if it flipped from the green to the blue to the red... Just that little outer ring part." | Eclipse's ring changes as Runa hears you |
+| Dec 27 | Mockup | Said (the owner) | "Let's pull that beautiful motion that you added to those other designs... That was beautifully done." | The motion is in the app, for all five themes |
 | Dec 27 | Mockup | Said (the owner) | "The other ones don't really fit with Runa... We can upgrade those instead of starting over." | Dropped the four new themes. Upgraded the ones Runa has, in Runa's own layout and type |
 | Dec 26 | Mockup | Said (the owner) | "I like the Runa theme and type. But some of the others are weak." | Nightfall stays. The other four start over, as a mockup first |
 | Dec 26 | 36 | Said (the owner) | "The voice agent doesn't work... it's always looking for a list... Not everything requires a date and a time." | Started over: the AI decides, from one thing up, and no time is pushed |

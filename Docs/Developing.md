@@ -38,6 +38,8 @@ TestFlight uses iCloud's **production** database, which only changes when you de
 2. Run a debug build with the schema initializer on. On iPhone (cable connected): `xcrun devicectl device process launch --device <UDID> --terminate-existing --console com.runaOS.Runa -- -initializeCloudKitSchema YES`. It prints `Runa: CloudKit schema initialized`.
 3. In the [CloudKit Console](https://icloud.developer.apple.com): Development → **Deploy Schema Changes**.
 
+Waiting to be deployed, all on `TodoEntry`: `listData`, `runwayTag`, `noRush`.
+
 Skip this and testers' new data silently won't sync. Fields in production can never be removed or renamed.
 
 ## If something goes wrong

@@ -45,6 +45,15 @@ import Testing
         #expect(!sent.contains("Candles") && !sent.contains("surprise"))
     }
 
+    /// What can wait (`Todo.noRush`) isn't sent, and still isn't suggested back to you.
+    @Test func whatCanWaitStaysOnThePhone() {
+        let boots = Todo(name: "Buy hiking boots", difficulty: .medium, due: nil, noRush: true)
+        let ask = ask([event("Hike with Maya", 27)], [boots, todo("Fix the bike")])
+        #expect(!ask.text.contains("boots") && ask.text.contains("Fix the bike"))
+        #expect(ask.keptBack == 0)
+        #expect(ask.ideas(in: answer([(1, "Buy hiking boots", 2)]), now: now, calendar: calendar)?.isEmpty == true)
+    }
+
     @Test func theListReadsAsYouWouldSayIt() {
         let trip = CalendarItem(title: "Lisbon", start: at(27), end: at(31), isAllDay: true)
         let ask = ask([event("Flight to Lisbon", 26, 9, hours: 3), trip], [todo("Finish slides", by: 24), todo("Fix the bike")])
