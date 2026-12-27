@@ -31,6 +31,10 @@ Your calendar is read on your phone and isn't sent anywhere. There's no account,
 
 They're drawn like an old printed almanac: a page in one colour, a second colour for what's soon, and a picture for each. The sun or moon climbs as your next thing gets close. In New Moon, which is only black and white, the moon covers the sun.
 
+<img src="Docs/screenshots/themes-talking.png" width="100%" alt="Talking to Runa at night in each of the five themes. The words you say appear under the theme's picture, with a sun, a moon or an eclipse above them.">
+
+While you talk, the picture moves with your voice, so you can see it's hearing you.
+
 <sub>These are real screens from the app. The week in them is made up, and the waits in the films are cut short.</sub>
 
 ## Why it was made
