@@ -276,6 +276,24 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
+    /// Today and Week are both kept, and only the one you see can be reached, by a finger or by
+    /// VoiceOver.
+    func testOnePageAtATime() {
+        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        let gears = app.buttons.matching(identifier: "Settings")
+        XCTAssertEqual(gears.count, 1, "on Today, before Week was opened")
+        app.buttons["Week"].firstMatch.tap()
+        sleep(2)
+        XCTAssertEqual(gears.count, 1, "on Week")
+        XCTAssertFalse(app.staticTexts["Today"].exists && app.staticTexts["Free time"].exists, "Today can still be reached from Week")
+        app.buttons["Today"].firstMatch.tap()
+        sleep(2)
+        XCTAssertEqual(gears.count, 1, "back on Today")
+        XCTAssertFalse(app.staticTexts["Next 7 days"].exists, "Week can still be reached from Today")
+        tap(gears.firstMatch, "Settings")
+        XCTAssertTrue(app.staticTexts["Calendars"].waitForExistence(timeout: 6), "Settings didn't open")
+    }
+
     /// Nothing invisible is left lying over the page.
     func clear(_ after: String, line: UInt = #line) {
         let gear = app.buttons["Settings"].firstMatch

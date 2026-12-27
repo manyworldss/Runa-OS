@@ -184,6 +184,9 @@ private extension View {
         opacity(on ? 1 : 0)
             .offset(x: on ? 0 : 3000)
             .allowsHitTesting(on)
+            // Hiding the page wasn't enough: once Week had been open, its buttons were still there
+            // for VoiceOver from Today, off the side of the screen (Dec 27).
+            .accessibilityElement(children: on ? .contain : .ignore)
             .accessibilityHidden(!on)
             .transaction(value: on) { $0.animation = nil }
     }
