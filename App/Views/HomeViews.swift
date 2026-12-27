@@ -764,7 +764,14 @@ extension TodoCard {
             if let glyph { RunaIcon(glyph, size: 16) }
             Text(text).font(Theme.sans(.subheadline)).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(soon ? Theme.soon : Theme.muted)
+        .foregroundStyle(soon ? (Theme.soonIsATag ? Theme.onAccent : Theme.soon) : Theme.muted)
+        .background {
+            // Wider than the words but not taller, so the row and its left edge stay where they are.
+            if soon, Theme.soonIsATag {
+                RoundedRectangle(cornerRadius: Theme.corner(10), style: .continuous).fill(Theme.accentFill)
+                    .padding(.horizontal, -Space.xs).padding(.vertical, -1)
+            }
+        }
     }
 
     /// Room to press, without making the row taller. `beside` the name it grows up and down to

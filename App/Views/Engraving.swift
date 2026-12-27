@@ -5,29 +5,26 @@ import SwiftUI
 /// (owner, Dec 23: "Almanac is clean"). It took the place of a soft painted sky, which with
 /// its round sun and low hills was most of what made Runa feel like a meditation app.
 ///
+/// Nightfall is lines on paper. The other four got flat tones behind their lines on Dec 27
+/// (`Accent.tones`), like a print pulled several times: with lines only, a sea, a field and a
+/// sheaf of wheat at this size all looked like the same drawing.
+///
 /// The light still means something. It comes up as what you're in goes on, or as what's next
-/// gets close; New Moon's moon fills instead of rising.
+/// gets close; New Moon's covers the sun instead of rising.
 ///
 /// Drawn once and kept, so it costs nothing to scroll.
 struct Engraving: View, Animatable {
     /// 0: just showing. 1: clear of the horizon, or full.
     var up: Double
     let picture: Accent.Picture
-    let ink: Color
-    let light: Color
-    let lamp: Color
-    let paper: Color
+    let inks: Plate.Inks
 
     /// In the theme you have on, or another one for its tile.
     init(up: Double, look: Look? = nil) {
         self.up = up
         let accent = look?.accent ?? AccentStore.shared.accent
-        let look = look ?? Theme.look
         picture = accent.picture
-        ink = Color(accent.words(on: look))
-        light = Color(accent.soon(on: look))
-        lamp = Color(accent.lamp)
-        paper = Color(look.cardSurface)
+        inks = Plate.Inks(accent, on: look ?? Theme.look)
     }
 
     var animatableData: Double {
@@ -38,11 +35,11 @@ struct Engraving: View, Animatable {
     var body: some View {
         Canvas { canvas, size in
             var plate = Plate(width: Double(size.width), height: Double(size.height), lightAt: Double(size.width) * Self.place(picture),
-                              up: min(max(up, 0), 1), ink: ink, light: light, lamp: lamp, paper: paper)
+                              up: min(max(up, 0), 1), inks: inks)
             plate.still = true
             plate.draw(picture, in: &canvas)
         }
-        .background { if picture != .moon { Ruling(ink: ink) } }
+        .background { if picture != .moon { Ruling(ink: inks.ink) } }
         .accessibilityHidden(true)
     }
 
@@ -52,8 +49,8 @@ struct Engraving: View, Animatable {
         case .hills: 0.8
         case .sea: 0.24
         case .field: 0.66
-        case .sheaves: 0.76
-        case .moon: 0.8
+        case .sheaves: 0.7
+        case .moon: 0.74
         }
     }
 }
@@ -85,14 +82,37 @@ struct Plate {
     let lightAt: Double
     /// How far up it is, 0 to 1.
     let up: Double
-    /// `light` draws lines; `lamp` fills.
-    let ink: Color, light: Color, lamp: Color, paper: Color
+    let inks: Inks
     /// How loud you are, 0 to 1, and the time, on the voice panel.
     var voice = 0.0, time = 0.0
     /// Today's: with its own few stars. On the voice panel stars count your to-dos.
     var still = false
 
+    /// What a print is made with. `light` draws lines and `lamp` fills; `tones` are flat, pale
+    /// to strong; `crest` is what stands in front.
+    struct Inks {
+        let ink: Color, light: Color, lamp: Color, paper: Color, crest: Color, tones: [Color]
+
+        init(_ accent: Accent, on look: Look) {
+            let words = accent.words(on: look)
+            ink = Color(words)
+            light = Color(accent.soon(on: look))
+            lamp = Color(accent.lamp)
+            paper = Color(look.cardSurface)
+            // Foam is white at night. By day the last wave is solid ink already.
+            crest = accent.picture == .sea ? Color(Shade(words.light, look.text.dark)) : ink
+            tones = accent.tones(on: look).map { Color($0) }
+        }
+    }
+
+    private var ink: Color { inks.ink }
+    private var light: Color { inks.light }
+    private var lamp: Color { inks.lamp }
+    private var paper: Color { inks.paper }
     private var horizon: Double { height - 24 }
+    /// Where Seedtime's sky ends.
+    private var hedge: Double { height * (still ? 0.55 : 0.6) }
+    private func tone(_ step: Int) -> Color { inks.tones.indices.contains(step) ? inks.tones[step] : paper }
 
     func draw(_ picture: Accent.Picture, in canvas: inout GraphicsContext) {
         switch picture {
@@ -108,10 +128,10 @@ struct Plate {
     func lightCentre(_ picture: Accent.Picture) -> CGPoint {
         let y: Double = switch picture {
         case .hills: rise(from: height - 14, to: 42)
-        case .sea: rise(from: horizon - 6, to: 30)
-        case .field: rise(from: horizon - 12, to: 34)
-        case .sheaves: rise(from: height - 14, to: 40)
-        case .moon: min(height * 0.44, 62)
+        case .sea: rise(from: height - 26, to: still ? 33 : 48)
+        case .field: rise(from: hedge + 4, to: hedge - (still ? 20 : 34))
+        case .sheaves: rise(from: height + 4, to: height * (still ? 0.5 : 0.46))
+        case .moon: height * (still ? 0.47 : 0.46)
         }
         return CGPoint(x: lightAt, y: y)
     }
@@ -127,128 +147,197 @@ struct Plate {
         land(&canvas, base: horizon + 2) { 7 * sin($0 / 47) + 4 * sin($0 / 19 + 1) }
     }
 
-    /// High Tide: the moon over the water it moves. Its light lay on the waves as a stack of
-    /// short lines until Dec 23 (the owner: "the reflection… looks a little cheap").
+    /// High Tide: a coral sun behind swells stacked up to the horizon. The water comes up a
+    /// little too. Nothing is reflected in it (the owner, Dec 23: "looks a little cheap").
     private func sea(_ canvas: inout GraphicsContext) {
-        light(at: lightCentre(.sea), radius: 16, rays: (22, 38), &canvas)
-        let rows = 7
+        solid(at: lightCentre(.sea), radius: still ? 21 : 24, rays: still ? nil : (30, 46), &canvas)
+        let rows = max(inks.tones.count, 2), top = height - (still ? 41 : 54) - 5 * up
+        let big = still ? 1 : 1.35, step = still ? 1.5 : 2.5
         for row in 0..<rows {
-            let depth = Double(row), y = horizon - 12 + depth * 6.2
-            let tall = (2 + depth * 0.7) * (1 + 1.6 * voice), long = 30 + depth * 7
-            var wave = Path()
-            var x = -6.0
-            wave.move(to: CGPoint(x: x, y: y))
-            while x <= width + 6 {
-                let turn = (x + depth * 23 + time * (9 + depth * 3)) / long * .pi
-                wave.addLine(to: CGPoint(x: x, y: y + tall * sin(turn) - tall * 0.7 * abs(cos(turn / 2))))
-                x += 3
+            let near = Double(row) / Double(rows - 1), y = top + pow(near, 1.25) * (height - top - 9)
+            let long = (44 + 40 * near) * big, tall = (3.4 + 6.2 * near) * big * (1 + 1.3 * voice)
+            let slide = Double(row) * 37 + time * (8 + 7 * Double(row))
+            // Peaked at the top and round in the hollow, the way a swell stands.
+            func surface(_ x: Double) -> Double {
+                let turn = (x + slide) / long, part = turn - turn.rounded(.down)
+                return y + tall * (0.5 * (1 - 2 * pow(abs(2 * part - 1), 1.8)) - 0.5 * cos(part * 2 * .pi))
             }
-            let line = wave
-            wave.addLine(to: CGPoint(x: width + 6, y: height + 6))
-            wave.addLine(to: CGPoint(x: -6, y: height + 6))
-            wave.closeSubpath()
-            canvas.fill(wave, with: .color(paper))
-            canvas.stroke(line, with: .color(ink), style: Self.pen(0.9 + depth * 0.08))
+            var crest = Path()
+            crest.move(to: CGPoint(x: -4, y: surface(-4)))
+            for x in stride(from: -4 + step, through: width + 4, by: step) { crest.addLine(to: CGPoint(x: x, y: surface(x))) }
+            var water = crest
+            water.addLine(to: CGPoint(x: width + 4, y: height + 4))
+            water.addLine(to: CGPoint(x: -4, y: height + 4))
+            water.closeSubpath()
+            canvas.fill(water, with: .color(tone(row)))
+            let front = row == rows - 1
+            canvas.stroke(crest, with: .color(front ? inks.crest : ink), style: Self.pen(1.1 + 0.5 * near))
+            guard !front else { continue }
+            // A few lines down the face of each swell.
+            for line in 1..<(3 + row) {
+                let n = Double(line), down = n * (3.2 + 0.5 * Double(row))
+                var face = Path()
+                var start = -slide.truncatingRemainder(dividingBy: long) - long
+                while start < width + long {
+                    let from = start + long * (0.5 + 0.05 * n), to = start + long * (1 - 0.035 * n)
+                    face.move(to: CGPoint(x: from, y: surface(from) + down))
+                    for x in stride(from: from + 3, through: to, by: 3) { face.addLine(to: CGPoint(x: x, y: surface(x) + down)) }
+                    start += long
+                }
+                canvas.stroke(face, with: .color(ink.opacity(0.55 - 0.06 * n)), style: Self.pen(0.8))
+            }
         }
     }
 
-    /// Seedtime: furrows running to a small sun, with the first leaves up.
+    /// Seedtime: rows running to the sun. What's planted is taller the higher the sun is.
     private func field(_ canvas: inout GraphicsContext) {
-        let edge = horizon - 10, at = lightCentre(.field)
-        sun(at: at, radius: 11, rays: (16, 29), ruled: false, &canvas)
-        var ground = Path(CGRect(x: -2, y: edge, width: width + 4, height: height - edge + 4))
-        canvas.fill(ground, with: .color(paper))
-        ground = Path()
-        ground.move(to: CGPoint(x: 0, y: edge))
-        ground.addLine(to: CGPoint(x: width, y: edge))
-        canvas.stroke(ground, with: .color(ink), style: Self.pen(1.2))
-        var furrows = Path()
-        let deep = height - edge
-        for step in -10...10 {
-            let k = Double(step)
-            furrows.move(to: CGPoint(x: lightAt + k * 13, y: edge + 1))
-            furrows.addQuadCurve(to: CGPoint(x: lightAt + k * 64, y: height + 4),
-                                 control: CGPoint(x: lightAt + k * 30, y: edge + deep * 0.34))
+        let edge = hedge, deep = height - edge
+        solid(at: lightCentre(.field), radius: still ? 14 : 20, rays: still ? (19, 32) : (25, 50), &canvas)
+        var trees = Path()
+        trees.move(to: CGPoint(x: -2, y: edge + 1))
+        for x in stride(from: -2, through: width + 4, by: 2) {
+            trees.addLine(to: CGPoint(x: x, y: edge - 2 - 3.2 * abs(sin(x / 9)) - 2 * abs(sin(x / 23 + 1))))
         }
-        canvas.stroke(furrows, with: .color(ink.opacity(0.75)), style: Self.pen(0.9))
+        trees.addLine(to: CGPoint(x: width + 4, y: edge + 1))
+        trees.closeSubpath()
+        canvas.fill(trees, with: .color(tone(3)))
+        canvas.fill(Path(CGRect(x: -2, y: edge, width: width + 4, height: deep + 4)), with: .color(tone(0)))
+        // Seen from the ground, so they bend toward you as they come.
+        func across(_ furrow: Double, _ down: Double) -> Double {
+            let near = down * down * 0.55 + down * 0.45
+            return lightAt + furrow * (9 + ((still ? 50 : 62) - 9) * near)
+        }
+        var strips = Path(), sides = Path()
+        for furrow in stride(from: -12.0, through: 12, by: 2) {
+            let downs = Array(stride(from: 0.0, through: 1.1, by: 0.1))
+            let left = downs.map { CGPoint(x: across(furrow, $0), y: edge + $0 * deep) }
+            let right = downs.map { CGPoint(x: across(furrow + 1, $0), y: edge + $0 * deep) }
+            strips.addLines(left + right.reversed())
+            strips.closeSubpath()
+            sides.addLines(left)
+            sides.addLines(right)
+        }
+        canvas.fill(strips, with: .color(tone(2)))
+        canvas.stroke(sides, with: .color(ink.opacity(0.65)), style: Self.pen(0.9))
+        var line = Path()
+        line.move(to: CGPoint(x: 0, y: edge))
+        line.addLine(to: CGPoint(x: width, y: edge))
+        canvas.stroke(line, with: .color(ink), style: Self.pen(1.3))
+        let grown = 0.72 + 0.28 * up + 0.35 * voice
         var stems = Path(), leaves = Path()
-        for (place, down, size) in [(0.11, 0.72, 6.5), (0.25, 0.5, 5.5), (0.38, 0.86, 7.0), (0.5, 0.5, 5.0), (0.6, 0.92, 7.5), (0.73, 0.6, 5.5), (0.85, 0.86, 7.0), (0.94, 0.5, 5.0)] {
-            let x = place * width, y = edge + deep * down, tip = y - size * (1.5 + 0.5 * voice), knot = y - size * 0.9
-            stems.move(to: CGPoint(x: x, y: y))
-            stems.addLine(to: CGPoint(x: x, y: tip))
-            for side in [-1.0, 1.0] {
-                let end = CGPoint(x: x + side * size * 1.35, y: knot - size * (1.05 + 0.4 * voice))
-                leaves.move(to: CGPoint(x: x, y: knot))
-                leaves.addQuadCurve(to: end, control: CGPoint(x: x + side * size * 0.3, y: knot - size * 1.1))
-                leaves.addQuadCurve(to: CGPoint(x: x, y: knot), control: CGPoint(x: x + side * size * 1.15, y: knot - size * 0.1))
+        for (down, full) in [(0.42, 4.2), (0.95, 8.0)] {
+            let size = full * (still ? 1 : 1.25), y = edge + down * deep - 1
+            for furrow in stride(from: -11.5, through: 12, by: 2) {
+                let x = across(furrow, down)
+                guard x > 6, x < width - 6 else { continue }
+                let tall = size * 2.2 * grown, knot = y - tall * 0.62
+                stems.move(to: CGPoint(x: x, y: y))
+                stems.addLine(to: CGPoint(x: x, y: y - tall))
+                for side in [-1.0, 1.0] {
+                    leaves.move(to: CGPoint(x: x, y: knot))
+                    leaves.addQuadCurve(to: CGPoint(x: x + side * size * 1.55, y: knot - size * 1.1 * grown),
+                                        control: CGPoint(x: x + side * size * 0.25, y: knot - size * 1.35))
+                    leaves.addQuadCurve(to: CGPoint(x: x, y: knot), control: CGPoint(x: x + side * size * 1.35, y: knot + size * 0.1))
+                }
             }
         }
-        canvas.stroke(stems, with: .color(ink), style: Self.pen(1.2))
+        canvas.stroke(stems, with: .color(ink), style: Self.pen(1.5))
         canvas.fill(leaves, with: .color(ink))
     }
 
-    /// Harvest: a big low sun over cut wheat.
+    /// Harvest: a big low moon behind standing wheat, which bows with your voice.
     private func sheaves(_ canvas: inout GraphicsContext) {
-        light(at: lightCentre(.sheaves), radius: 25, rays: (32, 48), &canvas)
-        let edge = horizon + 4
-        land(&canvas, base: edge, hatched: false) { 3 * sin($0 / 60) }
-        var stubble = Path()
-        var x = 6.0
-        while x < width {
-            let y = edge + 3 * sin(x / 60)
-            stubble.move(to: CGPoint(x: x, y: y + 4))
-            stubble.addLine(to: CGPoint(x: x, y: height - 2))
-            x += 9
+        let at = lightCentre(.sheaves), radius: Double = still ? 31 : 40
+        solid(at: at, radius: radius, rays: still ? nil : (46, 62), &canvas)
+        // Haze across its lower half.
+        var haze = Path()
+        for line in 0..<9 {
+            let y = radius * swell - 3 - Double(line) * 4.4, half = max(0, pow(radius * swell, 2) - y * y).squareRoot()
+            haze.addRect(CGRect(x: at.x - half, y: at.y + y - 0.8 + Double(line) * 0.08, width: 2 * half, height: 1.7 - Double(line) * 0.17))
         }
-        canvas.stroke(stubble, with: .color(ink.opacity(0.65)), style: Self.pen(0.9))
-        var stalks = Path(), ears = Path(), ties = Path()
-        // Smaller on a small tile, so they stand apart.
-        let fit = min(1, max(0.55, width / 300))
-        for (place, full) in [(0.19, 1.1), (0.33, 0.85), (0.49, 0.95)] {
-            let size = full * fit
-            // They lean a little with your voice, like wheat in wind.
-            let x = place * width, y = height - 9, lean = 5 * voice * sin(time * 2.3 + place * 9)
-            for stalk in -5...5 {
-                let n = Double(stalk)
-                let tip = CGPoint(x: x + n * 3.4 * size + lean, y: y - (34 - abs(n) * 1.5) * size)
-                stalks.move(to: CGPoint(x: x + n * 1.9 * size, y: y))
-                stalks.addQuadCurve(to: tip, control: CGPoint(x: x + n * 0.4 * size, y: y - 14 * size))
-                ears.move(to: tip)
-                ears.addLine(to: CGPoint(x: tip.x + n * 0.5, y: tip.y - 7 * size))
+        canvas.fill(haze, with: .color(paper.opacity(0.85)))
+        let big: Double = still ? (width > 220 ? 1 : 0.8) : 1.4, tall = height * (0.93 + 0.07 * up)
+        // They leave the moon clear, by where it stands and not by its size, which your voice changes.
+        func clear(_ x: Double) -> Double { min(abs(x - at.x) / (radius * 1.15), 1) }
+        func rolling(_ x: Double) -> Double { 2.4 * sin(x / 60) }
+        var far = Wheat(), near = Wheat()
+        var x = -2.0, n = 0.0
+        while x < width + 4 {
+            far.stand(at: x, on: height - 6 + rolling(x), tall: tall * (0.22 + 0.18 * clear(x) + 0.06 * sin(n * 1.9)),
+                      lean: 3 + 2 * sin(n * 1.3) + sway(x), size: 0.62 * big)
+            x += 7.5 * big * (0.8 + 0.4 * abs(sin(n * 2.7)))
+            n += 1
+        }
+        x = 4 * big
+        n = 0
+        while x < width + 4 {
+            if clear(x + 5) > 0.98 {
+                near.stand(at: x, on: height - 6 + rolling(x), tall: tall * (0.56 + 0.17 * abs(sin(n * 1.7 + 0.4))),
+                           lean: (6 + 5 * abs(sin(n * 2.9))) * big + sway(x), size: big)
             }
-            ties.move(to: CGPoint(x: x - 5 * size, y: y - 15 * size))
-            ties.addLine(to: CGPoint(x: x + 5 * size, y: y - 15 * size))
+            // In bunches of four.
+            x += (n.truncatingRemainder(dividingBy: 4) == 3 ? 25 : 11.5) * big * (0.85 + 0.3 * abs(sin(n * 2.3)))
+            n += 1
         }
-        canvas.stroke(stalks, with: .color(ink), style: Self.pen(1))
-        canvas.stroke(ears, with: .color(ink), style: Self.pen(2.2))
-        canvas.stroke(ties, with: .color(light), style: Self.pen(2.4))
+        land(&canvas, base: height - 11, flat: tone(0), rolling)
+        for (wheat, colour, size) in [(far, tone(1), 0.62 * big), (near, inks.crest, big)] {
+            canvas.stroke(wheat.stalks, with: .color(colour), style: Self.pen(1.25 * size))
+            canvas.stroke(wheat.beards, with: .color(colour.opacity(0.7)), style: Self.pen(0.6 * size))
+            canvas.fill(wheat.grains, with: .color(colour))
+        }
     }
 
-    /// New Moon: the moon fills as `up` does, from a thin crescent to nearly full.
+    private func sway(_ x: Double) -> Double { 6 * voice * sin(time * 2.3 + x * 0.05) }
+
+    /// Ears of wheat, gathered into three paths so a field of them is three strokes of the pen.
+    private struct Wheat {
+        var stalks = Path(), grains = Path(), beards = Path()
+
+        mutating func stand(at x: Double, on ground: Double, tall: Double, lean: Double, size: Double) {
+            let tip = CGPoint(x: x + lean, y: ground - tall), bend = CGPoint(x: x + lean * 0.15, y: ground - tall * 0.6)
+            stalks.move(to: CGPoint(x: x, y: ground))
+            stalks.addQuadCurve(to: tip, control: bend)
+            let way = atan2(tip.y - bend.y, tip.x - bend.x)
+            for pair in 0..<5 {
+                let back = Double(pair) * 4.1 * size
+                let at = CGPoint(x: tip.x - cos(way) * back, y: tip.y - sin(way) * back)
+                for side in [-1.0, 1.0] {
+                    let turn = way + side * 0.62, long = 7 * size, wide = 2.9 * size
+                    let end = CGPoint(x: at.x + cos(turn) * long, y: at.y + sin(turn) * long)
+                    let middle = CGPoint(x: (at.x + end.x) / 2, y: (at.y + end.y) / 2)
+                    grains.move(to: at)
+                    grains.addQuadCurve(to: end, control: CGPoint(x: middle.x - sin(turn) * wide, y: middle.y + cos(turn) * wide))
+                    grains.addQuadCurve(to: at, control: CGPoint(x: middle.x + sin(turn) * wide, y: middle.y - cos(turn) * wide))
+                    beards.move(to: at)
+                    beards.addLine(to: CGPoint(x: at.x + cos(way + side * 0.3) * 9 * size, y: at.y + sin(way + side * 0.3) * 9 * size))
+                }
+            }
+        }
+    }
+
+    /// New Moon: an eclipse of the sun, which only a new moon can make. The moon slides across
+    /// until what's next begins, and the light around it grows. Black and white only.
     private func moon(_ canvas: inout GraphicsContext) {
-        if still {
-            let dots = [(0.08, 18.0, 3.0), (0.27, 17, 2), (0.39, 38, 3), (0.58, 54, 2)]
-            var line = Path()
-            line.addLines(dots.map { CGPoint(x: $0.0 * width, y: $0.1) })
-            canvas.stroke(line, with: .color(ink.opacity(0.45)), style: Self.pen(0.7))
-            stars(dots + [(0.18, 48, 2), (0.49, 16, 2), (0.65, 24, 2), (0.94, 17, 2), (0.92, 54, 3)], &canvas)
+        if still { stars([(0.07, 22, 2.5), (0.2, 50, 2), (0.33, 17, 3), (0.46, 40, 2), (0.9, 60, 2), (0.95, 18, 2.5)], &canvas) }
+        let at = lightCentre(.moon), radius = (still ? 23 : 30) * (1 + 0.1 * voice)
+        let covered = still ? up : 0.7 + 0.3 * up, full = min(max((covered - 0.55) / 0.45, 0), 1)
+        var corona = Path()
+        let count = 120
+        for ray in 0..<count {
+            let n = Double(ray), turn = 2 * .pi * (n / Double(count) + time / 90)
+            let petals = pow(abs(cos(turn * 1.5 + 0.4)), 3) * abs(sin(n * 0.9 + 1))
+            let long = radius * (0.16 + 0.2 * abs(sin(n * 1.7)) + 0.62 * petals) * (0.25 + 0.75 * full)
+                + radius * 0.9 * voice * abs(sin(n * 2.3 + time * 3))
+            corona.move(to: CGPoint(x: at.x + (radius + 3) * cos(turn), y: at.y + (radius + 3) * sin(turn)))
+            corona.addLine(to: CGPoint(x: at.x + (radius + 3 + long) * cos(turn), y: at.y + (radius + 3 + long) * sin(turn)))
         }
-        let at = lightCentre(.moon), radius = 22 * swell
-        canvas.stroke(Self.circle(at, radius), with: .color(ink.opacity(0.8)), style: StrokeStyle(lineWidth: 0.9, dash: [1.5, 3.5], dashPhase: -time * 4))
-        let lit = 0.16 + 0.8 * up, inner = radius * (1 - 2 * lit)
-        var face = Path()
-        let steps = 28
-        for step in 0...steps {
-            let turn = -Double.pi / 2 + Double.pi * Double(step) / Double(steps)
-            let point = CGPoint(x: at.x + radius * cos(turn), y: at.y + radius * sin(turn))
-            if step == 0 { face.move(to: point) } else { face.addLine(to: point) }
-        }
-        for step in 0...steps {
-            let turn = Double.pi / 2 - Double.pi * Double(step) / Double(steps)
-            face.addLine(to: CGPoint(x: at.x + inner * cos(turn), y: at.y + radius * sin(turn)))
-        }
-        face.closeSubpath()
-        canvas.fill(face, with: .color(lamp))
+        canvas.stroke(corona, with: .color(ink), style: Self.pen(1))
+        let sun = Self.circle(at, radius), away = (1 - covered) * 2.02 * radius
+        canvas.fill(sun, with: .color(ink))
+        var inside = canvas
+        inside.clip(to: sun)
+        inside.fill(Self.circle(CGPoint(x: at.x - away * 0.94, y: at.y + away * 0.34), radius * 1.01), with: .color(paper))
+        canvas.stroke(sun, with: .color(ink), style: Self.pen(1.5))
         land(&canvas, base: height - 13) { 3 * sin($0 / 40) }
     }
 
@@ -256,12 +345,19 @@ struct Plate {
 
     private var swell: Double { 1 + 0.22 * voice }
 
-    /// A light with no rays in the printed picture, and turning ones while Runa listens.
-    private func light(at: CGPoint, radius: Double, rays: (from: Double, to: Double), _ canvas: inout GraphicsContext) {
-        if still { disc(at, radius: radius, &canvas) } else { sun(at: at, radius: radius * swell, rays: rays, &canvas) }
+    /// A light in one flat colour, with a thin gap around it, and rays that turn while Runa listens.
+    private func solid(at: CGPoint, radius: Double, rays: (from: Double, to: Double)?, _ canvas: inout GraphicsContext) {
+        if let rays { self.rays(around: at, from: rays.from, to: rays.to, in: lamp, &canvas) }
+        canvas.fill(Self.circle(at, radius * swell + 3.5), with: .color(paper))
+        canvas.fill(Self.circle(at, radius * swell), with: .color(lamp))
     }
 
-    private func sun(at: CGPoint, radius: Double, rays: (from: Double, to: Double), ruled: Bool = true, _ canvas: inout GraphicsContext) {
+    private func sun(at: CGPoint, radius: Double, rays: (from: Double, to: Double), _ canvas: inout GraphicsContext) {
+        self.rays(around: at, from: rays.from, to: rays.to, in: light, &canvas)
+        disc(at, radius: radius, &canvas)
+    }
+
+    private func rays(around at: CGPoint, from near: Double, to far: Double, in colour: Color, _ canvas: inout GraphicsContext) {
         var lines = Path()
         let count = 40
         for ray in 0..<count {
@@ -269,19 +365,17 @@ struct Plate {
             let turn = 2 * Double.pi * (Double(ray) / Double(count) + time / 45)
             // Long and short in turn, shimmering a little, and longer when you speak.
             let shine = time == 0 ? 0 : 1.8 * sin(Double(ray) * 2.4 + time * 1.9)
-            let reach = rays.to - (ray % 2 == 0 ? 7 : 0) + shine + 16 * voice * (0.6 + 0.4 * sin(Double(ray) * 2.4 + time * 6))
-            lines.move(to: CGPoint(x: at.x + rays.from * cos(turn), y: at.y + rays.from * sin(turn)))
+            let reach = far - (ray % 2 == 0 ? 7 : 0) + shine + 16 * voice * (0.6 + 0.4 * sin(Double(ray) * 2.4 + time * 6))
+            lines.move(to: CGPoint(x: at.x + near * cos(turn), y: at.y + near * sin(turn)))
             lines.addLine(to: CGPoint(x: at.x + reach * cos(turn), y: at.y + reach * sin(turn)))
         }
-        canvas.stroke(lines, with: .color(light), style: Self.pen(1.1))
-        disc(at, radius: radius, ruled: ruled, &canvas)
+        canvas.stroke(lines, with: .color(colour), style: Self.pen(1.1))
     }
 
     /// A round light, shaded with ruled lines.
-    private func disc(_ at: CGPoint, radius: Double, ruled: Bool = true, _ canvas: inout GraphicsContext) {
+    private func disc(_ at: CGPoint, radius: Double, _ canvas: inout GraphicsContext) {
         canvas.fill(Self.circle(at, radius), with: .color(paper))
         canvas.stroke(Self.circle(at, radius), with: .color(light), style: Self.pen(1.4))
-        guard ruled else { return }
         var lines = Path()
         var y = -radius + 4
         while y < radius - 2 {
@@ -293,9 +387,9 @@ struct Plate {
         canvas.stroke(lines, with: .color(light), style: Self.pen(0.9))
     }
 
-    /// Ground with its near side in shadow, drawn as short slanted strokes. Its edge ripples
-    /// with your voice.
-    private func land(_ canvas: inout GraphicsContext, base: Double, hatched: Bool = true, _ rolling: (Double) -> Double) {
+    /// Ground with its near side in shadow, drawn as short slanted strokes, or in one `flat`
+    /// tone. Its edge ripples with your voice.
+    private func land(_ canvas: inout GraphicsContext, base: Double, flat: Color? = nil, _ rolling: (Double) -> Double) {
         func edge(_ x: Double) -> Double {
             let middle = sin(min(max(x / width, 0), 1) * .pi)
             return base + rolling(x) - 7 * voice * middle * (0.6 * sin(x / 19 - time * 6.1) + 0.4 * sin(x / 11 + time * 4.3))
@@ -311,9 +405,9 @@ struct Plate {
         ground.addLine(to: CGPoint(x: width + 4, y: height + 4))
         ground.addLine(to: CGPoint(x: -4, y: height + 4))
         ground.closeSubpath()
-        canvas.fill(ground, with: .color(paper))
+        canvas.fill(ground, with: .color(flat ?? paper))
         canvas.stroke(line, with: .color(ink), style: Self.pen(1.2))
-        guard hatched else { return }
+        guard flat == nil else { return }
         var hatching = Path()
         x = -20
         while x < width + 10 {

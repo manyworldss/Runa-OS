@@ -35,6 +35,9 @@ enum Theme {
     /// The most pressing to-do's day (`Accent.soon`).
     static var soon: Color { Color(AccentStore.shared.accent.soon(on: look)) }
 
+    /// New Moon has no second ink, so that day is on a tag instead (`Accent.marksSoonWithATag`).
+    static var soonIsATag: Bool { AccentStore.shared.accent.marksSoonWithATag }
+
     /// The words on a filled control: the background colour.
     static var onAccent: Color {
         AccentStore.shared.accent.inkOnFill.map { Color($0) } ?? background

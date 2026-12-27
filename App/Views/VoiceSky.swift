@@ -5,8 +5,9 @@ import SwiftUI
 /// which every voice assistant has).
 ///
 /// Three things move, and each means one thing:
-/// - the sun or moon comes up once Runa can hear you, and not before;
-/// - its rays turn while it listens, and they, the water or the hills follow your voice, so you
+/// - the sun or moon comes up once Runa can hear you, and not before (in New Moon, the moon
+///   covers the sun);
+/// - its rays turn while it listens, and they, the water, the wheat or the hills follow your voice, so you
 ///   can see you're being heard;
 /// - every few words, a star leaves the light and stays, so you can see it's hearing you
 ///   (visibility of system status; Nielsen, 1994). They don't count to-dos: how many you said is
@@ -39,7 +40,7 @@ struct VoiceSky: View {
 
     var body: some View {
         let picture = AccentStore.shared.accent.picture
-        let ink = Theme.accentText, light = Theme.soon, lamp = Theme.iconGlow, paper = Theme.cardBackground
+        let inks = Plate.Inks(AccentStore.shared.accent, on: Theme.look)
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 / 20 : 1 / 60)) { context in
             let now = context.date
             Canvas { canvas, size in
@@ -48,13 +49,13 @@ struct VoiceSky: View {
                 let time = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
                 let plate = Plate(width: width, height: height, lightAt: width / 2,
                                   up: Self.ease(progress(listeningAt, now, over: 0.9)) * (0.62 + 0.38 * Self.ease(progress(finishedAt, now, over: 0.45))),
-                                  ink: ink, light: light, lamp: lamp, paper: paper,
+                                  inks: inks,
                                   voice: dictation.energy * (0.85 + 0.15 * sin(time * 7.3)), time: time)
                 drawStars(in: &canvas, plate: plate, picture: picture, now: now, time: time)
                 plate.draw(picture, in: &canvas)
             }
         }
-        .background { if picture != .moon { Ruling(ink: ink) } }
+        .background { if picture != .moon { Ruling(ink: inks.ink) } }
         .accessibilityHidden(true)
     }
 
@@ -78,8 +79,8 @@ struct VoiceSky: View {
             let twinkle = reduceMotion ? 1 : 0.9 + 0.1 * sin(time * 1.3 + Double(index) * 2.1)
             let arm = (newest ? 6 + 5 * sin(landing * .pi) : 6) * twinkle
             // A clear patch around it, so it isn't lost in the ruled sky.
-            canvas.fill(Plate.circle(at, arm * 1.35), with: .color(plate.paper))
-            canvas.fill(Self.star(at, arm: arm), with: .color(plate.light))
+            canvas.fill(Plate.circle(at, arm * 1.35), with: .color(plate.inks.paper))
+            canvas.fill(Self.star(at, arm: arm), with: .color(plate.inks.light))
         }
     }
 

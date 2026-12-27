@@ -268,7 +268,7 @@ private struct StripDay: View {
                         ZStack {
                             Circle().fill(Theme.text.opacity(0.045))
                             // In the theme's own ink since Dec 23: as grey you could "barely see" it.
-                            Tide(level: share).fill(Theme.dayFill).clipShape(Circle())
+                            DayLevel(level: share, picture: AccentStore.shared.accent.picture).fill(Theme.dayFill).clipShape(Circle())
                         }
                     }
                     .overlay {
@@ -291,9 +291,12 @@ private struct StripDay: View {
     }
 }
 
-/// Fills from the bottom to `level`, with a slight curve on top, like a horizon.
-private struct Tide: Shape {
+/// How much of a day is spoken for, the way your theme would show it: a horizon coming up, a
+/// tide in High Tide, and a moon filling in New Moon. Always the same share of the circle, near
+/// enough, so a theme never makes a week look fuller than another one does.
+private struct DayLevel: Shape {
     var level: Double
+    let picture: Accent.Picture
     var animatableData: Double {
         get { level }
         set { level = newValue }
@@ -301,12 +304,27 @@ private struct Tide: Shape {
 
     func path(in rect: CGRect) -> Path {
         guard level > 0.01 else { return Path() }
-        let top = rect.maxY - rect.height * min(level, 1)
+        let share = min(level, 1), top = rect.maxY - rect.height * share
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: top + 2.5))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: top + 2.5), control: CGPoint(x: rect.midX, y: top - 2.5))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        switch picture {
+        case .moon:
+            // Lit from the left. The lit part of a moon is exactly its share of the circle.
+            let radius = Double(rect.width) / 2, middle = CGPoint(x: rect.midX, y: rect.midY)
+            let points = (0...24).map { -Double.pi / 2 + Double.pi * Double($0) / 24 }
+            path.addLines(points.map { CGPoint(x: middle.x - radius * cos($0), y: middle.y + radius * sin($0)) }
+                + points.reversed().map { CGPoint(x: middle.x - radius * (1 - 2 * share) * cos($0), y: middle.y + radius * sin($0)) })
+        case .sea:
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            for x in stride(from: rect.minX, through: rect.maxX, by: 1) {
+                path.addLine(to: CGPoint(x: x, y: top + 1.5 * cos(Double(x - rect.midX) * 0.55 + 1)))
+            }
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        case .hills, .field, .sheaves:
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: top + 2.5))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: top + 2.5), control: CGPoint(x: rect.midX, y: top - 2.5))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        }
         path.closeSubpath()
         return path
     }

@@ -76,14 +76,20 @@ final class PaletteTests: XCTestCase {
         XCTAssertFalse(Accent.iris.soon(on: .slate).dark == Accent.iris.shade.dark)
     }
 
-    /// Each theme has a light that isn't the colour you tap; older accents light their icons
-    /// with themselves.
+    /// Each theme has a light that isn't the colour you tap, but for New Moon, which has one ink
+    /// and marks the soonest day with a tag; older accents light their icons with themselves.
     func testEveryThemeHasItsOwnLight() {
-        XCTAssertEqual(Accent.allCases.filter(\.isLit), [.rose, .fern, .tide, .iris, .slate])
+        XCTAssertEqual(Accent.allCases.filter(\.isLit), [.rose, .fern, .tide, .iris])
         for accent in Accent.allCases {
             XCTAssertEqual(accent.glow.dark == accent.fill.dark, !accent.isLit, accent.name)
         }
-        XCTAssertTrue(Look.themes.allSatisfy(\.accent.isLit))
+        XCTAssertEqual(Look.themes.filter { !$0.accent.isLit }, [.midnight])
+        XCTAssertEqual(Accent.allCases.filter(\.marksSoonWithATag), [.slate])
+        // The words on the tag are the card it's on.
+        for surface in [Look.midnight.cardSurface, Look.midnight.background] {
+            XCTAssertGreaterThanOrEqual(ratio(surface.light, Accent.slate.fill.light), 7)
+            XCTAssertGreaterThanOrEqual(ratio(surface.dark, Accent.slate.fill.dark), 7)
+        }
     }
 
     /// One accent, one colour: a button is the same colour as the accent's text and
@@ -220,6 +226,26 @@ final class PaletteTests: XCTestCase {
             for b in Look.themes[(i + 1)...] {
                 XCTAssertGreaterThanOrEqual(distance(a.accent.fill.light, b.accent.fill.light), 20, "\(a.name) and \(b.name) by day")
                 XCTAssertGreaterThanOrEqual(distance(a.accent.fill.dark, b.accent.fill.dark), 20, "\(a.name) and \(b.name) at night")
+            }
+        }
+    }
+
+    /// The second inks differ too, wherever two themes have one: until Dec 27 they were four
+    /// yellows and a coral. And each step in a picture's flat tones is a step you can see.
+    func testLightsAndTonesAreTheirOwn() {
+        let lights = Look.themes.filter(\.accent.isLit).map(\.accent.lamp)
+        for (i, a) in lights.enumerated() {
+            for b in lights[(i + 1)...] {
+                XCTAssertGreaterThanOrEqual(abs(a.dark.0 - b.dark.0) + abs(a.dark.1 - b.dark.1) + abs(a.dark.2 - b.dark.2), 0.1)
+            }
+        }
+        for look in Look.themes {
+            let tones = look.accent.tones(on: look)
+            XCTAssertEqual(tones.count, [.sea: 5, .field: 4, .sheaves: 2][look.accent.picture] ?? 0, look.name)
+            guard look.accent.picture == .sea else { continue }
+            for (pale, strong) in zip(tones, tones.dropFirst()) {
+                XCTAssertGreaterThanOrEqual(ratio(pale.light, strong.light), 1.15, "\(look.name) by day")
+                XCTAssertGreaterThanOrEqual(ratio(pale.dark, strong.dark), 1.15, "\(look.name) at night")
             }
         }
     }

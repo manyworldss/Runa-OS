@@ -43,5 +43,16 @@ picture voice 25 -RunaLook slate -appearance light -RunaOpen voice \
 picture week-dark 3 -RunaLook slate -appearance dark -RunaOpen week
 picture voice-dark 25 -RunaLook slate -appearance dark -RunaOpen voice \
   -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
+# The other themes' Week, to-dos and voice panel: to look at after a change, not for GitHub.
+# Only when named (`week-tide`, `list-midnight-light`, `listening-ember`…).
+if (( ${#wanted} )); then
+  for look in tide grove ember midnight; do
+    picture week-$look 3 -RunaLook $look -appearance dark -RunaOpen week
+    picture list-$look 3 -RunaLook $look -appearance dark -RunaOpen bottom
+    picture list-$look-light 3 -RunaLook $look -appearance light -RunaOpen bottom
+    picture listening-$look 7 -RunaLook $look -appearance dark -RunaOpen voice \
+      -RunaSay "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"
+  done
+fi
 # Leaves the test phone in the theme it came with.
 xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaQuiet YES -RunaLook slate > /dev/null
