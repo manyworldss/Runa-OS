@@ -10,7 +10,7 @@ import SwiftUI
 /// sheaf of wheat at this size all looked like the same drawing.
 ///
 /// The light still means something. It comes up as what you're in goes on, or as what's next
-/// gets close; New Moon's covers the sun instead of rising.
+/// gets close; in Eclipse the moon covers the sun instead.
 ///
 /// Drawn once and kept, so it costs nothing to scroll.
 struct Engraving: View, Animatable {
@@ -91,6 +91,8 @@ struct Plate {
     /// What a print is made with. `light` draws lines and `lamp` fills; `tones` are flat, pale
     /// to strong; `crest` is what stands in front.
     struct Inks {
+        /// Eclipse's thin ring round the sun, its only colour. `VoiceSky` turns it as you talk.
+        var ring: Color
         let ink: Color, light: Color, lamp: Color, paper: Color, crest: Color, tones: [Color]
 
         init(_ accent: Accent, on look: Look) {
@@ -98,6 +100,7 @@ struct Plate {
             ink = Color(words)
             light = Color(accent.soon(on: look))
             lamp = Color(accent.lamp)
+            ring = lamp
             paper = Color(look.cardSurface)
             // Foam is white at night. By day the last wave is solid ink already.
             crest = accent.picture == .sea ? Color(Shade(words.light, look.text.dark)) : ink
@@ -110,7 +113,7 @@ struct Plate {
     private var lamp: Color { inks.lamp }
     private var paper: Color { inks.paper }
     private var horizon: Double { height - 24 }
-    /// Where Seedtime's sky ends.
+    /// Where Daybreak's sky ends.
     private var hedge: Double { height * (still ? 0.55 : 0.6) }
     private func tone(_ step: Int) -> Color { inks.tones.indices.contains(step) ? inks.tones[step] : paper }
 
@@ -147,7 +150,7 @@ struct Plate {
         land(&canvas, base: horizon + 2) { 7 * sin($0 / 47) + 4 * sin($0 / 19 + 1) }
     }
 
-    /// High Tide: a coral sun behind swells stacked up to the horizon. The water comes up a
+    /// Blue Hour: a coral sun behind swells stacked up to the horizon. The water comes up a
     /// little too. Nothing is reflected in it (the owner, Dec 23: "looks a little cheap").
     private func sea(_ canvas: inout GraphicsContext) {
         solid(at: lightCentre(.sea), radius: still ? 21 : 24, rays: still ? nil : (30, 46), &canvas)
@@ -190,7 +193,7 @@ struct Plate {
         }
     }
 
-    /// Seedtime: rows running to the sun. What's planted is taller the higher the sun is.
+    /// Daybreak: rows running to the sun. What's planted is taller the higher the sun is.
     private func field(_ canvas: inout GraphicsContext) {
         let edge = hedge, deep = height - edge
         solid(at: lightCentre(.field), radius: still ? 14 : 20, rays: still ? (19, 32) : (25, 50), &canvas)
@@ -246,7 +249,7 @@ struct Plate {
         canvas.fill(leaves, with: .color(ink))
     }
 
-    /// Harvest: a big low moon behind standing wheat, which bows with your voice.
+    /// Golden Hour: a big low sun behind standing wheat, which bows with your voice.
     private func sheaves(_ canvas: inout GraphicsContext) {
         let at = lightCentre(.sheaves), radius: Double = still ? 31 : 40
         solid(at: at, radius: radius, rays: still ? nil : (46, 62), &canvas)
@@ -316,8 +319,8 @@ struct Plate {
         }
     }
 
-    /// New Moon: an eclipse of the sun, which only a new moon can make. The moon slides across
-    /// until what's next begins, and the light around it grows. Black and white only.
+    /// Eclipse: the moon slides across the sun until what's next begins, and the light around it
+    /// grows. Black and white, but for a thin ring of rose.
     private func moon(_ canvas: inout GraphicsContext) {
         if still { stars([(0.07, 22, 2.5), (0.2, 50, 2), (0.33, 17, 3), (0.46, 40, 2), (0.9, 60, 2), (0.95, 18, 2.5)], &canvas) }
         let at = lightCentre(.moon), radius = (still ? 23 : 30) * (1 + 0.1 * voice)
@@ -338,7 +341,7 @@ struct Plate {
         var inside = canvas
         inside.clip(to: sun)
         inside.fill(Self.circle(CGPoint(x: at.x - away * 0.94, y: at.y + away * 0.34), radius * 1.01), with: .color(paper))
-        canvas.stroke(sun, with: .color(ink), style: Self.pen(1.5))
+        canvas.stroke(Self.circle(at, radius + 0.5), with: .color(inks.ring), style: Self.pen(1.6 + 1.4 * full))
         land(&canvas, base: height - 13) { 3 * sin($0 / 40) }
     }
 

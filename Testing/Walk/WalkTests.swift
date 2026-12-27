@@ -836,7 +836,7 @@ final class WalkTests: XCTestCase {
     func testEachThemeDayAndNight() {
         open()
         for way in ["Day", "Night"] {
-            for theme in ["High Tide", "Seedtime", "Harvest", "New Moon", "Nightfall"] {
+            for theme in ["Blue Hour", "Daybreak", "Golden Hour", "Eclipse", "Nightfall"] {
                 tap(app.buttons["Settings"].firstMatch, "Settings")
                 tap(app.buttons[way].firstMatch, way)
                 let look = button("\(theme):")
@@ -860,7 +860,7 @@ final class WalkTests: XCTestCase {
             XCTAssertTrue(find(app.staticTexts[title].firstMatch), "no \(title)")
         }
         shot("t-end")
-        for theme in ["High Tide", "Seedtime", "Harvest", "New Moon", "Nightfall"] {
+        for theme in ["Blue Hour", "Daybreak", "Golden Hour", "Eclipse", "Nightfall"] {
             let look = button("\(theme):")
             find(look, up: true, tries: 6)
             tap(look, theme)

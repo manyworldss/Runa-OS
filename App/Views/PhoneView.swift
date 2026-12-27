@@ -106,10 +106,10 @@ struct PhoneView: View {
                         dismiss: {
                             withAnimation(.snappy(duration: 0.24)) { showingQuickAdd = false }
                             quickAddSeed = ""
-                            quickAddVoice = false
                         }
                     )
                     .zIndex(10)
+                    .transition(quickAddVoice ? .intoTheMic : .opacity)
                 }
             }
             .runaSurface()

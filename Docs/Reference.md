@@ -119,12 +119,12 @@ Five themes, picked in setup by seeing them (the screen changes as you tap) and 
 | Theme | Its picture | What you tap, by day and at night | Second colour |
 |---|---|---|---|
 | **Nightfall** (where Runa starts) | a sun low over hills | purple, lamplight | gold |
-| **High Tide** | a sun behind layers of waves | deep blue, sea blue | coral |
-| **Seedtime** | rows of seedlings running to the sun | green, spring green | yellow |
-| **Harvest** | a big low moon behind wheat | wine red, orange | gold |
-| **New Moon** | an eclipse of the sun | black, white | none |
+| **Blue Hour** | a sun behind layers of waves | deep blue, sea blue | coral |
+| **Daybreak** | rows of seedlings running to the sun | green, spring green | yellow |
+| **Golden Hour** | a big low sun behind wheat | wine red, orange | gold |
+| **Eclipse** | the moon crossing the sun | black, white | rose |
 
-By day the page is tinted paper. At night it's dark, in the theme's own colour. The first colour is for what you can tap; the second is only for the picture, the icons and the day on your soonest to-do. New Moon has no second colour, so that day is on a small tag instead. The sun or moon climbs as your next thing gets close; in New Moon, the moon covers the sun. The circles at the top fill with how full each day is: like a horizon, like water in High Tide, like a moon in New Moon. What Runa says is in a book face; your to-dos, times and buttons stay in Inter, which is quicker to scan.
+By day the page is tinted paper. At night it's dark, in the theme's own colour. The first colour is for what you can tap; the second is only for the picture, the icons and the day on your soonest to-do. In Eclipse the second colour is a red, which on a day would look late, so that day is on a small black or white tag instead. The sun or moon climbs as your next thing gets close; in Eclipse, the moon covers the sun, and the thin ring round it turns green, blue and red as Runa hears you talk. The circles at the top fill with how full each day is: like a horizon, like water in Blue Hour, like a moon in Eclipse. What Runa says is in a book face; your to-dos, times and buttons stay in Inter, which is quicker to scan.
 
 Until Dec 22 there were seven looks (Soft, Graphite, Steel, Volt, Carbon, Clay, Slate) and sixteen accents to mix. Anyone who picked one keeps it until they tap a theme.
 

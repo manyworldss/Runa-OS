@@ -169,7 +169,7 @@ struct WeekHeader: View {
                 SettingsButton(action: openSettings)
             }
             .padding(.top, -Space.s)
-            Text(line.gist)
+            ChangingWords(line.gist)
                 .font(Theme.daySentence)
                 .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)

@@ -24,6 +24,12 @@ struct Shade {
         }
         self.init(rgb(light), rgb(dark))
     }
+
+    /// Part of the way to another colour, 0 to 1.
+    func mixed(with other: Shade, by share: Double) -> Shade {
+        func mix(_ a: RGB, _ b: RGB) -> RGB { (a.0 + (b.0 - a.0) * share, a.1 + (b.1 - a.1) * share, a.2 + (b.2 - a.2) * share) }
+        return Shade(mix(light, other.light), mix(dark, other.dark))
+    }
 }
 
 /// How Runa looks: the surface, the text, the type weight, the corners, and the
@@ -40,16 +46,17 @@ enum Look: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The five themes are named after things an almanac keeps track of (Dec 23; the owner
-    /// wanted names of Runa's own, and Dusk and Ember are Sunflower's too). The raw values
-    /// are what's saved, so they stay.
+    /// The five themes are named after times the light changes (Dec 27). Nightfall was the only
+    /// name of the first set the owner liked ("Seed Time just sounds weird"), so the others are
+    /// named the way it is. Dusk and Ember are Sunflower's. The raw values are what's saved, so
+    /// they stay.
     var name: String {
         switch self {
         case .slate: "Nightfall"
-        case .tide: "High Tide"
-        case .grove: "Seedtime"
-        case .ember: "Harvest"
-        case .midnight: "New Moon"
+        case .tide: "Blue Hour"
+        case .grove: "Daybreak"
+        case .ember: "Golden Hour"
+        case .midnight: "Eclipse"
         default: rawValue.capitalized
         }
     }
@@ -106,7 +113,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .tide: "Sea blue and coral"
         case .grove: "Spring green and gold"
         case .ember: "Wine red and gold"
-        case .midnight: "Only black and white"
+        case .midnight: "Black, white and a ring of rose"
         }
     }
 
@@ -344,7 +351,7 @@ enum Accent: String, CaseIterable, Identifiable {
     var shade: Shade {
         switch self {
         case .salmon: Shade(0xA44E39, 0xF0A08A)   // 4.7 / 9.1
-        case .rose: Shade(0x8C1D37, 0xFF9247)     // Harvest's: wine red by day, a harvest moon at night
+        case .rose: Shade(0x8C1D37, 0xFF9247)     // Golden Hour's: wine red by day, a low orange sun at night
         case .red: Shade(0xB3141B, 0xFF4D4D)      // 5.8 / 5.8 (5.8 / 5.6 on Carbon)
         case .signal: Shade(0xB83D0B, 0xFF6B1A)   // 4.7 / 6.6
         case .apricot: Shade(0x9A5A12, 0xF2B270)  // 4.6 / 10.2
@@ -355,13 +362,13 @@ enum Accent: String, CaseIterable, Identifiable {
         case .ochre: Shade(0x7E6212, 0xE0C060)    // 4.8 / 10.7
         case .volt: Shade(0x476F00, 0xC8F23C)     // 5.0 / 14.6
         case .moss: Shade(0x4A6A2A, 0xA9C47F)     // 5.2 / 9.8
-        case .fern: Shade(0x17693A, 0x5FCB6C)     // Seedtime's
-        case .tide: Shade(0x0A5688, 0x3DB8E8)     // High Tide's
+        case .fern: Shade(0x17693A, 0x5FCB6C)     // Daybreak's
+        case .tide: Shade(0x0A5688, 0x3DB8E8)     // Blue Hour's
         case .sky: Shade(0x2D62A8, 0x9DBCF2)      // 5.1 / 9.8
         case .cobalt: Shade(0x0B45EB, 0x569BFF)   // 6.1 / 6.7 (architectural electric cobalt)
         case .iris: Shade(0x43306B, 0xECD6AC)     // Nightfall's: purple ink by day, lamplight at night
         case .plum: Shade(0x8A4A8C, 0xD9A0DA)     // 5.1 / 9.0
-        case .slate: Shade(0x0A0A0B, 0xF6F6F4)    // New Moon's: no colour at all
+        case .slate: Shade(0x0A0A0B, 0xF6F6F4)    // Eclipse's: what you tap has no colour
         }
     }
 
@@ -416,17 +423,22 @@ enum Accent: String, CaseIterable, Identifiable {
     /// icons, and the day on the soonest to-do. Old calendars printed the days that mattered
     /// in a second colour; it's Runa's rule too (owner, Dec 22 and 23). Dark enough by day to
     /// read as words. Each is a colour of its own: until Dec 27 all five were nearly the same
-    /// yellow. nil for New Moon, which is black and white (`marksSoonWithATag`), and for the
-    /// older accents, whose icons use the accent itself.
+    /// yellow. nil for the older accents, whose icons use the accent itself.
     private var light: Shade? {
         switch self {
         case .iris: Shade(0xA75400, 0xF2BE6E)
         case .tide: Shade(0xB5371A, 0xFF7F5C)
         case .fern: Shade(0xA34700, 0xFFD23F)
         case .rose: Shade(0xA84300, 0xFFB636)
+        case .slate: Shade(0xB3123F, 0xFF5F7E)
         default: nil
         }
     }
+
+    /// The colours Eclipse's ring turns through while you talk, in the owner's order (Dec 27:
+    /// "if it flipped from the green to the blue to the red… Just that little outer ring part").
+    /// It rests in the last one: at a real eclipse the sun's edge shows as a thin rose ring.
+    static let ring: [Shade] = [Shade(0x9FD21A, 0xC8F23C), Shade(0x2F8BE6, 0x8CC8FF), Accent.slate.lamp]
 
     var glow: Shade { light ?? fill }
 
@@ -439,21 +451,23 @@ enum Accent: String, CaseIterable, Identifiable {
         case .tide: 0xF4623C
         case .fern: 0xF2B21B
         case .rose: 0xF08A24
+        case .slate: 0xE8305A
         default: 0xF0A63A
         }
         return Shade(Shade(day, day).light, light.dark)
     }
 
-    /// Has a second ink of its own: the five themes but New Moon.
+    /// Has a second ink of its own: the five themes.
     var isLit: Bool { light != nil }
 
-    /// New Moon has one ink (the owner, Dec 27, about the black and white they liked best), so
-    /// the soonest day can't be in a second one. It's printed the other way round instead:
-    /// paper words on an ink tag.
+    /// Eclipse's words are black and white (the owner, Dec 27, liked that scheme best and asked
+    /// for only "a little bit of slight color"), and its second ink is a red, which on a day
+    /// would read as late. So the soonest day is printed the other way round instead: paper
+    /// words on an ink tag.
     var marksSoonWithATag: Bool { self == .slate }
 
     /// The flat tones in a picture and the fill of the day circles: the accent, except in
-    /// Harvest at night. Its orange, thinned, is brown; its red stays red.
+    /// Golden Hour at night. Its orange, thinned, is brown; its red stays red.
     var body: Shade { self == .rose ? Shade(shade.light, Shade(0, 0xE0345A).dark) : fill }
 
     /// The flat tones behind a picture's lines, pale to strong, mixed into the card it's
@@ -490,7 +504,7 @@ enum Accent: String, CaseIterable, Identifiable {
     /// the accent keeps one meaning, something you can tap: in purple, "By tomorrow" looked
     /// like "Free time", which is a link (owner, Dec 22).
     func soon(on look: Look) -> Shade {
-        isLit ? glow : words(on: look)
+        isLit && !marksSoonWithATag ? glow : words(on: look)
     }
 
     /// How full a day is, in the strip at the top: this ink on the look's page, thinned until it

@@ -26,6 +26,11 @@ struct TodayView: View {
     /// The day in the list, from the strip; nil is today.
     @State private var picked: Date?
     @State private var peek: PeekDay?
+    /// What was just planned, on its way up to its day, and the day it landed in.
+    @State private var flight: Flight?
+    @State private var landed: (day: Int, times: Int) = (0, 0)
+    @State private var spots = FlightSpots()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let remindersTip = RemindersTip()
 
     /// Once you're using it: with a few to-dos on the list, or groceries.
@@ -42,7 +47,7 @@ struct TodayView: View {
         let day = picked.flatMap { $0 > today ? $0 : nil } ?? today
         let isToday = day == today
         VStack(spacing: 0) {
-            TopPanel(model: model, day: day, isToday: isToday, openSettings: openSettings) { choice in
+            TopPanel(model: model, day: day, isToday: isToday, coming: flight?.day, landed: landed, spots: spots, openSettings: openSettings) { choice in
                 guard choice != day else { return }
                 Haptic.choice.play()
                 withAnimation(.snappy(duration: 0.28)) { picked = choice }
@@ -53,7 +58,7 @@ struct TodayView: View {
                         if isToday {
                             Group {
                                 if model.calendarService.hasAccess {
-                                    FocusCard(model: model, openWeek: openWeek, openVoice: openVoice)
+                                    FocusCard(model: model, spots: spots, went: fly, openWeek: openWeek, openVoice: openVoice)
                                 } else {
                                     CalendarAccessNote(model: model)
                                 }
@@ -71,8 +76,6 @@ struct TodayView: View {
                         // What the block above already says isn't said again in the list.
                         DayList(model: model, day: day, isToday: isToday, above: isToday ? model.lead.row?.id : nil, openTodos: openTodos,
                                 openDay: { Haptic.choice.play(); peek = PeekDay(day: day) })
-                            .id(day)
-                            .transition(.opacity)
                         if isToday, offersReminders {
                             TipView(remindersTip).runaTip {
                                 remindersTip.invalidate(reason: .actionPerformed)
@@ -100,6 +103,17 @@ struct TodayView: View {
                 #endif
             }
         }
+        .coordinateSpace(.named(FlightSpots.space))
+        .overlay {
+            if let flight {
+                Flying(flight: flight) {
+                    Haptic.soft.play()
+                    landed = (flight.day, landed.times + 1)
+                    self.flight = nil
+                }
+                .id(flight.id)
+            }
+        }
         .runaSurface()
         .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
         #if DEBUG && targetEnvironment(simulator)
@@ -125,6 +139,14 @@ struct TodayView: View {
             print("NEED undone: \(has())")
         }
         #endif
+    }
+
+    /// Shows where a plan went: up into its day, if that's one of the seven at the top. The plan
+    /// itself is already made.
+    private func fly(_ name: String, to start: Date) {
+        guard !reduceMotion, let day = model.stripDays.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: start) }),
+              let to = spots.days[day], spots.card.maxY > to.maxY else { return }
+        flight = Flight(name: Todo.shownName(name), day: day, from: spots.card, to: to)
     }
 
     private func isLeading(_ state: RunaModel.RunwayNow) -> Bool {
@@ -182,18 +204,23 @@ private struct TopPanel: View {
     let model: RunaModel
     let day: Date
     let isToday: Bool
+    /// The day something you planned is on its way to, and the last one it got to.
+    let coming: Int?
+    let landed: (day: Int, times: Int)
+    let spots: FlightSpots
     let openSettings: () -> Void
     let pick: (Date) -> Void
 
     var body: some View {
         let calendar = Calendar.current
+        let days = model.stripDays
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(day.formatted(isToday ? .dateTime.weekday(.wide).month(.wide).day() : .dateTime.month(.wide).day()))
+                    ChangingWords(day.formatted(isToday ? .dateTime.weekday(.wide).month(.wide).day() : .dateTime.month(.wide).day()))
                         .font(Theme.sans(.subheadline, .medium))
                         .foregroundStyle(Theme.muted)
-                    Text(isToday ? "Today" : calendar.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
+                    ChangingWords(isToday ? "Today" : calendar.isDateInTomorrow(day) ? "Tomorrow" : day.formatted(.dateTime.weekday(.wide)))
                         .font(Theme.screenTitle)
                         .tracking(Theme.titleTracking)
                         .accessibilityAddTraits(.isHeader)
@@ -207,10 +234,12 @@ private struct TopPanel: View {
             .padding(.horizontal, Space.words)
 
             HStack(spacing: 0) {
-                ForEach(model.stripDays, id: \.self) { date in
-                    StripDay(model: model, date: date, chosen: date == day) { pick(date) }
+                ForEach(Array(days.enumerated()), id: \.element) { index, date in
+                    StripDay(model: model, date: date, chosen: date == day, waits: coming == index,
+                             landings: landed.day == index ? landed.times : 0, spot: { spots.days[index] = $0 }) { pick(date) }
                 }
             }
+            .overlay { StripRing(index: days.firstIndex(of: day) ?? 0, of: days.count, bottom: StripDay.ringBottom) }
             // Seven circles in seven equal columns: with this, the first one starts where words do.
             .padding(.horizontal, Space.l)
             // Seven across has to fit on every phone.
@@ -249,7 +278,15 @@ private struct StripDay: View {
     let model: RunaModel
     let date: Date
     let chosen: Bool
+    /// Something is on its way here: it fills when that gets here.
+    let waits: Bool
+    let landings: Int
+    let spot: (CGRect) -> Void
     let pick: () -> Void
+    private static let circle: CGFloat = 34
+    /// How far under the circle the row ends. The ring (`StripRing`) goes round it, a little way out.
+    static var ringBottom: CGFloat { under - (StripRing.size - circle) / 2 }
+    private static let under = Space.xs
 
     var body: some View {
         let share = model.share(of: date)
@@ -263,7 +300,7 @@ private struct StripDay: View {
                     .font(Theme.look.isAlmanac ? Theme.said(.subheadline) : Theme.sans(.subheadline, chosen ? .semibold : .medium))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text)
-                    .frame(width: 34, height: 34)
+                    .frame(width: Self.circle, height: Self.circle)
                     .background {
                         ZStack {
                             Circle().fill(Theme.text.opacity(0.045))
@@ -271,14 +308,9 @@ private struct StripDay: View {
                             DayLevel(level: share, picture: AccentStore.shared.accent.picture).fill(Theme.dayFill).clipShape(Circle())
                         }
                     }
-                    .overlay {
-                        Circle()
-                            .strokeBorder(Theme.accent, lineWidth: 2)
-                            .padding(-3)
-                            .opacity(chosen ? 1 : 0)
-                            .scaleEffect(chosen ? 1 : 0.86)
-                    }
-                    .animation(.spring(response: 0.45, dampingFraction: 0.8), value: share)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.8).delay(waits ? 0.5 : 0), value: share)
+                    .modifier(Landed(times: landings))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(FlightSpots.space)) } action: { spot($0) }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.xs)
@@ -292,7 +324,7 @@ private struct StripDay: View {
 }
 
 /// How much of a day is spoken for, the way your theme would show it: a horizon coming up, a
-/// tide in High Tide, and a moon filling in New Moon. Always the same share of the circle, near
+/// tide in Blue Hour, and a moon filling in Eclipse. Always the same share of the circle, near
 /// enough, so a theme never makes a week look fuller than another one does.
 private struct DayLevel: Shape {
     var level: Double
@@ -337,9 +369,15 @@ private struct DayLevel: Shape {
 /// goes on, or as what's next gets close, and it's clear up once the day has nothing left.
 private struct FocusCard: View {
     let model: RunaModel
+    let spots: FlightSpots
+    /// Something was planned from here, and when for (`Flying`).
+    let went: (String, Date) -> Void
     let openWeek: () -> Void
     let openVoice: () -> Void
     @State private var sheet: Sheet?
+    /// The sun comes up once, when you open Runa. After that it moves only when the time does.
+    @State private var risen = Self.hasRisen
+    private static var hasRisen = false
 
     private enum Sheet: Identifiable {
         case plan(DayCard, DayBrief.Plan)
@@ -370,8 +408,13 @@ private struct FocusCard: View {
         let face = face(for: lead)
         let shape = RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
-            Engraving(up: face.moon)
+            Engraving(up: risen ? face.moon : 0)
                 .frame(height: 88)
+                .onAppear {
+                    guard !risen else { return }
+                    Self.hasRisen = true
+                    withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 1.3).delay(0.2)) { risen = true }
+                }
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.rule).frame(height: 1) }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.s) {
@@ -383,7 +426,7 @@ private struct FocusCard: View {
                 }
                 .foregroundStyle(Theme.muted)
                 .padding(.bottom, Space.xs)
-                Text(face.title)
+                ChangingWords(face.title, most: 48)
                     .font(Theme.daySentence)
                     .tracking(Theme.titleTracking)
                     .foregroundStyle(Theme.text)
@@ -391,8 +434,9 @@ private struct FocusCard: View {
                     .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(FlightSpots.space)) } action: { spots.card = $0 }
                 if let detail = face.detail {
-                    Text(detail)
+                    ChangingWords(detail)
                         .font(Theme.aside())
                         .foregroundStyle(Theme.text.opacity(0.86))
                         .fixedSize(horizontal: false, vertical: true)
@@ -421,17 +465,20 @@ private struct FocusCard: View {
             case .plan(let card, let plan):
                 PickTimeSheet(model: model, choices: [plan.todo].compactMap { $0 } + plan.alternatives, allowsFocus: true,
                               chosen: plan.todo, suggested: plan.slot.start, day: card.forecast.day) { todo, interval in
+                    if let todo { went(todo.name, interval.start) }
                     model.acceptPlan(interval, todo: todo, card: card)
                 }
             case .move(let todo):
                 PickTimeSheet(model: model, choices: [todo], chosen: todo, suggested: model.pushOptions(for: todo).first?.start,
                               day: model.now, moving: Todo.blockTitle(for: todo.name), confirmTitle: "Move it") { _, interval in
+                    went(todo.name, interval.start)
                     model.push(todo, to: interval)
                 }
             case .need(let found):
                 let draft = Todo(name: found.need.name, difficulty: .medium, minutes: found.need.minutes, due: nil)
                 PickTimeSheet(model: model, choices: [draft], chosen: draft, suggested: found.slot.start, day: found.slot.start,
                               minutes: found.need.minutes) { _, interval in
+                    went(found.need.name, interval.start)
                     model.accept(found, at: interval)
                 }
             }
@@ -500,11 +547,11 @@ private struct FocusCard: View {
                 let isBig = state.map { !$0.isStarted && $0.missing.count + model.smartSteps(for: $0).count > 1 } ?? false
                 buttons(isBig ? "Get ready" : "Plan it", {
                     if isBig, let state { Haptic.choice.play(); model.openRunway = OpenRunway(runway: state.runway) }
-                    else { Haptic.success.play(); model.accept(found, at: found.slot) }
+                    else { Haptic.success.play(); went(found.need.name, found.slot.start); model.accept(found, at: found.slot) }
                 }) {
                     notNow {
                         if found.slot.duration > RunaModel.shortVersion {
-                            choice("Just 30 minutes", "hourglass") { model.accept(found, at: short(found.slot)) }
+                            choice("Just 30 minutes", "hourglass") { went(found.need.name, found.slot.start); model.accept(found, at: short(found.slot)) }
                         }
                         choice("Another time", "clock") { sheet = .need(found) }
                         choice(model.askAgainTitle(found.need), "arrow.uturn.forward") { model.snooze(found) }
@@ -516,10 +563,10 @@ private struct FocusCard: View {
             }
         case .suggest:
             if let (card, plan) = model.suggestion {
-                buttons("Plan it", { Haptic.success.play(); model.acceptPlan(plan.slot, todo: plan.todo, card: card) }) {
+                buttons("Plan it", { Haptic.success.play(); take(plan, at: plan.slot, from: card) }) {
                     notNow {
                         if plan.slot.duration > RunaModel.shortVersion {
-                            choice("Just 30 minutes", "hourglass") { model.acceptPlan(short(plan.slot), todo: plan.todo, card: card) }
+                            choice("Just 30 minutes", "hourglass") { take(plan, at: short(plan.slot), from: card) }
                         }
                         choice("Another time", "clock") { sheet = .plan(card, plan) }
                         if let todo = plan.todo, let other = Todo.orderInstead(todo.name) {
@@ -563,12 +610,17 @@ private struct FocusCard: View {
             choice("Just 30 minutes", "hourglass") { model.shorten(todo) }
         }
         if let slot = model.anotherDay(for: todo) {
-            choice("Move to \(model.whenText(slot.start))", "calendar") { model.push(todo, to: slot) }
+            choice("Move to \(model.whenText(slot.start))", "calendar") { went(todo.name, slot.start); model.push(todo, to: slot) }
         }
         choice("Another time", "clock") { sheet = .move(todo) }
         if let other = Todo.orderInstead(todo.name) {
             choice("\(other) instead", "bag") { model.orderInstead(todo) }
         }
+    }
+
+    private func take(_ plan: DayBrief.Plan, at slot: DateInterval, from card: DayCard) {
+        if let todo = plan.todo { went(todo.name, slot.start) }
+        model.acceptPlan(slot, todo: plan.todo, card: card)
     }
 
     private func short(_ slot: DateInterval) -> DateInterval { DateInterval(start: slot.start, duration: RunaModel.shortVersion) }
@@ -637,9 +689,14 @@ private struct DayList: View {
     private static let limit = 5
     private static let remindersLimit = 3
     @State private var showReminders = false
+    /// The day that's been on screen a moment. Its rows have landed; a row that comes later is
+    /// something you did, and comes in its own way.
+    @State private var settled: Date?
 
     var body: some View {
         let agenda = model.agenda(for: day)
+        let fresh = settled != day
+        let rows = agenda.rows.filter { $0.id != above }
         let done = isToday ? model.todos.filter(\.done) : []
         let reminders = model.remindersShown(on: day)
         let pressing = isToday ? TodoLoad.mostPressing(agenda.todos, slack: model.todoSlack, now: model.now, calendar: .current) : nil
@@ -649,28 +706,40 @@ private struct DayList: View {
         VStack(spacing: Space.m) {
             if hasSchedule(agenda, done) {
                 VStack(alignment: .leading, spacing: 0) {
-                    heading(agenda)
-                    if !agenda.earlier.isEmpty {
-                        fold("\(agenda.earlier.count) earlier", open: $showEarlier)
-                        if showEarlier {
-                            ForEach(agenda.earlier) { row in TimedRow(model: model, row: row).transition(.opacity) }
+                    // It stays while the days change under it, so its words can change in place.
+                    if let gist = model.gist(for: day) {
+                        ChangingWords(gist)
+                            .font(Theme.said(.headline))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, Space.s)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        wholeDay(agenda)
+                        if !agenda.earlier.isEmpty {
+                            fold("\(agenda.earlier.count) earlier", open: $showEarlier)
+                            if showEarlier {
+                                ForEach(agenda.earlier) { row in TimedRow(model: model, row: row).transition(.opacity) }
+                            }
+                        }
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            TimedRow(model: model, row: row)
+                                .lands(index, after: 0.05, when: fresh)
+                                .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                        }
+                        if agenda.isEmpty && done.isEmpty {
+                            Text(isToday ? "Nothing here yet. Tap the mic and say what you need to do." : "Nothing on this day yet.")
+                                .font(Theme.sans(.subheadline))
+                                .foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.vertical, Space.s)
+                        }
+                        if model.calendarService.hasAccess {
+                            link("Free time", action: openDay)
+                                .accessibilityHint("Opens the day's free stretches, where you can plan a to-do.")
                         }
                     }
-                    ForEach(agenda.rows.filter { $0.id != above }) { row in
-                        TimedRow(model: model, row: row)
-                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
-                    }
-                    if agenda.isEmpty && done.isEmpty {
-                        Text(isToday ? "Nothing here yet. Tap the mic and say what you need to do." : "Nothing on this day yet.")
-                            .font(Theme.sans(.subheadline))
-                            .foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.vertical, Space.s)
-                    }
-                    if model.calendarService.hasAccess {
-                        link("Free time", action: openDay)
-                            .accessibilityHint("Opens the day's free stretches, where you can plan a to-do.")
-                    }
+                    .id(day)
+                    .transition(Self.turned)
                 }
                 .modifier(ListBlock())
             }
@@ -681,20 +750,25 @@ private struct DayList: View {
                         .font(Theme.said(.headline))
                         .padding(.bottom, Space.xs)
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(agenda.todos.prefix(Self.limit)) { todo in
-                        TodoCard(model: model, todo: todo, quiet: true, saysDay: isToday, highlighted: todo.id == pressing)
-                            .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
-                    }
-                    if agenda.todos.count > Self.limit {
-                        link("See all \(agenda.todos.count)", action: openTodos)
-                    }
-                    if !reminders.isEmpty { fromReminders(reminders, alone: agenda.todos.isEmpty) }
-                    if !done.isEmpty {
-                        fold("\(done.count) done", open: $showDone)
-                        if showDone {
-                            ForEach(done) { todo in TodoCard(model: model, todo: todo, quiet: true).transition(.opacity) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(agenda.todos.prefix(Self.limit).enumerated()), id: \.element.id) { index, todo in
+                            TodoCard(model: model, todo: todo, quiet: true, saysDay: isToday, highlighted: todo.id == pressing)
+                                .lands(min(rows.count, 5) + index, after: 0.05, when: fresh)
+                                .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                        }
+                        if agenda.todos.count > Self.limit {
+                            link("See all \(agenda.todos.count)", action: openTodos)
+                        }
+                        if !reminders.isEmpty { fromReminders(reminders, alone: agenda.todos.isEmpty) }
+                        if !done.isEmpty {
+                            fold("\(done.count) done", open: $showDone)
+                            if showDone {
+                                ForEach(done) { todo in TodoCard(model: model, todo: todo, quiet: true).transition(.opacity) }
+                            }
                         }
                     }
+                    .id(day)
+                    .transition(Self.turned)
                 }
                 .modifier(ListBlock())
             }
@@ -702,7 +776,17 @@ private struct DayList: View {
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: agenda)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: done)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: reminders)
+        .task(id: day) {
+            showEarlier = false
+            showDone = false
+            showReminders = false
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled { settled = day }
+        }
     }
+
+    /// One day's rows go at once, and the next day's land one after another (`lands`).
+    private static let turned = AnyTransition.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.12)))
 
     /// What's in Apple's Reminders for the day, said to be from there. Three, and the rest
     /// folded: they're beside your list, not instead of it.
@@ -743,13 +827,7 @@ private struct DayList: View {
         }
     }
 
-    @ViewBuilder private func heading(_ agenda: Agenda.Day) -> some View {
-        if let gist = model.gist(for: day) {
-            Text(gist)
-                .font(Theme.said(.headline))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, Space.s)
-        }
+    @ViewBuilder private func wholeDay(_ agenda: Agenda.Day) -> some View {
         let wholeDay = agenda.allDay.map { $0.isPrivate ? "Private" : $0.title }
         if !wholeDay.isEmpty {
             Text(wholeDay.joined(separator: " · "))

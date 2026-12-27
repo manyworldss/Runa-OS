@@ -106,16 +106,20 @@ struct Composer: View {
     /// You asked to close. Only then does an empty line without the keyboard mean you're done:
     /// iOS can take the keyboard away on its own (`closeIfDone`).
     @State private var leaving = false
+    /// You tapped Cancel while it was listening.
+    @State private var closing = false
     @State private var triesForKeyboard = 0
 
     var body: some View {
         VStack(spacing: Space.s) {
-            if dictation.isActive {
+            if dictation.isActive || closing {
                 Listening(dictation: dictation, type: typeInstead) {
+                    // It stays as it is while it closes into the mic.
+                    closing = true
                     dictation.cancel()
                     onDismiss?()
                 }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(startVoice ? .outOfTheMic : .move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
                 HeardList(items: $heard, fixed: fixed, asking: asking, answer: answer,
                           start: { eventTime(for: $0) }, add: addHeard,
@@ -1052,7 +1056,8 @@ private struct Listening: View {
             if hearing, listeningAt == nil { listeningAt = Date() }
         }
         .onChange(of: words.split(separator: " ").count / Self.wordsForAStar) { _, stars in
-            guard stars > settled, settled < VoiceSky.most else { return }
+            // More than the sky has room for still turns Eclipse's ring.
+            guard stars > settled else { return }
             settled += 1
             settledAt = Date()
         }

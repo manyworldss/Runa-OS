@@ -86,7 +86,7 @@ struct WeekView: View {
                             // The to-do chips that sat above these went on Dec 21: pick one,
                             // then find a time, was two steps for what To-dos does in one.
                             WeekLines(model: model, week: week, todo: pickedTodo, open: { peek = PeekDay(day: $0) }, place: place,
-                                      draft: weekPlanLegs)
+                                      draft: weekPlanLegs, shown: isShown)
                                 .padding(.horizontal, Space.inside)
                                 .padding(.top, Space.l)
                                 .dayBlock()
@@ -293,6 +293,8 @@ private struct WeekLines: View {
     let place: (DateInterval) -> Void
     /// A week plan draft being looked at: drawn dashed on each day's line.
     var draft: [WeekPlan.Leg] = []
+    /// Whether you're looking at it: each day's line is drawn when you do (`DrawnAcross`).
+    var shown = true
 
     var body: some View {
         let calendar = Calendar.current
@@ -317,7 +319,9 @@ private struct WeekLines: View {
                     todo: todo,
                     open: { open(day.day) },
                     place: place,
-                    legs: draft.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) }
+                    legs: draft.filter { calendar.isDate($0.slot.start, inSameDayAs: day.day) },
+                    index: index,
+                    shown: shown
                 )
                 .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
             }
@@ -343,6 +347,8 @@ private struct DayRow: View {
     let open: () -> Void
     let place: (DateInterval) -> Void
     var legs: [WeekPlan.Leg] = []
+    var index = 0
+    var shown = true
     private static let dateWidth: CGFloat = 36
     @Environment(\.dynamicTypeSize) private var size
     /// At the largest text sizes the day and its hours go above the line. Beside it they broke in
@@ -465,6 +471,7 @@ private struct DayRow: View {
                     free: todo == nil ? [] : fitting, done: model.finishedNames,
                     drafted: legs.map(\.slot))
             .frame(height: 38)
+            .modifier(DrawnAcross(index: index, shown: shown))
     }
 
     /// "9 AM Lecture · 1 PM Lab · +2": the day's first three events, Runa's focus blocks

@@ -19,7 +19,7 @@ raw, out, fonts = (Path(p) for p in sys.argv[1:4])
 part = sys.argv[4] if len(sys.argv) > 4 else "all"
 out.mkdir(parents=True, exist_ok=True)
 
-THEMES = [("slate", "Nightfall"), ("tide", "High Tide"), ("grove", "Seedtime"), ("ember", "Harvest"), ("midnight", "New Moon")]
+THEMES = [("slate", "Nightfall"), ("tide", "Blue Hour"), ("grove", "Daybreak"), ("ember", "Golden Hour"), ("midnight", "Eclipse")]
 W, H = 1206, 2622
 EDGE = 30          # the phone's edge, in screen pixels
 CORNER = 176

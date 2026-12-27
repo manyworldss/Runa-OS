@@ -76,14 +76,15 @@ final class PaletteTests: XCTestCase {
         XCTAssertFalse(Accent.iris.soon(on: .slate).dark == Accent.iris.shade.dark)
     }
 
-    /// Each theme has a light that isn't the colour you tap, but for New Moon, which has one ink
-    /// and marks the soonest day with a tag; older accents light their icons with themselves.
+    /// Each theme has a light that isn't the colour you tap. Eclipse's is a red, so its soonest
+    /// day is on a black or white tag instead; older accents light their icons with themselves.
     func testEveryThemeHasItsOwnLight() {
-        XCTAssertEqual(Accent.allCases.filter(\.isLit), [.rose, .fern, .tide, .iris])
+        XCTAssertEqual(Accent.allCases.filter(\.isLit), [.rose, .fern, .tide, .iris, .slate])
         for accent in Accent.allCases {
             XCTAssertEqual(accent.glow.dark == accent.fill.dark, !accent.isLit, accent.name)
         }
-        XCTAssertEqual(Look.themes.filter { !$0.accent.isLit }, [.midnight])
+        XCTAssertTrue(Look.themes.allSatisfy(\.accent.isLit))
+        XCTAssertEqual(Accent.slate.soon(on: .midnight).dark.0, Accent.slate.shade.dark.0)
         XCTAssertEqual(Accent.allCases.filter(\.marksSoonWithATag), [.slate])
         // The words on the tag are the card it's on.
         for surface in [Look.midnight.cardSurface, Look.midnight.background] {
@@ -139,7 +140,7 @@ final class PaletteTests: XCTestCase {
     }
 
     /// Every accent reads on every look's cards, rows and chips by day (since build 17
-    /// they're lifted toward white, not darkened), including New Moon's pure white card and
+    /// they're lifted toward white, not darkened), including Eclipse's pure white card and
     /// the top of Carbon's lit panels.
     func testEveryAccentReadsOnCardsByDay() {
         for look in Look.allCases {
@@ -162,7 +163,7 @@ final class PaletteTests: XCTestCase {
         }
     }
 
-    /// The five themes share how their chrome is drawn, and New Moon has no colour cast.
+    /// The five themes share how their chrome is drawn, and Eclipse has no colour cast.
     func testThemesAreFlatAndNewMoonIsNeutral() {
         for look in Look.allCases {
             XCTAssertEqual(look.usesGlass, Look.themes.contains(look), look.name)
@@ -266,9 +267,24 @@ final class PaletteTests: XCTestCase {
         }
     }
 
+    /// Eclipse's ring turns green, blue, red as you talk and rests in the red. Each can be told
+    /// from the card and from the one before it.
+    func testTheRingTurnsThroughThreeColours() {
+        XCTAssertEqual(Accent.ring.count, 3)
+        XCTAssertEqual(Accent.ring[2].dark.0, Accent.slate.lamp.dark.0)
+        let card = Look.midnight.cardSurface
+        for ring in Accent.ring { XCTAssertGreaterThanOrEqual(ratio(ring.dark, card.dark), 4.5) }
+        XCTAssertGreaterThanOrEqual(ratio(Accent.slate.lamp.light, card.light), 3)
+        func strongest(_ c: RGB) -> Int { [c.0, c.1, c.2].enumerated().max { $0.element < $1.element }!.offset }
+        XCTAssertEqual(Accent.ring.map { strongest($0.light) }, [1, 2, 0])
+        XCTAssertEqual(Accent.ring.map { strongest($0.dark) }, [1, 2, 0])
+        let half = Accent.ring[0].mixed(with: Accent.ring[1], by: 0.5)
+        XCTAssertEqual(half.dark.0, (Accent.ring[0].dark.0 + Accent.ring[1].dark.0) / 2, accuracy: 0.0001)
+    }
+
     /// Five themes on offer, and an older look only for whoever still has it.
     func testTheFiveThemesAreOffered() {
-        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Nightfall", "High Tide", "Seedtime", "Harvest", "New Moon"])
+        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Nightfall", "Blue Hour", "Daybreak", "Golden Hour", "Eclipse"])
         XCTAssertEqual(Look.offered(keeping: .ember), Look.themes)
         XCTAssertEqual(Look.offered(keeping: .soft), Look.themes + [.soft])
     }

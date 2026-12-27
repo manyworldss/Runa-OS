@@ -13,11 +13,21 @@ import SwiftUI
 /// - **The rule fills** (`FillRule`): how far along you are.
 /// - **The word is underlined** (`Underlined`): what an AI changed in what you said.
 ///
+/// Dec 27 brought in the motion from the theme designs, by the same rule: **words change in
+/// place** (`ChangingWords`), **the ring goes to the day** (`StripRing`), **a plan flies to its
+/// day** (`Flying`), **the voice panel opens out of the mic** and closes into it, **a week is drawn
+/// from morning to night** (`DrawnAcross`) and **a theme spreads from your finger** (`InkSpread`).
+///
 /// Nothing moves by itself for show, nothing holds you up (a tap counts at once, the motion
 /// follows), and with Reduce Motion it fades or is simply there.
 enum Motion {
     /// Something settling into its place.
     static let settle = Animation.spring(response: 0.36, dampingFraction: 0.78)
+    /// Something that stays, moving over to make room.
+    static let slide = Animation.spring(response: 0.42, dampingFraction: 0.86)
+    /// Something new coming in: quick at first, then a long, soft stop.
+    static let arrive = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.5)
+    static let draw = Animation.timingCurve(0.3, 0.6, 0.2, 1, duration: 0.5)
     /// Between one landing and the next. Quick enough that five are in within a third of a second.
     static func wait(_ index: Int) -> Double { Double(min(index, 9)) * 0.055 }
 
@@ -39,10 +49,12 @@ enum Motion {
 
 private struct Lands: ViewModifier {
     let index: Int
+    let after: Double
     @State private var landed: Bool
 
-    init(index: Int, moves: Bool) {
+    init(index: Int, after: Double, moves: Bool) {
         self.index = index
+        self.after = after
         _landed = State(initialValue: !moves)
     }
 
@@ -54,7 +66,7 @@ private struct Lands: ViewModifier {
             .offset(y: landed || reduceMotion ? 0 : 12)
             .onAppear {
                 guard !landed else { return }
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.settle.delay(0.12 + Motion.wait(index))) { landed = true }
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Motion.settle.delay(after + Motion.wait(index))) { landed = true }
             }
     }
 }
@@ -71,7 +83,7 @@ private struct Risen: ViewModifier {
 
 extension View {
     /// Comes in once, in its turn. Not when it's only changing places (`glides`).
-    func lands(_ index: Int, when moves: Bool = true) -> some View { modifier(Lands(index: index, moves: moves)) }
+    func lands(_ index: Int, after: Double = 0.12, when moves: Bool = true) -> some View { modifier(Lands(index: index, after: after, moves: moves)) }
 
     /// Moves between two places it's shown in, so you see it's the same thing.
     func glides(_ name: String, in space: Namespace.ID) -> some View { modifier(Glides(name: name, space: space)) }

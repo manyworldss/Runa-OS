@@ -5,19 +5,20 @@ import SwiftUI
 /// which every voice assistant has).
 ///
 /// Three things move, and each means one thing:
-/// - the sun or moon comes up once Runa can hear you, and not before (in New Moon, the moon
+/// - the sun or moon comes up once Runa can hear you, and not before (in Eclipse, the moon
 ///   covers the sun);
 /// - its rays turn while it listens, and they, the water, the wheat or the hills follow your voice, so you
 ///   can see you're being heard;
 /// - every few words, a star leaves the light and stays, so you can see it's hearing you
-///   (visibility of system status; Nielsen, 1994). They don't count to-dos: how many you said is
+///   (visibility of system status; Nielsen, 1994). In Eclipse the ring round the sun turns
+///   from green to blue to red with each one, and is the only thing that does. They don't count to-dos: how many you said is
 ///   worked out once you're done (Dec 26).
 ///
 /// Loudness is read from `Dictation.energy` as each frame is drawn, rather than passed in,
 /// so your voice redraws only this. The ruled sky behind it doesn't move, so it's drawn once.
 ///
 /// Reduce Motion: nothing moves on its own. The light's size still follows your voice, and
-/// stars appear in place.
+/// stars appear and the ring changes in place.
 struct VoiceSky: View {
     let dictation: Dictation
     /// When Runa began to hear you. nil: the light waits behind the land.
@@ -40,7 +41,7 @@ struct VoiceSky: View {
 
     var body: some View {
         let picture = AccentStore.shared.accent.picture
-        let inks = Plate.Inks(AccentStore.shared.accent, on: Theme.look)
+        let still = Plate.Inks(AccentStore.shared.accent, on: Theme.look)
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 / 20 : 1 / 60)) { context in
             // `Date()`, not the timeline's: it's what the moments below were noted with, and in a
             // picture for GitHub Runa's clock is a made-up one (the sun never came up, Dec 27).
@@ -49,6 +50,8 @@ struct VoiceSky: View {
                 // In Double throughout: mixing CGFloat into these sums slows the compiler down.
                 let width = Double(size.width), height = Double(size.height)
                 let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+                var inks = still
+                if picture == .moon, listeningAt != nil { inks.ring = Color(ring(now)) }
                 let plate = Plate(width: width, height: height, lightAt: width / 2,
                                   up: Self.ease(progress(listeningAt, now, over: 0.9)) * (0.62 + 0.38 * Self.ease(progress(finishedAt, now, over: 0.45))),
                                   inks: inks,
@@ -57,7 +60,7 @@ struct VoiceSky: View {
                 plate.draw(picture, in: &canvas)
             }
         }
-        .background { if picture != .moon { Ruling(ink: inks.ink) } }
+        .background { if picture != .moon { Ruling(ink: still.ink) } }
         .accessibilityHidden(true)
     }
 
@@ -65,6 +68,15 @@ struct VoiceSky: View {
     private func progress(_ start: Date?, _ now: Date, over seconds: Double) -> Double {
         guard let start else { return 0 }
         return reduceMotion ? 1 : min(1, max(0, now.timeIntervalSince(start) / seconds))
+    }
+
+    /// Eclipse's ring: the next colour with every star, so it changes because you're heard and
+    /// not on a timer. A star is a few words, so it's slower than anything that flashes.
+    private func ring(_ now: Date) -> Shade {
+        let colours = Accent.ring
+        let next = colours[stars % colours.count]
+        guard stars > 0 else { return next }
+        return colours[(stars - 1) % colours.count].mixed(with: next, by: Self.ease(progress(starAt, now, over: 0.45)))
     }
 
     /// One star per to-do. The newest leaves the light, large, and settles.

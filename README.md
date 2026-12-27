@@ -27,9 +27,9 @@ Your calendar is read on your phone and isn't sent anywhere. There's no account,
 
 ## Five themes, day and night
 
-<img src="Docs/screenshots/themes.png" width="100%" alt="Today in Runa's five themes, by day on top and by night below: Nightfall, High Tide, Seedtime, Harvest and New Moon. Each has its own engraved picture.">
+<img src="Docs/screenshots/themes.png" width="100%" alt="Today in Runa's five themes, by day on top and by night below: Nightfall, Blue Hour, Daybreak, Golden Hour and Eclipse. Each has its own engraved picture.">
 
-They're drawn like an old printed almanac: a page in one colour, a second colour for what's soon, and a picture for each. The sun or moon climbs as your next thing gets close. In New Moon, which is only black and white, the moon covers the sun.
+They're drawn like an old printed almanac: a page in one colour, a second colour for what's soon, and a picture for each. The sun or moon climbs as your next thing gets close. In Eclipse, which is black and white with one ring of colour, the moon covers the sun.
 
 <img src="Docs/screenshots/themes-talking.png" width="100%" alt="Talking to Runa at night in each of the five themes. The words you say appear under the theme's picture, with a sun, a moon or an eclipse above them.">
 

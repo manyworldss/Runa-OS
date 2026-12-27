@@ -687,8 +687,11 @@ struct LookPicker: View {
     }
 
     private func tile(_ look: Look) -> some View {
-        LookTile(look: look, selected: selection == look) {
+        LookTile(look: look, selected: selection == look) { point in
             Haptic.choice.play()
+            #if os(iOS)
+            if selection != look, InkSpread.start(from: point) { return pick(look) }
+            #endif
             withAnimation(.easeInOut(duration: 0.3)) { pick(look) }
         }
     }
@@ -697,13 +700,15 @@ struct LookPicker: View {
 private struct LookTile: View {
     let look: Look
     let selected: Bool
-    let pick: () -> Void
+    /// Where on the screen it is, for the new theme to spread from.
+    let pick: (CGPoint) -> Void
+    @State private var spot = Spot()
 
     var body: some View {
         // In the theme's own paper and ink, so what you see is what you'd get.
         let shape = RoundedRectangle(cornerRadius: Theme.corner(28), style: .continuous)
         let ink = Color(look.accent.words(on: look))
-        Button(action: pick) {
+        Button { pick(CGPoint(x: spot.frame.midX, y: spot.frame.midY)) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Engraving(up: 0.7, look: look)
                     .frame(height: 76)
@@ -732,6 +737,7 @@ private struct LookTile: View {
             .contentShape(shape)
         }
         .buttonStyle(.press)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
         .accessibilityLabel("\(look.name): \(look.summary)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
