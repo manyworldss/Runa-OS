@@ -29,7 +29,7 @@ Your calendar is read on your phone and isn't sent anywhere. There's no account,
 
 <img src="Docs/screenshots/themes.png" width="100%" alt="Today in Runa's five themes, by day on top and by night below: Nightfall, High Tide, Seedtime, Harvest and New Moon. Each has its own engraved picture.">
 
-They're drawn like an old printed almanac: one ink on one paper, and a picture for each. The sun or moon climbs as your next thing gets close.
+They're drawn like an old printed almanac: a page in one colour, a second colour for what's soon, and a picture for each. The sun or moon climbs as your next thing gets close. In New Moon, which is only black and white, the moon covers the sun.
 
 <sub>These are real screens from the app. The week in them is made up, and the waits in the films are cut short.</sub>
 

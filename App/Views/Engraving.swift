@@ -129,7 +129,7 @@ struct Plate {
         let y: Double = switch picture {
         case .hills: rise(from: height - 14, to: 42)
         case .sea: rise(from: height - 26, to: still ? 33 : 48)
-        case .field: rise(from: hedge + 4, to: hedge - (still ? 20 : 34))
+        case .field: rise(from: hedge + 4, to: hedge - (still ? 16 : 34))
         case .sheaves: rise(from: height + 4, to: height * (still ? 0.5 : 0.46))
         case .moon: height * (still ? 0.47 : 0.46)
         }
@@ -152,7 +152,8 @@ struct Plate {
     private func sea(_ canvas: inout GraphicsContext) {
         solid(at: lightCentre(.sea), radius: still ? 21 : 24, rays: still ? nil : (30, 46), &canvas)
         let rows = max(inks.tones.count, 2), top = height - (still ? 41 : 54) - 5 * up
-        let big = still ? 1 : 1.35, step = still ? 1.5 : 2.5
+        // Coarser while it moves: nobody sees it, and it's drawn 60 times a second.
+        let big = still ? 1 : 1.35, step = still ? 1.5 : 3
         for row in 0..<rows {
             let near = Double(row) / Double(rows - 1), y = top + pow(near, 1.25) * (height - top - 9)
             let long = (44 + 40 * near) * big, tall = (3.4 + 6.2 * near) * big * (1 + 1.3 * voice)
@@ -181,7 +182,7 @@ struct Plate {
                 while start < width + long {
                     let from = start + long * (0.5 + 0.05 * n), to = start + long * (1 - 0.035 * n)
                     face.move(to: CGPoint(x: from, y: surface(from) + down))
-                    for x in stride(from: from + 3, through: to, by: 3) { face.addLine(to: CGPoint(x: x, y: surface(x) + down)) }
+                    for x in stride(from: from + 2 * step, through: to, by: 2 * step) { face.addLine(to: CGPoint(x: x, y: surface(x) + down)) }
                     start += long
                 }
                 canvas.stroke(face, with: .color(ink.opacity(0.55 - 0.06 * n)), style: Self.pen(0.8))

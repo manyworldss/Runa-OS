@@ -103,9 +103,9 @@ enum Look: String, CaseIterable, Identifiable {
         case .carbon: "Gunmetal and black, red"
         case .clay: "Earthy brown and cream, moss"
         case .slate: "Purple and lamplight"
-        case .tide: "Deep water and a coral sun"
+        case .tide: "Sea blue and coral"
         case .grove: "Spring green and gold"
-        case .ember: "Wine red and a big gold moon"
+        case .ember: "Wine red and gold"
         case .midnight: "Only black and white"
         }
     }

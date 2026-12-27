@@ -116,15 +116,15 @@ The gear on Today (or **Settings**, ⌘, on the Mac): which calendars count, you
 
 Five themes, picked in setup by seeing them (the screen changes as you tap) and changeable in Settings. They share one style, an old printed almanac: one ink on one paper, an engraved picture, thin rules and small corners. Each has its own ink, paper and picture. Day or Night works with any of them, and so does how the day is drawn on the Mac.
 
-| Theme | Its picture | Ink by day | Second ink |
+| Theme | Its picture | What you tap, by day and at night | Second colour |
 |---|---|---|---|
-| **Nightfall** (where Runa starts) | a sun low over hills | purple | gold |
-| **High Tide** | the moon over the sea | deep blue | coral |
-| **Seedtime** | a field with the first leaves up | field green | gold |
-| **Harvest** | cut wheat and a big sun | deep red | gold |
-| **New Moon** | a moon that fills, and stars | black | gold |
+| **Nightfall** (where Runa starts) | a sun low over hills | purple, lamplight | gold |
+| **High Tide** | a sun behind layers of waves | deep blue, sea blue | coral |
+| **Seedtime** | rows of seedlings running to the sun | green, spring green | yellow |
+| **Harvest** | a big low moon behind wheat | wine red, orange | gold |
+| **New Moon** | an eclipse of the sun | black, white | none |
 
-By day the page is tinted paper. At night it's near-black, with the ink light. The ink is for what you can tap; the second ink is only for the picture, the icons and the day on your soonest to-do. The sun or moon climbs as your next thing gets close. What Runa says is in a book face; your to-dos, times and buttons stay in Inter, which is quicker to scan.
+By day the page is tinted paper. At night it's dark, in the theme's own colour. The first colour is for what you can tap; the second is only for the picture, the icons and the day on your soonest to-do. New Moon has no second colour, so that day is on a small tag instead. The sun or moon climbs as your next thing gets close; in New Moon, the moon covers the sun. The circles at the top fill with how full each day is: like a horizon, like water in High Tide, like a moon in New Moon. What Runa says is in a book face; your to-dos, times and buttons stay in Inter, which is quicker to scan.
 
 Until Dec 22 there were seven looks (Soft, Graphite, Steel, Volt, Carbon, Clay, Slate) and sixteen accents to mix. Anyone who picked one keeps it until they tap a theme.
 

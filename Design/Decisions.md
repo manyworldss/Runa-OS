@@ -10,7 +10,26 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### The four themes get upgraded, not replaced · Dec 27
+
+- **The owner, on the four new ones:** "They're pretty cool, and they're interesting, but I think Nightfall is pretty good. The Eclipse one is good, like as far as the scheme, and the animations are nice, but the other ones don't really fit with Runa... We can upgrade those instead of starting over."
+- **Decided:** Signal, Fathom and Ridgeline are out. Eclipse's black and white goes to New Moon. Nightfall stays. All five have the same layout, type and icons again.
+- **What we got wrong:** the new ones didn't fit because we changed the type and the layout. Those are what make Runa look like Runa. A theme can change the colour, the picture and how it moves.
+- **Why the old four were weak:** at night they were all nearly the same black. Three of them had pastel buttons. Almost all shared one yellow as their second colour. And with thin lines only, a sea, a field and a sheaf of wheat looked like the same drawing.
+- **What each one gets:** a dark page in a real colour at night, one strong colour to tap, a second colour that no other theme has, and flat tones behind the lines in its picture, like a print pulled several times.
+  - **High Tide:** deep blue water in five layers, and a coral sun. The days fill up like water.
+  - **Seedtime:** spring green, and rows of seedlings running to a yellow sun. They're taller when the sun is higher.
+  - **Harvest:** wine red and orange, with a big gold moon behind the wheat.
+  - **New Moon:** only black and white. The picture is an eclipse, which only happens at a new moon. The moon covers more of the sun as your next thing gets close. The days fill like the phases of the moon.
+- **One thing works differently in New Moon.** The soonest to-do is marked by the theme's second colour everywhere else. With no second colour, "By tomorrow" sits on a small tag instead. The clock beside it stays, so it's never only colour that tells you.
+- **Two small fixes on the way,** in Nightfall as well where it applies: the clock on the soonest to-do lost its hands at night, and in the other themes the icons were washed out by day.
+- **What it rests on:** the owner's taste for the look. The contrast is measured: every word reaches the level for normal text in the accessibility rules ([WCAG 2.1, 1.4.3](https://www.w3.org/TR/WCAG21/#contrast-minimum)), on every theme, by day and at night. That flat tones make the pictures easier to tell apart is our guess.
+- **Not checked yet:** a real phone in daylight. No tester has said anything about the themes.
+- **Would change our mind:** show five people the small pictures in Settings and ask which two look most alike. If they hesitate, the themes still aren't different enough. If nearly everyone stays on Nightfall, fewer themes is the better answer.
+
 ### Nightfall stays as it is, and the other themes start over · Dec 26
+
+*Changed on Dec 27: the other four are upgraded instead of started over (above).*
 
 - **The owner:** "I like the Runa theme and type. But some of the others are weak. Keep the base theme untouched while rewriting the other themes' names, colors, type, and feel." Then: "Push the boundaries of design and UX. Themes must be distinct!"
 - **Decided:** Nightfall keeps its look, type and layout. High Tide, Seedtime, Harvest and New Moon get new names, colours, type and ways of moving.
@@ -673,6 +692,8 @@ Good ideas for later, with what we know so far. Not promises.
 
 ### Four new themes
 
+*Turned down on Dec 27: "They don't really fit with Runa." Eclipse's black and white went to New Moon. Still parked: dragging the light, which isn't tied to a theme.*
+
 - **What it is:** a working mockup of Today, Week, talking and the theme page, by day and at night, next to Nightfall as it is now. In each theme the picture at the top *is* your day, so it carries information and isn't decoration.
 - **Signal** (for Harvest): graphite, orange and volt. The sun's path is a time scale, and your booked hours stand under it as blocks. Week is a wall of hours.
 - **Fathom** (for High Tide): a sea chart. Busy hours are shallow water, and your day is the course through it. Week is a tide table.
@@ -810,6 +831,7 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 27 | Mockup | Said (the owner) | "The other ones don't really fit with Runa... We can upgrade those instead of starting over." | Dropped the four new themes. Upgraded the ones Runa has, in Runa's own layout and type |
 | Dec 26 | Mockup | Said (the owner) | "I like the Runa theme and type. But some of the others are weak." | Nightfall stays. The other four start over, as a mockup first |
 | Dec 26 | 36 | Said (the owner) | "The voice agent doesn't work... it's always looking for a list... Not everything requires a date and a time." | Started over: the AI decides, from one thing up, and no time is pushed |
 | Dec 26 | 36 | Said (the owner) | "Maybe it'll ask a question or two if what you said doesn't make sense... in text. That way you're not just going back and forth with it like a chat bot." | One question on the card, answered with a tap |
