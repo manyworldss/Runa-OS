@@ -87,6 +87,44 @@ The owner wanted to see what it's doing, because it's "on a bunch of lists and c
 - **Runa's edge (the owner, Dec 26):** it finds free time, looks ahead, offers hints, and looks at *what* you're doing, not just when. "Maybe remember to pack because they're going on a trip."
 - **Where to be careful with that:** no single part of it is ours alone. Composed writes prep steps for an event too. What we haven't seen in the apps we've checked is the whole of it: noticing, checking what's already on your list, then finding the time.
 
+# Cal.com, and three that sound like us (Dec 27, 2026)
+
+The owner asked what Cal.com is doing next to what we're doing, "to make sure that we are doing something that is at least a little bit different." Read through reviews and search summaries. We couldn't open Cal.com's own site from here, and haven't used any of these.
+
+| | Cal.com | Runa |
+|---|---|---|
+| The job | Lets other people book time with you | Tells you what you're forgetting, and finds time to do it |
+| Who it's for | Teams and businesses: sales, support, clinics, freelancers | One person and their own life |
+| Your calendar | Checks when you're free, so a stranger can take that time | Reads what's coming, to work out what you'll need |
+| Who starts it | The person who wants to meet you | Runa |
+| Its AI | Answers the phone and books the meeting | Notices what's missing before the day comes |
+| What it runs on | A server, accounts and links | Your phone. No account |
+| Price | Free for one person, about $12 a person a month for teams | Not decided |
+
+- **Not a rival.** Cal.com fills your calendar. Runa looks after you once it's full. Somebody could use both.
+- **What we'd share is the calendar, and nothing after it.** Nothing we read says Cal.com looks at an event and asks what you need for it.
+- **Booking links stay parked.** They need a server and accounts, and Runa has neither. Calendly and Cal.com already do that part well, and it's free for one person.
+- **One thing to notice:** in April 2026 it closed its main code and [gave security as the reason](https://cal.com/blog/cal-com-goes-closed-source-why). Runa's code is public today. Whether it should be is still open.
+
+Sources: [Vantaige](https://vantaige.io/ai-tool/cal-com), [Hypertools](https://hypertools.so/tool/cal), [Digi-tools](https://digi-tools.info/articles/calcom-review), [It's FOSS](https://itsfoss.com/news/cal-com-goes-proprietary/).
+
+**These are closer to us than Cal.com is.** The owner called Runa "iOS reminders on crack... sends you things at the right time." Somebody shipped a version of that in August.
+
+| | What it does | Who has to remember | Price |
+|---|---|---|---|
+| **Unforgetful** (August 2026, by the maker of Overcast, sold as "Reminders for ADHD") | Works on Apple's Reminders and keeps coming back until you do the thing | You write it down first | $19.99 a year in most reports, one says $14.99 once |
+| **Deforget** | You keep a diary, and it turns what you wrote into reminders and events | You write it down first | Not checked |
+| **Composed** | Writes prep steps for an event you add | It works from the event | Free for 5 events, then $5.99 a month |
+| **Runa** | Reads the week, checks your list, and asks about what isn't there | Nobody. That's the point | Not decided |
+
+- **"Reminders, but better" is taken.** Unforgetful has a well-known maker and press behind it. If Runa is described that way, that's what it's compared with.
+- **The line only Runa has:** those two make sure you do what you wrote down. Runa finds what you never wrote down. "Maya's birthday is Saturday. Got a gift yet?"
+- **So the claim to protect is the asking, not the reminding.** Every hour on snoozing or repeating alerts makes a smaller Unforgetful.
+- **What would worry us:** Composed doing this across a whole week, or Apple doing it in Reminders.
+- **We're not for one group (the owner, Dec 27).** "I don't really want to claim that this is good for any kind of group of people. I want to make an app that's good for anybody." So nothing on the App Store page, the site or in the app names a condition. That also keeps us clear of medical claims. The cost: "for anybody" is harder to sell than "for people like you", so the pitch has to be the moment ("your trip's on Friday and packing isn't on your list"), never the audience.
+
+Sources: [TechCrunch on Unforgetful](https://techcrunch.com/2026/08/14/unforgetful-is-a-new-reminders-app-for-people-who-cant-stop-hitting-snooze), [9to5Mac](https://9to5mac.com/2026/08/14/unforgetful-is-a-new-app-from-the-creator-of-overcast-that-enhances-apple-reminders/), [AndroGuider](https://www.androguider.com/2026/08/marco-arment-launches-unforgetful.html) for the other price, [Deforget](https://apps.apple.com/us/app/deforget/id6788152459).
+
 # What gets people to pay (Dec 24, 2026)
 
 The owner: "marketing and functionality and taste are the three pillars of what makes somebody want to pay for an app," and "I want something that's going to be worth paying for." Numbers are from press, store pages and the makers' own posts, read through search summaries.

@@ -637,6 +637,8 @@ final class WalkTests: XCTestCase {
         guard find(row) else { shot("name-none"); return XCTFail("it isn't on Week") }
         sleep(3)
         for part in [0.2, 0.5, 0.9] {
+            // Clear of the bottom menu: a row half under it is "hittable", and the tap goes to Today.
+            for _ in 0..<3 where row.frame.maxY > app.frame.height - 140 { app.swipeUp(velocity: .slow); sleep(2) }
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: part)).tap()
             let opened = app.buttons["No date"].waitForExistence(timeout: 5)
             let planned = app.buttons["No time"].exists

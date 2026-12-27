@@ -10,6 +10,55 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### You say when you're finished talking, and one voice hears both kinds · Dec 27
+
+- **The owner:** "It just doesn't work. It crashes... It's expecting a list each time... it'll just cut off while I'm talking and start making a list of things." And: "How do we separate the two? Do we need two different voice assistants?"
+- **The crash, found and fixed:** say something, tap its name to fix it, then tap Add without pressing return. Runa closed, every time. The card had emptied while the name was still open. We made it happen on the test phone first, read the crash report, fixed it, and ran the same steps again: no crash, and what you typed is what's added.
+- **Two more ways it could have crashed or misbehaved, fixed but not seen happening:** headphones or a car connecting while you talk, and tapping Cancel while it's still getting ready, which could open the microphone afterwards. We haven't seen a crash report from the owner's phone, so we can't say which one they hit.
+- **Why it cut people off:** Runa stopped by itself after 4.5 seconds of quiet. That was the third guess at the right number (2 seconds, then 4.5), and the owner was cut off each time. A pause to think and a pause because you're finished sound the same, so no number is right.
+- **Decided:** you end it, with **Done**. After 3 seconds of quiet it says "Still listening. Keep going, or tap Done." It only stops by itself after 20 seconds of silence, or 45 in a noisy room with no new words. If Apple's listener stops on its own, another takes over and your words stay.
+- **Why we can wait that long:** we played a voice with a 12-second gap in the middle of a sentence to the speech engine Runa uses. It waited, and wrote every word. The cutting off was ours.
+- **One voice, not two.** Two buttons would mean deciding what kind of thing it is before you've said it. How Runa tells them apart:
+  - **One thing** is the starting point, however many sentences. "I have to apply by September 4th. This is a tough task." is one to-do, by Sep 4. How it feels isn't part of its name.
+  - **A list** when you say so ("here's a list of groceries", "grocery list") or say what it's for ("for the party we need...").
+  - **Several to-dos** when you clearly name different things to do.
+  - **You never have to say "list" first,** and nothing is sorted until you tap Done. The card always has the other reading one tap away: **It's one thing**, **Add as 4 to-dos instead**.
+- **What it rests on:** the owner cut off on Dec 23, 24 and 27; our own check of the speech engine; and "user control and freedom" ([Nielsen, 1994](https://www.nngroup.com/articles/ten-usability-heuristics/)).
+- **What we give up:** one more tap each time. Being cut off costs saying it all again.
+- **What we don't know:** how it does in a real room, with a real voice and headphones. Only a phone can show that.
+
+### The big card says why it's there · Dec 27
+
+- **What happened:** somebody close to the owner picked up their phone on a quiet day. The biggest thing on Today was one to-do, and they couldn't tell why. To the owner it made sense: there's a deadline. The card never said so well enough.
+- **How Runa picks it, plainly:** no AI. What you're in the middle of comes first, then what starts soon, then something an event needs, then the to-do with the nearest date that fits a free time. With an empty calendar, a to-do weeks away wins, because nothing else is there.
+- **Done:** the card gives the reason next to the length. "By Jan 9, the next date on your list." "It's for today." "No date on it." When the date is a week or more away it says **Room to get ahead today**, where it said "Could fit today", so it doesn't read as urgent.
+- **What Runa doesn't say:** that something is important. It knows dates and free time. It doesn't know what matters to you.
+- **What it rests on:** this feedback, and [Lim, Dey and Avrahami, 2009](https://bibtex.github.io/CHI-2009-LimDA.html): people shown *why* a system did something understood it better and trusted it more. We read the abstract. One person isn't a pattern, so watch for it with the testers.
+- **What we learned:** somebody who knows the to-do fills in the reason without noticing. A missing one only shows up with somebody new, so new people need to look at Runa before each build.
+
+### For anybody, and it fits itself to you · Dec 27
+
+- **The owner:** "I don't want it to be like an ADHD app or a techie app... I want it to feel like it molds to the person that needs to use it."
+- **Decided:** Runa is for anybody who forgets things. It never says it's good for a group or a condition.
+- **What fits itself to you today:** the parts of the day you finish things in, the kinds of hints you turn off, No rush, your theme. That isn't much. It's the biggest gap between what the owner wants and what's built.
+- **The line we keep:** what Runa brings up changes with you. Where things are doesn't. In a lab study with 27 people, menus that rearranged themselves were slower than ones that stayed put, and most people preferred the kind they could set up themselves ([Findlater & McGrenere, 2004](https://www.cs.ubc.ca/labs/edapt/papers/findlater2004.pdf)).
+- **Proposed, for the owner:**
+  1. **One question in setup: "What slips your mind most?"** Birthdays, packing, appointments, bills, getting back to people. Tap any, or skip. Runa looks for those first, so it fits you on day one without guessing.
+  2. **"This one matters",** the other end of No rush. You say it, and it wins the big card over a nearer date. Runa never decides it for you.
+  3. **Let the AI work on what's behind a deadline, and not rank it.** For an application, that's what it takes: the résumé, who you need to ask, how long before the date. Get ready already does this for trips.
+- **Not proposed:** an AI that decides what's important from the words. It would be guessing about your life, and a wrong guess is the biggest thing on the screen.
+
+### Plain words first, exact words later · Dec 27
+
+- **The owner:** "Right now we just need to use plain language as much as we can, and just be concise. And then later on, like exact phrasing before it releases."
+- **Done, first pass:** 54 lines. Words a person wouldn't say are gone from the iPhone app: "model", "plain rules", "focus block", "free stretch". Where a line said two things and you only needed one, one went.
+- **One word for one thing:** putting a to-do on your calendar is **Plan it** everywhere. It was "Block it" in one place.
+- **Two lines weren't true enough.** "Not relevant: hide it" hides every event with that name, so it's now **Hide events with this name**. Full detail promised "how big each to-do is", which Runa stopped guessing on Dec 23.
+- **The widget says it in words:** "Heavier than usual", not "1.3× your usual week".
+- **The welcome line** is the owner's own from Dec 23: "Runa helps you remember what you'd forget, and finds time to do it."
+- **What it rests on:** the owner's call, and [Nielsen Norman Group](https://www.nngroup.com/articles/how-users-read-on-the-web/), 1997: the same page tested 58% better at half the words. That was a website and one page, so it's a reason to cut, not a number to expect.
+- **Still to do:** the 30 lines people see most, in the owner's words.
+
 ### No rush: on your list, never in your face · Dec 27
 
 - **The owner:** "Maybe I need a new microphone... It's not that important, but at the same time, it's still worth having on there. It's just not something that I want popping in front of my face."
@@ -734,6 +783,11 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### Booking links
+
+- **What it is:** a link somebody opens to book time with you, like Cal.com or Calendly.
+- **Why it's parked (the owner, Dec 27):** "We don't want to make something like that, although that could be something we add in the future." It needs a server and accounts, and Runa has neither.
+
 ### Four new themes
 
 *Turned down on Dec 27: "They don't really fit with Runa." Eclipse's black and white went to New Moon. Still parked: dragging the light, which isn't tied to a theme.*
@@ -866,8 +920,21 @@ The owner, Dec 22: look at "what other apps or services Apple has" that could he
 
 ### Runa's name
 
-- **What we know:** Runna is a big running app, one letter away. Several apps are already called Runa (HR, money, game tools). None we found is a planner. Apple advises against names too close to existing ones.
-- **Proposed:** keep Runa for the test, see if people can say it, spell it and find it, and decide before the App Store.
+- **The owner, Dec 27:** change it. "There's a Runa day planner app that's already out, or like a very, very similar kind of name." And: "smash two things together that we do."
+- **What we know:** the closest planner we found is Nura, an [AI daily planner](https://apps.apple.com/us/app/nura-ai-daily-planner/id6812518379). It's Runa with two letters swapped. Runna, one letter away, is a big running app.
+- **One word (the owner, Dec 27):** "I would love to have just one name that makes sense, even if we have to make up a word." So no "Runa: Day Planner" on the phone. The App Store still gives us a separate line under the name for what it does.
+- **What a name has to pass:** say it once and somebody can spell it. Siri can hear it ("What am I forgetting in ..."). It isn't already an app like ours. It fits the job without explaining it.
+- **Proposed: Sparemind.** Spare time and (re)mind. It also reads as a spare mind, one that remembers for you, which is what we think people pay for (Masicampo & Baumeister, 2011: a plan for something unfinished stops it getting in the way). The nearest names found are SpareMin, a phone call and podcast company, and a small developer project called SpareMind.
+- **Also standing:** Beforget (before and forget): the clearest about the job, but heard wrong easily, and close to Deforget. Mindahead (mind and ahead): plain, in a crowd of planners ending in Mind. Foreday (before the day): fits the skies, but sounds like "four day".
+- **Out, already in use:** Daycatch (a Mac app that makes calendar events), Foremind, Calmind, Remindful, Offmind. Unforget is too close to Unforgetful.
+- **Not checked:** the App Store's own search, web addresses and trademarks. All three before anything is renamed.
+- **What changing it costs:** the name on the phone, the words Siri listens for, the README, the icon's label and the site. The hidden id and the iCloud store keep their old name, so nobody loses anything.
+
+### Runway's name
+
+- **The owner, Dec 27:** there are "probably companies that already have Runway". There are. The best known makes [AI video](https://apps.apple.com/ca/app/runwayml/id1665024375).
+- **How much it matters:** less than the app's name. It's a label on one page, not what people search for.
+- **Proposed: no name at all. Call it "Get ready".** The button that opens it already says "Get ready for this", so the page would say what you tapped. One more word to learn goes away.
 
 ## What people told us
 
@@ -875,6 +942,11 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 27 | 36 | Said (the owner) | Voice "just doesn't work. It crashes... It's expecting a list each time... it'll just cut off while I'm talking." | Found and fixed a crash, Done ends it, one thing unless you say otherwise. Not on their phone until the next build |
+| Dec 27 | 36 | Seen, then said (someone who picked up the owner's phone) | Didn't understand why one to-do with a far-off date was the main thing on Today. Also asked for priorities and more balance: not everything is urgent or needs a time | The card says why. No rush was already built from the same feedback. "This one matters" is proposed |
+| Dec 27 | 36 | Said (the owner) | "I want it to feel like it molds to the person that needs to use it." | Three proposals, above |
+| Dec 27 | 36 | Said (the owner) | "I think our main thing is, like, what are you forgetting?... iOS reminders on crack... just sends you things at the right time." | Compared with the apps that remind, in `Positioning.md` |
+| Dec 27 | 36 | Said (the owner) | "We just need to use plain language as much as we can, and just be concise." | First pass: 54 lines |
 | Dec 27 | 36 | Said (the owner) | "It's still worth having on there. It's just not something that I want popping in front of my face, that I have to buy a microphone." | **No rush**: kept on Week, never brought up |
 | Dec 27 | Pictures | Said (the owner) | "I'm not feeling the names outside of Nightfall... Seed Time just sounds weird." | Blue Hour, Daybreak, Golden Hour, Eclipse |
 | Dec 27 | Pictures | Said (the owner) | "It would be nice if it's talking... if it flipped from the green to the blue to the red... Just that little outer ring part." | Eclipse's ring changes as Runa hears you |
