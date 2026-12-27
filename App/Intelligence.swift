@@ -79,25 +79,25 @@ final class Intelligence {
             switch availability {
             case .available:
                 isAvailable = enabled
-                note = enabled ? "On, using Apple's on-device model. Nothing leaves this device." : "Off. Runa uses its plain rules."
+                note = enabled ? "On. It runs on this device, and nothing leaves it." : "Off. Runa works without it."
             case .unavailable(.deviceNotEligible):
                 isAvailable = false
-                note = "This device doesn't have Apple Intelligence, so Runa uses its plain rules."
+                note = "This device doesn't have it. Runa works without it."
             case .unavailable(.appleIntelligenceNotEnabled):
                 isAvailable = false
-                note = "Turn on Apple Intelligence in Settings to use it. Until then Runa uses its plain rules."
+                note = "Turn it on in the Settings app first. Runa works without it."
             case .unavailable(.modelNotReady):
                 isAvailable = false
-                note = "Apple's on-device model is still downloading. Runa uses its plain rules until it's ready."
+                note = "It's still downloading. Runa works without it until then."
             default:
                 isAvailable = false
-                note = "Not available right now. Runa uses its plain rules."
+                note = "It isn't available right now. Runa works without it."
             }
             return
         }
         #endif
         isAvailable = false
-        note = "Needs iOS 26 or macOS 26 with Apple Intelligence. Runa uses its plain rules."
+        note = "It needs iOS 26 or macOS 26. Runa works without it."
     }
 
     // MARK: 1. Event titles

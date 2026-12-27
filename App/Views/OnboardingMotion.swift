@@ -188,11 +188,11 @@ struct PrivacyPromises: View {
     private var promises: [(icon: Glyph, title: String, text: String)] {
         [
             (Self.device == "iPhone" ? .phone : .laptop, "Read here, sent nowhere",
-             "Runa reads your calendar on this \(Self.device) to see how full each day is. It doesn't send it anywhere."),
+             "Runa reads your calendar on this \(Self.device) and doesn't send it anywhere."),
             (.cloud, "Synced only through your iCloud",
              "Your to-dos and answers sync through your own iCloud account. Runa's developer can't see them."),
             (.chip, "Thinks on the device",
-             "Where your \(Self.device) has Apple Intelligence, Runa uses Apple's on-device model. No cloud AI."),
+             "If your \(Self.device) has Apple Intelligence, Runa uses it, right on the device. No cloud AI."),
             (.hidden, "Looks nowhere else",
              "No email, no screen, no watching other apps. No account, no ads, no tracking."),
         ]

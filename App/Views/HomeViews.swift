@@ -141,7 +141,7 @@ struct ScheduleView: View {
             }
             .buttonStyle(.press)
             .accessibilityLabel("\(upcoming.title), \(summary(count: upcoming.items.count, free: free))")
-            .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
+            .accessibilityHint("Opens the day: your events, what you planned and your free time")
 
             if upcoming.items.isEmpty {
                 Row { Text("Nothing else booked.").foregroundStyle(Theme.muted) }
@@ -244,9 +244,9 @@ struct EventActions: View {
                 }
             }
             #endif
-            Button("Not relevant: hide it", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
+            Button("Hide events with this name", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
             if item.isPrivate {
-                Button("Not private: show it", systemImage: "eye") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
+                Button("Not private", systemImage: "eye") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
             } else {
                 Button("Mark private", systemImage: "lock") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
                 if item.looksLikeDeadline {
@@ -269,7 +269,7 @@ struct EventMark: View {
         // ✦ only where the model, not you or the word lists, made the call.
         if item.isPrivate && model.intelligence.modelMadePrivate(item, in: model.calendarService) {
             ModelMark(explanation: ModelMark.privateEvent(item.title),
-                      correction: ("Not private: show it", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
+                      correction: ("Not private", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
         } else if item.looksLikeDeadline && model.intelligence.modelMadeDeadline(item, in: model.calendarService) {
             ModelMark(explanation: ModelMark.deadline(item.title),
                       correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
@@ -324,7 +324,7 @@ struct TodoListView: View {
                 QuickAddField(model: model)
                 #else
                 if open.isEmpty && done.isEmpty {
-                    Text("Nothing yet. Tap the mic below to say a to-do or a list. You can type there too.")
+                    Text("Nothing yet. Tap the mic to say or type a to-do.")
                         .font(Theme.sans(.subheadline))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)

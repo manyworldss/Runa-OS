@@ -142,7 +142,7 @@ struct WhatsSent: View {
                     Theme.label(example.title)
                     sent(example.text)
                 }
-                Text("See something you'd rather keep? Mark that event private and it's left out. With a paid key, Google says it doesn't use this to improve its products, and keeps it for up to 55 days to check for misuse.")
+                Text("To leave an event out, mark it private. With a paid key, Google says it keeps this for up to 55 days to check for misuse, and doesn't use it to improve its products.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let send {

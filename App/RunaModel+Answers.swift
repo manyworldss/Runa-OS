@@ -84,7 +84,7 @@ extension RunaModel {
     func freeUp(_ block: FreeUp) {
         do {
             guard let interval = try calendarService.removeEvent(titled: block.title, startingAt: block.start) else {
-                noteError("Couldn't find that block on your calendar. It may have been moved or removed already.")
+                noteError("Couldn't find that on your calendar. It may have been moved or removed.")
                 return
             }
             let calendar = Calendar.current
@@ -93,7 +93,7 @@ extension RunaModel {
             showReceipt(RecentTodo(change: .freed(title: block.title, interval: interval), summary: "Freed up \(when)"))
             updateInsights()
         } catch {
-            noteError("Couldn't remove it: \(error.localizedDescription)")
+            noteError("Couldn't take it off your calendar: \(error.localizedDescription)")
         }
     }
 }

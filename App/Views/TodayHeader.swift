@@ -144,6 +144,7 @@ struct SettingsButton: View {
         }
         .buttonStyle(.press)
         .accessibilityLabel("Settings")
+        .modifier(OnlyWhenShown())
     }
 }
 

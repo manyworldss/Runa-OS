@@ -254,7 +254,8 @@ extension View {
     /// The top of Today and Week, up to the edge of the phone. The page scrolls under it. In
     /// the five themes it's the head of a printed page: the same paper, and two thin rules.
     func topPanel() -> some View {
-        background {
+        modifier(OnlyWhenShown())
+        .background {
             if Theme.look.isAlmanac {
                 Theme.background.ignoresSafeArea(edges: .top)
             } else {
@@ -735,7 +736,7 @@ private struct DayList: View {
                         }
                         if model.calendarService.hasAccess {
                             link("Free time", action: openDay)
-                                .accessibilityHint("Opens the day's free stretches, where you can plan a to-do.")
+                                .accessibilityHint("Opens your free time that day, where you can plan a to-do.")
                         }
                     }
                     .id(day)

@@ -32,7 +32,7 @@ enum LockScreenList {
             _ = try Activity.request(attributes: ListActivityAttributes(todoID: todo.id.uuidString), content: content(state))
             model.lockScreenList = todo.id
         } catch {
-            model.say("The Lock Screen wouldn't take it. Check that Live Activities are on for Runa.")
+            model.say("Couldn't put it on the Lock Screen. Turn on Live Activities for Runa in Settings.")
         }
     }
 

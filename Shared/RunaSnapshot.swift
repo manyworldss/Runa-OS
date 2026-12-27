@@ -53,7 +53,7 @@ struct RunaSnapshot: Codable, Equatable {
     var eveningHour: Int
     /// Today and the next 6 days.
     var days: [Day]
-    /// "1.3× your usual week" or "18h booked over 7 days".
+    /// "Heavier than usual" or "18h booked over 7 days".
     var weekLine: String
     /// The top insight of the week, if any.
     var topInsight: String?
@@ -134,7 +134,7 @@ struct RunaSnapshot: Codable, Equatable {
                     blocks: blocks
                 )
             },
-            weekLine: "1.3× your usual week",
+            weekLine: "Heavier than usual",
             topInsight: "A heavier week than usual",
             openTodos: 2
         )

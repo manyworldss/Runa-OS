@@ -554,7 +554,7 @@ extension RunaModel {
             let eventID = try calendarService.protect(block)
             respond(to: card, with: "blocked", focusEventID: eventID, planned: (Todo.plainFocus, block.start))
         } catch {
-            noteError("Couldn't add the focus block: \(error.localizedDescription)")
+            noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
         }
     }
 
@@ -565,7 +565,7 @@ extension RunaModel {
         lastAnswer = nil
         if let eventID = answer.focusEventID {
             do { try takeBack(eventID: eventID) } catch {
-                noteError("Couldn't remove the focus block: \(error.localizedDescription)")
+                noteError("Couldn't take it off your calendar: \(error.localizedDescription)")
             }
         }
         let id = answer.responseID

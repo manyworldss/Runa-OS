@@ -527,7 +527,7 @@ extension RunaModel {
             updateInsights()
             sayBlock(RecentBlock(eventID: eventID, title: title, start: slot.start))
         } catch {
-            noteError("Couldn't add the block: \(error.localizedDescription)")
+            noteError("Couldn't add it to your calendar: \(error.localizedDescription)")
         }
     }
 
@@ -590,7 +590,7 @@ extension RunaModel {
         recentBlock = nil
         if let eventID = added.eventID {
             do { try takeBack(eventID: eventID) } catch {
-                noteError("Couldn't remove the block: \(error.localizedDescription)")
+                noteError("Couldn't take it off your calendar: \(error.localizedDescription)")
             }
         }
         updateInsights()

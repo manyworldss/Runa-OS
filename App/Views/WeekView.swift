@@ -671,7 +671,7 @@ private struct WeekPill: View {
         if change <= Insights.lighterFrom {
             return week.laterLooksPlanned
                 ? "A lighter week so far than your usual \(Insights.hours(usual))."
-                : "Less booked so far than your usual \(Insights.hours(usual)); the end of the week may not be planned yet."
+                : "Less booked so far than your usual \(Insights.hours(usual))."
         }
         return "About your usual week (\(Insights.hours(usual)) booked)."
     }
@@ -780,7 +780,7 @@ struct InsightList: View {
                     if hasPrimaryAction {
                         HStack(alignment: .center, spacing: Space.m) {
                             if let onBlock, let only = insight.options.first, insight.options.count == 1 {
-                                PillButton(title: "Block it") { Haptic.success.play(); onBlock(insight, only) }
+                                PillButton(title: "Plan it") { Haptic.success.play(); onBlock(insight, only) }
                             } else if insight.options.isEmpty, let day = insight.day, let onSeeDay {
                                 QuietPillButton(title: "See \(Self.dayWord(day, now: now))") { onSeeDay(day) }
                                     .accessibilityHint("Opens that day, where you can plan a to-do or free up time.")

@@ -28,7 +28,7 @@ Everything Runa does, the rules it works by, and every source. The short version
 **Both.**
 
 - **No "due".** Runa says when you mean to have something done: "by Friday", and "from Tuesday" for one that's gone by. You can still type or say "due Friday".
-- **Hide what isn't yours.** Long-press an event → **Not relevant: hide it**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
+- **Hide what isn't yours.** Long-press an event → **Hide events with this name**, and Runa stops counting every event with that name (a holiday, someone else's flight on a shared calendar). It stays in your calendar. Bring it back in Settings → Hidden events.
 - **Widgets** for the Home Screen and Lock Screen, in your look and accent. Small: the day on a ring with the free time left. Medium: the day as a bar with its hours. Large: adds the week as seven bars. The widget gets no event names, only times, whether an event is hard, and whether it's a to-do you planned. On a tinted or clear Home Screen its marks draw stronger, and your planned to-dos and now take the tint colour. The app icon has a tinted version too.
 
 ### To-dos
@@ -172,7 +172,7 @@ Each choice below comes from research in human factors and HCI. Sources are at t
 - **Urgency is worked out, not asked.** A due date alone says little: Friday is relaxed on an empty week and tight on a packed one. Runa counts the free time before it instead (slack, as in least-slack-first scheduling).
 - **Your calendar's own editor for new events.** A typed event opens Apple's event sheet, filled in, so you check and save it in the place you already trust, and a misread time is caught there.
 
-### On-device intelligence
+### Apple Intelligence
 
 On iPhones and Macs with Apple Intelligence, Apple's on-device model helps with four small jobs:
 

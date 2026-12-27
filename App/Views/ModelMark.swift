@@ -32,7 +32,7 @@ struct ModelMark: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .accessibilityLabel(source == .gemini ? "Gemini. What did it do?" : "On-device model. What did it do?")
+        .accessibilityLabel(source == .gemini ? "Gemini. What did it do?" : "Apple Intelligence. What did it do?")
         .popover(isPresented: $showing) {
             VStack(alignment: .leading, spacing: Space.s) {
                 Text(source == .gemini ? "✦ Gemini" : "✦ On-device model")
@@ -41,8 +41,8 @@ struct ModelMark: View {
                 Text(explanation)
                     .font(Theme.sans(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
-                Text(source == .gemini ? "Google's model, asked with your key. Settings shows what's sent."
-                     : "Apple's model, running on this device. Nothing you have leaves it.")
+                Text(source == .gemini ? "Google's AI, using your key. Settings shows what's sent."
+                     : "Apple's AI, running on this device. Nothing leaves it.")
                     .font(Theme.sans(.caption))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -67,7 +67,7 @@ struct ModelMark: View {
 }
 
 extension ModelMark {
-    static let daySentence = "Wrote this sentence from what's on this card. Runa checks every time, length and name in it first."
+    static let daySentence = "Wrote this sentence from this card. Runa checked every time and name in it."
     static let readLine = "Filled in what you left out, like the day."
 
     static func privateEvent(_ title: String) -> String {

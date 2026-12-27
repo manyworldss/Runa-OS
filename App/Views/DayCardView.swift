@@ -190,7 +190,7 @@ private struct HeroHeader: View {
         .buttonStyle(.press)
         .fixedSize()
         .accessibilityLabel("Breakdown for \(card.title)")
-        .accessibilityHint("Opens the day: every event, your focus blocks and the free time")
+        .accessibilityHint("Opens the day: your events, what you planned and your free time")
     }
 }
 

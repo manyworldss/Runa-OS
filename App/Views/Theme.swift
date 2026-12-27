@@ -417,7 +417,11 @@ struct VerticalPage<Content: View>: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            content.containerRelativeFrame(.horizontal, alignment: .leading)
+            content
+                .containerRelativeFrame(.horizontal, alignment: .leading)
+                #if os(iOS)
+                .modifier(OnlyWhenShown())
+                #endif
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)

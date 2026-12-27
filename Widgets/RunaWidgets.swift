@@ -682,7 +682,7 @@ private struct FreeLine: View {
             if let free = snapshot.nextFree(on: day, after: isToday ? date : day.date) {
                 Text("Free \(time(free.start))–\(time(free.end))")
             } else {
-                Text("No free stretch left")
+                Text("No free time left")
             }
         }
         .font(WidgetType.mono(9.5))

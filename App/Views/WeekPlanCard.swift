@@ -69,7 +69,7 @@ struct WeekPlanCard: View {
             HStack(alignment: .center, spacing: Space.m) {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Find times for these").font(Theme.said(.headline))
-                    Text(offers ? stillOpenLine ?? "Lay out \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos") across the week." : placed)
+                    Text(offers ? stillOpenLine ?? "Runa finds a time this week for \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos")." : placed)
                         .font(Theme.sans(.caption))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -131,7 +131,7 @@ struct WeekPlanCard: View {
         let open = model.stillOpenTodos.sorted { $0.value > $1.value }
         guard let first = open.first else { return nil }
         let more = open.count > 1 ? " (and \(open.count - 1) more)" : ""
-        return "“\(first.key)”\(more) is still open after \(Self.pastDay(first.value))'s block."
+        return "“\(first.key)”\(more) is still open. You planned it for \(Self.pastDay(first.value))."
     }
 
     /// "today", "yesterday", or the weekday ("Tuesday").
@@ -353,7 +353,7 @@ private struct LegRow: View {
             parts.append(TodoLoad.duePhrase(due, now: now, calendar: calendar))
         }
         if let since = leg.stillOpenSince {
-            parts.append("still open after \(WeekPlanCard.pastDay(since))'s block")
+            parts.append("still open from \(WeekPlanCard.pastDay(since))")
         }
         return parts.joined(separator: " · ")
     }

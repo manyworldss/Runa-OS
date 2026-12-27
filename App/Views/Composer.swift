@@ -1081,7 +1081,7 @@ private struct Listening: View {
 
     private func subtitle(heardAnything: Bool) -> String {
         if case .preparing = dictation.state {
-            return "Downloading Apple's speech model, once."
+            return "A one-time download from Apple."
         }
         if dictation.state == .finishing { return "Checking what you said" }
         return heardAnything
@@ -1241,7 +1241,7 @@ private struct HeardList: View {
                 // Showing it back is half of understanding each other; the other half
                 // is a way to fix what was misheard (Clark & Brennan, 1991).
                 Text(asking != nil ? "Or add it the way you said it." : [isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
-                      fixed.isEmpty ? nil : "Gemini put a misheard word right.", "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
+                      fixed.isEmpty ? nil : "Gemini fixed a misheard word.", "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

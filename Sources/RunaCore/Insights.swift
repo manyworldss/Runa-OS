@@ -54,7 +54,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
         ("week", "Your week vs. your usual"),
         ("todos", "Your to-dos"),
         ("deadlines", "Deadlines"),
-        ("streaks", "Heavy stretches"),
+        ("streaks", "Heavy days in a row"),
         ("breaks", "No breaks"),
         ("nights", "Short nights"),
         ("busiest", "Busiest day"),
@@ -376,7 +376,7 @@ public enum Insights {
             let when = open.map { " The next open hour is \(name($0.day))." } ?? ""
             found.append(Insight(
                 kind: .noFocusTime, day: nil,
-                title: "No free hour for focused work in the next 3 days",
+                title: "No free hour in the next 3 days",
                 detail: "Every gap is under an hour.\(when)",
                 priority: 0.6
             ))

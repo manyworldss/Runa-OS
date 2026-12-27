@@ -50,8 +50,10 @@ extension RunaModel {
                 }
             )
         }
-        let weekLine = week.change.map { String(format: "%.1f× your usual week", $0) }
-            ?? "\(Insights.hours(week.upcomingHours)) booked over 7 days"
+        // In words since Dec 27: "1.3× your usual week" had to be worked out.
+        let weekLine = week.change.map {
+            $0 >= Insights.heavierFrom ? "Heavier than usual" : $0 <= Insights.lighterFrom ? "Lighter than usual" : "About as usual"
+        } ?? "\(Insights.hours(week.upcomingHours)) booked over 7 days"
         let snapshot = RunaSnapshot(
             generatedAt: now,
             eveningHour: settings.eveningHour,

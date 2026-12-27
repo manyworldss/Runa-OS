@@ -36,7 +36,7 @@ struct CrunchCard: View {
     private func headline(calendar: Calendar) -> String {
         let week = crunch.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         if crunch.change >= 1.3 {
-            return "The week of \(week) looks \(String(format: "%.1f", crunch.change))× your usual."
+            return "The week of \(week) looks heavier than usual."
         }
         return "The week of \(week) has \(crunch.due.count) things to finish."
     }
@@ -150,7 +150,7 @@ struct DayPeek: View {
 
                 if !blocks.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {
-                        Theme.label("Your focus blocks")
+                        Theme.label("What you planned")
                         ForEach(blocks, id: \.start) { block in
                             FocusBlockRow(model: model, block: block)
                         }
@@ -273,7 +273,7 @@ private struct FocusBlockRow: View {
                     .foregroundStyle(Theme.accentText)
                     .frame(minHeight: 44)
             }
-            Button("Free up") { Haptic.soft.play(); model.freeUp(FreeUp(title: block.title, start: block.start)) }
+            Button("Take it off") { Haptic.soft.play(); model.freeUp(FreeUp(title: block.title, start: block.start)) }
                 .buttonStyle(.press)
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.muted)

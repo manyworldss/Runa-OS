@@ -181,7 +181,7 @@ private struct WelcomeStep: View {
                     mark
 
                     WordReveal(
-                        text: "Find time for what you need to do, around what's already on your calendar.",
+                        text: "Runa helps you remember what you'd forget, and finds time to do it.",
                         font: Theme.said(.title2),
                         tracking: Theme.titleTracking,
                         spacing: 6,
@@ -525,7 +525,7 @@ private struct PrivacyStep: View {
 
 private struct CalendarStep: View {
     let model: RunaModel
-    static let privateAppointments = "Doctor's visits, therapy and similar count as busy, but Runa never names them, asks about them or learns from them."
+    static let privateAppointments = "Doctor's visits and therapy only count as busy. Runa never names them, asks about them or learns from them."
 
     var body: some View {
         let service = model.calendarService
@@ -533,7 +533,7 @@ private struct CalendarStep: View {
             if service.hasAccess {
                 StepTitle(text: "Here's your day.")
                 YourDayPreview(model: model)
-                Text("Turn off any calendars that aren't really yours, like holidays or a shared family one.")
+                Text("Turn off calendars that aren't yours, like holidays or a shared family one.")
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Space.s)
@@ -615,7 +615,7 @@ private struct FirstLook: View {
         } else if let week = model.week {
             VStack(alignment: .leading, spacing: Space.xs) {
                 Theme.label("Your next 7 days")
-                Text("\(Insights.hours(week.upcomingHours)) booked, \(week.focusDays) of 7 days with a free hour for focus.")
+                Text("\(Insights.hours(week.upcomingHours)) booked. \(week.focusDays) of 7 days have a free hour.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .cardFrame()
@@ -677,7 +677,7 @@ private struct NudgeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Notifications, as many as you want")
-            Text("None of them names an event from your calendar.")
+            Text("They never show the name of a calendar event.")
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle(isOn: $settings.eveningNudge) {

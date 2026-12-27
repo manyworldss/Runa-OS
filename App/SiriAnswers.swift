@@ -149,10 +149,10 @@ extension RunaModel {
     func noTimeToOffer(for id: UUID?) -> String {
         if let id, let todo = todos.first(where: { $0.id == id }) {
             if let start = plannedTodos[todo.name] { return "\(todo.name) already has a time: \(whenText(start))." }
-            return "There's no free stretch long enough for \(todo.name) this week."
+            return "There's no free time long enough for \(todo.name) this week."
         }
         let waiting = todos.contains { $0.comesUp && plannedTodos[$0.name] == nil }
-        return waiting ? "There's no free stretch long enough this week." : "Everything on your list has a time."
+        return waiting ? "There's no free time long enough this week." : "Everything on your list has a time."
     }
 }
 #endif

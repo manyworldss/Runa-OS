@@ -635,8 +635,8 @@ struct IntelligenceToggle: View {
     var body: some View {
         Toggle(isOn: $settings.useIntelligence) {
             VStack(alignment: .leading, spacing: Space.hair) {
-                Text("On-device intelligence")
-                Text("Helps read event titles and to-dos. \(model.intelligence.note)")
+                Text("Use Apple Intelligence")
+                Text("Helps Runa understand your events and to-dos. \(model.intelligence.note)")
                     .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
