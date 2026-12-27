@@ -10,6 +10,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Nightfall stays as it is, and the other themes start over · Dec 26
+
+- **The owner:** "I like the Runa theme and type. But some of the others are weak. Keep the base theme untouched while rewriting the other themes' names, colors, type, and feel." Then: "Push the boundaries of design and UX. Themes must be distinct!"
+- **Decided:** Nightfall keeps its look, type and layout. High Tide, Seedtime, Harvest and New Moon get new names, colours, type and ways of moving.
+- **Why they were weak:** all four were one design with a different tint. Same type, same corners, same icons, same picture.
+- **What this loosens:** "Where things sit in Runa doesn't change" (below) still holds for Nightfall. The other four may have their own layout. That's my reading of "push the boundaries", for the owner to confirm.
+- **What stays the same in every theme:** the facts, the steps, the menu, and what you tap on the right. A theme can change how your day is drawn, not how Runa works.
+- **Next:** the owner picks from a mockup (under Parked). The app hasn't changed. A theme is saved under an id and not its name, so nobody would lose theirs.
+
 ### Runa keeps its layout; the type and the themes are what's in question · Dec 26
 
 - **The owner, on "almanac tech":** "I do like it but it's not a fit for Runa. Runa looks good as is. My only concern is the themes and fonts."
@@ -662,6 +671,22 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 Good ideas for later, with what we know so far. Not promises.
 
+### Four new themes
+
+- **What it is:** a working mockup of Today, Week, talking and the theme page, by day and at night, next to Nightfall as it is now. In each theme the picture at the top *is* your day, so it carries information and isn't decoration.
+- **Signal** (for Harvest): graphite, orange and volt. The sun's path is a time scale, and your booked hours stand under it as blocks. Week is a wall of hours.
+- **Fathom** (for High Tide): a sea chart. Busy hours are shallow water, and your day is the course through it. Week is a tide table.
+- **Ridgeline** (for Seedtime): seven mountain ridges, one for each day. The busier the day, the higher the ridge. Tap a ridge to open that day.
+- **Eclipse** (for New Moon): only black and white. Rays around a covered sun are your booked hours. Week is seven orbits.
+- **New: drag the light.** The light in the picture is the time it is now. Drag it and Runa's sentence answers for that time: "At 3 PM, Design review, until 3:30 PM." Let go and it's now again. It works with the arrow keys too. The point is to check a time without opening the day.
+- **How it moves (the owner, Dec 26, with a film of small cards):** "This is the level of animation I expect from you." What we took from it: nothing moves for show. One tap changes the words, the picture and the day together, and then everything is still. Words that stay the same don't move. Each theme moves in its own way. With Reduce Motion on, things change without travelling.
+- **Easiest and hardest to read:** when 92 people read daily patterns online, a plain bar chart along 24 hours was more accurate, quicker and better liked than round, clock-like charts ([Waldner and others, 2019](https://arxiv.org/abs/1907.13534)). We read the summary, not the whole paper. Signal is closest to the one that won. Eclipse is closest to the one that lost, so its sentence sits in the middle and a plain list follows. Test that one hardest.
+- **What it costs:** four layouts to build, and every later change to Today or Week done five times and checked five times. One or two new themes first is the safer order.
+- **Fonts:** all of them are free to ship in an app (SIL Open Font License).
+- **Not tested:** a real phone, VoiceOver, large text, a very full day or an empty one.
+- **Keep away from Sunflower:** a thin book serif, a warm brown glow and a dotted globe are theirs. One idea of theirs worth trying later: in a long sentence, only the words that matter are bright.
+- **What it rests on:** the owner's taste, and the one study above. No tester has said anything about themes yet.
+
 ### Runa in graphite
 
 - **The owner, Dec 26:** "Let's do a prototype of what we currently have but in different fonts and colors, for example do something in graphite, signal orange and then a slight neon green or volt color. Change the icons to be minimal tech and the drawings to technical animations instead."
@@ -785,6 +810,7 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 26 | Mockup | Said (the owner) | "I like the Runa theme and type. But some of the others are weak." | Nightfall stays. The other four start over, as a mockup first |
 | Dec 26 | 36 | Said (the owner) | "The voice agent doesn't work... it's always looking for a list... Not everything requires a date and a time." | Started over: the AI decides, from one thing up, and no time is pushed |
 | Dec 26 | 36 | Said (the owner) | "Maybe it'll ask a question or two if what you said doesn't make sense... in text. That way you're not just going back and forth with it like a chat bot." | One question on the card, answered with a tap |
 | Dec 24 | 32 | Said (the owner) | "The voice section might have to be in AI... It's pretty bad. It just doesn't work the way that I need it to work." | The phone's own AI sorts what you say |
