@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 /// While you speak, the panel has your theme's picture on it, and it moves with you (owner,
@@ -111,3 +112,4 @@ struct VoiceSky: View {
 
     private static func ease(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
 }
+#endif
