@@ -163,6 +163,9 @@ private struct Opens: ViewModifier {
         content
             .clipShape(Opening(open: reduceMotion ? 1 : open, up: up))
             .opacity(reduceMotion ? open : 1)
+            // Closing, it's only a picture: a tap goes to the page under it, with no wait.
+            .allowsHitTesting(open == 1)
+            .accessibilityHidden(open < 1)
     }
 }
 
