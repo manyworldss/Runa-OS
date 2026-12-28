@@ -106,7 +106,7 @@ struct TodayView: View {
                 .padding(.vertical, Space.xs)
                 .dayBlock(corner: 20)
         }
-        if !ahead.isEmpty { ComingUp(model: model, lines: ahead) }
+        if !ahead.isEmpty { AheadLines(model: model, lines: ahead) }
         if !canWait.isEmpty {
             OpenThings(model: model, title: "Can wait", opening: now.opening, things: canWait, showsTimes: false, choose: choose, openAll: openTodos)
         }

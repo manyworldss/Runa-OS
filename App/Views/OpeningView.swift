@@ -426,7 +426,7 @@ struct OpenThings: View {
 }
 
 /// **Coming up**: what's on the calendar, and what you've given a time.
-struct ComingUp: View {
+struct AheadLines: View {
     let model: RunaModel
     let lines: [Agenda.Ahead]
 

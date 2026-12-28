@@ -122,7 +122,7 @@ extension RunaModel {
             if let planned {
                 expect(todo.due.map { calendar.startOfDay(for: $0) >= calendar.startOfDay(for: planned) } ?? true, "its day is before its time")
                 expect(todoTimes[todo.id] == nil, "still offered a time")
-                expect(suggestion?.plan.todo?.id != todo.id, "the top card still suggests a time")
+                expect(opening?.things.contains { $0.id == todo.id.uuidString } != true, "the top of Today still brings it up")
             }
             for n in 0..<7 {
                 let agenda = agenda(for: day(n)), name = Todo.shownName(todo.name)
@@ -132,7 +132,7 @@ extension RunaModel {
             }
             if todo.noRush {
                 expect(todoTimes[todo.id] == nil, "a time was picked for one that can wait")
-                expect(suggestion?.plan.todo?.id != todo.id, "the top card brings up one that can wait")
+                expect(opening?.things.contains { $0.id == todo.id.uuidString } != true, "the top of Today brings up one that can wait")
             }
             expect(week?.todos.first { $0.id == todo.id }?.due == todo.due, "Week has another day")
             if planned != nil { expect(!insights.contains { $0.blockTitle == todo.name }, "Worth knowing still asks about it") }

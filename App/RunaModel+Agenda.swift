@@ -21,4 +21,12 @@ extension RunaModel {
                        now: now, calendar: .current)
         }
     }
+
+    /// "Tomorrow starts at 9 AM.", once today has nothing left (Siri).
+    var tomorrowLine: String {
+        let calendar = Calendar.current
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) else { return "" }
+        let first = agenda(for: tomorrow).rows.first { !$0.item.isMedicine }
+        return first.map { "Tomorrow starts at \(Formats.time($0.start, calendar: calendar))." } ?? "Nothing booked tomorrow."
+    }
 }

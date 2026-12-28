@@ -248,7 +248,7 @@ import UIKit
 
 /// A circle that opens from a point near the bottom, or closes back into it. Whole, it's a plain
 /// box, which costs nothing to draw while you talk.
-private struct Opening: Shape {
+private struct OpeningOut: Shape {
     var open: Double
     /// How far the point is from the bottom.
     let up: CGFloat
@@ -274,7 +274,7 @@ private struct Opens: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .clipShape(Opening(open: reduceMotion ? 1 : open, up: up))
+            .clipShape(OpeningOut(open: reduceMotion ? 1 : open, up: up))
             .opacity(reduceMotion ? open : 1)
             // Closing, it's only a picture: a tap goes to the page under it, with no wait.
             .allowsHitTesting(open == 1)
