@@ -4,7 +4,23 @@ import FoundationModels
 /// Can the AI on the phone look at a whole day and lead with the right thing? Run on a Mac:
 ///   swiftc -O Tools/ReadCheck/main.swift -o /tmp/readcheck && /tmp/readcheck
 /// Seven moments of the made-up week, as Runa would hand them over: only facts it has worked out.
-struct Moment { let name: String; let facts: String; let right: Set<Int>; let wrong: Set<Int> }
+struct Moment {
+    let name: String, facts: String, right: Set<Int>, wrong: Set<Int>
+
+    /// The open things in another order, so always saying "the first" can't look like an answer.
+    /// Returns what each number stood for before.
+    func shuffled(by turn: Int) -> (facts: String, was: [Int: Int]) {
+        var lines = facts.components(separatedBy: "\n"), was: [Int: Int] = [:]
+        let spots = lines.indices.filter { lines[$0].first?.isNumber == true && lines[$0].dropFirst().hasPrefix(". ") }
+        let things = spots.map { String(lines[$0].dropFirst(3)) }
+        for (place, spot) in spots.enumerated() {
+            let from = (place + turn) % things.count
+            lines[spot] = "\(place + 1). \(things[from])"
+            was[place + 1] = from + 1
+        }
+        return (lines.joined(separator: "\n"), was)
+    }
+}
 
 let moments: [Moment] = [
     .init(name: "Mon 7:30 AM", facts: """
@@ -92,6 +108,11 @@ and say it the way a thoughtful friend who knows their week would.
 Think about: what can't be done later, what a big event depends on, what the last chance is, and what can safely wait.
 Write plain, short sentences with contractions. Point first. Use only names and times from the facts, never make one up. \
 No greetings, no praise, no exclamation marks, and never say "I".
+
+An example. Facts: Sunday 4 PM. Tomorrow: 8 AM Flight to Boston. Open: 1. Pack for Boston. Free: today 6 PM. 2. Dentist forms. By Thursday. Free: Wednesday 7 PM.
+why: The flight is at 8 tomorrow, so packing can only happen tonight.
+line: You fly at 8 AM tomorrow and nothing's packed yet. Tonight at 6 is the time for it.
+wait: The dentist forms can wait until Wednesday.
 """
 
 @Generable struct Read {
@@ -107,14 +128,15 @@ var good = 0, bad = 0, all = 0, times: [Double] = []
 for moment in moments {
     print("\n== \(moment.name)")
     for n in 0..<tries {
-        let session = LanguageModelSession(instructions: rules), from = Date()
+        let session = LanguageModelSession(instructions: rules), from = Date(), order = moment.shuffled(by: n + 1)
         do {
-            let read = try await session.respond(to: moment.facts, generating: Read.self,
+            let read = try await session.respond(to: order.facts, generating: Read.self,
                                                  options: n == 0 ? GenerationOptions(samplingMode: .greedy) : GenerationOptions(temperature: 0.7)).content
             times.append(Date().timeIntervalSince(from)); all += 1
-            let mark = moment.right.contains(read.pick) ? "right" : moment.wrong.contains(read.pick) ? "WRONG" : "so-so"
+            let pick = order.was[read.pick] ?? 0
+            let mark = moment.right.contains(pick) ? "right" : moment.wrong.contains(pick) ? "WRONG" : "so-so"
             if mark == "right" { good += 1 } else if mark == "WRONG" { bad += 1 }
-            print("  [\(mark) \(read.pick)] \(read.line) | \(read.wait)")
+            print("  [\(mark) \(pick)] \(read.line) | \(read.wait)")
         } catch { print("  failed: \(error)") }
     }
 }
