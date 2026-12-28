@@ -157,7 +157,7 @@ final class WalkTests: XCTestCase {
     func testAToDoFromStartToFinish() {
         let name = "Walk the dog \(Int.random(in: 100...999))"
         // On the made-up week: the test phone's own had no free time left to pick (Dec 25).
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         add(name)
         sleep(2)
         shot("1-added")
@@ -230,7 +230,7 @@ final class WalkTests: XCTestCase {
     /// A day brings it back, and Undo puts it away again.
     func testNoRush() {
         let name = "Fix the shelf \(Int.random(in: 100...999))"
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         add("\(name) at some point")
         sleep(2)
         shot("n1-added")
@@ -284,7 +284,7 @@ final class WalkTests: XCTestCase {
 
     /// Whichever page you're on, there's one Settings to tap, and it opens.
     func testOnePageAtATime() {
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         for page in ["Week", "Today"] {
             app.buttons[page].firstMatch.tap()
             sleep(2)
@@ -309,21 +309,14 @@ final class WalkTests: XCTestCase {
     /// Every motion once, to film (Tools/Pictures/film.sh). It checks that each one ends where
     /// it should.
     func testMotion() {
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         sleep(3)
-        let days = app.buttons.matching(NSPredicate(format: "value ENDSWITH 'percent full' OR value == 'Open'"))
-        for index in [2, 5, 1, 0] {
-            days.element(boundBy: index).tap()
-            usleep(1_300_000)
-        }
-        XCTAssertTrue(app.staticTexts["Today"].exists, "it isn't back on today")
-        clear("changing days")
-        if app.buttons["Plan it"].waitForExistence(timeout: 3) {
-            app.buttons["Plan it"].firstMatch.tap()
+        if planIt.waitForExistence(timeout: 3) {
+            planIt.tap()
             sleep(3)
             shot("m1-planned")
             XCTAssertTrue(app.buttons["Undo"].exists, "nothing was planned")
-            clear("a to-do flew to its day")
+            clear("planning something")
         }
         app.buttons["Week"].firstMatch.tap()
         sleep(2)
@@ -352,7 +345,7 @@ final class WalkTests: XCTestCase {
         let mine = ["Sort the photos", "Fix the shelf", "Write to Ana"].map { "\($0) \(Int.random(in: 100...999))" }
         // On the made-up week. After days of these walks the test phone's own week was full: on Dec 25
         // Runa said "There's no free stretch long enough this week", and it had nowhere to put them.
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         for name in mine { add(name); sleep(1); closeAdding() }
         app.buttons["Week"].firstMatch.tap()
         guard tap(app.buttons["Find times for these"].firstMatch, "Build") else { return }
@@ -411,7 +404,7 @@ final class WalkTests: XCTestCase {
     /// A list from the line, on its own page: ticked, added to, renamed, finished with its last
     /// thing, and taken back.
     func testList() {
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         add("Party: ice, paper plates, candles")
         let make = app.buttons["Make a list"].firstMatch
         XCTAssertTrue(make.waitForExistence(timeout: 4), "it wasn't read as a list: \(onScreen)")
@@ -463,7 +456,7 @@ final class WalkTests: XCTestCase {
     /// On the Lock Screen: put there with a tap, ticked there, right in the app after, and gone
     /// when the list is done.
     func testListOnTheLockScreen() {
-        open(["-RunaPictures", "YES", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES"])
         add("Party: ice, paper plates, candles, cups")
         tap(app.buttons["Make a list"].firstMatch, "Make a list")
         XCTAssertTrue(app.staticTexts["4 things"].waitForExistence(timeout: 5), "its page didn't open")
@@ -557,7 +550,7 @@ final class WalkTests: XCTestCase {
     /// The run-up to a trip: what it calls for, one crossed out, the rest added, a step of your
     /// own, the packing list, and the line about it on Today and Week.
     func testRunway() {
-        open(["-RunaPictures", "YES", "-RunaGemini", "sample", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES", "-RunaGemini", "sample"])
         app.buttons["Week"].firstMatch.tap()
         guard tap(button("Chicago"), "Chicago, coming up") else { return }
         XCTAssertTrue(app.staticTexts["To get ready"].waitForExistence(timeout: 5), "nothing to get ready")
@@ -612,7 +605,7 @@ final class WalkTests: XCTestCase {
 
     /// A trip that needs several things, brought up on Today, opens the whole of it.
     func testGetReady() {
-        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-19 11:20", "-RunaGemini", "sample", "-lastNeedAt", "none"])
+        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-19 11:20", "-RunaGemini", "sample"])
         shot("ready-1-today")
         if app.buttons["Get ready"].firstMatch.waitForExistence(timeout: 5) {
             app.buttons["Get ready"].firstMatch.tap()
@@ -652,69 +645,101 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
-    /// Every way out of what an event calls for ("Got a gift yet?").
-    func testNotNow() { waysOut([], offering: "I'm good, drop it") }
+    // MARK: Today
 
-    /// And out of a time for a to-do, with gifts and packing switched off as they'd be in Settings.
-    func testNotNowToDo() { waysOut(["-hiddenInsights", "(pack, gift, prepare)"], offering: "Leave today as it is") }
+    /// What the top of Today says.
+    var says: String { app.staticTexts.matching(NSPredicate(format: "label CONTAINS '. ' OR label ENDSWITH '.' OR label ENDSWITH '?'")).firstMatch.label }
 
-    /// On the made-up week (`-RunaPictures`), so it's the same at any hour. Just past midnight on
-    /// Dec 25 the test phone was in the middle of a late shift, when Runa rightly suggests nothing.
-    private func waysOut(_ more: [String], offering last: String) {
-        let rested = ["-RunaPictures", "YES", "-lastNeedAt", "none"] + more
-        open(rested)
-        let notNow = app.buttons["Not now"].firstMatch
-        guard notNow.waitForExistence(timeout: 20) else { shot("n0-none"); return XCTFail("nothing suggested on Today, so Not now wasn't tried") }
-        notNow.tap()
-        sleep(1)
-        shot("n1-menu")
-        let choices = app.collectionViews.buttons.allElementsBoundByIndex.map(\.label)
-        XCTAssertEqual(choices.last, last, "a different menu than the one this checks")
-        print("WALK not now offers: \(choices)")
-        for (n, choice) in choices.enumerated() {
-            if n > 0 {
-                app.terminate()
-                open(rested)
-                guard notNow.waitForExistence(timeout: 8) else {
-                    shot("n2-\(n)-gone")
-                    return XCTFail("the suggestion wasn't there after reopening, so “\(choice)” wasn't tried")
-                }
-                notNow.tap()
-                sleep(1)
-            }
-            let item = app.collectionViews.buttons[choice].firstMatch
-            guard item.waitForExistence(timeout: 2) else { XCTFail("“\(choice)” wasn't on the menu"); continue }
-            let tapped = Date()
-            item.tap()
-            // Straight to Undo: its message is gone after 3.5 seconds.
+    /// "Plan it, 8:30 PM tonight" to VoiceOver.
+    var planIt: XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Plan it'")).firstMatch }
+
+    /// Thursday evening of the made-up week: a midterm tomorrow, a gift, groceries and a call.
+    private let thursday = ["-RunaPictures", "YES", "-RunaNow", "2027-01-14 17:40"]
+
+    /// Each answer at the top changes what it says, and Undo puts it back.
+    func testTheTopOfToday() {
+        open(thursday)
+        guard planIt.waitForExistence(timeout: 20) else { shot("t0-none"); return XCTFail("nothing to plan at the top: \(onScreen)") }
+        sleep(2)
+        let before = says
+        print("WALK the top says: \(before)")
+        let answers: [(XCUIElement, String, String)] = [
+            (planIt, "Plan it", "is set for"), (app.buttons["Did it"].firstMatch, "Did it", ", done."), (app.buttons["Not now"].firstMatch, "Not now", "that can wait"),
+        ]
+        for (button, name, expected) in answers {
+            guard button.waitForExistence(timeout: 6), button.isHittable else { shot("t1-\(name)"); XCTFail("couldn't tap \(name)"); continue }
+            button.tap()
+            let changed = has(expected, 3)
             let undo = app.buttons["Undo"].firstMatch
-            if undo.exists {
-                undo.tap()
-                let after = Date().timeIntervalSince(tapped)
-                let back = notNow.waitForExistence(timeout: 8)
-                print("WALK “\(choice)”, Undo after \(String(format: "%.1f", after)) s: suggestion back \(back)")
-                if !back { shot("n3-\(n)-undo") }
-                XCTAssertTrue(back, "Undo after “\(choice)” didn't bring the suggestion back")
-                // Closing it in the same breath as the tap isn't something a person does.
-                sleep(2)
-            } else {
-                sleep(1)
-                shot("n2-\(n)")
-                print("WALK “\(choice)”: no Undo on screen")
-                XCTAssertEqual(choice, "Another time", "“\(choice)” gave no way back")
-            }
-            XCTAssertEqual(app.state, .runningForeground, "“\(choice)” closed the app")
+            XCTAssertTrue(undo.exists, "\(name) gave no way back")
+            if undo.exists { undo.tap() }
+            if !changed { shot("t1-\(name)") }
+            XCTAssertTrue(changed, "after \(name) it said: \(says)")
+            sleep(2)
+            XCTAssertEqual(says, before, "Undo after \(name) didn't put it back")
         }
+    }
+
+    /// Another time: a time on the sheet, half an hour, and one of your own.
+    func testAnotherTime() {
+        for choice in ["9:30 PM tonight", "Just 30 minutes", "Pick a time"] {
+            open(thursday)
+            let another = app.buttons["Another time"].firstMatch
+            guard another.waitForExistence(timeout: 20) else { shot("a0-none"); return XCTFail("no Another time") }
+            sleep(2)
+            another.tap()
+            guard has("Study for the stats midterm", 4) else { shot("a1-none"); return XCTFail("the sheet didn't open") }
+            sleep(1)
+            shot("a1-sheet")
+            let ways = app.buttons.allElementsBoundByIndex.filter(\.isHittable).map(\.label)
+            print("WALK another time offers: \(ways)")
+            let picked = button(choice).exists ? button(choice) : app.buttons.matching(NSPredicate(format: "label CONTAINS 'Free'")).firstMatch
+            guard tap(picked, choice) else { continue }
+            if choice == "Pick a time" {
+                guard tap(app.buttons["Put it on my calendar"].firstMatch, "Put it on my calendar") else { continue }
+            }
+            XCTAssertTrue(has("is set for", 5), "after \(choice) it said: \(says)")
+            shot("a2-\(choice.prefix(4))")
+            let undo = app.buttons["Undo"].firstMatch
+            if undo.exists { undo.tap(); sleep(2) } else { XCTFail("\(choice) gave no way back") }
+        }
+    }
+
+    /// Tapping something further down brings it to the top. Tapping its name there opens it.
+    func testBringingOneUp() {
+        open(thursday)
+        guard planIt.waitForExistence(timeout: 20) else { shot("u0-none"); return XCTFail("nothing at the top") }
+        sleep(2)
+        guard tap(button("Groceries"), "Groceries") else { return }
+        XCTAssertTrue(app.buttons["Got them"].firstMatch.waitForExistence(timeout: 4), "it didn't come up to the top: \(says)")
+        shot("u1-groceries")
+        // The word itself, where a finger goes: under the first line and to the right.
+        let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Groceries.'")).firstMatch
+        let word = sentence.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        word.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5), "its name didn't open it")
+        shot("u2-page")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(2)
+        // The hold menu ticks it off without bringing it up.
+        let row = button("Call the bank")
+        guard find(row) else { return XCTFail("no bank") }
+        row.press(forDuration: 1.2)
+        let called = app.buttons["I called"].firstMatch
+        XCTAssertTrue(called.waitForExistence(timeout: 4), "no menu on a hold: \(onScreen)")
+        shot("u3-menu")
+        if called.exists { called.tap(); XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 4), "ticking it off gave no way back") }
+        if app.buttons["Undo"].firstMatch.exists { app.buttons["Undo"].firstMatch.tap(); sleep(1) }
     }
 
     /// Not a check: the taps for the moving picture on GitHub (Tools/Pictures/film.sh records it).
     func testShow() {
-        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none",
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light",
                                "-RunaSay", "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"]
         app.launch()
-        XCTAssertTrue(app.buttons["Plan it"].firstMatch.waitForExistence(timeout: 20), "nothing suggested")
+        XCTAssertTrue(planIt.waitForExistence(timeout: 20), "nothing suggested")
         sleep(3)
-        app.buttons["Plan it"].firstMatch.tap()
+        planIt.tap()
         sleep(3)
         app.buttons["Week"].firstMatch.tap()
         sleep(2)
@@ -726,21 +751,9 @@ final class WalkTests: XCTestCase {
         shot("show-end")
     }
 
-    /// The menu under Not now, which only a tap opens.
-    func testShowNotNow() {
-        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none"]
-        app.launch()
-        let notNow = app.buttons["Not now"].firstMatch
-        XCTAssertTrue(notNow.waitForExistence(timeout: 20), "nothing suggested")
-        notNow.tap()
-        sleep(2)
-        // Full size, next to the others (the walk's own pictures are shrunk to look through).
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/runa-pictures/raw/not-now.png"))
-    }
-
     /// The same, saying a list.
     func testShowVoice() {
-        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light", "-lastNeedAt", "none",
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaLook", "slate", "-appearance", "light",
                                "-RunaSay", "I need to pick up the dry cleaning tomorrow, call mom on Sunday, and book a haircut"]
         app.launch()
         XCTAssertTrue(app.buttons["Add"].firstMatch.waitForExistence(timeout: 20), "no mic")

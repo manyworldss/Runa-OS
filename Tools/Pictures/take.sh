@@ -11,7 +11,7 @@ bar() { xcrun simctl status_bar $phone override --time "$1" --batteryState disch
 picture() {
   name=$1; pause=$2; shift 2
   if (( ${#wanted} )) && ! (( ${wanted[(Ie)$name]} )); then return; fi
-  xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaPictures YES -lastNeedAt none \
+  xcrun simctl launch --terminate-running-process $phone com.runaOS.Runa -RunaPictures YES \
     -dismissals none -dismissedInsights none "$@" > /dev/null
   # The opening mark is the same picture every time. On a busy Mac, wait until it's gone.
   sleep 1

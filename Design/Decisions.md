@@ -377,7 +377,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ### Walk through every flow before a build · Dec 23
 
-- **Decided:** `Testing/Walk/WalkTests.swift` taps through Runa the way a person would, and a build waits until it passes. What it covers is in Testing/Plan.md.
+- **Decided:** `Testing/Walk/TapTests/WalkTests.swift` taps through Runa the way a person would, and a build waits until it passes. What it covers is in Testing/Plan.md.
 - **Why:** the tests checked Runa's rules, and nothing checked the screens. The first walks found seven things the tests couldn't: a to-do's page shutting when its day changed, Runway saying "No room" with days open, a second Undo over the first, work hours missing from Week, To-dos opening half way down, Week not going back to the top when tapped again, and the add box closing before the keyboard came.
 - **What it can't tell us:** how anything feels, and whether a new person understands it. That takes people (task-based usability testing; Nielsen & Landauer, 1993, on why about five is a good first round).
 
