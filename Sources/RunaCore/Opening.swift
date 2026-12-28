@@ -409,6 +409,12 @@ public struct Opening: Equatable, Sendable {
         return "\(day) \(clock)"
     }
 
+    /// The same words with each time kept whole: "9 AM" with its AM on the next line reads as two things.
+    public static func keepingTimesWhole(_ parts: [Part]) -> [Part] {
+        func whole(_ text: String) -> String { text.replacingOccurrences(of: #"(\d) ([AP]M)\b"#, with: "$1\u{00A0}$2", options: .regularExpression) }
+        return parts.map { part in if case .thing(let name, let id) = part { .thing(whole(name), id: id) } else { .words(whole(part.text)) } }
+    }
+
     /// Nothing left to bring up.
     var closing: String {
         things.contains { $0.pull != .over } ? "That's everything for now." : "Nothing on your list is waiting for a time."
@@ -472,14 +478,11 @@ public struct Opening: Equatable, Sendable {
         "study", "submit", "take", "talk", "text", "update", "upload", "wash", "watch", "work", "wrap", "write",
     ]
 
-    /// What else is pressing, or that the rest can wait: said only when it's so.
+    /// That the rest can wait, said only when it's so. What can't wait isn't said: it's in
+    /// **Also open** right under this, and the sentences were running to eight lines (Dec 28).
     private func waiting(besides lead: Thing?) -> [Part] {
         let others = things.filter { $0.id != lead?.id && !skipped.contains($0.id) && $0.pull != .over }
-        let pressing = others.filter { $0.pull <= .soon }
-        if let one = pressing.first {
-            let more = pressing.count - 1
-            return [.words("Also open: "), .thing(one.name, id: one.id), .words(more == 0 ? "." : more == 1 ? ", and one more." : ", and \(more) more.")]
-        }
+        guard !others.contains(where: { $0.pull <= .soon }) else { return [] }
         // By the time it's first in line itself, there's nothing to put off.
         guard let lead, lead.pull <= .week, !others.isEmpty else { return [] }
         if others.count == 1, let one = others.first { return [.thing(one.name, id: one.id), .words(" can wait.")] }

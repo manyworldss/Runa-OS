@@ -73,9 +73,9 @@ final class OpeningTests: XCTestCase {
 
     func testWhatItSays() {
         XCTAssertEqual(opening(1, 15.75).plain.text, "Call the bank is next, at 4 PM.")
-        XCTAssertEqual(opening(1, 20.5).plain.text, "Nothing else on the calendar today. Call the bank was planned for 4 PM today and isn't ticked off. If it still needs doing, tomorrow at 4 PM is free. Also open: Groceries.")
+        XCTAssertEqual(opening(1, 20.5).plain.text, "Nothing else on the calendar today. Call the bank was planned for 4 PM today and isn't ticked off. If it still needs doing, tomorrow at 4 PM is free.")
         XCTAssertEqual(opening(4, 7.5).plain.text, "You're free until Stats midterm at 9 AM. Study for the stats midterm is still open. Everything else can wait until it's over.")
-        XCTAssertEqual(opening(5, 9).plain.text, "You're free until Brunch with Maya at 11 AM. Maya's birthday is today. If there's no gift yet, 10 AM today is free. Also open: Groceries, and 2 more.")
+        XCTAssertEqual(opening(5, 9).plain.text, "You're free until Brunch with Maya at 11 AM. Maya's birthday is today. If there's no gift yet, 10 AM today is free.")
     }
 
     /// What you do changes what it says, and what you've put off doesn't come straight back.
@@ -177,10 +177,10 @@ final class OpeningTests: XCTestCase {
     /// checked by itself, and the rules say it when it doesn't hold.
     func testWhatCantWaitIsNotSaidTo() throws {
         let good = "The midterm is tomorrow at 9 AM, and tonight at 7:30 PM is free to [1: study]."
-        for wait in ["Everything else can wait.", "The [6: passport] can wait until Friday.", "The [3: library books] can wait.", "The rest can wait until Sunday."] {
+        for wait in ["Everything else can wait.", "The [6: passport] can wait until Friday.", "The [2: gift] can wait.", "The rest can wait until Sunday."] {
             let said = try XCTUnwrap(thursday.statement(from: reply(1, good, wait)))
             XCTAssertFalse(said.text.contains("can wait"), wait)
-            XCTAssertTrue(said.text.contains("Also open: "), said.text)
+            XCTAssertTrue(said.text.hasSuffix("is free to study."), said.text)
         }
         XCTAssertTrue(try XCTUnwrap(opening(0, 7.5).statement(from: reply(1, "The [1: stats midterm] is Friday, and 11 AM today is free.", "The rest can wait."))).text.contains("The rest can wait."))
     }
@@ -269,6 +269,13 @@ final class OpeningTests: XCTestCase {
         XCTAssertEqual(words.first { $0.first?.text == "gift" }, [.thing("gift", id: "a"), .words(",")])
         XCTAssertEqual(words.last, [.thing("bank", id: "b"), .words(".")])
         XCTAssertEqual(opening(0, 7.5).plain.parts.first?.text, "You're free until Team standup at 9 AM. ")
+    }
+
+    func testATimeStaysOnOneLine() {
+        let whole = Opening.keepingTimesWhole([.words("At 9 AM. "), .thing("the 4 PM call", id: "a")])
+        XCTAssertEqual(whole, [.words("At 9\u{00A0}AM. "), .thing("the 4\u{00A0}PM call", id: "a")])
+        XCTAssertEqual(Opening.words(whole).count, 5)
+        XCTAssertEqual(WordFlow(whole.map(\.text).joined()).words.count, 5)
     }
 
     func testKindsOfThings() {

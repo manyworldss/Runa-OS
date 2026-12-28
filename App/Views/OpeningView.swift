@@ -158,7 +158,7 @@ struct OpeningCard: View {
     var body: some View {
         let lead = now.lead
         VStack(alignment: .leading, spacing: Space.l) {
-            SayingWords(now.statement.parts, tap: tapped)
+            SayingWords(Opening.keepingTimesWhole(now.statement.parts), tap: tapped)
                 .font(Theme.daySentence)
                 .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)
@@ -501,6 +501,12 @@ struct WaysSheet: View {
                 }
                 if let held, held.duration > RunaModel.shortVersion, held.start > model.now {
                     way("Just 30 minutes", when(held.start)) { take(DateInterval(start: held.start, duration: RunaModel.shortVersion)) }
+                }
+                if times.isEmpty, OpenHours.needed(for: draft.name) == .office, model.settings.workHours != nil {
+                    Text("It's likely only open while you work.")
+                        .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, Space.m)
                 }
                 way("Pick a time", "") { isPicking = true }
                 others

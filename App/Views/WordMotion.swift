@@ -53,7 +53,6 @@ struct SayingWords: View {
     let parts: [Opening.Part]
     let tap: (String) -> Void
     @State private var said: Said
-    @ScaledMetric(relativeTo: .title) private var space: CGFloat = 7
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var size
 
@@ -74,12 +73,6 @@ struct SayingWords: View {
 
         private mutating func place(_ parts: [Opening.Part]) {
             pieces = Dictionary(zip(flow.words.map(\.id), Opening.words(parts)), uniquingKeysWith: { a, _ in a })
-        }
-
-        /// The thing the next word is still part of, so one line runs under the whole name.
-        func goesOn(after index: Int) -> String? {
-            guard index + 1 < flow.words.count, case .thing(_, let next) = pieces[flow.words[index + 1].id]?.first else { return nil }
-            return next
         }
     }
 
@@ -106,10 +99,22 @@ struct SayingWords: View {
                 WordLines {
                     Text("n n").hidden()
                     Text("nn").hidden()
-                    ForEach(Array(said.flow.words.enumerated()), id: \.element.id) { index, word in
-                        self.word(said.pieces[word.id] ?? [.words(word.text)], next: said.goesOn(after: index))
+                    ForEach(said.flow.words) { word in
+                        self.word(said.pieces[word.id] ?? [.words(word.text)])
                             .transition(.word(word.turn, step: 0.022, most: 0.8))
                     }
+                }
+                // One line under a whole name, however many words it is, and no further than the
+                // name when it carries on below.
+                .overlayPreferenceValue(NamedWords.self) { named in
+                    GeometryReader { space in
+                        ForEach(lines(under: named, in: space)) { line in
+                            Rectangle().fill(Theme.accent).frame(width: line.rect.width, height: 2)
+                                .position(x: line.rect.midX, y: line.rect.maxY - 1)
+                                .transition(.opacity)
+                        }
+                    }
+                    .allowsHitTesting(false)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(parts.map(\.text).joined())
@@ -124,18 +129,39 @@ struct SayingWords: View {
         }
     }
 
-    private func word(_ pieces: [Opening.Part], next: String?) -> some View {
+    private struct NamedWords: PreferenceKey {
+        static let defaultValue: [(id: String, bounds: Anchor<CGRect>)] = []
+        static func reduce(value: inout [(id: String, bounds: Anchor<CGRect>)], nextValue: () -> [(id: String, bounds: Anchor<CGRect>)]) { value += nextValue() }
+    }
+
+    private struct Line: Identifiable {
+        let id: String
+        var rect: CGRect
+    }
+
+    private func lines(under named: [(id: String, bounds: Anchor<CGRect>)], in space: GeometryProxy) -> [Line] {
+        let now = Set(things.map(\.id))
+        var all: [String: [CGRect]] = [:]
+        for word in named where now.contains(word.id) {
+            let rect = space[word.bounds]
+            if let last = all[word.id]?.last, abs(last.minY - rect.minY) < rect.height / 2 {
+                all[word.id]?[(all[word.id]?.count ?? 1) - 1] = last.union(rect)
+            } else {
+                all[word.id, default: []].append(rect)
+            }
+        }
+        return all.sorted { $0.key < $1.key }.flatMap { id, rects in rects.enumerated().map { Line(id: "\(id)|\($0.offset)", rect: $0.element) } }
+    }
+
+    private func word(_ pieces: [Opening.Part]) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
+            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
                 switch piece {
                 case .words(let text):
                     Text(text)
                 case .thing(let text, let id):
                     Text(text)
-                        .overlay(alignment: .bottom) {
-                            Rectangle().fill(Theme.accent).frame(height: 2)
-                                .padding(.trailing, index == pieces.count - 1 && next == id ? -space : 0)
-                        }
+                        .anchorPreference(key: NamedWords.self, value: .bounds) { [(id, $0)] }
                         .contentShape(Rectangle())
                         .onTapGesture { tap(id) }
                 }

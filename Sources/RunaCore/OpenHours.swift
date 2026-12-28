@@ -35,6 +35,8 @@ public enum OpenHours: Equatable, Sendable {
         if !all.isDisjoint(with: shops) { return .shop }
         // A counter or a front desk, so not at 11 PM.
         if !all.isDisjoint(with: ["package", "packages", "parcel", "parcels"]), !all.isDisjoint(with: ["pick", "collect", "drop", "return", "get"]) { return .shop }
+        // A library closes in the evening too (Dec 28: books "by today" were offered 10 PM).
+        if !all.isDisjoint(with: ["library", "libraries"]), !all.isDisjoint(with: ["pick", "collect", "drop", "return", "get", "go", "visit"]) { return .shop }
         let line = words.joined(separator: " ")
         let named = !all.isDisjoint(with: offices) || officePhrases.contains { line.contains($0) }
         guard named, words.count == 1 || line.hasPrefix("go to ") || !all.isDisjoint(with: officeVerbs) else { return nil }
