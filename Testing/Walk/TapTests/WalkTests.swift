@@ -603,9 +603,11 @@ final class WalkTests: XCTestCase {
         shot("runway-6-today")
     }
 
-    /// A trip that needs several things, brought up on Today, opens the whole of it.
+    /// A trip that needs several things, brought up to the top of Today, opens the whole of it.
     func testGetReady() {
         open(["-RunaPictures", "YES", "-RunaNow", "2027-01-19 11:20", "-RunaGemini", "sample"])
+        // Something for that same day is on top. The trip comes up when you tap it.
+        tap(button("Pack for Chicago"), "Pack for Chicago")
         shot("ready-1-today")
         if app.buttons["Get ready"].firstMatch.waitForExistence(timeout: 5) {
             app.buttons["Get ready"].firstMatch.tap()
