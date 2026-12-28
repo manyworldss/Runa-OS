@@ -314,8 +314,7 @@ struct ThingLine<Icon: View>: View {
             if size.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: Space.hair) { words; when }
             } else {
-                words
-                Spacer(minLength: Space.s)
+                words.frame(maxWidth: .infinity, alignment: .leading)
                 when
             }
         }

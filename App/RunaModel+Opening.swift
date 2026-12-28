@@ -195,8 +195,9 @@ extension RunaModel {
         case .need(let need): (draft, latest) = (need.todo(calendar: .current), need.latest)
         }
         let found = slots(for: draft, limit: 4).filter { $0.start < latest }
-        guard let own = thing.slot, !found.contains(where: { $0.start == own.start }) else { return found }
-        return ([own] + found).sorted { $0.start < $1.start }
+        guard let own = thing.slot else { return found }
+        // Half an hour later isn't another time.
+        return ([own] + found.filter { abs($0.start.timeIntervalSince(own.start)) >= 3600 }).sorted { $0.start < $1.start }
     }
 
     /// How much of what needs you soon is done or has a time, 0 to 1, for the light at the top.
