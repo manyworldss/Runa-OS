@@ -182,7 +182,12 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(onToday || find(seeAll), "it isn't on Today, a day before, and there's no See all")
         shot("4-today")
         print("WALK on Today: \(onToday)")
-        if !onToday { openTodos() }
+        // A tap there brings it to the top. Its page opens from its name (`testBringingOneUp`), or here on Week.
+        if onToday {
+            button(name).tap()
+            XCTAssertTrue(app.buttons["Did it"].firstMatch.waitForExistence(timeout: 4) && says.contains(name), "it didn't come up to the top: \(says)")
+        }
+        openTodos()
 
         // A time, from its page. Each change moves the row, and the page has to stay.
         openPage(app.staticTexts[name].firstMatch, "the to-do, a day before")
