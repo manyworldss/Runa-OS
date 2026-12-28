@@ -268,6 +268,35 @@ public enum WeekPlan {
     public static func times(week: Insights.Week, todos: [Todo], planned: Set<String>, needs: [EventNeed] = [],
                              ready: [UUID: EventNeed] = [:], stillOpen: [String: Date] = [:], hours: Scorecard.Hours? = nil,
                              now: Date, calendar: Calendar) -> [UUID: DateInterval] {
+        held(week: week, todos: todos, planned: planned, needs: needs, ready: ready, stillOpen: stillOpen, hours: hours, now: now, calendar: calendar).todos
+    }
+
+    /// Every time Runa has in mind, for to-dos and for what's coming up, so nothing is offered
+    /// one that's meant for something else.
+    ///
+    /// Until Dec 28 each to-do had its one time, but the choices around it (its page, Push to…,
+    /// Worth knowing) were any free time, and another to-do's was one of them. The owner: "it's
+    /// recommending me to do 2 things at the same time."
+    public struct Held: Equatable, Sendable {
+        /// By to-do.
+        public var todos: [UUID: DateInterval]
+        /// By what it's for (`EventNeed.id`).
+        public var needs: [String: DateInterval]
+
+        public init(todos: [UUID: DateInterval] = [:], needs: [String: DateInterval] = [:]) {
+            self.todos = todos
+            self.needs = needs
+        }
+
+        /// What's held for everything but this one.
+        public func except(_ todo: UUID?) -> [DateInterval] {
+            todos.filter { $0.key != todo }.map(\.value) + needs.values
+        }
+    }
+
+    public static func held(week: Insights.Week, todos: [Todo], planned: Set<String>, needs: [EventNeed] = [],
+                            ready: [UUID: EventNeed] = [:], stillOpen: [String: Date] = [:], hours: Scorecard.Hours? = nil,
+                            now: Date, calendar: Calendar) -> Held {
         let draft = draft(week: week, todos: todos, planned: planned, needs: needs, ready: ready, stillOpen: stillOpen, hours: hours,
                           now: now, calendar: calendar)
         var times = Dictionary(draft.legs.map { ($0.todo.id, $0.slot) }, uniquingKeysWith: { first, _ in first })
@@ -278,7 +307,25 @@ public enum WeekPlan {
             times[todo.id] = slot
             taken.append(slot)
         }
-        return times
+        let coming = Dictionary(draft.legs.compactMap { leg in leg.need.map { ($0.id, leg.slot) } }, uniquingKeysWith: { first, _ in first })
+        // What's coming up has a to-do of its own only once you say yes.
+        let own = Set(todos.map(\.id))
+        return Held(todos: times.filter { own.contains($0.key) }, needs: coming)
+    }
+
+    /// The times to choose from for one to-do: its own, and others nothing else is meant for.
+    /// When that leaves none, any that are free: it's your time, and what was meant for
+    /// it moves.
+    public static func offers(for todo: Todo, in week: Insights.Week, held: Held, avoiding: [DateInterval] = [], limit: Int = 3,
+                              now: Date, calendar: Calendar) -> [DateInterval] {
+        func free(_ taken: [DateInterval]) -> [DateInterval] {
+            Insights.slots(for: todo, in: week, now: now, calendar: calendar, avoiding: taken, limit: limit)
+        }
+        let own = held.todos[todo.id].flatMap { time in
+            time.start < now.addingTimeInterval(-5 * 60) || avoiding.contains { $0.start < time.end && $0.end > time.start } ? nil : time
+        }
+        let offers = including(own, in: free(avoiding + held.except(todo.id)), limit: limit, calendar: calendar)
+        return offers.isEmpty ? free(avoiding) : offers
     }
 
     /// A list of times to choose from with Runa's own time in it: in place of the other one

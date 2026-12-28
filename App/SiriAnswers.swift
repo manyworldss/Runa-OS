@@ -141,7 +141,7 @@ extension RunaModel {
         let waiting = todos.filter { !$0.done && plannedTodos[$0.name] == nil && (id == nil ? $0.comesUp : $0.id == id) }
             .sorted { (todoSlack[$0.id] ?? .infinity) < (todoSlack[$1.id] ?? .infinity) }
         for todo in waiting {
-            if let slot = todoTimes[todo.id] ?? slots(for: todo, avoiding: [], limit: 1).first { return (todo, slot) }
+            if let slot = todoTimes[todo.id] ?? slots(for: todo, limit: 1).first { return (todo, slot) }
         }
         return nil
     }

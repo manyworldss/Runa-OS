@@ -293,21 +293,17 @@ extension RunaModel {
     /// times nobody picks from (Dec 21). The card after adding offers one each (Dec 22).
     static let moreTimes = 4
 
-    /// Free stretches for a to-do, right now (see `Insights.slots`). Empty without a calendar.
+    /// Times to choose from for a to-do, right now: Runa's own for it, and others that nothing
+    /// else is meant for (`WeekPlan.offers`). Empty without a calendar.
     /// `limit`: 3 for a suggestion, more where you're choosing a time (`moreTimes`).
-    func slots(for todo: Todo, avoiding: [DateInterval], limit: Int = 3) -> [DateInterval] {
+    func slots(for todo: Todo, limit: Int = 3) -> [DateInterval] {
         guard let week else { return [] }
-        let free = Insights.slots(for: todo, in: week, now: Date(), calendar: .current, avoiding: avoiding, limit: limit)
-        // Runa's own time for it is always one of them, unless it's gone.
-        let own = todoTimes[todo.id].flatMap { time in
-            time.start < Date().addingTimeInterval(-5 * 60) || avoiding.contains { $0.start < time.end && $0.end > time.start } ? nil : time
-        }
-        return WeekPlan.including(own, in: free, limit: limit, calendar: .current)
+        return WeekPlan.offers(for: todo, in: week, held: heldTimes, limit: limit, now: Date(), calendar: .current)
     }
 
     /// Whether there's any free time for it at all, offered to something else or not.
     func hasFreeTime(for todo: Todo) -> Bool {
-        kept("room|\(todo.id)") { !slots(for: todo, avoiding: [], limit: 1).isEmpty }
+        kept("room|\(todo.id)") { !slots(for: todo, limit: 1).isEmpty }
     }
 
     /// Puts a to-do on your calendar at a slot you picked, as "Focus · name" (no to-do:
@@ -536,7 +532,7 @@ extension RunaModel {
     /// due, not counting the block it's in now. For "Push".
     func pushOptions(for todo: Todo) -> [DateInterval] {
         let current = plannedTodos[todo.name]
-        return slots(for: todo, avoiding: [], limit: Self.moreTimes + 1).filter { slot in
+        return slots(for: todo, limit: Self.moreTimes + 1).filter { slot in
             current.map { abs(slot.start.timeIntervalSince($0)) > 60 } ?? true
         }
     }

@@ -23,18 +23,25 @@ extension RunaModel {
     /// For when you ask ("What am I forgetting?"), so nothing is held back for later.
     var openNeeds: [(need: EventNeed, slot: DateInterval?)] {
         let answered = dismissedInsightIDs
-        return foundNeeds.filter { !settings.hiddenInsights.contains($0.need.kind.group) && !answered.contains($0.need.id) }
+        let open = foundNeeds.filter { !settings.hiddenInsights.contains($0.kind.group) && !answered.contains($0.id) }
+        // The time held for it this week. Past that, the first that isn't meant for something else.
+        var taken = heldTimes.except(nil)
+        return open.map { need in
+            if let held = heldTimes.needs[need.id] { return (need, held) }
+            let slot = EventNeeds.slot(for: need, free: { WorkHours.outside(taken, freeStretches(on: $0)) }, now: now, calendar: .current)
+                ?? EventNeeds.slot(for: need, free: freeStretches(on:), now: now, calendar: .current)
+            if let slot { taken.append(slot) }
+            return (need, slot)
+        }
     }
 
     /// You've just answered one, so nothing else is asked for a while.
     var needsQuiet: Bool { lastNeedAt.map { now.timeIntervalSince($0) < 3600 } ?? false }
 
-    private var foundNeeds: [(need: EventNeed, slot: DateInterval?)] {
+    private var foundNeeds: [EventNeed] {
         guard calendarService.hasAccess else { return [] }
         return kept("needs") {
-            let calendar = Calendar.current
-            return EventNeeds.find(in: runwayItems, todos: todos, now: now, calendar: calendar, isPlace: PlaceNames.contains)
-                .map { need in (need: need, slot: EventNeeds.slot(for: need, free: freeStretches(on:), now: now, calendar: calendar)) }
+            EventNeeds.find(in: runwayItems, todos: todos, now: now, calendar: .current, isPlace: PlaceNames.contains)
         }
     }
 

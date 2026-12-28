@@ -65,7 +65,10 @@ final class RunaModel {
     /// The one time Runa has for each open to-do (`WeekPlan.times`). Today's card, Week's
     /// to-dos, the week plan, the menus and the notifications all read this, so a to-do has the
     /// same time everywhere (Dec 22).
-    var todoTimes: [UUID: DateInterval] = [:]
+    var todoTimes: [UUID: DateInterval] { heldTimes.todos }
+    /// The same, with the times for what's coming up (`EventNeeds`). Nothing is offered a time
+    /// that's in here for something else (Dec 28).
+    var heldTimes = WeekPlan.Held()
     /// Hours of slack for each open to-do due this week (see `Insights.slack`).
     var todoSlack: [UUID: Double] = [:]
     /// Names of to-dos you finished in the last two weeks: their focus blocks aren't

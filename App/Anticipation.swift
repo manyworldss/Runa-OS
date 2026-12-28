@@ -318,7 +318,7 @@ struct DayInputs: Equatable {
     let todos: [Todo]
     let planned: [String: Date]
     let slack: [UUID: Double]
-    let times: [UUID: DateInterval]
+    let held: WeekPlan.Held
     let records: [TaskRecord]
     let profile: LoadProfile
     let dayStartHour: Int
@@ -362,7 +362,7 @@ extension RunaModel {
     func kept<Value>(_ name: String, _ make: () -> Value) -> Value {
         let inputs = DayInputs(now: now, hasCalendar: calendarService.hasAccess, calendarVersion: calendarService.version,
                                remindersVersion: reminders.version, hiddenLists: settings.hiddenReminderLists,
-                               todos: todos, planned: plannedTodos, slack: todoSlack, times: todoTimes, records: records, profile: profile,
+                               todos: todos, planned: plannedTodos, slack: todoSlack, held: heldTimes, records: records, profile: profile,
                                dayStartHour: settings.dayStartHour, dayEndHour: settings.dayEndHour,
                                work: settings.workHours, eveningHour: settings.eveningHour, excluded: settings.excludedCalendarIDs)
         if dayMemo.inputs != inputs {
@@ -657,11 +657,11 @@ extension RunaModel {
         let stillOpen = WeekPlan.stillOpen(todos: todos, earlier: earlier, planned: Set(planned.keys), now: now, calendar: calendar)
         if stillOpen != stillOpenTodos { stillOpenTodos = stillOpen }
         // Before anything that names a time, so they all name this one.
-        let times = WeekPlan.times(week: newWeek, todos: todos, planned: Set(planned.keys), needs: openNeeds.map(\.need), ready: stepsWaiting, stillOpen: stillOpen,
+        let held = WeekPlan.held(week: newWeek, todos: todos, planned: Set(planned.keys), needs: openNeeds.map(\.need), ready: stepsWaiting, stillOpen: stillOpen,
                                  hours: learnedHours(), now: now, calendar: calendar)
-        if times != todoTimes { todoTimes = times }
+        if held != heldTimes { heldTimes = held }
         let found = Insights.find(in: newWeek, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
-                                  hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished, times: times)
+                                  hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finished, held: held)
         if found != insights { insights = found }
         var slack: [UUID: Double] = [:]
         for todo in todos where !todo.done {
@@ -732,7 +732,7 @@ extension RunaModel {
                   evening > now, offset + 1 < week.days.count else { continue }
             let tomorrow = week.days[offset + 1]
             let tomorrowInsights = Insights.find(in: week, upcoming: upcoming, now: now, calendar: calendar, limit: 6,
-                                                 hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finishedTodos, times: todoTimes)
+                                                 hidden: settings.hiddenInsights, dismissed: dismissedInsightIDs, finished: finishedTodos, held: heldTimes)
                 .filter { $0.day.map { calendar.isDate($0, inSameDayAs: tomorrow.day) } ?? false }
             // The same brief as the card: its shape as the title, then the one thing worth
             // knowing (or when it starts and where the free time is), then the plan.

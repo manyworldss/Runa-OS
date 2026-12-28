@@ -255,7 +255,7 @@ public enum Insights {
         hidden: Set<String> = [],
         dismissed: Set<String> = [],
         finished: [Todo] = [],
-        times: [UUID: DateInterval] = [:]
+        held: WeekPlan.Held = .init()
     ) -> [Insight] {
         let forecasts = week.days
         let byDay = week.itemsByDay
@@ -305,19 +305,24 @@ public enum Insights {
             let before = forecasts.filter { $0.day < calendar.startOfDay(for: deadline.start) || calendar.isDate($0.day, inSameDayAs: deadline.start) }
             // Each day's longest free stretch, cut off at the deadline. Uncut, a day free
             // 10 AM–11 PM with "Problem set due" at 5 PM had "no free hour before it".
-            let blocks: [DateInterval] = before.compactMap { day -> DateInterval? in
-                day.freeBlocks.compactMap { block -> DateInterval? in
-                    let end = min(block.end, deadline.start)
-                    return end.timeIntervalSince(block.start) >= 60 * 60 ? DateInterval(start: block.start, end: end) : nil
-                }.max { $0.duration < $1.duration }
+            func longest(_ free: (DayForecast) -> [DateInterval]) -> [DateInterval] {
+                before.compactMap { day -> DateInterval? in
+                    free(day).compactMap { block -> DateInterval? in
+                        let end = min(block.end, deadline.start)
+                        return end.timeIntervalSince(block.start) >= 60 * 60 ? DateInterval(start: block.start, end: end) : nil
+                    }.max { $0.duration < $1.duration }
+                }
             }
+            let blocks = longest(\.freeBlocks)
+            // The times to pick from keep off what's meant for something else, if that leaves any.
+            let clear = longest { WorkHours.outside(held.except(nil), $0.freeBlocks) }
             let dayText = name(calendar.startOfDay(for: deadline.start))
             // "“Lab report” by Thursday", not "“Lab report due” Thursday"; an exam keeps its name.
             let named = deadlineName(deadline.title)
             let heading = named == deadline.title || dayText == "today" ? "“\(named)” \(dayText)" : "“\(named)” by \(dayText)"
             if let best = blocks.max(by: { $0.duration < $1.duration }) {
                 // Up to three times to work on it, longest first, two hours at most each.
-                let options = blocks.sorted { $0.duration > $1.duration }.prefix(3)
+                let options = (clear.isEmpty ? blocks : clear).sorted { $0.duration > $1.duration }.prefix(3)
                     .map { DateInterval(start: $0.start, duration: min($0.duration, 2 * 3600)) }
                 found.append(Insight(
                     kind: .deadlineBestTime, day: calendar.startOfDay(for: deadline.start),
@@ -409,7 +414,7 @@ public enum Insights {
         }
 
         // 8. To-dos: enough time before they're due, and when to do them.
-        found += todoInsights(week: week, now: now, calendar: calendar, times: times)
+        found += todoInsights(week: week, now: now, calendar: calendar, held: held)
 
         return Array(found
             .filter { !hidden.contains($0.kind.group) && !dismissed.contains($0.id) }
@@ -548,7 +553,7 @@ public enum Insights {
                                   minimum: minimum)
     }
 
-    static func todoInsights(week: Week, now: Date, calendar: Calendar, times: [UUID: DateInterval] = [:]) -> [Insight] {
+    static func todoInsights(week: Week, now: Date, calendar: Calendar, held: WeekPlan.Held = .init()) -> [Insight] {
         let days = week.days.map(\.day)
         guard let lastDay = days.last else { return [] }
         func name(_ day: Date) -> String { dayName(day, now: now, calendar: calendar) }
@@ -626,10 +631,9 @@ public enum Insights {
             if booked.contains(Todo.blockTitle(for: entry.todo.name)) { continue }
             guard found.filter({ $0.kind == .todoBestTime }).count < 2 else { break }
             let wanted = max(30, min(entry.todo.blockMinutes, 120)) * 60
-            let options = WeekPlan.including(times[entry.todo.id], in: slots(for: entry.todo, in: week, now: now, calendar: calendar, avoiding: used),
-                                           limit: 3, calendar: calendar)
+            let options = WeekPlan.offers(for: entry.todo, in: week, held: held, avoiding: used, now: now, calendar: calendar)
             guard let block = options.first else { continue }
-            used.append(block)
+            used += options
             let slotDay = calendar.startOfDay(for: block.start)
             // The time it sets aside, not how long it'll take you: that, Runa doesn't know
             // (the owner, Dec 22: "careful saying, oh, this will take you 4 hours").
