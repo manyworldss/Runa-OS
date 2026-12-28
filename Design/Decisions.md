@@ -10,6 +10,22 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Privacy waits until other people use it, and the AI gets pushed further · Dec 28
+
+- **The owner:** "How about we just worry about privacy when people are actually using it?... let's compare to what other apps are doing." And: "We need to push the AI even further... if this app isn't an AI powered app, it's just not going to be good."
+- **Decided:** no more building or fixing privacy details while Runa is only on the owner's phone. In their own build, the AI can read the whole calendar, because an AI that can't see the dentist will offer you the dentist's time.
+- **What the comparison says:** Sunflower reads whole inboxes, bills and health included. It hides none of it from the person. Its heavier AI work goes to Gemini, and it says so ([TechCrunch](https://techcrunch.com/2026/12/10/sunflowers-ai-email-app-is-designed-to-make-your-inbox-a-calmer-place/)).
+- **The one thing that comes back later, before anyone else gets a build:** a screen that names who the data goes to and asks. Apple requires it when personal data goes to somebody else's AI ([App Review, 5.1.2(i)](https://developer.apple.com/news/?id=ey6d8onl)). It's one screen.
+- **How we work, from the owner:** "I need help building something that makes sense, not just blindly building whatever... I'm asking you to build." So Claude says what to build next and what to skip, with why.
+
+### Opening Runa: a prototype of one statement that answers back · Dec 28
+
+- **The owner:** "It's okay, but I still don't feel like it's sending the right kind of nudges... As soon as you open [Sunflower], you see a summary of your inbox... It just feels a little bit more alive."
+- **What we did first:** used build 37 as a stranger deciding whether to pay, at seven moments of the made-up week. "Got a gift yet?" was the first thing on screen at five of them, including 7:30 on the morning of a 9 AM midterm. On the birthday itself it opened with groceries.
+- **Why:** the big card is one item picked from a queue by fixed rules and put in a template. Nothing reads the day as a whole.
+- **The proposal, not decided:** the top of Today is two or three sentences on what matters now, what slipped and what can wait. Everything you do rewrites it, and the other times move. The AI writes it. Runa's rules hand it the facts and the times, and check every name and time before you see it, so it can't book two things at once.
+- **Can the AI on the phone do it alone? No.** Shown the seven moments three times each with the choices shuffled, it picked the right thing 15 times out of 21 (`Tools/ReadCheck`). A bigger one has to write it: Gemini in the owner's build, Apple's private cloud for everyone else. Not tried yet.
+
 ### Every event has its name. No more "Private" · Dec 28
 
 - **The owner:** "Why is labeling a workout as private? That's not private. And why even have private at all? That makes no sense."
