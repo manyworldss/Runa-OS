@@ -35,11 +35,11 @@ final class OpeningTests: XCTestCase {
     /// - Parameters:
     ///   - bank: whether the bank call is still planned for Tuesday at 4 PM, as it is until then.
     private func opening(_ day: Int, _ hour: Double, without done: [String] = [], later: [String] = [], did: Opening.Did? = nil,
-                         extra: [Todo] = [], keptBack: Set<String> = []) -> Opening {
+                         extra: [Todo] = [], keptBack: Set<String> = [], more: [CalendarItem] = []) -> Opening {
         let now = at(day, hour)
         let list: [(String, Int?)] = [(Self.study, 3), ("Groceries", 2), ("Return the library books", 4), ("Renew my passport", 8), ("Call the bank", 1)]
         let todos = list.filter { !done.contains($0.0) }.map { Todo(name: $0.0, difficulty: .medium, minutes: nil, due: $0.1.map { at($0) }) } + extra
-        var items = events
+        var items = events + more
         let call = CalendarItem(title: "Focus · Call the bank", start: at(1, 16), end: at(1, 16.5))
         if !done.contains("Call the bank") { items.append(call) }
         let planned: Set<String> = call.end > now && !done.contains("Call the bank") ? ["Call the bank"] : []
@@ -269,6 +269,14 @@ final class OpeningTests: XCTestCase {
         XCTAssertEqual(words.first { $0.first?.text == "gift" }, [.thing("gift", id: "a"), .words(",")])
         XCTAssertEqual(words.last, [.thing("bank", id: "b"), .words(".")])
         XCTAssertEqual(opening(0, 7.5).plain.parts.first?.text, "You're free until Team standup at 9 AM. ")
+    }
+
+    func testOnlyATestOrAnInterviewClearsTheRest() {
+        func says(_ title: String, flagged: Bool = false) -> String {
+            opening(6, 13, more: [CalendarItem(title: title, start: at(6, 15), end: at(6, 16), flaggedDeadline: flagged)]).plain.text
+        }
+        for title in ["Final exam", "Presentation to the board"] { XCTAssertTrue(says(title).contains("until it's over"), title) }
+        for title in ["Rent due", "White elephant at work ($20)", "Tour of the lab"] { XCTAssertFalse(says(title, flagged: true).contains("until it's over"), title) }
     }
 
     func testWhatItsForIsSaidOnce() {

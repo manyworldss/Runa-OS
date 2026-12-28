@@ -346,6 +346,9 @@ public enum EventNeeds {
     /// Something about it, or someone else's part in it.
     private static let notTheSwap = #"\b(plan(?:ning)?|organi[sz]e|sign[- ]?up|draw|names?|rsvp|cancel(?:led|ed)?|gifts? (?:due|deadline)|set ?up|clean ?up)\b"#
 
+    /// A white elephant, a shower, a housewarming: a party, whatever else its name says.
+    static func isSwap(_ title: String) -> Bool { matches(swapWords, spaced(title).lowercased()) }
+
     /// The owner, Dec 22: "let's say it's a white elephant party at work… you had to get a
     /// gift and it's a $20 gift and you need to be reminded." Whatever the holiday, or none.
     static func swaps(in items: [CalendarItem], now: Date, calendar: Calendar) -> [EventNeed] {

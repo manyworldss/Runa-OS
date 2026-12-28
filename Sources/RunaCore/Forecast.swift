@@ -109,7 +109,7 @@ public struct CalendarItem: Equatable, Sendable {
     /// "Stats class" is a class, and a "Class project" is a project. The word lists still catch
     /// "Class presentation" and "Lab report due", and so can you.
     public static func isMeeting(_ title: String) -> Bool {
-        if isEveryday(title) { return true }
+        if isEveryday(title) || EventNeeds.isSwap(title) { return true }
         let low = title.lowercased()
             .replacingOccurrences(of: "stand-up", with: "standup").replacingOccurrences(of: "stand up", with: "standup")
             .replacingOccurrences(of: "check-in", with: "checkin").replacingOccurrences(of: "check in", with: "checkin")

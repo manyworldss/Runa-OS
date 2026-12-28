@@ -63,6 +63,16 @@ python3 Tools/Pictures/make.py <raw folder> <finished folder> Runa/Runa/Fonts fi
 
 `take.sh` takes every screen in every theme, `film.sh` records a tap-through from `Testing/Walk`, and `make.py` puts them in phones (it needs Pillow and imageio-ffmpeg). The numbers after a film are the seconds to keep, and they change with every recording. Look at each one before it goes up: real names and plans never go in a picture.
 
+## Tapping through Runa
+
+`Testing/Walk` taps through the app the way a person would. Install a debug build on a simulator, then name the ones to run:
+
+```
+zsh Testing/Walk/walk.sh <simulator id> testTheTopOfToday testAnotherTime
+```
+
+To look at one state of Today without tapping, launch with `-RunaPictures YES -RunaNow "2027-01-14 17:40" -RunaOpen opening:plan` (or `done`, `later`, `ways`, `undo`, or a number to bring that one up). `Tools/ReadCheck` asks the phone's own AI what matters at seven moments of the same week, on a Mac.
+
 ## Tests
 
 `swift test` from the repo root, or open `Package.swift` in Xcode and press ⌘U.

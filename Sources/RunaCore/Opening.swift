@@ -314,11 +314,13 @@ public struct Opening: Equatable, Sendable {
         return pressing.isEmpty ? open : pressing
     }
 
-    /// The test or interview that's next, when it's close.
+    /// The test, presentation or interview that's next, when it's close. Something that's only due
+    /// isn't one, and neither is anything the phone's AI only thinks is: on Dec 28 it took a white
+    /// elephant for a deadline, and Today said everything else could wait until it was over.
     var big: CalendarItem? {
         guard let next = days.first?.items.first(where: { !$0.isAllDay && $0.start > now }), next.start.timeIntervalSince(now) <= Self.quietBefore else { return nil }
         let isInterview = things.contains { if case .need(let need) = $0.source { need.kind == .prepare && need.event == next.start } else { false } }
-        return next.looksLikeDeadline || isInterview ? next : nil
+        return (next.looksLikeDeadline && next.deadlineWord != "deadline") || isInterview ? next : nil
     }
 
     private func isFor(_ thing: Thing, _ event: CalendarItem) -> Bool { thing.event?.start == event.start }

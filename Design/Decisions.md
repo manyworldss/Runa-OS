@@ -10,6 +10,21 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Today is the opening, on the screen · Dec 28
+
+- **The owner, on the prototype:** "This is what I want." So it's built, and it replaces what was on Today on iPhone.
+- **What it is now:** a few sentences at the top, with one solid button. Under them: what else is open, what's coming up, and what can wait. Do something and the sentences rewrite themselves around it. The words that stay slide to their new place, so you can see it's the same thought and not a new page.
+- **What went, and why:**
+  - *The seven days across the top.* Week has them. Today's job is what matters now.
+  - *Tonight's card and the big suggestion card.* Both were a second thing asking for an answer.
+  - *The list of to-dos with a circle on each.* Tap one and it comes up to the top with its buttons, or hold it to tick it off. That's one more tap for something that isn't on top. We chose one place to answer over a circle on every row, and it's the first thing to change back if it annoys.
+- **A time with a question mark** ("6:15 PM?") is one Runa is holding for it. No question mark means it's yours. A guess should look like a guess, and be cheap to turn down ([Horvitz, 1999](https://www.erichorvitz.com/chi99horvitz.pdf)): when a helper isn't sure, it offers instead of acting, and saying no takes one tap.
+- **Only what needs you soon has a time beside it.** What can wait doesn't need one yet.
+- **One kind of row for everything,** so names line up and so do times. Build 37 had three.
+- **"Everything else can wait until it's over" is only for a test, a presentation or an interview,** and only when the name says so. The phone's AI had taken a white elephant at work for a deadline, and Today told you to forget the rest for it. Found on the test phone.
+- **Rests on:** the owner's reaction to the prototype and to build 37, and our own judgment about what to take away. Nobody has lived with it yet.
+- **Would change our mind:** a week on the owner's phone. If they keep going to Week to tick things off, the circles come back.
+
 ### The opening gets built, rules first · Dec 28
 
 - **The owner, on the prototype:** "This is much much better."
