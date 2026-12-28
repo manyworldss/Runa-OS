@@ -271,6 +271,13 @@ final class OpeningTests: XCTestCase {
         XCTAssertEqual(opening(0, 7.5).plain.parts.first?.text, "You're free until Team standup at 9 AM. ")
     }
 
+    func testWhatItsForIsSaidOnce() {
+        XCTAssertEqual(opening(3, 17).plain.text, "Nothing else on the calendar today. Stats midterm is tomorrow at 9 AM. 7:30 PM tonight is free to study.")
+        XCTAssertEqual(Opening.without("Miami", in: "Pack for Miami"), "Pack")
+        XCTAssertEqual(Opening.without("Stats midterm", in: "Email about the stats midterm"), "Email about the stats midterm")
+        XCTAssertEqual(Opening.without("C++ (final)", in: "Read before the C++ (final)"), "Read")
+    }
+
     func testATimeStaysOnOneLine() {
         let whole = Opening.keepingTimesWhole([.words("At 9 AM. "), .thing("the 4 PM call", id: "a")])
         XCTAssertEqual(whole, [.words("At 9\u{00A0}AM. "), .thing("the 4\u{00A0}PM call", id: "a")])

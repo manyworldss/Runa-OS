@@ -453,10 +453,11 @@ public struct Opening: Equatable, Sendable {
         }
         if let event = thing.event, event.start > now {
             let what = "\(event.title) is \(EventNeeds.spokenDay(event.start, now: now, calendar: calendar))\(event.isAllDay ? "" : " at \(time(event.start))")."
-            guard let free else { return [.words(what + " Still open for it: "), name, .words(".")] }
-            let isDoing = Self.doing.contains(thing.name.split(separator: " ").first?.lowercased() ?? "")
+            let own = Self.without(event.title, in: thing.name)
+            guard let free else { return [.words(what + " Still open for it: "), .thing(own, id: thing.id), .words(".")] }
+            let isDoing = Self.doing.contains(own.split(separator: " ").first?.lowercased() ?? "")
             return [.words("\(what) \(free)\(thing.isLast ? ", the last free time before it," : "") \(isDoing ? "to" : "for") "),
-                    .thing(isDoing ? thing.name.prefix(1).lowercased() + thing.name.dropFirst() : thing.name, id: thing.id), .words(".")]
+                    .thing(isDoing ? own.prefix(1).lowercased() + own.dropFirst() : own, id: thing.id), .words(".")]
         }
         guard let by = thing.by else {
             return [.words("Nothing on your list is for today. "), name, .words(" has no day yet\(thing.slot.map { ", and \(spoken($0.start)) is free" } ?? "").")]
@@ -466,6 +467,13 @@ public struct Opening: Equatable, Sendable {
         let day = EventNeeds.spokenDay(by, now: now, calendar: calendar, bare: true)
         if thing.pull == .soon { return [.words("Still open for \(day): "), name, .words("." + also)] }
         return [.words("Nothing on your list is for today. The soonest is "), name, .words(", by \(day)\(thing.slot.map { ", and \(spoken($0.start)) is free" } ?? "").")]
+    }
+
+    /// "Study for the stats midterm" is only "study" right after "Stats midterm is tomorrow at 9 AM."
+    static func without(_ event: String, in name: String) -> String {
+        let pattern = #"(?i)\s+(?:for|before|to)\s+(?:(?:the|my|our|a|an)\s+)?"# + NSRegularExpression.escapedPattern(for: event) + #"$"#
+        let short = name.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        return short.isEmpty ? name : short
     }
 
     /// First words that make a name something you do: "is free to call the bank", and
