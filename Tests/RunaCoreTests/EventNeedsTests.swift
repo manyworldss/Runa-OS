@@ -236,7 +236,11 @@ final class EventNeedsTests: XCTestCase {
         }
         let once = find([days("Maya's birthday", 4, 4), event("Maya's birthday dinner", 5, 18, 21)])
         XCTAssertEqual(once.map(\.name), ["Get a gift for Maya"])
-        XCTAssertTrue(find([days("Maya's birthday", 0, 0)]).isEmpty, "today is too late to plan one")
+        // On the day itself there's still time, until you see them.
+        XCTAssertEqual(find([days("Maya's birthday", 0, 0)]).map(\.latest), [at(0, 18)])
+        XCTAssertEqual(find([days("Maya's birthday", 0, 0), event("Dinner with Maya", 0, 17, 19)]).map(\.latest), [at(0, 17)])
+        XCTAssertTrue(find([days("Maya's birthday", 0, 0), event("Breakfast with Maya", 0, 7, 8)]).isEmpty, "you've already seen them")
+        XCTAssertEqual(find([days("Maya's birthday", 1, 1), event("Brunch with Maya", 1, 11, 13)])[0].days.last, at(1, 0))
         XCTAssertTrue(find([days("Maya's birthday", 15, 15)]).isEmpty)
     }
 

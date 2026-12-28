@@ -10,6 +10,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### The opening gets built, rules first · Dec 28
+
+- **The owner, on the prototype:** "This is much much better."
+- **Decided:** it goes into the app. The part that decides what matters is written (`Opening` in RunaCore). The screen isn't yet.
+- **The rules can do more of it than we thought.** At the same moments of the made-up week, build 37's card led with the wrong thing at most of them. Plain rules that weigh what each thing is for, whether it slipped and what time is left before it now lead with the right one at all eight we tried. Eight moments we wrote ourselves is a small test, and a real week is messier.
+- **So what the AI is for:** the connections rules can't see (slides for a board meeting, with no word in common), and saying it like a person would. It picks from what's pressing and writes two sentences.
+- **What it says is checked a sentence at a time.** Every day and time has to belong to the thing that sentence is about, every name has to be one it was given, and it can't say something can wait when it can't. If anything is off, the rules' own sentences are shown. People stop trusting a helper after seeing it be wrong, even when it's usually right (Dietvorst, Simmons & Massey, 2015).
+- **Changed with it:** within three hours of a test or an interview, nothing else is brought up. A birthday still counts on the day itself, until you see the person. Something that slipped gets the soonest decent day: a bank call missed on Tuesday had been offered the Wednesday after.
+- **Rests on:** the audit, the owner's reaction to a prototype, and our own numbers (three hours, a day and a half), which are guesses.
+- **Would change our mind:** a week on the owner's phone where it doesn't bring up one thing they had really forgotten.
+
 ### Privacy waits until other people use it, and the AI gets pushed further · Dec 28
 
 - **The owner:** "How about we just worry about privacy when people are actually using it?... let's compare to what other apps are doing." And: "We need to push the AI even further... if this app isn't an AI powered app, it's just not going to be good."
@@ -976,6 +987,7 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 28 | Prototype | Said (the owner) | "This is much much better I also find myself using init.habits lately it's pretty good." | The opening gets built. What init.habits does well is in `Positioning.md` |
 | Dec 28 | 37 | Said (the owner) | "Why is labeling a workout as private? ... why even have private at all?" | The label is gone. Every event shows its name |
 | Dec 28 | 37 | Said (the owner) | "It's just not alive right now. It's not changing quick enough." And: "it's okay, but I still don't feel like it's sending the right kind of nudges... especially not something that people will want to pay for." | Used the app as a stranger would, at seven moments of a made-up week. A prototype of a different opening, for the owner to react to. Nothing changed in the app yet |
 | Dec 28 | 37 | Seen (the owner's screen) | Two to-dos offered the same time. After taking one, the other still offered it | Fixed: one list of held times that every screen reads |

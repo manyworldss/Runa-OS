@@ -312,10 +312,23 @@ public enum EventNeeds {
         var seen = Set<String>()
         return items.sorted { $0.start < $1.start }.compactMap { item in
             let day = calendar.startOfDay(for: item.start)
-            guard day > today, let who = person(item.title), seen.insert(who.lowercased()).inserted else { return nil }
+            guard day >= today, let who = person(item.title), seen.insert(who.lowercased()).inserted else { return nil }
             func before(_ n: Int) -> Date { calendar.date(byAdding: .day, value: -n, to: day) ?? day }
+            var days = giftDays(before: day, today: today, calendar: calendar).filter { $0 <= day }, latest = day
+            // From the day before, the day itself counts too, until you see them: brunch with Maya
+            // is at 11, and the shops open at 10 (Dec 28). It used to stop at midnight.
+            if before(1) <= today {
+                let words = TitleWords.reading(who).key.split(separator: " ")
+                let seeing = items.first { other in
+                    !other.isAllDay && calendar.isDate(other.start, inSameDayAs: day)
+                        && Set(words).isSubset(of: Set(TitleWords.reading(other.title.replacingOccurrences(of: "'s", with: "")).key.split(separator: " ")))
+                }
+                latest = seeing?.start ?? calendar.date(byAdding: .hour, value: 18, to: day) ?? day
+                if !days.contains(day) { days.append(day) }
+                guard latest > now else { return nil }
+            }
             return EventNeed(kind: .gift, about: who, name: "Get a gift for \(who)", event: day, nights: nil, minutes: giftMinutes,
-                             from: before(giftFrom), days: giftDays(before: day, today: today, calendar: calendar), latest: day)
+                             from: before(giftFrom), days: days, latest: latest)
         }
     }
 

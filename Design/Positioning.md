@@ -125,6 +125,20 @@ Sources: [Vantaige](https://vantaige.io/ai-tool/cal-com), [Hypertools](https://h
 
 Sources: [TechCrunch on Unforgetful](https://techcrunch.com/2026/08/14/unforgetful-is-a-new-reminders-app-for-people-who-cant-stop-hitting-snooze), [9to5Mac](https://9to5mac.com/2026/08/14/unforgetful-is-a-new-app-from-the-creator-of-overcast-that-enhances-apple-reminders/), [AndroGuider](https://www.androguider.com/2026/08/marco-arment-launches-unforgetful.html) for the other price, [Deforget](https://apps.apple.com/us/app/deforget/id6788152459).
 
+# init.habits (Dec 28, 2026)
+
+The owner keeps going back to it: "I also find myself using init.habits lately it's pretty good." A habit tracker by one developer that looks like a code editor. Read through search summaries of [its own site](https://inithabits.com/) and [store page](https://apps.apple.com/app/id6761077074), not used by us.
+
+| It does | For Runa |
+|---|---|
+| One look, all the way through. You'd know a screenshot of it anywhere | The same test for ours: cover the name, is it still Runa? |
+| Finish something from the widget with one tap, without opening the app | **Worth taking.** Runa's nudge should be answerable from the Lock Screen and the widget: did it, plan it, not now |
+| Every tap changes something you can see at once | What the new opening does |
+| Streaks, and a heatmap of every day | **Not taken.** They suit something you do daily. Most of what people forget happens once, and a broken streak is a telling-off |
+| Free for ten habits, then pay once or subscribe | Noted for when pricing comes up |
+
+It isn't a rival. It's for what you already mean to do every day, and Runa is for what you'd forget.
+
 # What gets people to pay (Dec 24, 2026)
 
 The owner: "marketing and functionality and taste are the three pillars of what makes somebody want to pay for an app," and "I want something that's going to be worth paying for." Numbers are from press, store pages and the makers' own posts, read through search summaries.

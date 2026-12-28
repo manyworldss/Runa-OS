@@ -196,7 +196,10 @@ public enum WeekPlan {
             for slot in options {
                 guard let index = week.days.firstIndex(where: { calendar.isDate($0.day, inSameDayAs: slot.start) }) else { continue }
                 if todo.due == nil && count[index] >= undatedPerDay { continue }
-                var cost = load[index] + Double(index) * laterDayCost
+                // What slipped is late already, so the soonest day counts for more (Dec 28: a bank
+                // call missed on Tuesday was offered the Wednesday after, as the emptiest day).
+                let isLate = todo.due.map { calendar.startOfDay(for: $0) < today } ?? false
+                var cost = load[index] + Double(index) * laterDayCost * (isLate ? 3 : 1)
                 cost += Double(max(0, count[index] - perDay + 1)) * crowdedDayCost
                 if week.days[index].level == .heavy { cost += heavyDayCost }
                 if !week.days[index].work.isEmpty, given[index] + minutes > eveningMinutes { cost += fullEveningCost }

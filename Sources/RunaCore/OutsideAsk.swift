@@ -229,14 +229,16 @@ public struct OutsideAsk: Equatable, Sendable {
     /// "Pack for Miami" and "Pack bags for the Miami trip" are one thing: every word that
     /// matters in the shorter is in the longer.
     static func isSame(_ a: String, _ b: String) -> Bool {
-        func words(_ name: String) -> Set<String> {
-            let all = Set(key(name).split(separator: " ").map(String.init))
-            let telling = all.subtracting(small)
-            return telling.isEmpty ? all : telling
-        }
-        let (a, b) = (words(a), words(b))
+        let (a, b) = (telling(a), telling(b))
         guard !a.isEmpty, !b.isEmpty else { return false }
         return a.isSubset(of: b) || b.isSubset(of: a)
+    }
+
+    /// The words in a name that tell it from others.
+    static func telling(_ name: String) -> Set<String> {
+        let all = Set(key(name).split(separator: " ").map(String.init))
+        let telling = all.subtracting(small)
+        return telling.isEmpty ? all : telling
     }
 }
 
@@ -245,7 +247,7 @@ public struct OutsideCall: Sendable {
     /// What an AI is for in Runa (the owner, Dec 26: "be intentional about where we use our
     /// AI"). Anything with one right answer, like a date, a free time or a tick, stays code.
     public enum Job: String, Sendable, Codable {
-        case forgetting, heard, runway
+        case forgetting, heard, runway, opening
     }
 
     public let job: Job

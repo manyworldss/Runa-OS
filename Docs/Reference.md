@@ -253,7 +253,7 @@ These are set by hand, not taken from research. Testing is what checks them.
 | Not enough free time | what has no time yet needs more than is free up to and including its day, at the length you said or 30 min each |
 | Where a to-do goes in a day | hard: the roomiest free stretch; easy: the shortest gap it fits; medium: the first |
 | Packing | 30 min for up to 2 nights, 45 min to 5, 1 h to 9, 1½ h to 20, 2 h beyond; 1 h if Runa can't tell. The evening before, or two evenings before for 10 nights or more |
-| Gift for a birthday | 1 h between 10 AM and 8 PM, from 10 days before, in hand 2 days before if there's time |
+| Gift for a birthday | 1 h between 10 AM and 8 PM, from 10 days before, in hand 2 days before if there's time. On the day itself, until you see them |
 | "at 7" with no am/pm | 7–11 morning, 12–6 afternoon |
 | New event length | 1 hour, or the size you said (2 hours at most) |
 | Focus block length | the length you said or an hour, up to the next quarter hour (2 h at most at a time) |
