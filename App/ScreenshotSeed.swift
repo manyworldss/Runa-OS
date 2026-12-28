@@ -22,7 +22,7 @@ extension RunaModel {
         }
     }
 
-    /// `-RunaAsk next|forgetting|time|todos|dates` runs what Siri would, through the real actions,
+    /// `-RunaAsk next|forgetting|time|todos|dates|offers` runs what Siri would, through the real actions,
     /// and prints the answer as "ASK …" (read it with `simctl launch --console-pty`).
     func answerIfAsked() async {
         guard let ask = UserDefaults.standard.string(forKey: "RunaAsk") else { return }
@@ -39,6 +39,7 @@ extension RunaModel {
                 try await tryReminders(say)
             case "reminders": tryBothPlaces(say)
             case "dates": tryDates(say)
+            case "offers": tryOffers(say)
             case "key": say(OutsideTrial.tryKey())
             case "outside": say(outsideAsk.text + "\n\(outsideAsk.keptBack) kept back")
             default: say("doesn't know “\(ask)”")
@@ -68,6 +69,31 @@ extension RunaModel {
         say("finished a repeating one: \(state()), undo \(receipt?.undo != nil)")
         addGroceries("milk, eggs, and bread")
         say("groceries: \(groceries), \(groceryLine(for: "Groceries") ?? "no line"), said \(receipt?.text ?? "nothing")")
+    }
+
+    /// `-RunaAsk offers`: every time on offer, everywhere, and whether two things are offered the
+    /// same one (the owner, Dec 28). Then it takes them one by one, as a tap would, and looks again.
+    private func tryOffers(_ say: (String) -> Void) {
+        for name in ["Letters", "Portfolio", "Forms"] { addTodo(name: name, due: Calendar.current.date(byAdding: .day, value: 3, to: now)) }
+        func check(_ step: String) {
+            var own: [(name: String, slot: DateInterval)] = [], offered: [(name: String, slot: DateInterval)] = []
+            for todo in todos where !todo.done {
+                if let slot = todoTimes[todo.id] { own.append((todo.name, slot)) }
+                offered += pushOptions(for: todo).map { (todo.name, $0) }
+            }
+            for found in openNeeds { if let slot = found.slot { own.append((found.need.name, slot)) } }
+            for insight in insights { offered += insight.options.map { (insight.blockTitle ?? insight.title, $0) } }
+            let clashes = (own + offered).flatMap { one in
+                own.filter { $0.name != one.name && $0.slot.start < one.slot.end && $0.slot.end > one.slot.start }.map { "\(one.name) and \($0.name) at \(whenText(one.slot.start))" }
+            }
+            say("\(step): \(own.map { "\($0.name) \(whenText($0.slot.start))" }.joined(separator: ", ")) | \(offered.count) choices, \(clashes.isEmpty ? "no two the same" : "SAME TIME: \(clashes)")")
+        }
+        check("now")
+        for _ in 0..<3 {
+            guard let todo = todos.first(where: { !$0.done && todoTimes[$0.id] != nil }), let slot = todoTimes[todo.id] else { break }
+            _ = place(todo, at: slot)
+            check("took \(todo.name) \(whenText(slot.start))")
+        }
     }
 
     /// `-RunaAsk dates`: changes one to-do in every way there is, and after each asks every part
