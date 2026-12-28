@@ -1167,7 +1167,7 @@ private struct EditableName: View {
             Text(name)
                 .font(font)
                 .lineLimit(2)
-                .modifier(Underlined(name: name, words: marked))
+                .modifier(Underlined(name: name, words: marked, font: font))
                 .contentShape(Rectangle())
                 .onTapGesture(perform: start)
                 .onLongPressGesture(perform: start)

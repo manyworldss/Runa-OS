@@ -187,6 +187,9 @@ struct Underlined: ViewModifier {
     let name: String
     /// The words that were put right, in small letters.
     let words: Set<String>
+    /// The name's own font. It doesn't reach the copy the line is drawn on by itself, and in
+    /// another font the line sits under the wrong letters.
+    let font: Font
     @State private var drawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -206,6 +209,8 @@ struct Underlined: ViewModifier {
             .overlay(alignment: .topLeading) {
                 if !words.isEmpty {
                     Text(line)
+                        .font(font)
+                        .lineLimit(2)
                         .mask(alignment: .leading) { Rectangle().padding(-4).scaleEffect(x: drawn || reduceMotion ? 1 : 0, anchor: .leading) }
                         .accessibilityHidden(true)
                 }

@@ -185,7 +185,7 @@ final class WalkTests: XCTestCase {
         // A tap there brings it to the top. Its page opens from its name (`testBringingOneUp`), or here on Week.
         if onToday {
             button(name).tap()
-            XCTAssertTrue(app.buttons["Did it"].firstMatch.waitForExistence(timeout: 4) && says.contains(name), "it didn't come up to the top: \(says)")
+            XCTAssertTrue(app.buttons["Did it"].firstMatch.waitForExistence(timeout: 4) && text("\(name).").exists, "it didn't come up to the top")
         }
         openTodos()
 
@@ -547,7 +547,7 @@ final class WalkTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Make a list"].firstMatch.waitForExistence(timeout: 80), "no list came up: \(onScreen)")
         sleep(1)
-        XCTAssertTrue(has("Gemini put a misheard word right"), "it doesn't say it changed a word")
+        XCTAssertTrue(has("Gemini fixed a misheard word"), "it doesn't say it changed a word")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Pack for Miami'")).firstMatch.exists, "the word wasn't put right")
         shot("gemini-heard")
     }
