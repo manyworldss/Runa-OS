@@ -64,6 +64,40 @@ public struct Opening: Equatable, Sendable {
             case .need(let need): need.name
             }
         }
+
+        /// The button that says it's done, in the words you'd use for it.
+        public var didTitle: String {
+            switch source {
+            case .need(let need):
+                switch need.kind {
+                case .gift: "Got one"
+                case .pack: "Packed"
+                case .prepare: "Did it"
+                }
+            case .todo(let todo): Self.didTitle(todo.name)
+            }
+        }
+
+        public static func didTitle(_ name: String) -> String {
+            switch ThingKind.of(name) {
+            case .call: "I called"
+            case .shopping: "Got them"
+            case .gift: "Got one"
+            default: "Did it"
+            }
+        }
+
+        public var kind: ThingKind {
+            switch source {
+            case .need(let need):
+                switch need.kind {
+                case .gift: .gift
+                case .pack: .pack
+                case .prepare: .study
+                }
+            case .todo(let todo): .of(todo.name)
+            }
+        }
     }
 
     /// What you just did with something, said back once.
@@ -85,6 +119,20 @@ public struct Opening: Equatable, Sendable {
         }
     }
 
+    /// The words one at a time, the way `WordFlow` splits them, each still knowing what it names.
+    /// "gift." is two pieces: the name, and the full stop that isn't part of it.
+    public static func words(_ parts: [Part]) -> [[Part]] {
+        var all: [[Part]] = [[]]
+        for part in parts {
+            func piece(_ text: String) -> Part { if case .thing(_, let id) = part { .thing(text, id: id) } else { .words(text) } }
+            for (place, word) in part.text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == " " || $0 == "\n" }).enumerated() {
+                if place > 0, all.last?.isEmpty == false { all.append([]) }
+                if !word.isEmpty { all[all.count - 1].append(piece(String(word))) }
+            }
+        }
+        return all.filter { !$0.isEmpty }
+    }
+
     public struct Statement: Equatable, Sendable {
         /// Where you are in the day, or what you just did. Always the rules' words, so it's there
         /// at once.
@@ -95,7 +143,8 @@ public struct Opening: Equatable, Sendable {
         public let lead: String?
         public let byAI: Bool
 
-        public var text: String { ([first] + [rest.map(\.text).joined()]).filter { !$0.isEmpty }.joined(separator: " ") }
+        public var parts: [Part] { (first.isEmpty ? [] : [.words(rest.isEmpty ? first : first + " ")]) + rest }
+        public var text: String { parts.map(\.text).joined() }
     }
 
     /// Most pressing first. What you've said "not now" to is at the end.
@@ -106,6 +155,8 @@ public struct Opening: Equatable, Sendable {
     let did: Did?
     /// Something you gave a time to that's on now, or about to be.
     public let onNow: Agenda.Row?
+    /// What you've said not to send, by name (`CalendarItem.kindKey`).
+    let keptBack: Set<String>
     let now: Date
     let calendar: Calendar
 
@@ -131,9 +182,10 @@ public struct Opening: Equatable, Sendable {
     ///   - needs: what's coming up that calls for something.
     ///   - missed: when an open to-do was planned for, if that went by (`WeekPlan.stillOpen`).
     ///   - later: things you've said "not now" to today.
+    ///   - keptBack: events you've said not to send. Still yours to see, and left out of what's sent.
     public static func make(week: Insights.Week, items: [CalendarItem], todos: [Todo], planned: Set<String>, needs: [EventNeed],
                             missed: [String: Date] = [:], held: WeekPlan.Held, later: Set<String> = [], did: Did? = nil,
-                            now: Date, calendar: Calendar) -> Opening {
+                            keptBack: Set<String> = [], now: Date, calendar: Calendar) -> Opening {
         let events = items.filter { !$0.isMedicine && !$0.title.hasPrefix(Agenda.planPrefix) }.sorted { $0.start < $1.start }
         // Something that happens every week isn't what a to-do is for.
         let times = Dictionary(events.map { (name($0), 1) }, uniquingKeysWith: +)
@@ -203,7 +255,7 @@ public struct Opening: Equatable, Sendable {
         case .next(let row) where row.todo != nil && row.start.timeIntervalSince(now) <= Agenda.soon: row
         default: nil
         }
-        return Opening(things: things, skipped: later, days: days, did: did, onNow: onNow, now: now, calendar: calendar)
+        return Opening(things: things, skipped: later, days: days, did: did, onNow: onNow, keptBack: keptBack, now: now, calendar: calendar)
     }
 
     /// What a need is for, by name: "Maya's birthday", "Miami", "Google interview".
@@ -307,6 +359,56 @@ public struct Opening: Equatable, Sendable {
         return Statement(first: first, rest: join([opening(for: lead), waiting(besides: lead)]), lead: lead.id, byAI: false)
     }
 
+    /// One you tapped, by itself: what it's for, and when it fits.
+    public func about(_ id: String) -> Statement? {
+        guard let thing = things.first(where: { $0.id == id }) else { return nil }
+        let said: [Part]
+        let free = thing.slot.map { "\(spoken($0.start)) is free" }
+        if case .todo = thing.source, thing.missed == nil, (thing.event?.start ?? .distantPast) <= now {
+            let name = Part.thing(thing.name, id: thing.id)
+            if let event = thing.event {
+                said = [.words("\(event.title) is over, and "), name, .words(" is still open.\(free.map { " \($0.capitalizedFirst)." } ?? "")")]
+            } else if let by = thing.by, by >= calendar.startOfDay(for: now), thing.pull != .soon {
+                said = [name, .words(", by \(EventNeeds.spokenDay(by, now: now, calendar: calendar, bare: true)).\(free.map { " \($0.capitalizedFirst)." } ?? "")")]
+            } else if thing.by == nil {
+                said = [name, .words(" has no day yet\(free.map { ", and \($0)" } ?? "").")]
+            } else {
+                said = opening(for: thing)
+            }
+        } else {
+            said = opening(for: thing)
+        }
+        return Statement(first: "", rest: said, lead: id, byAI: false)
+    }
+
+    /// What else needs you soon, and what doesn't: the two lists under it. Ours: within three days.
+    public func also(besides lead: String?) -> [Thing] { things.filter { $0.id != lead && isSoon($0) } }
+    public func canWait(besides lead: String?) -> [Thing] { things.filter { $0.id != lead && !isSoon($0) } }
+
+    private func isSoon(_ thing: Thing) -> Bool {
+        guard thing.pull != .over, !skipped.contains(thing.id) else { return false }
+        if thing.pull <= .week { return true }
+        return thing.by.map { (calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: $0)).day ?? 0) <= 3 } ?? false
+    }
+
+    /// Under its name in a list: "By Thu", "Was 4 PM", "From Wed".
+    public func note(_ thing: Thing) -> String? {
+        if let missed = thing.missed {
+            return calendar.isDate(missed, inSameDayAs: now) ? "Was \(time(missed))" : "Was \(TodoLoad.dayText(missed, now: now, calendar: calendar).replacingOccurrences(of: "from ", with: "")) \(time(missed))"
+        }
+        return thing.by.map { TodoLoad.isPastDue($0, now: now, calendar: calendar) ? TodoLoad.dueLabel($0, now: now, calendar: calendar)
+            : TodoLoad.duePhrase($0, now: now, calendar: calendar).capitalizedFirst }
+    }
+
+    /// "6 PM", "Thu 5:30 PM": a time in a list or on a button, where the day is said only when it isn't today.
+    public static func short(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let clock = Formats.time(date, calendar: calendar)
+        if calendar.isDate(date, inSameDayAs: now) { return clock }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        let day = (-6...6).contains(days) ? calendar.shortWeekdaySymbols[calendar.component(.weekday, from: date) - 1] : Formats.shortDate(date, calendar: calendar)
+        return "\(day) \(clock)"
+    }
+
     /// Nothing left to bring up.
     var closing: String {
         things.contains { $0.pull != .over } ? "That's everything for now." : "Nothing on your list is waiting for a time."
@@ -394,7 +496,7 @@ public struct Opening: Equatable, Sendable {
     private func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
 
     /// "6 PM tonight", "tomorrow at 12 PM", "Thursday at 5:30 PM", "January 24 at 10 AM".
-    func spoken(_ date: Date) -> String {
+    public func spoken(_ date: Date) -> String {
         let day = EventNeeds.spokenDay(date, now: now, calendar: calendar, bare: true)
         return day == "today" ? "\(time(date)) \(calendar.component(.hour, from: date) >= 18 ? "tonight" : "today")" : "\(day) at \(time(date))"
     }
@@ -420,6 +522,7 @@ extension Opening {
         var sent = 0
         let schedule = days.compactMap { entry -> String? in
             let lines = entry.items.compactMap { item -> String? in
+                guard !keptBack.contains(Self.name(item)) else { return nil }
                 let isPlan = item.title.hasPrefix(Agenda.planPrefix)
                 let title = OutsideAsk.sendable(isPlan ? String(item.title.dropFirst(Agenda.planPrefix.count)) : item.title)
                 guard !title.isEmpty, sent < Self.mostEvents else { return nil }
@@ -435,7 +538,7 @@ extension Opening {
         let open = listed.enumerated().map { place, thing -> String in
             var line = "\(place + 1). \(OutsideAsk.sendable(thing.name))."
             if case .need = thing.source { line += " Not on their list. Nobody has written it down." }
-            if let event = thing.event, event.start > now || thing.pull != .over {
+            if let event = thing.event, event.start > now || thing.pull != .over, !keptBack.contains(Self.name(event)) {
                 line += " For \(OutsideAsk.sendable(event.title)), \(event.isAllDay || event.start == calendar.startOfDay(for: event.start) ? day(event.start) : dayAndTime(event.start))."
             }
             if let missed = thing.missed { line += " Was planned for \(dayAndTime(missed)), still open." }
@@ -451,12 +554,23 @@ extension Opening {
         Open:
         \(open.isEmpty ? "Nothing." : open.joined(separator: "\n"))
 
-        Already said: \(first)
+        Already said: \(namesKeptBack(first) ? "what's on now or next, and when." : first)
         """
     }
 
     /// What's put to the AI, by the number it answers with.
-    var listed: [Thing] { Array(things.filter { !skipped.contains($0.id) && $0.pull != .over }.prefix(Self.mostThings)) }
+    var listed: [Thing] {
+        Array(things.filter { thing in
+            guard !skipped.contains(thing.id), thing.pull != .over else { return false }
+            // What an event calls for says which event it is.
+            guard case .need(let need) = thing.source, !keptBack.isEmpty else { return true }
+            return !days.flatMap(\.items).contains { keptBack.contains(Self.name($0)) && $0.start == need.event }
+        }.prefix(Self.mostThings))
+    }
+
+    private func namesKeptBack(_ text: String) -> Bool {
+        !keptBack.isEmpty && days.flatMap(\.items).contains { keptBack.contains(Self.name($0)) && text.contains($0.title) }
+    }
 
     public static let instructions = """
     You write the two or three sentences a person sees when they open their day planner. You get what is on their calendar and what is open.

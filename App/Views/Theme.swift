@@ -29,9 +29,6 @@ enum Theme {
     /// The second tone inside an icon (`Accent.lamp`).
     static var iconGlow: Color { Color(AccentStore.shared.accent.lamp) }
 
-    /// How full a day is, in the strip (`Accent.dayFill`).
-    static var dayFill: Color { Color(AccentStore.shared.accent.dayFill(on: look)) }
-
     /// The most pressing to-do's day (`Accent.soon`).
     static var soon: Color { Color(AccentStore.shared.accent.soon(on: look)) }
 

@@ -1,0 +1,630 @@
+#if os(iOS)
+import SwiftUI
+
+// What Today opens on (`Opening`): the date and a small light, what matters now in words, what
+// you can do about it, and three lists under it. The owner chose the prototype on Dec 28.
+
+// MARK: - The top
+
+/// The date and the light, with Settings. It stays put while the page scrolls under it.
+struct OpeningTop: View {
+    let model: RunaModel
+    /// What's being said, and whether more of it is on its way.
+    let says: String
+    let isWriting: Bool
+    let openSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            SkyMark(share: model.settledShare, says: says, isWriting: isWriting)
+                .frame(width: 48, height: 48)
+            ChangingWords(model.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                .font(Theme.sans(.subheadline, .medium))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Space.s)
+            SettingsButton(action: openSettings)
+        }
+        .padding(.horizontal, Space.words)
+        .padding(.bottom, Space.s)
+        .background(Theme.background.ignoresSafeArea(edges: .top))
+        .zIndex(1)
+    }
+}
+
+/// Your theme's light, small. It comes up, or in Eclipse the moon moves off it, as what needs you
+/// soon gets a time or gets done. The marks round it turn when the words change, and keep turning
+/// while more are being written, so you can see Runa took in what you did.
+struct SkyMark: View {
+    let share: Double
+    let says: String
+    let isWriting: Bool
+    @State private var turn = 0.0
+    @State private var turns = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { space in
+            let side = min(space.size.width, space.size.height), picture = AccentStore.shared.accent.picture
+            ZStack {
+                Marks()
+                    .stroke(Theme.text.opacity(0.75), lineWidth: 0.75)
+                    .rotationEffect(.degrees(turn))
+                light(picture, side)
+                    .clipShape(Circle())
+                    .frame(width: side * 0.68, height: side * 0.68)
+                ring(picture)
+                    .frame(width: side * 0.74, height: side * 0.74)
+            }
+            .frame(width: side, height: side)
+        }
+        .accessibilityHidden(true)
+        .animation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.9), value: share)
+        .onChange(of: says) { spin() }
+        .task(id: isWriting) {
+            while isWriting, !Task.isCancelled {
+                spin()
+                try? await Task.sleep(for: .milliseconds(1050))
+            }
+        }
+    }
+
+    private func spin() {
+        guard !reduceMotion else { return }
+        turns += 1
+        withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 1.1)) { turn += 60 }
+    }
+
+    /// Eclipse's runs through its colors as it turns. The other themes have the one.
+    @ViewBuilder private func ring(_ picture: Accent.Picture) -> some View {
+        if picture == .moon, !reduceMotion {
+            let colors = [Theme.accent, Color(Accent.ring[0]), Color(Accent.ring[1]), Theme.accent]
+            Color.clear.phaseAnimator(Array(colors.indices), trigger: turns) { view, step in
+                view.overlay { Circle().stroke(colors[step], lineWidth: 1.75) }
+            } animation: { _ in .linear(duration: 0.36) }
+        } else {
+            Circle().stroke(Theme.accent, lineWidth: 1.75)
+        }
+    }
+
+    @ViewBuilder private func light(_ picture: Accent.Picture, _ side: CGFloat) -> some View {
+        let across = side * 0.68
+        if picture == .moon {
+            ZStack {
+                Circle().fill(Theme.text)
+                Circle().fill(Theme.background).offset(x: -across * (0.2 + 0.85 * share))
+            }
+        } else {
+            ZStack {
+                Rectangle().fill(Theme.cardBackground)
+                Circle().fill(Theme.iconGlow)
+                    .frame(width: across * 0.52, height: across * 0.52)
+                    .offset(y: across * (0.3 - 0.36 * share))
+                Land(picture: picture).fill(Theme.accentText)
+            }
+        }
+    }
+
+    /// 72 short lines, every other one longer.
+    private struct Marks: Shape {
+        func path(in rect: CGRect) -> Path {
+            let middle = CGPoint(x: rect.midX, y: rect.midY), whole = min(rect.width, rect.height) / 2
+            return Path { path in
+                for mark in 0..<72 {
+                    let angle = Double(mark) * .pi / 36, near = whole * 0.84, far = whole * (mark % 2 == 0 ? 1 : 0.93)
+                    path.move(to: CGPoint(x: middle.x + near * sin(angle), y: middle.y - near * cos(angle)))
+                    path.addLine(to: CGPoint(x: middle.x + far * sin(angle), y: middle.y - far * cos(angle)))
+                }
+            }
+        }
+    }
+
+    /// What stands in front of the light: hills, water, or a flat field.
+    private struct Land: Shape {
+        let picture: Accent.Picture
+
+        func path(in rect: CGRect) -> Path {
+            let base = rect.minY + rect.height * 0.7, tall = rect.height
+            return Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+                for x in stride(from: rect.minX, through: rect.maxX, by: 0.5) {
+                    let along = Double((x - rect.minX) / rect.width)
+                    let lift: Double = switch picture {
+                    case .hills: 0.1 * sin(along * 5 + 0.4) + 0.05 * sin(along * 11)
+                    case .sea: 0.035 * cos(along * 6 * .pi)
+                    case .sheaves: 0.07 * sin(along * .pi)
+                    case .field, .moon: 0
+                    }
+                    path.addLine(to: CGPoint(x: x, y: base - tall * lift))
+                }
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                path.closeSubpath()
+            }
+        }
+    }
+}
+
+// MARK: - What it says, and what you can do
+
+/// The words, and one solid button under them with the quiet ones after it.
+struct OpeningCard: View {
+    let model: RunaModel
+    let now: RunaModel.OpeningNow
+    @State private var ways: WaysSheet.About?
+    @ScaledMetric(relativeTo: .title) private var line: CGFloat = 34
+
+    var body: some View {
+        let lead = now.lead
+        VStack(alignment: .leading, spacing: Space.l) {
+            SayingWords(now.statement.parts, tap: tapped)
+                .font(Theme.daySentence)
+                .tracking(Theme.titleTracking)
+                .foregroundStyle(Theme.text)
+                // Room for three lines whatever it says, so what's under it doesn't jump.
+                .frame(maxWidth: .infinity, minHeight: line * 3, alignment: .topLeading)
+            if let lead, case .todo(let todo) = lead.source {
+                ListLine(model: model, name: todo.name)
+            }
+            if let lead {
+                actions(for: lead).id(lead.id).transition(.opacity)
+            } else if let todo = now.opening.onNow?.todo, now.statement.rest.isEmpty, !now.isWriting {
+                planned(todo).id(todo.id).transition(.opacity)
+            } else if now.isWriting {
+                // Where the buttons will be.
+                Color.clear.frame(height: Metrics.target * 2).accessibilityHidden(true)
+            } else if model.todos.isEmpty {
+                Text("Tap the mic and say what you need to do.")
+                    .font(Theme.sans(.body)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, Space.inside)
+        .padding(.top, Space.s)
+        .padding(.bottom, Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Motion.slide, value: now.statement)
+        .sheet(item: $ways) { about in WaysSheet(model: model, about: about) }
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaOpen opening:plan|done|later|ways|undo|2`: what a tap would do, a moment after it opens.
+        .task {
+            guard let step = DebugTour.argument("opening") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard let lead = model.openingNow?.lead else { return }
+            switch step {
+            case "plan", "undo": if let slot = lead.slot { model.plan(lead, at: slot) }
+            case "done": model.finish(lead)
+            case "later": model.putOff(lead)
+            case "ways": ways = .thing(lead)
+            default: if let place = Int(step), let other = model.opening?.things.dropFirst(place).first { model.choose(other.id) }
+            }
+            guard step == "undo" else { return }
+            try? await Task.sleep(for: .seconds(2))
+            model.undoReceipt()
+        }
+        #endif
+    }
+
+    /// A name in the sentence: that's what it's about now. The one it's already about opens.
+    private func tapped(_ id: String) {
+        Haptic.choice.play()
+        if let lead = now.lead, lead.id == id {
+            if case .todo(let todo) = lead.source { model.openTodo = OpenTodo(todo: todo) } else { ways = .thing(lead) }
+        } else {
+            withAnimation(Motion.slide) { model.choose(id) }
+        }
+    }
+
+    @ViewBuilder private func actions(for lead: Opening.Thing) -> some View {
+        // Several things to do for it: its page has them all. One thing is just planned.
+        let runway: RunaModel.RunwayNow? = if case .need(let need) = lead.source { model.runway(for: need) } else { nil }
+        let isBig = runway.map { !$0.isStarted && $0.missing.count + model.smartSteps(for: $0).count > 1 } ?? false
+        VStack(alignment: .leading, spacing: 0) {
+            pair {
+                if isBig, let runway {
+                    solid("Get ready") { Haptic.choice.play(); model.openRunway = OpenRunway(runway: runway.runway) }
+                    outlined(lead.didTitle) { Haptic.success.play(); act { model.finish(lead) } }
+                } else if let slot = lead.slot {
+                    solid("Plan it · \(Opening.short(slot.start, now: model.now, calendar: .current))") { Haptic.success.play(); act { model.plan(lead, at: slot) } }
+                        .accessibilityLabel("Plan it, \(now.opening.spoken(slot.start))")
+                    outlined(lead.didTitle) { Haptic.success.play(); act { model.finish(lead) } }
+                } else {
+                    solid(lead.didTitle) { Haptic.success.play(); act { model.finish(lead) } }
+                }
+            }
+            HStack(spacing: Space.xl) {
+                quiet("Another time") { Haptic.choice.play(); ways = .thing(lead) }
+                quiet("Not now") { Haptic.soft.play(); act { model.putOff(lead) } }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    /// Something you gave a time to, on now or about to be.
+    private func planned(_ todo: Todo) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            solid(Opening.Thing.didTitle(todo.name)) { Haptic.success.play(); act { model.toggleDone(todo) } }
+            quiet("Another time") { Haptic.choice.play(); ways = .planned(todo) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private func act(_ change: () -> Void) { withAnimation(Motion.slide) { change() } }
+
+    /// Beside each other, or one over the other when the words are large.
+    private func pair(@ViewBuilder _ buttons: () -> some View) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s, content: buttons)
+            VStack(alignment: .leading, spacing: Space.s, content: buttons)
+        }
+    }
+
+    private func label(_ title: String) -> some View {
+        Text(title)
+            .font(Theme.sans(.body, .semibold))
+            .lineLimit(1)
+            .padding(.horizontal, Space.l)
+            .frame(minHeight: Metrics.target + Space.xs)
+            .fixedSize()
+    }
+
+    private func solid(_ title: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            label(title).foregroundStyle(Theme.onAccent).background(ControlShape().fill(Theme.accentFill)).contentShape(ControlShape())
+        }
+        .buttonStyle(.press)
+    }
+
+    private func outlined(_ title: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            label(title).foregroundStyle(Theme.text).overlay { ControlShape().strokeBorder(Theme.text.opacity(0.22), lineWidth: 1) }.contentShape(ControlShape())
+        }
+        .buttonStyle(.press)
+    }
+
+    private func quiet(_ title: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Text(title).font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.muted)
+                .frame(minHeight: Metrics.target).contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+    }
+}
+
+// MARK: - One row for everything
+
+/// An icon, a name, and a time on the right. Everything on Today is one of these, so the names
+/// line up down the page and so do the times (the owner, Dec 28, about build 37's three kinds of
+/// row).
+struct ThingLine<Icon: View>: View {
+    let name: String
+    var note: String? = nil
+    var time: String? = nil
+    /// A time that's yours already, or on now, reads stronger than one that's only free.
+    var isSet = false
+    var isFirst = false
+    @ViewBuilder let icon: Icon
+    @Environment(\.dynamicTypeSize) private var size
+    private static var side: CGFloat { 24 }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.m) {
+            icon.frame(width: Self.side)
+            if size.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Space.hair) { words; when }
+            } else {
+                words
+                Spacer(minLength: Space.s)
+                when
+            }
+        }
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity, minHeight: Metrics.target + Space.s, alignment: .leading)
+        .overlay(alignment: .top) {
+            if !isFirst { Rectangle().fill(Theme.text.opacity(0.12)).frame(height: 1).padding(.leading, Self.side).padding(.leading, Space.m) }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: Space.hair) {
+            Text(name)
+                .font(Theme.sans(.body, .medium))
+                .foregroundStyle(Theme.text)
+                .multilineTextAlignment(.leading)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let note { Text(note).font(Theme.sans(.footnote)).foregroundStyle(Theme.muted).contentTransition(.numericText()) }
+        }
+    }
+
+    @ViewBuilder private var when: some View {
+        if let time {
+            Text(time)
+                .font(Theme.sans(.subheadline))
+                .monospacedDigit()
+                .foregroundStyle(isSet ? Theme.text : Theme.muted)
+                .contentTransition(.numericText())
+                .fixedSize()
+        }
+    }
+}
+
+/// A list with its name, as one block.
+struct ThingBlock<Rows: View>: View {
+    let title: String
+    @ViewBuilder let rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(Theme.sans(.subheadline, .semibold))
+                .foregroundStyle(Theme.muted)
+                .padding(.bottom, Space.xs)
+                .accessibilityAddTraits(.isHeader)
+            rows
+        }
+        .padding(.horizontal, Space.inside)
+        .padding(.top, Space.l)
+        .padding(.bottom, Space.s)
+        .dayBlock(corner: 20)
+    }
+}
+
+/// **Also open**, or **Can wait**. The time on the right is the one Runa is holding for it, with a
+/// question mark, because it's only free until you say so. Tap one and it's what the top is about.
+struct OpenThings: View {
+    let model: RunaModel
+    let title: String
+    let opening: Opening
+    let things: [Opening.Thing]
+    /// Only what needs you soon has a time beside it. What can wait doesn't need one yet.
+    var showsTimes = true
+    let choose: (String) -> Void
+    let openAll: () -> Void
+    @State private var ways: WaysSheet.About?
+    private static let most = 5
+
+    var body: some View {
+        ThingBlock(title: title) {
+            ForEach(Array(things.prefix(Self.most).enumerated()), id: \.element.id) { index, thing in
+                Button { Haptic.choice.play(); choose(thing.id) } label: {
+                    ThingLine(name: thing.name, note: opening.note(thing), time: showsTimes ? thing.slot.map(time) : nil, isFirst: index == 0) {
+                        RunaIcon(thing.kind.glyph, size: 24).foregroundStyle(Theme.text)
+                    }
+                }
+                .buttonStyle(.press)
+                .contextMenu { choices(thing) }
+                .accessibilityHint("Shows it at the top, with what you can do")
+                .transition(.landing)
+            }
+            if things.count > Self.most {
+                Button(action: openAll) {
+                    Text("See all \(things.count)").font(Theme.sans(.subheadline, .medium)).foregroundStyle(Theme.accentText)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+            }
+        }
+        .animation(Motion.slide, value: things)
+        .sheet(item: $ways) { about in WaysSheet(model: model, about: about) }
+    }
+
+    private func time(_ slot: DateInterval) -> String { Opening.short(slot.start, now: model.now, calendar: .current) + "?" }
+
+    @ViewBuilder private func choices(_ thing: Opening.Thing) -> some View {
+        Button(thing.didTitle, systemImage: "checkmark") { Haptic.success.play(); withAnimation(Motion.slide) { model.finish(thing) } }
+        if let slot = thing.slot {
+            Button("Plan it, \(opening.spoken(slot.start))", systemImage: "calendar.badge.plus") { Haptic.success.play(); withAnimation(Motion.slide) { model.plan(thing, at: slot) } }
+        }
+        Button("Another time", systemImage: "clock") { ways = .thing(thing) }
+        if case .todo(let todo) = thing.source {
+            Button("Open", systemImage: "square.and.pencil") { model.openTodo = OpenTodo(todo: todo) }
+        }
+    }
+}
+
+/// **Coming up**: what's on the calendar, and what you've given a time.
+struct ComingUp: View {
+    let model: RunaModel
+    let lines: [Agenda.Ahead]
+
+    var body: some View {
+        ThingBlock(title: "Coming up") {
+            ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                one(line, isFirst: index == 0).transition(.landing)
+            }
+        }
+        .animation(Motion.slide, value: lines)
+    }
+
+    @ViewBuilder private func one(_ line: Agenda.Ahead, isFirst: Bool) -> some View {
+        if let todo = line.todo {
+            Button { Haptic.choice.play(); model.openTodo = OpenTodo(todo: todo) } label: {
+                ThingLine(name: line.name, note: model.listLine(for: todo), time: line.when, isSet: true, isFirst: isFirst) {
+                    RunaIcon(ThingKind.of(todo.name).glyph, size: 24).foregroundStyle(Theme.text)
+                }
+            }
+            .buttonStyle(.press)
+            .accessibilityHint("Change it or move it")
+            .contextMenu { if let row = line.row { EventActions(model: model, item: row.item) } }
+        } else if let row = line.row {
+            Menu { EventActions(model: model, item: row.item) } label: {
+                ThingLine(name: line.name, time: line.when, isSet: row.state == .now, isFirst: isFirst) { mark(row.item) }
+            }
+            .menuStyle(.button)
+            .buttonStyle(.press)
+        } else {
+            ThingLine(name: line.name, time: line.when, isFirst: isFirst) { bar }
+        }
+    }
+
+    /// Someone else's time has a plain bar, so yours, with a picture, stands out.
+    private var bar: some View { Capsule().fill(Theme.text.opacity(0.2)).frame(width: 4, height: 22).accessibilityHidden(true) }
+
+    @ViewBuilder private func mark(_ item: CalendarItem) -> some View {
+        if item.looksLikeDeadline { EventMark(model: model, item: item) } else { bar }
+    }
+}
+
+// MARK: - Other ways
+
+/// **Another time**, and the other ways out when the answer isn't yes (`RunaModel+NotNow`): times
+/// that are free, half an hour instead, your own time, or letting go of it.
+struct WaysSheet: View {
+    enum About: Identifiable {
+        case thing(Opening.Thing)
+        case planned(Todo)
+
+        var id: String {
+            switch self {
+            case .thing(let thing): thing.id
+            case .planned(let todo): todo.id.uuidString
+            }
+        }
+    }
+
+    let model: RunaModel
+    let about: About
+    @Environment(\.dismiss) private var dismiss
+    @State private var isPicking = false
+
+    var body: some View {
+        VerticalPage {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(Theme.said(.title2)).fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, Space.m)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(times, id: \.start) { slot in
+                    way(when(slot.start).capitalizedFirst, slot.start == held?.start ? "Suggested" : "Free") { take(slot) }
+                }
+                if let held, held.duration > RunaModel.shortVersion, held.start > model.now {
+                    way("Just 30 minutes", when(held.start)) { take(DateInterval(start: held.start, duration: RunaModel.shortVersion)) }
+                }
+                way("Pick a time", "") { isPicking = true }
+                others
+            }
+            .padding(Space.words)
+        }
+        .runaSurface()
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .sheet(isPresented: $isPicking) {
+            PickTimeSheet(model: model, choices: [draft], chosen: draft, suggested: held?.start, day: held?.start ?? model.now,
+                          minutes: isNeed ? draft.minutes : nil, moving: isPlanned ? Todo.blockTitle(for: draft.name) : nil,
+                          confirmTitle: isPlanned ? "Move it" : "Put it on my calendar") { _, interval in take(interval) }
+        }
+    }
+
+    // MARK: What it's about
+
+    private var draft: Todo {
+        switch about {
+        case .planned(let todo): todo
+        case .thing(let thing):
+            switch thing.source {
+            case .todo(let todo): todo
+            case .need(let need): need.todo(calendar: .current)
+            }
+        }
+    }
+
+    private var name: String { Todo.shownName(draft.name) }
+    private var isPlanned: Bool { if case .planned = about { true } else { false } }
+    private var isNeed: Bool { if case .thing(let thing) = about, case .need = thing.source { true } else { false } }
+
+    /// The time it has, or the one being held for it.
+    private var held: DateInterval? {
+        switch about {
+        case .thing(let thing): thing.slot
+        case .planned(let todo): model.plannedTodos[todo.name].map { DateInterval(start: $0, duration: todo.blockMinutes * 60) }
+        }
+    }
+
+    private var times: [DateInterval] {
+        switch about {
+        case .thing(let thing): model.times(for: thing)
+        case .planned(let todo): model.pushOptions(for: todo)
+        }
+    }
+
+    private func when(_ date: Date) -> String { model.opening?.spoken(date) ?? model.whenText(date) }
+
+    private func take(_ slot: DateInterval) {
+        Haptic.success.play()
+        isPicking = false
+        dismiss()
+        withAnimation(Motion.slide) {
+            switch about {
+            case .thing(let thing): model.plan(thing, at: slot)
+            case .planned(let todo): if slot.start == held?.start { model.shorten(todo) } else { model.push(todo, to: slot) }
+            }
+        }
+    }
+
+    // MARK: The rest
+
+    @ViewBuilder private var others: some View {
+        if !isNeed, let instead = Todo.orderInstead(draft.name) {
+            way("\(instead) instead", "") { leave { model.orderInstead(draft) } }
+        }
+        switch about {
+        case .planned(let todo):
+            if let start = model.plannedTodos[todo.name] {
+                way("Take it off my calendar", "Stays on your list") { leave { model.freeUp(FreeUp(title: Todo.blockTitle(for: todo.name), start: start)) } }
+            }
+        case .thing(let thing):
+            switch thing.source {
+            // It has no day, so whether it matters now is yours to say, and this is when you'd say
+            // it. One with a day would lose it.
+            case .todo(let todo):
+                if todo.due == nil { way("No rush", "Stops coming up") { leave { model.setNoRush(todo) } } }
+            case .need(let need):
+                way("Don't bring this up again", "") { leave { model.skip(RunaModel.FoundNeed(need: need, slot: thing.slot ?? DateInterval(start: need.latest, duration: 0))) } }
+            }
+        }
+    }
+
+    private func leave(_ act: () -> Void) {
+        Haptic.soft.play()
+        dismiss()
+        withAnimation(Motion.slide) { act() }
+    }
+
+    private func way(_ title: String, _ note: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(spacing: Space.m) {
+                Text(title).font(Theme.sans(.body, .medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                Spacer(minLength: Space.s)
+                Text(note).font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted).multilineTextAlignment(.trailing)
+            }
+            .frame(maxWidth: .infinity, minHeight: Metrics.target + Space.s)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.text.opacity(0.12)).frame(height: 1) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.press)
+    }
+}
+
+extension ThingKind {
+    var glyph: Glyph {
+        switch self {
+        case .call: .call
+        case .shopping: .cart
+        case .gift: .gift
+        case .pack: .pack
+        case .study: .study
+        case .books: .books
+        case .papers: .papers
+        case .mail: .mail
+        case .pay: .card
+        case .travel: .plane
+        case .exercise: .barbell
+        case .write: .write
+        case .clean: .broom
+        case .other: .todo
+        }
+    }
+}
+#endif

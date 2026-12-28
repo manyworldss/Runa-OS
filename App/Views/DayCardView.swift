@@ -6,7 +6,7 @@ import SwiftUI
 /// `Breakdown ↗` and specific lenses (`Open`, `To-dos`, `Week`).
 struct DayCardView: View {
     let model: RunaModel
-    /// The day's sentence and level are already the title of the screen (`TodayHeader`,
+    /// The day's sentence and level are already the title of the screen (on iPhone once,
     /// iPhone), so the Day lens doesn't say them again.
     var sentenceAbove = false
     var onJumpToTodos: (() -> Void)? = nil

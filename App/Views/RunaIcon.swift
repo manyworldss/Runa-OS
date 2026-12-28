@@ -35,6 +35,19 @@ enum Glyph: String, CaseIterable {
     case keyboard
     case tap = "hand-tap"
     case grab = "hand-grabbing"
+    // What a to-do is (`ThingKind`).
+    case todo = "check-circle"
+    case call = "phone"
+    case cart = "shopping-cart"
+    case study = "graduation-cap"
+    case books
+    case papers = "identification-card"
+    case mail = "envelope-simple"
+    case card = "credit-card"
+    case plane = "airplane-tilt"
+    case barbell
+    case write = "note-pencil"
+    case broom
 
     var line: Image { Image(rawValue + "-line").renderingMode(.template) }
     var tint: Image { Image(rawValue + "-tint").renderingMode(.template) }

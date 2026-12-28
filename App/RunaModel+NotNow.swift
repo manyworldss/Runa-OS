@@ -6,30 +6,12 @@ import Foundation
 ///
 /// Until then the only answers were yes, another time you pick yourself, or no. Having a
 /// plan for when it doesn't work out helps people keep going, on top of having the plan
-/// (coping planning; Sniehotta, Schwarzer, Scholz & Schüz, 2005). So "Not now" is a short
-/// list of what you could do instead, and none of them is "no" unless you say so.
+/// (coping planning; Sniehotta, Schwarzer, Scholz & Schüz, 2005). So **Another time**
+/// is a short list of what you could do instead, and none of them is "no" unless you say so.
+/// **Not now** itself puts it off for today (`putOff`).
 extension RunaModel {
     /// The short version of anything: enough to start.
     static let shortVersion: TimeInterval = 30 * 60
-
-    // MARK: Something Runa brought up
-
-    /// When it comes back: tomorrow morning, or in three hours if tomorrow is too late.
-    private func returns(_ need: EventNeed) -> (at: Date, soon: Bool) {
-        let calendar = Calendar.current
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-        let morning = calendar.date(byAdding: .hour, value: settings.dayStartHour, to: tomorrow) ?? tomorrow
-        return need.latest.addingTimeInterval(-Double(need.minutes) * 60) > morning ? (morning, false) : (now.addingTimeInterval(3 * 3600), true)
-    }
-
-    func askAgainTitle(_ need: EventNeed) -> String { returns(need).soon ? "Ask me later" : "Ask me tomorrow" }
-
-    /// Not now, but don't drop it.
-    func snooze(_ found: FoundNeed) {
-        let need = found.need, back = returns(need)
-        settle(need, until: back.at)
-        say(back.soon ? "Back later today" : "Back tomorrow", undo: { [weak self] in self?.unsettle(need) })
-    }
 
     // MARK: Something you'd planned
 

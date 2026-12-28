@@ -72,8 +72,7 @@ struct PhoneView: View {
                             home: todayAgain,
                             openSettings: { showingSettings = true },
                             openWeek: { show(.week, planner: .time) },
-                            openTodos: { show(.week, planner: .task) },
-                            openVoice: openListening
+                            openTodos: { show(.week, planner: .task) }
                         )
                         .shown(tab == .today)
                         // Built the first time it's opened, then kept, so it keeps its place.

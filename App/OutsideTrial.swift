@@ -232,6 +232,17 @@ private struct SampleAsker: Asker {
             let answer: [String: Any] = ["heard": said.replacingOccurrences(of: "my ami", with: "Miami", options: .caseInsensitive),
                                          "things": [String](), "list": ["name": "", "items": [String]()] as [String: Any]]
             return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
+        case .opening:
+            // Leads with what's first on the list it was sent, so it holds up whenever it's asked.
+            let open = call.text.components(separatedBy: "Open:\n").last?.components(separatedBy: "\n").filter { $0.first?.isNumber == true } ?? []
+            guard let one = open.first else { return .failure(.unreadable) }
+            let name = one.dropFirst(3).prefix { $0 != "." }.lowercased()
+            let time = one.range(of: "Free time for it: ").map { one[$0.upperBound...].prefix { $0 != "." && $0 != "," } } ?? "today"
+            let event = one.range(of: " For ").map { String(one[$0.upperBound...].prefix { $0 != "." }) }
+            let line = event.map { "\($0.replacingOccurrences(of: ", ", with: " is ")), and nothing's set for it yet. \(time.prefix(1).uppercased() + time.dropFirst()) is free to [1: \(name)]." }
+                ?? "There's still [1: \(name)] to fit in, and \(time) is free."
+            let answer: [String: Any] = ["why": "", "pick": 1, "line": line, "wait": ""]
+            return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
         case .runway:
             return .success(#"{"steps":[{"todo":"Book a ride to the airport","days_before":2}],"pack":["Sunscreen","Sunglasses"]}"#)
         }

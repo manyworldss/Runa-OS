@@ -46,6 +46,119 @@ struct ChangingWords: View {
     }
 }
 
+/// What Runa says when you open it (`Opening`), with its things underlined: tap one and it's what
+/// this is about. When it changes, only the words that are different come and go. Longer than
+/// `ChangingWords` allows, so the new words come quicker, one right after another.
+struct SayingWords: View {
+    let parts: [Opening.Part]
+    let tap: (String) -> Void
+    @State private var said: Said
+    @ScaledMetric(relativeTo: .title) private var space: CGFloat = 7
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
+
+    private struct Said {
+        var flow: WordFlow
+        var pieces: [Int: [Opening.Part]]
+
+        init(_ parts: [Opening.Part]) {
+            flow = WordFlow(parts.map(\.text).joined())
+            pieces = [:]
+            place(parts)
+        }
+
+        mutating func change(to parts: [Opening.Part]) {
+            flow.change(to: parts.map(\.text).joined())
+            place(parts)
+        }
+
+        private mutating func place(_ parts: [Opening.Part]) {
+            pieces = Dictionary(zip(flow.words.map(\.id), Opening.words(parts)), uniquingKeysWith: { a, _ in a })
+        }
+
+        /// The thing the next word is still part of, so one line runs under the whole name.
+        func goesOn(after index: Int) -> String? {
+            guard index + 1 < flow.words.count, case .thing(_, let next) = pieces[flow.words[index + 1].id]?.first else { return nil }
+            return next
+        }
+    }
+
+    init(_ parts: [Opening.Part], tap: @escaping (String) -> Void) {
+        self.parts = parts
+        self.tap = tap
+        _said = State(initialValue: Said(parts))
+    }
+
+    private var things: [(name: String, id: String)] {
+        parts.compactMap { if case .thing(let name, let id) = $0 { (name, id) } else { nil } }
+    }
+
+    var body: some View {
+        Group {
+            if reduceMotion || size.isAccessibilitySize {
+                Text(linked)
+                    .contentTransition(.opacity)
+                    .environment(\.openURL, OpenURLAction { url in
+                        if let place = Int(url.lastPathComponent), things.indices.contains(place) { tap(things[place].id) }
+                        return .handled
+                    })
+            } else {
+                WordLines {
+                    Text("n n").hidden()
+                    Text("nn").hidden()
+                    ForEach(Array(said.flow.words.enumerated()), id: \.element.id) { index, word in
+                        self.word(said.pieces[word.id] ?? [.words(word.text)], next: said.goesOn(after: index))
+                            .transition(.word(word.turn, step: 0.022, most: 0.8))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(parts.map(\.text).joined())
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityActions {
+                    ForEach(things, id: \.id) { thing in Button(thing.name) { tap(thing.id) } }
+                }
+            }
+        }
+        .onChange(of: parts) { _, now in
+            withAnimation(Motion.slide) { said.change(to: now) }
+        }
+    }
+
+    private func word(_ pieces: [Opening.Part], next: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { index, piece in
+                switch piece {
+                case .words(let text):
+                    Text(text)
+                case .thing(let text, let id):
+                    Text(text)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(Theme.accent).frame(height: 2)
+                                .padding(.trailing, index == pieces.count - 1 && next == id ? -space : 0)
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { tap(id) }
+                }
+            }
+        }
+    }
+
+    /// The same as one piece of text, where a word can need two lines of its own.
+    private var linked: AttributedString {
+        var place = -1
+        return parts.reduce(into: AttributedString()) { all, part in
+            var piece = AttributedString(part.text)
+            if case .thing = part {
+                place += 1
+                piece.link = URL(string: "runa-thing:///\(place)")
+                piece.foregroundColor = Theme.text
+                piece.underlineStyle = .single
+            }
+            all += piece
+        }
+    }
+}
+
 /// Words in lines, the way text sets them, but each word its own piece.
 private struct WordLines: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -95,10 +208,10 @@ private struct Lifted: ViewModifier {
 
 extension AnyTransition {
     /// Up from under the line, in its turn; away over it, all at once.
-    fileprivate static func word(_ turn: Int) -> AnyTransition {
+    fileprivate static func word(_ turn: Int, step: Double = 0.05, most: Double = 0.42) -> AnyTransition {
         .asymmetric(
             insertion: .modifier(active: Lifted(away: true, by: 14), identity: Lifted(away: false, by: 0))
-                .animation(Motion.arrive.delay(0.1 + min(Double(turn) * 0.05, 0.42))),
+                .animation(Motion.arrive.delay(0.1 + min(Double(turn) * step, most))),
             removal: .modifier(active: Lifted(away: true, by: -12), identity: Lifted(away: false, by: 0))
                 .animation(.easeOut(duration: 0.2)))
     }

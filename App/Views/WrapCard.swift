@@ -6,10 +6,12 @@ import SwiftUI
 /// write and nothing scored; Runa drafts both from your calendar and to-dos.
 struct WrapCard: View {
     let model: RunaModel
+    /// Off on iPhone, where the top of Today has what's still open (`Opening`).
+    var showsTonight = true
     var openWeek: (() -> Void)? = nil
 
     var body: some View {
-        let day = model.tonight
+        let day = showsTonight ? model.tonight : nil
         let week = model.weekAhead
         if day != nil || week != nil {
             VStack(alignment: .leading, spacing: 0) {

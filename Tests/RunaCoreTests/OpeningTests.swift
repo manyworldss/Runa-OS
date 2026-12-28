@@ -35,7 +35,7 @@ final class OpeningTests: XCTestCase {
     /// - Parameters:
     ///   - bank: whether the bank call is still planned for Tuesday at 4 PM, as it is until then.
     private func opening(_ day: Int, _ hour: Double, without done: [String] = [], later: [String] = [], did: Opening.Did? = nil,
-                         extra: [Todo] = []) -> Opening {
+                         extra: [Todo] = [], keptBack: Set<String> = []) -> Opening {
         let now = at(day, hour)
         let list: [(String, Int?)] = [(Self.study, 3), ("Groceries", 2), ("Return the library books", 4), ("Renew my passport", 8), ("Call the bank", 1)]
         let todos = list.filter { !done.contains($0.0) }.map { Todo(name: $0.0, difficulty: .medium, minutes: nil, due: $0.1.map { at($0) }) } + extra
@@ -49,7 +49,7 @@ final class OpeningTests: XCTestCase {
         let held = WeekPlan.held(week: week, todos: todos, planned: planned, needs: needs, stillOpen: missed, now: now, calendar: calendar)
         let ids = Set(later.compactMap { name in todos.first { $0.name == name }?.id.uuidString ?? needs.first { $0.name == name }?.id })
         return Opening.make(week: week, items: items, todos: todos, planned: planned, needs: needs, missed: missed, held: held,
-                            later: ids, did: did, now: now, calendar: calendar)
+                            later: ids, did: did, keptBack: keptBack, now: now, calendar: calendar)
     }
 
     private func lead(_ opening: Opening) -> String? { opening.things.first { $0.id == opening.plain.lead }?.name }
@@ -209,5 +209,91 @@ final class OpeningTests: XCTestCase {
         let now = at(3, 17), week = Insights.week(upcoming: [link], past: [], now: now, window: .init(dayStartHour: 8, dayEndHour: 22), calendar: calendar)
         let facts = Opening.make(week: week, items: [link], todos: [], planned: [], needs: [], held: .init(), now: now, calendar: calendar).facts
         XCTAssertFalse(facts.contains("zoom") || facts.contains("@"), facts)
+    }
+
+    // MARK: Under it
+
+    func testWhatElseIsOpenAndWhatCanWait() {
+        let monday = opening(0, 7.5)
+        XCTAssertEqual(monday.also(besides: monday.plain.lead).map(\.name), ["Get a gift for Maya", "Groceries"])
+        XCTAssertEqual(monday.canWait(besides: monday.plain.lead).map(\.name), ["Return the library books", "Renew my passport"])
+        XCTAssertEqual(monday.also(besides: nil).map { monday.note($0) }, ["By Thu", "By Fri", "By Wed"])
+        let evening = opening(1, 20.5)
+        XCTAssertEqual(evening.things.first.flatMap(evening.note), "Was 4 PM")
+        // After the midterm, studying for it isn't something that needs you.
+        let after = opening(4, 17.6)
+        XCTAssertTrue(after.canWait(besides: after.plain.lead).contains { $0.name == Self.study })
+    }
+
+    func testOneYouTapped() {
+        let monday = opening(0, 7.5)
+        func about(_ name: String, in opening: Opening) -> String? { opening.things.first { $0.name == name }.flatMap { opening.about($0.id) }?.text }
+        XCTAssertEqual(about("Renew my passport", in: monday)?.hasPrefix("Renew my passport, by January 19."), true)
+        XCTAssertEqual(about("Groceries", in: monday)?.hasPrefix("Groceries, by Wednesday."), true)
+        XCTAssertEqual(about("Get a gift for Maya", in: monday)?.hasPrefix("Maya's birthday is on Saturday."), true)
+        XCTAssertEqual(about(Self.study, in: opening(4, 17.6))?.hasPrefix("Stats midterm is over, and Study for the stats midterm is still open."), true)
+        XCTAssertNil(monday.about("nothing"))
+    }
+
+    func testTheButtonsWords() {
+        XCTAssertEqual(["Call the bank", "Groceries", "Get mom a gift", "Return the library books"].map(Opening.Thing.didTitle), ["I called", "Got them", "Got one", "Did it"])
+        XCTAssertEqual(Opening.short(at(3, 17.5), now: at(0, 9), calendar: calendar), "Thu 5:30 PM")
+        XCTAssertEqual(Opening.short(at(0, 18), now: at(0, 9), calendar: calendar), "6 PM")
+        XCTAssertEqual(Opening.short(at(13, 18), now: at(0, 9), calendar: calendar), "Jan 24 6 PM")
+    }
+
+    /// Hold an event and say not to send it, and nothing about it goes, whatever it's for.
+    func testWhatYouKeepBackIsNotSent() {
+        let all = opening(0, 7.5)
+        XCTAssertTrue(all.facts.contains("Stats midterm"))
+        XCTAssertTrue(all.facts.contains("Maya's birthday"))
+        let key = CalendarItem(title: "Stats midterm", start: at(4, 9), end: at(4, 11)).kindKey
+        let birthday = CalendarItem(title: "Maya's birthday", start: at(5), end: at(6), isAllDay: true).kindKey
+        let some = opening(0, 7.5, keptBack: [key, birthday])
+        XCTAssertFalse(some.facts.contains("For Stats midterm"))
+        XCTAssertFalse(some.facts.contains("to 11 AM: Stats midterm"))
+        XCTAssertFalse(some.facts.contains("Maya's birthday"))
+        XCTAssertFalse(some.facts.contains("gift"))
+        XCTAssertTrue(some.facts.contains("Brunch with Maya"), "a different event, and it's fine to send")
+        XCTAssertEqual(some.things.count, all.things.count)
+        // The one that's next is named on the screen, not in what's sent.
+        let morning = opening(4, 7.5, keptBack: [key])
+        XCTAssertTrue(morning.first.contains("Stats midterm"))
+        XCTAssertFalse(morning.facts.contains("until Stats midterm"))
+    }
+
+    func testItsWordsKeepWhatTheyName() {
+        let said: [Opening.Part] = [.words("You're free. If there's no "), .thing("gift", id: "a"), .words(", noon is. Also open: "), .thing("Call the bank", id: "b"), .words(".")]
+        let words = Opening.words(said)
+        XCTAssertEqual(words.map { $0.map(\.text).joined() }, WordFlow(said.map(\.text).joined()).words.map(\.text))
+        XCTAssertEqual(words.first { $0.first?.text == "gift" }, [.thing("gift", id: "a"), .words(",")])
+        XCTAssertEqual(words.last, [.thing("bank", id: "b"), .words(".")])
+        XCTAssertEqual(opening(0, 7.5).plain.parts.first?.text, "You're free until Team standup at 9 AM. ")
+    }
+
+    func testKindsOfThings() {
+        let kinds: [(String, ThingKind)] = [("Call the bank", .call), ("Groceries", .shopping), ("Get a gift for Maya", .gift), ("Return the library books", .books),
+                                            ("Book a dentist", .other), ("Book flights to Miami", .travel), ("Renew my passport", .papers), ("Study for the stats midterm", .study),
+                                            ("Pack for Miami", .pack), ("Email the library", .mail), ("Pay rent", .pay), ("Do the laundry", .clean), ("Order groceries", .other), ("New headset", .other)]
+        for (name, kind) in kinds { XCTAssertEqual(ThingKind.of(name), kind, name) }
+    }
+
+    func testComingUp() {
+        func days(_ now: Date) -> [(day: Date, holds: Agenda.Day)] {
+            let studying = Todo(name: Self.study, difficulty: .medium, minutes: nil, due: at(3))
+            let all = events + [CalendarItem(title: "Focus · " + Self.study, start: at(3, 18), end: at(3, 19))]
+            return (0..<7).map { ahead in
+                let day = calendar.date(byAdding: .day, value: ahead, to: calendar.startOfDay(for: now))!
+                return (day, Agenda.day(day, items: all.filter { calendar.isDate($0.start, inSameDayAs: day) }, todos: [studying], planned: [Self.study: at(3, 18)], now: now, calendar: calendar))
+            }
+        }
+        // A full day: only today, and what you've set aside for Thursday.
+        let monday = Agenda.comingUp(days(at(0, 9.5)), now: at(0, 9.5), calendar: calendar)
+        XCTAssertEqual(monday.map { "\($0.when) \($0.name)" }, ["Now Team standup", "1 PM Design review", "5:30 PM Stats class", "Thu 6 PM " + Self.study])
+        XCTAssertEqual(monday.last?.todo?.name, Self.study)
+        // In the evening, tomorrow.
+        let friday = Agenda.comingUp(days(at(4, 17.6)), now: at(4, 17.6), calendar: calendar)
+        XCTAssertEqual(friday.map { "\($0.when) \($0.name)" }, ["7 PM Dinner with Priya", "Sat Maya's birthday", "Sat 11 AM Brunch with Maya"])
+        XCTAssertEqual(Set(friday.map(\.id)).count, friday.count)
     }
 }

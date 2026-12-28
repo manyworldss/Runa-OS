@@ -47,16 +47,6 @@ final class RunaModel {
     var cardAnswers: [String: String] = [:]
     /// When you last answered a suggestion, so another doesn't follow on its heels.
     var lastAnsweredAt: Date?
-    /// When you last answered something an event calls for (`RunaModel+Needs`).
-    /// Kept across launches: reopening the app isn't a reason to ask again.
-    var lastNeedAt = UserDefaults.standard.object(forKey: "lastNeedAt") as? Date {
-        didSet {
-            #if DEBUG && targetEnvironment(simulator)
-            if PictureWeek.isOn { return }
-            #endif
-            UserDefaults.standard.set(lastNeedAt, forKey: "lastNeedAt")
-        }
-    }
     /// The day a to-do had before a time you gave it moved that day (`DayAndTime`), by the
     /// block's id, so taking the time back puts the day back too.
     @ObservationIgnored var daysBefore: [String: DayBefore] = [:]
@@ -85,6 +75,8 @@ final class RunaModel {
     let outside = OutsideTrial()
     /// What that model worked out by itself, for runways (`Smart`).
     let smart = Smart()
+    /// The top of Today: what you just did, what can wait, and what an AI wrote about it.
+    let openingWords = OpeningWords()
     /// What the evening notifications were last planned with, to avoid re-planning.
     @ObservationIgnored var plannedNudges: [String] = []
     /// The slower half of the week, waiting for a pause in your taps (see `updateInsights`).

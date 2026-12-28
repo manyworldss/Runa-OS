@@ -1,29 +1,18 @@
 import Foundation
 import NaturalLanguage
 
-/// What something coming up calls for (`EventNeeds`), offered at the top of Today with a
-/// time for it. One at a time, and quiet for an hour after you've answered one.
+/// What something coming up calls for (`EventNeeds`). `Opening` weighs them against your own
+/// to-dos and says the one that matters now; the rest are under **Also open**.
 extension RunaModel {
     struct FoundNeed: Equatable {
         let need: EventNeed
         let slot: DateInterval
     }
 
-    /// The one to offer now, if any.
-    var need: FoundNeed? {
-        guard !needsQuiet else { return nil }
-        let today = Calendar.current.startOfDay(for: now)
-        return openNeeds.first { found in
-            // After a no to one birthday, the next person's waits for another day.
-            found.slot != nil && !(settings.dismissals[found.need.kind.group] ?? []).contains { $0 >= today }
-        }.flatMap { found in found.slot.map { FoundNeed(need: found.need, slot: $0) } }
-    }
-
     /// All of them that you haven't answered or turned off, with a time if there is one.
     /// For when you ask ("What am I forgetting?"), so nothing is held back for later.
     var openNeeds: [(need: EventNeed, slot: DateInterval?)] {
-        let answered = dismissedInsightIDs
-        let open = foundNeeds.filter { !settings.hiddenInsights.contains($0.kind.group) && !answered.contains($0.id) }
+        let open = waitingNeeds
         // The time held for it this week. Past that, the first that isn't meant for something else.
         var taken = heldTimes.except(nil)
         return open.map { need in
@@ -35,8 +24,11 @@ extension RunaModel {
         }
     }
 
-    /// You've just answered one, so nothing else is asked for a while.
-    var needsQuiet: Bool { lastNeedAt.map { now.timeIntervalSince($0) < 3600 } ?? false }
+    /// The same, before looking for a time.
+    var waitingNeeds: [EventNeed] {
+        let answered = dismissedInsightIDs
+        return foundNeeds.filter { !settings.hiddenInsights.contains($0.kind.group) && !answered.contains($0.id) }
+    }
 
     private var foundNeeds: [EventNeed] {
         guard calendarService.hasAccess else { return [] }
@@ -85,18 +77,15 @@ extension RunaModel {
             })
     }
 
-    /// Answered, for as long as it's about (or until a time you'd rather be asked);
-    /// synced, so another device doesn't ask again.
-    func settle(_ need: EventNeed, until: Date? = nil) {
+    /// Answered, for as long as it's about; synced, so another device doesn't ask again.
+    func settle(_ need: EventNeed) {
         var expiring = settings.dismissedInsights.filter { $0.value > now }
-        expiring[need.id] = until ?? need.event.addingTimeInterval(86_400)
+        expiring[need.id] = need.event.addingTimeInterval(86_400)
         settings.dismissedInsights = expiring
-        lastNeedAt = now
     }
 
     func unsettle(_ need: EventNeed) {
         settings.dismissedInsights[need.id] = nil
-        lastNeedAt = nil
     }
 }
 

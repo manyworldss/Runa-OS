@@ -95,7 +95,7 @@ extension Theme {
         #endif
     }
 
-    /// The day's sentence at the top of Today (`TodayHeader`): the title of the screen,
+    /// The day's sentence at the top of Today (`OpeningCard`): the title of the screen,
     /// so a step under `screenTitle` because it runs to two lines.
     static var daySentence: Font {
         #if os(iOS)

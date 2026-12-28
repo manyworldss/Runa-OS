@@ -14,8 +14,8 @@ import SwiftUI
 /// - **The word is underlined** (`Underlined`): what an AI changed in what you said.
 ///
 /// Dec 27 brought in the motion from the theme designs, by the same rule: **words change in
-/// place** (`ChangingWords`), **the ring goes to the day** (`StripRing`), **a plan flies to its
-/// day** (`Flying`), **the voice panel opens out of the mic** and closes into it, **a week is drawn
+/// place** (`ChangingWords`, `SayingWords`), **the marks turn** when what's said at the top of Today
+/// changes (`SkyMark`), **the voice panel opens out of the mic** and closes into it, **a week is drawn
 /// from morning to night** (`DrawnAcross`) and **a theme spreads from your finger** (`InkSpread`).
 ///
 /// Nothing moves by itself for show, nothing holds you up (a tap counts at once, the motion

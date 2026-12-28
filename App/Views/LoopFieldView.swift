@@ -15,7 +15,7 @@ import SwiftUI
 /// finger.
 struct LoopFieldView: View {
     let model: RunaModel
-    /// False on iPhone Today where `TodayHeader` already names the day (avoids repeating
+    /// False where the screen already names the day (avoids repeating
     /// "Tomorrow" three times above the fold). True on Mac where there is no header above.
     var showsDayLabel = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

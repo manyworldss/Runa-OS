@@ -156,7 +156,7 @@ struct WhatsSent: View {
                 .font(Theme.sans(.subheadline))
                 .foregroundStyle(Theme.accentText)
                 if showingInstructions {
-                    Text(([OutsideAsk.instructions] + (byItself.isEmpty ? [] : [HeardAsk.instructions, RunwayAsk.instructions])).joined(separator: "\n\n"))
+                    Text(([OutsideAsk.instructions] + (byItself.isEmpty ? [] : [Opening.instructions, HeardAsk.instructions, RunwayAsk.instructions])).joined(separator: "\n\n"))
                         .font(Theme.sans(.footnote)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -178,7 +178,8 @@ struct WhatsSent: View {
     /// What goes by itself, as it would go now.
     private var examples: [(title: String, text: String)] {
         let voice = HeardAsk.make(said: "Whatever you say goes here", names: model.namesToSend).map { [(title: "When you add something by voice", text: $0.text)] } ?? []
-        return voice + model.runwayAsks.map { (title: "To get ready for \($0.runway.name)", text: $0.text) }
+        let top = model.opening.map { [(title: "For the top of Today", text: $0.facts)] } ?? []
+        return top + voice + model.runwayAsks.map { (title: "To get ready for \($0.runway.name)", text: $0.text) }
     }
 }
 
@@ -201,12 +202,12 @@ struct OutsideSetting: View {
         }
         Toggle(isOn: Binding(get: { trial.helps }, set: { on in
             trial.helps = on
-            if on { model.lookAhead() } else { model.smart.forget() }
+            if on { model.lookAhead() } else { model.smart.forget(); model.openingWords.forget() }
         })) {
             VStack(alignment: .leading, spacing: Space.hair) {
                 Text("Let Gemini help as I go")
                 // Turning it on is the yes, so everything it sends is in this sentence.
-                Text("It works out what you mean when you talk to Runa, asks if something isn't clear, and thinks of what a trip needs. Google gets what you say and what you answer, names from your lists and calendar, and what you're getting ready for. Medical things, and anything you mark, stay on this phone.")
+                Text("It says what matters now at the top of Today, works out what you mean when you talk to Runa, and thinks of what a trip needs. Google gets your open to-dos, the next week of your calendar, what you say to Runa, and what you're getting ready for. Medicine, and events you mark, stay on this phone.")
                     .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }

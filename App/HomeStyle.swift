@@ -6,18 +6,17 @@ import Foundation
 /// themselves over ones that rearrange themselves (Findlater & McGrenere, 2004), and
 /// starting from a few presets keeps the choice quick (Hick's law).
 ///
-/// On iPhone the day is always there (the week strip, the one thing to do, the list), and
-/// these are what comes under it. New installs start with Simple since Dec 21 (the owner:
+/// On iPhone what matters now is always there (`Opening`, with its three lists), and these are
+/// what comes under it. New installs start with Simple since Dec 21 (the owner:
 /// "start small, make sure it's all working, and then build off of that").
 enum HomeSection: String, CaseIterable, Identifiable {
     case wrap, graphic, card, todos, worth, schedule
 
     var id: String { rawValue }
 
-    /// What this device has. The iPhone's Today is its one bold block and the day's list
-    /// (`TodayView`), so the day card, to-dos and coming up aren't separate sections there.
-    /// The day graphic came off the iPhone on Dec 22: it said again what the strip and the
-    /// list say, and a scroll that began on it went nowhere (Design/Decisions.md).
+    /// What this device has. The iPhone's Today is its opening and the lists under it
+    /// (`TodayView`), so the day card, to-dos and coming up aren't separate sections there, and
+    /// what's still open tonight is the opening's job.
     static var offered: [HomeSection] {
         #if os(iOS)
         return [.wrap, .worth]
@@ -28,7 +27,11 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        #if os(iOS)
+        case .wrap: return "Your week"
+        #else
         case .wrap: return "Tonight and Your week"
+        #endif
         case .graphic: return "Day graphic"
         case .card: return "Day card"
         case .todos: return "To-dos"
@@ -39,7 +42,11 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
+        #if os(iOS)
+        case .wrap: return "The week ahead, on the day it starts."
+        #else
         case .wrap: return "What's still open tonight, and the week ahead on the day it starts."
+        #endif
         case .graphic: return "Your day drawn as a bar, ring, arc or line."
         case .card: return "Today or tomorrow in a sentence, with its events and to-dos."
         case .todos: return "Your next few to-dos."
@@ -65,7 +72,7 @@ enum HomeStyle: String, CaseIterable, Identifiable {
     var summary: String {
         #if os(iOS)
         switch self {
-        case .simple: return "What to do now, your day as one list, and what's still open tonight."
+        case .simple: return "What matters now, what's coming up, and what can wait."
         case .standard: return "Simple, plus Worth knowing: what Runa noticed in the week ahead."
         case .full: return "Standard, plus when each to-do could fit."
         }

@@ -46,6 +46,34 @@ public enum Agenda {
 
     static let planPrefix = "Focus · "
 
+    /// A line under "Coming up": something on the calendar, or a time you set aside.
+    public struct Ahead: Equatable, Sendable, Identifiable {
+        public let id: String
+        public let name: String
+        /// "9 AM", "Now", "Fri 9 AM", "Today".
+        public let when: String
+        /// The event, or the block, for what you can do about it.
+        public let row: Row?
+        public var todo: Todo? { row?.todo }
+    }
+
+    /// The rest of today in order. Tomorrow too when today has little left, since from the evening
+    /// that's the day you're in. And whatever you've set aside later in the week, so something you
+    /// just planned is somewhere you can see it.
+    /// - Parameter days: today and the ones after it, in order (`day`).
+    public static func comingUp(_ days: [(day: Date, holds: Day)], now: Date, calendar: Calendar) -> [Ahead] {
+        guard let today = days.first else { return [] }
+        let left = today.holds.rows.filter { !$0.item.isMedicine }.count
+        return days.enumerated().flatMap { away, entry -> [Ahead] in
+            let isShown = away == 0 || (away == 1 && left < 3)
+            let name = away == 0 ? "Today" : calendar.shortWeekdaySymbols[calendar.component(.weekday, from: entry.day) - 1]
+            let whole = isShown ? entry.holds.allDay.map { Ahead(id: "\(name)|\($0.title)", name: $0.title, when: name, row: nil) } : []
+            return whole + entry.holds.rows.filter { isShown || $0.todo != nil }.map { row in
+                Ahead(id: row.id, name: row.name, when: row.state == .now ? "Now" : (away == 0 ? "" : name + " ") + Formats.time(row.start, calendar: calendar), row: row)
+            }
+        }
+    }
+
     /// - Parameters:
     ///   - items: everything on that day, medicine included (it's listed, and takes no time).
     ///   - todos: all to-dos.
