@@ -143,12 +143,9 @@ struct SayingWords: View {
         let now = Set(things.map(\.id))
         var all: [String: [CGRect]] = [:]
         for word in named where now.contains(word.id) {
-            let rect = space[word.bounds]
-            if let last = all[word.id]?.last, abs(last.minY - rect.minY) < rect.height / 2 {
-                all[word.id]?[(all[word.id]?.count ?? 1) - 1] = last.union(rect)
-            } else {
-                all[word.id, default: []].append(rect)
-            }
+            var rect = space[word.bounds], rows = all[word.id] ?? []
+            if let last = rows.last, abs(last.minY - rect.minY) < rect.height / 2 { rect = rows.removeLast().union(rect) }
+            all[word.id] = rows + [rect]
         }
         return all.sorted { $0.key < $1.key }.flatMap { id, rects in rects.enumerated().map { Line(id: "\(id)|\($0.offset)", rect: $0.element) } }
     }
