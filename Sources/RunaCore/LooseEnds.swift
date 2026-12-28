@@ -136,19 +136,16 @@ extension Agenda {
     /// - Parameter tomorrow: said once today has nothing left ("Tomorrow starts at 9 AM.").
     public static func spoken(_ today: Day, tomorrow: String, now: Date, calendar: Calendar) -> String {
         func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
-        func name(_ row: Row) -> String { row.item.isPrivate && !row.isPlan ? "Something private" : row.name }
         switch lead(today, suggestion: nil, now: now, calendar: calendar) {
         case .during(let row, let then):
-            return "\(name(row)) until \(time(row.end))" + (then.map { ", then \(lowered(name($0))) at \(time($0.start))." } ?? ". Nothing booked after that.")
+            return "\(row.name) until \(time(row.end))" + (then.map { ", then \($0.name) at \(time($0.start))." } ?? ". Nothing booked after that.")
         case .next(let row):
             let minutes = Int((row.start.timeIntervalSince(now) / 60).rounded(.up))
-            return "\(name(row)) at \(time(row.start))" + (minutes < 120 ? ", in \(spokenLength(minutes))." : ".")
+            return "\(row.name) at \(time(row.start))" + (minutes < 120 ? ", in \(spokenLength(minutes))." : ".")
         case .need, .suggest, .clear:
             return ["Nothing else booked today.", tomorrow].filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
-
-    private static func lowered(_ name: String) -> String { name == "Something private" ? "something private" : name }
 
     /// The time Runa would put a to-do in, asked out loud: "Essay tomorrow at 3 PM, for 2 hours?"
     public static func spokenOffer(_ name: String, at slot: DateInterval, now: Date, calendar: Calendar) -> String {

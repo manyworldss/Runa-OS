@@ -825,7 +825,7 @@ private struct DayList: View {
     }
 
     @ViewBuilder private func wholeDay(_ agenda: Agenda.Day) -> some View {
-        let wholeDay = agenda.allDay.map { $0.isPrivate ? "Private" : $0.title }
+        let wholeDay = agenda.allDay.map(\.title)
         if !wholeDay.isEmpty {
             Text(wholeDay.joined(separator: " · "))
                 .font(Theme.sans(.subheadline))
@@ -948,7 +948,7 @@ private struct TimedRow: View {
     private func name(lines: Int) -> some View {
         Text(row.name)
             .font(Theme.sans(.body, .medium))
-            .foregroundStyle(row.item.isPrivate ? Theme.muted : Theme.text)
+            .foregroundStyle(Theme.text)
             .multilineTextAlignment(.leading)
             .lineLimit(lines)
     }

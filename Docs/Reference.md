@@ -93,7 +93,7 @@ Runa answers without opening. One question, one answer: it isn't a chat, and Run
 - **"Talk to Runa."** Opens Runa, listening.
 - **To-dos in your own words (iOS 27).** Add, rename, move, tick off or delete. A time ("tomorrow at 3") puts it on your calendar. Runa's to-dos don't repeat and don't know about places, so it says no to those, and tells you when a note was left out.
 
-Anything that reads your day needs the phone unlocked, and a private appointment is "Something private". They're also in the Shortcuts app, and can go on the Action button.
+Anything that reads your day needs the phone unlocked. They're also in the Shortcuts app, and can go on the Action button.
 
 ### Notifications (optional)
 
@@ -185,7 +185,7 @@ The rules decide everything else: every number, every insight, every suggested t
 
 - **You can always see where it was used.** Anything the model did is marked **✦**. Tap the mark to see what it did, and fix it in one tap if it's wrong (Amershi et al., 2019; Dietvorst, Simmons & Massey, 2015).
 - **Nothing leaves the device.** There's no cloud model, even as a fallback. The one exception is a trial, below, that's off and only runs with a key of your own.
-- **Without Apple Intelligence** (older iPhones, or switched off), Runa runs on its rules and works the same. It still understands phrases like "end of the week", "in two weeks" and "a couple hours". You can mark any event private or as a deadline yourself (long-press it).
+- **Without Apple Intelligence** (older iPhones, or switched off), Runa runs on its rules and works the same. It still understands phrases like "end of the week", "in two weeks" and "a couple hours". You can mark any event as a deadline yourself (long-press it).
 
 ### Trial: asking Gemini what you're forgetting
 
@@ -206,13 +206,13 @@ Only in the owner's own build, and taken out before anyone else gets one. It's t
 
 Code checks every answer before you see it. **See what's sent** shows all of it, word for word.
 
-### Private appointments
+### Doctor's visits, therapy and medicine
 
-Events that look like health or personal appointments (doctor, dentist, therapy…) **count as busy time**, because you can't be anywhere else then. But Runa **never names them, never asks about them, and never learns from them**. Runa makes no medical claims.
+Every event shows its own name. For events that look like health appointments (doctor, dentist, therapy…), Runa **never sends them off the phone, never asks about them, and never learns from them**. They count as busy time, because you can't be anywhere else then. Runa makes no medical claims.
 
-**Medicine.** A reminder to take medicine ("Meds", "Take pills", "Insulin", or a drug's name when the on-device model reads it) is private in the same way, and it **takes no time**: a calendar makes new events an hour long by default, and a pill would otherwise cost an hour of free time every day. It's listed as "Private", never drawn on the day, never moved or planned around, and Runa never reminds you to take it or asks whether you did. Only events up to an hour count as medicine, so a class or a shift with one of those words still takes its time. Long-press → **Not private** if Runa got it wrong.
+**Medicine.** A reminder to take medicine ("Meds", "Take pills", "Insulin", or a drug's name when the on-device model reads it) is kept to the phone in the same way, and it **takes no time**: a calendar makes new events an hour long by default, and a pill would otherwise cost an hour of free time every day. It's listed, never drawn on the day, never moved or planned around, and Runa never reminds you to take it or asks whether you did. Only events up to an hour count as medicine, so a class or a shift with one of those words still takes its time. Long-press → **Not medicine** if Runa got it wrong.
 
-**No calendar events named on the lock screen.** Notifications show where other people can see them, and no word list catches every private title, so the evening summary says when tomorrow starts, not with what ("Starts 9 AM"), and "Something's due tomorrow" rather than the deadline's name. To-dos you typed into Runa can be named. The app itself still names everything.
+**No calendar events named on the lock screen.** Notifications show where other people can see them, and an appointment isn't everyone's business, so the evening summary says when tomorrow starts, not with what ("Starts 9 AM"), and "Something's due tomorrow" rather than the deadline's name. To-dos you typed into Runa can be named. The app itself still names everything.
 
 ---
 

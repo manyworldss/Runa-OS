@@ -50,7 +50,7 @@ extension RunaModel {
     }
 
     /// Any day as a line, like the home screen's today: your day window, stretched to
-    /// fit an early start or late finish, private events unnamed.
+    /// fit an early start or late finish.
     func line(for day: Date) -> DayWindow {
         kept("line|\(day.timeIntervalSinceReferenceDate)") { makeLine(for: day) }
     }
@@ -66,7 +66,7 @@ extension RunaModel {
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
             return DayLine.Event(start: item.start, end: item.end,
                                  difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
-                                 title: item.isPrivate ? "Private" : item.title)
+                                 title: item.title)
         }
         if let first = events.map(\.start).min(), first < start { start = max(first, midnight) }
         if let last = events.map(\.end).max(), last > end { end = min(last, midnight.addingTimeInterval(86_400)) }

@@ -61,10 +61,10 @@ final class OwnTimeTests: XCTestCase {
         XCTAssertEqual(OwnTime.clashNote(picked, with: items, calendar: calendar), "Overlaps “Stats lecture”, 9–10:30 AM.")
     }
 
-    func testAPrivateEventStaysPrivateWhenItClashes() {
+    func testAnAppointmentIsNamedWhenItClashes() {
         let items = [CalendarItem(title: "Therapy", start: at(0, 14), end: at(0, 15), flaggedPrivate: true)]
         let picked = DateInterval(start: at(0, 14, 30), duration: 3600)
-        XCTAssertEqual(OwnTime.clashNote(picked, with: items, calendar: calendar), "Overlaps a private event, 2–3 PM.")
+        XCTAssertEqual(OwnTime.clashNote(picked, with: items, calendar: calendar), "Overlaps “Therapy”, 2–3 PM.")
     }
 
     func testMovingABlockDoesntClashWithItself() {

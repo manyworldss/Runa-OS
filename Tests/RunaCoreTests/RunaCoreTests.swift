@@ -217,7 +217,7 @@ final class ForecastTests: XCTestCase {
         XCTAssertEqual(forecast.availableMinutes, 720)
     }
 
-    func testPrivateEventsCountAsBusyButAreNeverNamed() {
+    func testPrivateEventsCountAsBusy() {
         let items = [item("Dentist", 9, 10), item("Therapy session", 11, 12), item("Doctor exam", 13, 14)]
         let forecast = DayForecast.make(
             day: at(0), items: items, records: [], dayStartHour: 8, dayEndHour: 24, calendar: calendar
@@ -672,12 +672,11 @@ final class InsightTests: XCTestCase {
         XCTAssertEqual(next?.todo?.name, "Laundry")
     }
 
-    func testPrivateAppointmentsAreDrawnButNeverNamed() {
+    func testAppointmentsAreDrawnAndNamed() {
         let items = [event("Dentist", day: 1, 9, 10), event("Class", day: 1, 11, 12)]
         let tomorrow = brief(day: 1, now: at(0, 20), items: items)
         XCTAssertTrue(tomorrow.segments.contains { $0.kind == .personal })
-        XCTAssertFalse(tomorrow.facts.contains { $0.text.contains("Dentist") })
-        XCTAssertFalse(tomorrow.modelFacts.joined().contains("Dentist"))
+        XCTAssertTrue(tomorrow.facts.contains { $0.text.contains("Dentist") })
     }
 
     func testTheModelCanFlagATitleTheWordListsMiss() {

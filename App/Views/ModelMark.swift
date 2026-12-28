@@ -70,10 +70,6 @@ extension ModelMark {
     static let daySentence = "Wrote this sentence from this card. Runa checked every time and name in it."
     static let readLine = "Filled in what you left out, like the day."
 
-    static func privateEvent(_ title: String) -> String {
-        "Read “\(title)” as private, so Runa hides the name. Its time still counts."
-    }
-
     static func deadline(_ title: String) -> String {
         "Read “\(title)” as something to finish by then."
     }

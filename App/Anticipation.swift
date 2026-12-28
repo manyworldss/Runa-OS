@@ -421,7 +421,7 @@ extension RunaModel {
                 .filter { !$0.isAllDay }
             return ("Tomorrow's events", tomorrow, items.sorted { $0.start < $1.start })
         }
-        // Medicine is listed (as "Private"), though it's left out of the day's load and drawing.
+        // Medicine is listed, though it's left out of the day's load and drawing.
         let today = calendarService.items(on: now, excluding: settings.excludedCalendarIDs, includingMedicine: true)
             .filter { !$0.isAllDay && $0.end > now }
         return ("Still to come", now, today.sorted { $0.start < $1.start })
@@ -452,7 +452,7 @@ extension RunaModel {
             let weight = item.isPrivate ? 1 : profile.weight(for: item.kindKey)
             return DayLine.Event(start: item.start, end: item.end,
                                  difficulty: Int((3 + (weight - 1) / 0.15).rounded()),
-                                 title: item.isPrivate ? "Private" : item.title)
+                                 title: item.title)
         }
         // Stretch the window to fit an early start or a late finish.
         if let first = events.map(\.start).min(), first < start { start = max(first, day) }

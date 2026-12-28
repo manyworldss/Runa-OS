@@ -100,7 +100,7 @@ public struct DayBrief: Equatable, Sendable {
         let timed = items.filter { !$0.isAllDay && !$0.isMedicine && $0.end > dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
         let ahead = timed.filter { $0.end > from }
         func time(_ date: Date) -> String { Formats.time(date, calendar: calendar) }
-        func name(_ item: CalendarItem) -> String { item.isPrivate ? "a private appointment" : "“\(item.title)”" }
+        func name(_ item: CalendarItem) -> String { "“\(item.title)”" }
         func isHard(_ item: CalendarItem) -> Bool {
             !item.isPrivate && (item.looksLikeDeadline || profile.weight(for: item.kindKey) > 1.1)
         }
@@ -143,7 +143,7 @@ public struct DayBrief: Equatable, Sendable {
         var freeStart: Date?
         if let first = ahead.first {
             let label = isToday ? (first.start <= now ? "NOW" : "NEXT") : "STARTS"
-            let text = first.start <= now ? "\(first.isPrivate ? "Private" : first.title) until \(time(first.end))" : "\(time(first.start)) \(first.isPrivate ? "Private" : first.title)"
+            let text = first.start <= now ? "\(first.title) until \(time(first.end))" : "\(time(first.start)) \(first.title)"
             facts.append(Fact(label: label, text: text))
             modelFacts.append(first.start <= now ? "Right now: \(name(first)), until \(time(first.end))." : "First thing: \(name(first)) at \(time(first.start)).")
         }

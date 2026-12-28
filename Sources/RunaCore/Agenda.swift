@@ -23,10 +23,11 @@ public enum Agenda {
         public var start: Date { item.start }
         public var end: Date { item.end }
 
-        /// What to call it: a private appointment is never named.
+        /// What to call it. Always its own name: a workout and a dentist appointment both said
+        /// "Private", on the phone of the person who wrote them (the owner, Dec 28).
         public var name: String {
             if isPlan { return Todo.shownName(String(item.title.dropFirst(Agenda.planPrefix.count))) }
-            return item.isPrivate ? "Private" : item.title
+            return item.title
         }
     }
 
@@ -46,7 +47,7 @@ public enum Agenda {
     static let planPrefix = "Focus · "
 
     /// - Parameters:
-    ///   - items: everything on that day, medicine included (it's listed as "Private").
+    ///   - items: everything on that day, medicine included (it's listed, and takes no time).
     ///   - todos: all to-dos.
     ///   - planned: the ones with time ahead, by name, and when.
     ///   - slack: hours to spare for each, for the order (`Insights.slack`).

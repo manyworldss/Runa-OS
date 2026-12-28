@@ -525,7 +525,7 @@ private struct PrivacyStep: View {
 
 private struct CalendarStep: View {
     let model: RunaModel
-    static let privateAppointments = "Doctor's visits and therapy only count as busy. Runa never names them, asks about them or learns from them."
+    static let privateAppointments = "Runa never asks about doctor's visits, therapy or medicine, and never sends them anywhere."
 
     var body: some View {
         let service = model.calendarService

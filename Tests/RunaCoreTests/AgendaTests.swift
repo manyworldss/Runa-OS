@@ -83,8 +83,11 @@ final class AgendaTests: XCTestCase {
         XCTAssertEqual(today([], todos: [c, a, b, d], slack: [d.id: 1], now: at(0, 12)).todos.map(\.name), ["D", "B", "A", "C"])
     }
 
-    func testPrivateAppointmentsAreNeverNamed() {
-        XCTAssertEqual(today([event("Dentist", 0, 15, 16)], now: at(0, 12)).rows.first?.name, "Private")
+    func testEveryEventHasItsOwnName() {
+        XCTAssertEqual(today([event("Dentist", 0, 15, 16)], now: at(0, 12)).rows.first?.name, "Dentist")
+        var workout = event("Upper body", 0, 17, 18)
+        workout.flaggedPrivate = true
+        XCTAssertEqual(today([workout], now: at(0, 12)).rows.first?.name, "Upper body")
     }
 
     func testTheLeadIsWhatYoureIn() {

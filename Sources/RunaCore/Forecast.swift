@@ -125,9 +125,11 @@ public struct CalendarItem: Equatable, Sendable {
         flaggedMedicine || reading.medicine
     }
 
-    /// Health and other personal appointments, and anything about medicine. Their time
-    /// still counts as busy (you can't be elsewhere), but Runa never names them, asks
-    /// about them, or learns from them.
+    /// Health and other personal appointments, anything about medicine, and what you marked.
+    /// What it means: never sent off the phone, never asked about, never learned from. Its time
+    /// counts as busy and it's shown by name like everything else. Runa used to write "Private"
+    /// over the name, and on the model's guess: that hid a workout from the person whose workout
+    /// it was, and kept nothing from anyone else (the owner, Dec 28).
     public var isPrivate: Bool {
         !notPrivate && (flaggedPrivate || mentionsMedicine || reading.personal)
     }

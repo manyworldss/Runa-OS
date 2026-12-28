@@ -28,7 +28,6 @@ public enum OwnTime {
     }
 
     static func name(_ item: CalendarItem) -> String {
-        if item.isPrivate { return "a private event" }
         if item.title.hasPrefix("Focus · ") {
             let planned = String(item.title.dropFirst("Focus · ".count))
             return planned == Todo.plainFocus ? "your focus time" : "your time for “\(planned)”"

@@ -6,8 +6,7 @@ import Foundation
 // no follow-up and nothing to type, and Runa never starts it.
 //
 // What's said comes from `LooseEnds` and `Agenda.spoken` in RunaCore, so it's tested there.
-// They say what's on your calendar, so the phone has to be unlocked, and a private
-// appointment is "Something private".
+// They say what's on your calendar, so the phone has to be unlocked.
 
 /// "What am I forgetting?": what's coming that isn't on your list, and what's on your list
 /// with no time.

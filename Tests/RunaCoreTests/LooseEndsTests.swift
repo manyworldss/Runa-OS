@@ -149,9 +149,9 @@ final class LooseEndsTests: XCTestCase {
         XCTAssertEqual(offer(at(3, 9), 90), "Essay on Thursday at 9 AM, for an hour and 30 minutes?")
     }
 
-    func testAPrivateAppointmentIsNeverNamedOutLoud() {
+    func testAnAppointmentIsSaidByName() {
         let therapy = event("Therapy", at(0, 14), at(0, 15))
-        XCTAssertEqual(next([therapy]), "Something private at 2 PM.")
-        XCTAssertEqual(next([event("Class", at(0, 11), at(0, 13)), therapy]), "Class until 1 PM, then something private at 2 PM.")
+        XCTAssertEqual(next([therapy]), "Therapy at 2 PM.")
+        XCTAssertEqual(next([event("Class", at(0, 11), at(0, 13)), therapy]), "Class until 1 PM, then Therapy at 2 PM.")
     }
 }

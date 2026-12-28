@@ -26,7 +26,7 @@ And, from how Runa is built:
 - **On-device only, for now.** The cloud rule allows a cloud model, but Runa ships with Apple's on-device Foundation Models and rules only, with no cloud fallback. Adding a network call of any kind is the owner's decision, not yours.
 - **The model only reads and words.** Rules decide every number, insight and suggested time. Anything the model did is marked ✦ (`ModelMark`) and can be corrected.
 - **Nothing goes on the calendar without a tap.** Suggest; the person approves. Undo, not "Are you sure?".
-- **Private appointments** (doctor, therapy, and the like) count as busy but are never named, asked about or learned from. Medicine reminders take no time and are never drawn.
+- **Doctor's visits, therapy and the like** count as busy and are shown by name, but never sent off the phone, asked about or learned from. Medicine reminders take no time and are never drawn.
 - **The widget gets no event names.** `Shared/RunaSnapshot.swift` carries times, hard or not, and planned or not. Keep it that way.
 - **Calm by default.** No streaks, rewards, badges, flashing or extra notifications. One solid accent marks only "now" and what's picked.
 - **Privacy in the repo.** Never commit personal details, email addresses, passwords, keys or tester names. The roster in `Testing/Plan.md` stays blank here.

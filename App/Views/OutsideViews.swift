@@ -134,7 +134,7 @@ struct WhatsSent: View {
                     if !byItself.isEmpty { Theme.label("When you ask what you're forgetting") }
                     sent(ask.text)
                     if ask.keptBack > 0 {
-                        Text("\(ask.keptBack) private \(ask.keptBack == 1 ? "thing" : "things") left out.")
+                        Text("\(ask.keptBack) \(ask.keptBack == 1 ? "thing" : "things") left out, like appointments and medicine.")
                             .font(Theme.sans(.subheadline, .medium))
                     }
                 }
@@ -142,7 +142,7 @@ struct WhatsSent: View {
                     Theme.label(example.title)
                     sent(example.text)
                 }
-                Text("To leave an event out, mark it private. With a paid key, Google says it keeps this for up to 55 days to check for misuse, and doesn't use it to improve its products.")
+                Text("To leave an event out, hold it and tap Don't send to Gemini. With a paid key, Google says it keeps this for up to 55 days to check for misuse, and doesn't use it to improve its products.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let send {
@@ -206,7 +206,7 @@ struct OutsideSetting: View {
             VStack(alignment: .leading, spacing: Space.hair) {
                 Text("Let Gemini help as I go")
                 // Turning it on is the yes, so everything it sends is in this sentence.
-                Text("It works out what you mean when you talk to Runa, asks if something isn't clear, and thinks of what a trip needs. Google gets what you say and what you answer, names from your lists and calendar, and what you're getting ready for. Private and medical things stay on this phone.")
+                Text("It works out what you mean when you talk to Runa, asks if something isn't clear, and thinks of what a trip needs. Google gets what you say and what you answer, names from your lists and calendar, and what you're getting ready for. Medical things, and anything you mark, stay on this phone.")
                     .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }

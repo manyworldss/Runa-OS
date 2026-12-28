@@ -88,7 +88,7 @@ extension RunaModel {
 /// can open. It
 /// shows the next three events, so it stays the same size on a full day. The header and "See the day" open the day sheet
 /// (`DayPeek`): a summary, every event, your focus blocks to finish or free up, and the
-/// free time to plan into. Private appointments show as "Private".
+/// free time to plan into. Every event has its name.
 struct ScheduleView: View {
     let model: RunaModel
     @State private var peek: PeekDay?
@@ -195,8 +195,7 @@ struct EventRow: View {
                 .font(Theme.mono(.footnote))
                 .foregroundStyle(Theme.muted)
                 .frame(minWidth: 48, alignment: .leading)
-            Text(item.isPrivate ? "Private" : item.title)
-                .foregroundStyle(item.isPrivate ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
+            Text(item.title)
                 .lineLimit(1)
                 .truncationMode(.tail)
             EventMark(model: model, item: item)
@@ -245,14 +244,22 @@ struct EventActions: View {
             }
             #endif
             Button("Hide events with this name", systemImage: "eye.slash") { Haptic.firm.play(); model.hideEvent(item) }
-            if item.isPrivate {
-                Button("Not private", systemImage: "eye") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
+            if item.isMedicine {
+                // It takes no time on the day, so a wrong guess has to be fixable.
+                Button("Not medicine", systemImage: "clock") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
             } else {
-                Button("Mark private", systemImage: "lock") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
                 if item.looksLikeDeadline {
                     Button("Not a deadline", systemImage: "flag.slash") { Haptic.firm.play(); intelligence.setDeadline(item, false, in: service) }
                 } else {
                     Button("Mark as a deadline", systemImage: "flag") { Haptic.firm.play(); intelligence.setDeadline(item, true, in: service) }
+                }
+                // Only where something can leave the phone at all.
+                if model.outside.isReady || model.outside.isHelping {
+                    if item.isPrivate {
+                        Button("Let Gemini see this", systemImage: "sparkles") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
+                    } else {
+                        Button("Don't send to Gemini", systemImage: "lock") { Haptic.firm.play(); intelligence.setPrivate(item, true, in: service) }
+                    }
                 }
             }
         }
@@ -267,10 +274,7 @@ struct EventMark: View {
 
     var body: some View {
         // ✦ only where the model, not you or the word lists, made the call.
-        if item.isPrivate && model.intelligence.modelMadePrivate(item, in: model.calendarService) {
-            ModelMark(explanation: ModelMark.privateEvent(item.title),
-                      correction: ("Not private", { model.intelligence.correct(item, notPrivate: true, in: model.calendarService) }))
-        } else if item.looksLikeDeadline && model.intelligence.modelMadeDeadline(item, in: model.calendarService) {
+        if item.looksLikeDeadline && model.intelligence.modelMadeDeadline(item, in: model.calendarService) {
             ModelMark(explanation: ModelMark.deadline(item.title),
                       correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
         } else if item.looksLikeDeadline {

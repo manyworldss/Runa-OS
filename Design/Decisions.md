@@ -10,6 +10,23 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Every event has its name. No more "Private" · Dec 28
+
+- **The owner:** "Why is labeling a workout as private? That's not private. And why even have private at all? That makes no sense."
+- **They're right, and here's what happened.** Apple's on-device AI read each title and said whether it looked like a health or personal appointment. We had told it to say yes when it wasn't sure, so it said yes to a workout. We fixed the same thing for "Gym" on Dec 21 by adding a list of everyday words. A list can't hold every way people write a workout.
+- **The bigger mistake was the label.** It hid your own event from you, on your own phone, behind your own lock. Nobody else was looking. The reason for it was real (health is sensitive), and the place was wrong: what matters is what leaves the phone, and what shows on the lock screen.
+- **What the research says:** Nissenbaum ([2004](https://digitalcommons.law.uw.edu/wlr/vol79/iss1/10)) calls this contextual integrity. Information isn't simply private or public. It's fine or not fine depending on who it goes to. A dentist appointment on your own screen goes to nobody new. The same words sent to Google do.
+- **Decided:** every event shows its own name, everywhere in the app and when Siri answers you. "Mark private" is gone from the menu.
+- **What stays:** doctor's visits, therapy and medicine are never sent off the phone, never asked about, and no calendar event is named on the lock screen. If the AI gets one wrong now, you won't see it: the worst it does is leave a workout out of what Gemini reads. While the Gemini trial is on, you can hold an event and tap **Don't send to Gemini**.
+- **Changes** the Dec 22 line that a private appointment is never named.
+
+### Two things are never offered the same time · Dec 28
+
+- **The owner, on build 37:** "If I have 2 events or 2 to-dos... it's recommending me to do 2 things at the same time. And if I choose the first time it's recommending, it's not reflecting that on the second thing."
+- **What was wrong:** each to-do had one time Runa was holding for it, and those never clashed. But a to-do's page, "Push to…", Siri and Worth knowing each looked for any free time by themselves, and offered times already held for something else. Two events to get ready for did the same to each other.
+- **Decided:** one list of the times Runa is holding, and every place that offers a time reads it. Take one, and the others move.
+- **How we know:** a test sets up the clash, shows the old way offered the same time twice, and that the new way doesn't.
+
 ### You say when you're finished talking, and one voice hears both kinds · Dec 27
 
 - **The owner:** "It just doesn't work. It crashes... It's expecting a list each time... it'll just cut off while I'm talking and start making a list of things." And: "How do we separate the two? Do we need two different voice assistants?"
@@ -943,6 +960,9 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 28 | 37 | Said (the owner) | "Why is labeling a workout as private? ... why even have private at all?" | The label is gone. Every event shows its name |
+| Dec 28 | 37 | Said (the owner) | "It's just not alive right now. It's not changing quick enough." And: "it's okay, but I still don't feel like it's sending the right kind of nudges... especially not something that people will want to pay for." | Used the app as a stranger would, at seven moments of a made-up week. A prototype of a different opening, for the owner to react to. Nothing changed in the app yet |
+| Dec 28 | 37 | Seen (the owner's screen) | Two to-dos offered the same time. After taking one, the other still offered it | Fixed: one list of held times that every screen reads |
 | Dec 27 | 36 | Said (the owner) | Voice "just doesn't work. It crashes... It's expecting a list each time... it'll just cut off while I'm talking." | Found and fixed a crash, Done ends it, one thing unless you say otherwise. Not on their phone until the next build |
 | Dec 27 | 36 | Seen, then said (someone who picked up the owner's phone) | Didn't understand why one to-do with a far-off date was the main thing on Today. Also asked for priorities and more balance: not everything is urgent or needs a time | The card says why. No rush was already built from the same feedback. "This one matters" is proposed |
 | Dec 27 | 36 | Said (the owner) | "I want it to feel like it molds to the person that needs to use it." | Three proposals, above |

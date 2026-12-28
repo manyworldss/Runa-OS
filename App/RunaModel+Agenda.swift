@@ -10,7 +10,7 @@ extension RunaModel {
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
-    /// Everything the day holds, medicine included (listed as "Private").
+    /// Everything the day holds, medicine included.
     private func everything(on day: Date) -> [CalendarItem] {
         calendarService.items(on: day, excluding: settings.excludedCalendarIDs,
                               dayEndHour: settings.dayEndHour, includingMedicine: true)
