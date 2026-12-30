@@ -23,6 +23,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **What it rests on:** the owner's taste, first. Then [Christ, 1975](https://scilit.com/publications/17ff1ae4b164881a6f549402f006c1b5), who went through 42 studies of color on displays: color helped people find things better than black-and-white cues did, and how much depended on the task. We read later papers' descriptions of it, not the paper.
 - **You never need the color:** the icon already says what the thing is ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG21/Understanding/use-of-color): color can't be the only way to tell). The three also differ in how light they are at night, for anyone who doesn't see red and green apart.
 - **The other four themes** keep their one light. They have color everywhere already.
+- **The moon doesn't follow the clock** (the owner asked: "Should it be a sun during the day?", and chose to leave it). It already shows how much of what needs you soon is handled, and the phone shows the time right above it. A picture that followed both couldn't tell you why it changed. Making it look more like a sun, with rays that grow, was offered and left out too.
 - **Would change our mind:** rose under something that slipped. A call you missed has a rose line, because it's a call. If that reads as "you're late", people get another color. Runa never uses red to say late.
 
 ### Today is the opening, on the screen · Dec 28
