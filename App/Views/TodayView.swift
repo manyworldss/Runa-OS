@@ -31,7 +31,7 @@ struct TodayView: View {
     var body: some View {
         let now = model.calendarService.hasAccess ? model.openingNow : nil
         VStack(spacing: 0) {
-            OpeningTop(model: model, says: now?.statement.text ?? "", isWriting: now?.isWriting ?? false, openSettings: openSettings)
+            OpeningTop(model: model, says: now?.statement.text ?? "", isWriting: now?.isWriting ?? false, about: now.flatMap(about), openSettings: openSettings)
             ScrollViewReader { proxy in
                 VerticalPage {
                     VStack(spacing: Space.m) {
@@ -84,6 +84,11 @@ struct TodayView: View {
             guard !Task.isCancelled else { return }
             await model.writeOpening()
         }
+    }
+
+    /// What the top is about: what it leads with, or something of yours that's on now or next.
+    private func about(_ now: RunaModel.OpeningNow) -> ThingKind? {
+        now.lead?.kind ?? now.opening.onNow?.todo.map { ThingKind.of($0.name) }
     }
 
     private struct Writing: Equatable {

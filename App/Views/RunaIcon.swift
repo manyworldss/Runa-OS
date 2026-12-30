@@ -58,14 +58,17 @@ struct RunaIcon: View {
     let size: CGFloat
     let tint: Color?
     let strength: Double
+    let kind: ThingKind?
     /// Grows with the text beside it.
     @ScaledMetric private var scale = 1.0
 
     /// - Parameters:
     ///   - tint: the soft fill; your accent unless it sits on a colour of its own.
     ///   - strength: how much of it shows.
+    ///   - kind: what the to-do beside it is, for its colour in Eclipse.
     ///   - slip: how far the second colour is off its place, 0 to 1 (`LandingIcon`).
-    init(_ glyph: Glyph, size: CGFloat = 22, tint: Color? = nil, strength: Double = 0.42, slip: Double = 0) {
+    init(_ glyph: Glyph, size: CGFloat = 22, tint: Color? = nil, strength: Double = 0.42, kind: ThingKind? = nil, slip: Double = 0) {
+        self.kind = kind
         self.slip = slip
         self.glyph = glyph
         self.size = size
@@ -86,7 +89,7 @@ struct RunaIcon: View {
 
     var body: some View {
         ZStack {
-            glyph.tint.resizable().foregroundStyle(tint ?? Theme.iconGlow).opacity(solid ? max(strength, 0.88) : strength)
+            glyph.tint.resizable().foregroundStyle(tint ?? kind.map(Theme.iconGlow(for:)) ?? Theme.iconGlow).opacity(solid ? max(strength, 0.88) : strength)
                 .offset(x: size * 0.16 * slip, y: size * 0.13 * slip)
             glyph.line.resizable()
         }

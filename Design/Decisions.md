@@ -10,6 +10,21 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Eclipse gets three colors, and each says something · Dec 30
+
+- **The owner:** "For eclipse, more of those colored accents would be excellent. Also wow that moon you made that changes colors is awesome. The current design needs that and more color accents, just enough to add some depth to the design."
+- **Decided:** the green, blue and rose from the moon's ring go into the rest of Eclipse, one for each sort of thing a to-do is.
+  - **Green:** on your feet. Groceries, returning books, packing, the gym.
+  - **Blue:** something to get done. Studying, bills, forms, and anything Runa can't place, since that's true of every to-do.
+  - **Rose:** somebody at the other end. A call, an email, a gift.
+- **Where it shows:** inside the icons, in the line under a name in the sentence, in the ring round the moon, and on Week in what you've planned. The ring takes the color of what Runa is talking about, so the moon and the underlined word match. Nothing that needs you, and the ring is white. The moon is a little bigger, in every theme.
+- **Where it doesn't:** words, buttons and dates stay black and white. If everything has a color, none of it stands out. The Settings icon and the bar keep their rose.
+- **Why by sort and not just spread around:** our test for motion is that it has to say something, or it goes. Color gets the same test.
+- **What it rests on:** the owner's taste, first. Then [Christ, 1975](https://scilit.com/publications/17ff1ae4b164881a6f549402f006c1b5), who went through 42 studies of color on displays: color helped people find things better than black-and-white cues did, and how much depended on the task. We read later papers' descriptions of it, not the paper.
+- **You never need the color:** the icon already says what the thing is ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG21/Understanding/use-of-color): color can't be the only way to tell). The three also differ in how light they are at night, for anyone who doesn't see red and green apart.
+- **The other four themes** keep their one light. They have color everywhere already.
+- **Would change our mind:** rose under something that slipped. A call you missed has a rose line, because it's a call. If that reads as "you're late", people get another color. Runa never uses red to say late.
+
 ### Today is the opening, on the screen · Dec 28
 
 - **The owner, on the prototype:** "This is what I want." So it's built, and it replaces what was on Today on iPhone.
@@ -1002,6 +1017,7 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 30 | Pictures | Said (the owner) | "Wow that moon you made that changes colors is awesome. The current design needs that and more color accents, just enough to add some depth." | Eclipse's three colors, one for each sort of to-do |
 | Dec 28 | Prototype | Said (the owner) | "This is much much better I also find myself using init.habits lately it's pretty good." | The opening gets built. What init.habits does well is in `Positioning.md` |
 | Dec 28 | 37 | Said (the owner) | "Why is labeling a workout as private? ... why even have private at all?" | The label is gone. Every event shows its name |
 | Dec 28 | 37 | Said (the owner) | "It's just not alive right now. It's not changing quick enough." And: "it's okay, but I still don't feel like it's sending the right kind of nudges... especially not something that people will want to pay for." | Used the app as a stranger would, at seven moments of a made-up week. A prototype of a different opening, for the owner to react to. Nothing changed in the app yet |

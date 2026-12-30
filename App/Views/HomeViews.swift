@@ -279,7 +279,7 @@ struct EventMark: View {
                       correction: ("Not a deadline", { model.intelligence.correct(item, notDeadline: true, in: model.calendarService) }))
         } else if item.looksLikeDeadline {
             // It said DUE, on an exam too.
-            RunaIcon(.deadline, size: 15)
+            RunaIcon(.deadline, size: 15, kind: .of(item.title))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityElement()
                 .accessibilityLabel("Deadline")

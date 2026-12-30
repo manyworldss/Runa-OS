@@ -300,6 +300,15 @@ final class OpeningTests: XCTestCase {
         for (name, kind) in kinds { XCTAssertEqual(ThingKind.of(name), kind, name) }
     }
 
+    /// Eclipse's colour for each, and the plain ones are just something to get done.
+    func testWhatAThingTakesOfYou() {
+        let sorts: [(String, ThingKind.Sort)] = [("Groceries", .moving), ("Return the library books", .moving), ("Pack for Miami", .moving), ("Gym", .moving),
+                                                 ("Study for the stats midterm", .doing), ("Pay rent", .doing), ("New headset", .doing), ("", .doing),
+                                                 ("Call the bank", .people), ("Get a gift for Maya", .people), ("Email the library", .people)]
+        for (name, sort) in sorts { XCTAssertEqual(ThingKind.of(name).sort, sort, name) }
+        XCTAssertEqual(Set(ThingKind.allCases.map(\.sort)).count, 3)
+    }
+
     func testComingUp() {
         func days(_ now: Date) -> [(day: Date, holds: Agenda.Day)] {
             let studying = Todo(name: Self.study, difficulty: .medium, minutes: nil, due: at(3))

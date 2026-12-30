@@ -51,6 +51,8 @@ struct ChangingWords: View {
 /// `ChangingWords` allows, so the new words come quicker, one right after another.
 struct SayingWords: View {
     let parts: [Opening.Part]
+    /// The colour of the line under each thing.
+    let line: (String) -> Color
     let tap: (String) -> Void
     @State private var said: Said
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -76,8 +78,9 @@ struct SayingWords: View {
         }
     }
 
-    init(_ parts: [Opening.Part], tap: @escaping (String) -> Void) {
+    init(_ parts: [Opening.Part], line: @escaping (String) -> Color, tap: @escaping (String) -> Void) {
         self.parts = parts
+        self.line = line
         self.tap = tap
         _said = State(initialValue: Said(parts))
     }
@@ -108,9 +111,9 @@ struct SayingWords: View {
                 // name when it carries on below.
                 .overlayPreferenceValue(NamedWords.self) { named in
                     GeometryReader { space in
-                        ForEach(lines(under: named, in: space)) { line in
-                            Rectangle().fill(Theme.accent).frame(width: line.rect.width, height: 2)
-                                .position(x: line.rect.midX, y: line.rect.maxY - 1)
+                        ForEach(lines(under: named, in: space)) { one in
+                            Rectangle().fill(line(one.thing)).frame(width: one.rect.width, height: 2)
+                                .position(x: one.rect.midX, y: one.rect.maxY - 1)
                                 .transition(.opacity)
                         }
                     }
@@ -136,6 +139,7 @@ struct SayingWords: View {
 
     private struct Line: Identifiable {
         let id: String
+        let thing: String
         var rect: CGRect
     }
 
@@ -147,7 +151,7 @@ struct SayingWords: View {
             if let last = rows.last, abs(last.minY - rect.minY) < rect.height / 2 { rect = rows.removeLast().union(rect) }
             all[word.id] = rows + [rect]
         }
-        return all.sorted { $0.key < $1.key }.flatMap { id, rects in rects.enumerated().map { Line(id: "\(id)|\($0.offset)", rect: $0.element) } }
+        return all.sorted { $0.key < $1.key }.flatMap { id, rects in rects.enumerated().map { Line(id: "\(id)|\($0.offset)", thing: id, rect: $0.element) } }
     }
 
     private func word(_ pieces: [Opening.Part]) -> some View {
@@ -171,11 +175,11 @@ struct SayingWords: View {
         var place = -1
         return parts.reduce(into: AttributedString()) { all, part in
             var piece = AttributedString(part.text)
-            if case .thing = part {
+            if case .thing(_, let id) = part {
                 place += 1
                 piece.link = URL(string: "runa-thing:///\(place)")
                 piece.foregroundColor = Theme.text
-                piece.underlineStyle = .single
+                piece.underlineStyle = Text.LineStyle(pattern: .solid, color: line(id))
             }
             all += piece
         }

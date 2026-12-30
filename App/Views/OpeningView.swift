@@ -12,12 +12,14 @@ struct OpeningTop: View {
     /// What's being said, and whether more of it is on its way.
     let says: String
     let isWriting: Bool
+    /// What it's about, for the ring round the moon.
+    let about: ThingKind?
     let openSettings: () -> Void
 
     var body: some View {
         HStack(spacing: Space.m) {
-            SkyMark(share: model.settledShare, says: says, isWriting: isWriting)
-                .frame(width: 48, height: 48)
+            SkyMark(share: model.settledShare, says: says, isWriting: isWriting, about: about)
+                .frame(width: 60, height: 60)
             ChangingWords(model.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                 .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.muted)
@@ -36,11 +38,13 @@ struct OpeningTop: View {
 
 /// Your theme's light, small. It comes up, or in Eclipse the moon moves off it, as what needs you
 /// soon gets a time or gets done. The marks round it turn when the words change, and keep turning
-/// while more are being written, so you can see Runa took in what you did.
+/// while more are being written, so you can see Runa took in what you did. In Eclipse the ring
+/// rests in the colour of what the words are about, the same as the line under its name.
 struct SkyMark: View {
     let share: Double
     let says: String
     let isWriting: Bool
+    let about: ThingKind?
     @State private var turn = 0.0
     @State private var turns = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,6 +66,7 @@ struct SkyMark: View {
         }
         .accessibilityHidden(true)
         .animation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.9), value: share)
+        .animation(.linear(duration: 0.36), value: about)
         .onChange(of: says) { spin() }
         .task(id: isWriting) {
             while isWriting, !Task.isCancelled {
@@ -77,15 +82,18 @@ struct SkyMark: View {
         withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 1.1)) { turn += 60 }
     }
 
-    /// Eclipse's runs through its colors as it turns. The other themes have the one.
+    /// Eclipse's runs through its other colours as it turns, and lands on the one for what it's
+    /// about now. With nothing that needs you it's white. The other themes have the one.
     @ViewBuilder private func ring(_ picture: Accent.Picture) -> some View {
+        let rest = about.map(Theme.iconGlow(for:)) ?? Theme.accent
         if picture == .moon, !reduceMotion {
-            let colors = [Theme.accent, Color(Accent.ring[0]), Color(Accent.ring[1]), Theme.accent]
+            let all = Accent.ring.map { Color($0) }, from = about.map { $0.sort.rawValue + 1 } ?? 0
+            let colors = [rest] + (0..<(about == nil ? 3 : 2)).map { all[(from + $0) % 3] }
             Color.clear.phaseAnimator(Array(colors.indices), trigger: turns) { view, step in
-                view.overlay { Circle().stroke(colors[step], lineWidth: 1.75) }
+                view.overlay { Circle().stroke(colors[min(step, colors.count - 1)], lineWidth: 2.5) }
             } animation: { _ in .linear(duration: 0.36) }
         } else {
-            Circle().stroke(Theme.accent, lineWidth: 1.75)
+            Circle().stroke(picture == .moon ? rest : Theme.accent, lineWidth: 2.5)
         }
     }
 
@@ -153,17 +161,17 @@ struct OpeningCard: View {
     let model: RunaModel
     let now: RunaModel.OpeningNow
     @State private var ways: WaysSheet.About?
-    @ScaledMetric(relativeTo: .title) private var line: CGFloat = 34
+    @ScaledMetric(relativeTo: .title) private var lineHeight: CGFloat = 34
 
     var body: some View {
         let lead = now.lead
         VStack(alignment: .leading, spacing: Space.l) {
-            SayingWords(Opening.keepingTimesWhole(now.statement.parts), tap: tapped)
+            SayingWords(Opening.keepingTimesWhole(now.statement.parts), line: line(under:), tap: tapped)
                 .font(Theme.daySentence)
                 .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)
                 // Room for three lines whatever it says, so what's under it doesn't jump.
-                .frame(maxWidth: .infinity, minHeight: line * 3, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: lineHeight * 3, alignment: .topLeading)
             if let lead, case .todo(let todo) = lead.source {
                 ListLine(model: model, name: todo.name)
             }
@@ -204,6 +212,10 @@ struct OpeningCard: View {
             model.undoReceipt()
         }
         #endif
+    }
+
+    private func line(under id: String) -> Color {
+        now.opening.things.first { $0.id == id }.map { Theme.line(for: $0.kind) } ?? Theme.accent
     }
 
     /// A name in the sentence: that's what it's about now. The one it's already about opens.
@@ -390,7 +402,7 @@ struct OpenThings: View {
             ForEach(Array(things.prefix(Self.most).enumerated()), id: \.element.id) { index, thing in
                 Button { Haptic.choice.play(); choose(thing.id) } label: {
                     ThingLine(name: thing.name, note: opening.note(thing), time: showsTimes ? thing.slot.map(time) : nil, isFirst: index == 0) {
-                        RunaIcon(thing.kind.glyph, size: 24).foregroundStyle(Theme.text)
+                        RunaIcon(thing.kind.glyph, size: 24, kind: thing.kind).foregroundStyle(Theme.text)
                     }
                 }
                 .buttonStyle(.press)
@@ -442,7 +454,7 @@ struct AheadLines: View {
         if let todo = line.todo {
             Button { Haptic.choice.play(); model.openTodo = OpenTodo(todo: todo) } label: {
                 ThingLine(name: line.name, note: model.listLine(for: todo), time: line.when, isSet: true, isFirst: isFirst) {
-                    RunaIcon(ThingKind.of(todo.name).glyph, size: 24).foregroundStyle(Theme.text)
+                    RunaIcon(ThingKind.of(todo.name).glyph, size: 24, kind: .of(todo.name)).foregroundStyle(Theme.text)
                 }
             }
             .buttonStyle(.press)

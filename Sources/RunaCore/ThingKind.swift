@@ -4,9 +4,30 @@ import Foundation
 /// is quicker to find in a list than the words next to it (the picture superiority effect;
 /// Paivio & Csapo, 1973), as long as it's right, so anything that isn't plain gets a plain tick.
 ///
-/// Only the icon and the words on its button go by this. Nothing's ordered or timed by it.
+/// Only the icon, its colour and the words on its button go by this. Nothing's ordered or timed by it.
 public enum ThingKind: String, Sendable, CaseIterable {
     case call, shopping, gift, pack, study, books, papers, mail, pay, travel, exercise, write, clean, other
+
+    /// What it takes of you, in three. Eclipse has a colour for each (the owner, Dec 30), in the
+    /// order its ring turns through them. Three, because that's as many as you can learn without
+    /// being told.
+    public enum Sort: Int, Sendable, CaseIterable {
+        /// On your feet: out for something, on the way somewhere, packing, cleaning.
+        case moving
+        /// To sit down to, or just to get done. Whatever isn't plainly one of the others is this,
+        /// and that's true of any to-do.
+        case doing
+        /// Somebody's at the other end of it.
+        case people
+    }
+
+    public var sort: Sort {
+        switch self {
+        case .shopping, .books, .pack, .travel, .exercise, .clean: .moving
+        case .call, .gift, .mail: .people
+        case .study, .papers, .pay, .write, .other: .doing
+        }
+    }
 
     public static func of(_ name: String) -> ThingKind {
         let words = name.lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)

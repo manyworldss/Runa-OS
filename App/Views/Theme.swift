@@ -29,6 +29,19 @@ enum Theme {
     /// The second tone inside an icon (`Accent.lamp`).
     static var iconGlow: Color { Color(AccentStore.shared.accent.lamp) }
 
+    /// The same for one kind of thing: its sort's own colour in Eclipse (`Accent.tones`), the
+    /// theme's light in the others.
+    static func iconGlow(for kind: ThingKind) -> Color {
+        let tones = AccentStore.shared.accent.tones
+        return tones.isEmpty ? iconGlow : Color(tones[kind.sort.rawValue].fill)
+    }
+
+    /// A line under its name, or its block on Week.
+    static func line(for kind: ThingKind) -> Color {
+        let tones = AccentStore.shared.accent.tones
+        return tones.isEmpty ? accent : Color(tones[kind.sort.rawValue].line)
+    }
+
     /// The most pressing to-do's day (`Accent.soon`).
     static var soon: Color { Color(AccentStore.shared.accent.soon(on: look)) }
 

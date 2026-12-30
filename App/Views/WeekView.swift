@@ -529,6 +529,8 @@ private struct WeekDayLine: View {
         #endif
         let look = Theme.look
         let soon = Theme.soon, paper = Theme.cardBackground
+        // In Eclipse, what Runa has planned with you is in the colour of what it is.
+        let plans = [ThingKind.shopping, .other, .call].map { ($0.sort, Theme.line(for: $0)) }
         Canvas { canvas, size in
             func x(_ time: Date) -> Double {
                 let span = max(to.timeIntervalSince(from), 60)
@@ -544,7 +546,8 @@ private struct WeekDayLine: View {
                               style: StrokeStyle(lineWidth: 1.2, dash: [3, 2]))
             }
             if look.isAlmanac {
-                Self.print(line.events, closed: line.closed, in: &canvas, size: size, x: x, now: now, done: done, ink: ink.accent, soon: soon, paper: paper)
+                Self.print(line.events, closed: line.closed, in: &canvas, size: size, x: x, now: now, done: done, ink: ink.accent, soon: soon, paper: paper,
+                           plan: Dictionary(uniqueKeysWithValues: plans))
                 return
             }
             if graphic != .line {
@@ -583,7 +586,7 @@ private struct WeekDayLine: View {
     /// Dec 23 these themes left them out, so a day with work and a full evening looked open
     /// while the week plan said there was no room in it.
     private static func print(_ events: [DayLine.Event], closed: [DateInterval], in canvas: inout GraphicsContext, size: CGSize, x: (Date) -> Double,
-                              now: Date?, done: Set<String>, ink: Color, soon: Color, paper: Color) {
+                              now: Date?, done: Set<String>, ink: Color, soon: Color, paper: Color, plan: [ThingKind.Sort: Color]) {
         let middle = Double(size.height) / 2 - 2, tall = 13.0
         for stretch in closed {
             let left = max(x(stretch.start), 4), right = min(x(stretch.end), Double(size.width) - 4)
@@ -627,7 +630,8 @@ private struct WeekDayLine: View {
         for event in events where DayDrawing.isPlan(event.title, done: done) {
             let frame = rect(event.start, event.end)
             canvas.fill(Path(frame.insetBy(dx: -1.5, dy: -1.5)), with: .color(paper))
-            canvas.fill(Path(frame), with: .color(ink))
+            let name = String(event.title.dropFirst(Todo.blockTitle(for: "").count))
+            canvas.fill(Path(frame), with: .color(plan[ThingKind.of(name).sort] ?? ink))
         }
         if let now {
             var mark = Path()

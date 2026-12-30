@@ -271,6 +271,24 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(half.dark.0, (Accent.ring[0].dark.0 + Accent.ring[1].dark.0) / 2, accuracy: 0.0001)
     }
 
+    /// Only Eclipse has a colour for each sort of thing. A line or a small block in one can be
+    /// seen by day and at night (3:1, WCAG 2.1 for shapes), and no two are as light as each
+    /// other, so they still differ if you don't see red and green apart.
+    func testEclipsesThreeColours() {
+        for accent in Accent.allCases { XCTAssertEqual(accent.tones.count, accent == .slate ? 3 : 0, accent.name) }
+        let tones = Accent.slate.tones
+        for (tone, ring) in zip(tones, Accent.ring) {
+            XCTAssertEqual(tone.fill.dark.0, ring.dark.0)
+            for surface in [Look.midnight.background, Look.midnight.cardSurface] {
+                XCTAssertGreaterThanOrEqual(ratio(tone.line.light, surface.light), 3)
+                XCTAssertGreaterThanOrEqual(ratio(tone.line.dark, surface.dark), 3)
+            }
+        }
+        for (one, other) in [(0, 1), (1, 2), (0, 2)] {
+            XCTAssertGreaterThanOrEqual(ratio(tones[one].fill.dark, tones[other].fill.dark), 1.3)
+        }
+    }
+
     /// Five themes on offer, and an older look only for whoever still has it.
     func testTheFiveThemesAreOffered() {
         XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Nightfall", "Blue Hour", "Daybreak", "Golden Hour", "Eclipse"])

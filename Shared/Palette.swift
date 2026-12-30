@@ -113,7 +113,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .tide: "Sea blue and coral"
         case .grove: "Spring green and gold"
         case .ember: "Wine red and gold"
-        case .midnight: "Black, white and a ring of rose"
+        case .midnight: "Black and white, with three colors"
         }
     }
 
@@ -439,6 +439,17 @@ enum Accent: String, CaseIterable, Identifiable {
     /// "if it flipped from the green to the blue to the red… Just that little outer ring part").
     /// It rests in the last one: at a real eclipse the sun's edge shows as a thin rose ring.
     static let ring: [Shade] = [Shade(0x9FD21A, 0xC8F23C), Shade(0x2F8BE6, 0x8CC8FF), Accent.slate.lamp]
+
+    /// Eclipse's three colours, one for each sort of thing a to-do is (`ThingKind.Sort`, in the
+    /// same order): green for on your feet, blue for to get done, rose for somebody (the owner,
+    /// Dec 30: "more of those colored accents... just enough to add some depth"). `fill` is for
+    /// inside an icon and for the ring. `line` is for a thin line or a small block, where by day
+    /// the fill is too pale to see on paper. Empty in the other themes, which have one light.
+    var tones: [(fill: Shade, line: Shade)] {
+        guard picture == .moon else { return [] }
+        let lines = [Shade(0x5E8C00, 0xC8F23C), Shade(0x1F78D1, 0x8CC8FF), glow]
+        return Array(zip(Self.ring, lines)).map { (fill: $0.0, line: $0.1) }
+    }
 
     var glow: Shade { light ?? fill }
 
