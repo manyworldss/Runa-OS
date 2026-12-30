@@ -15,16 +15,21 @@ struct OpeningTop: View {
     /// What it's about, for the colour of Eclipse's sun.
     let about: ThingKind?
     let openSettings: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        let day = model.now.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        // The largest text cut it off at "Wednesday, Dece…".
+        let shown = size.isAccessibilitySize ? model.now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) : day
         HStack(spacing: Space.m) {
             SkyMark(share: model.settledShare, says: says, isWriting: isWriting, about: about)
                 .frame(width: 60, height: 60)
-            ChangingWords(model.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+            ChangingWords(shown)
                 .font(Theme.sans(.subheadline, .medium))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
+                .accessibilityLabel(day)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Space.s)
             SettingsButton(action: openSettings)

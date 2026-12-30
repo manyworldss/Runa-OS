@@ -165,8 +165,13 @@ final class RunaSettings {
         let now = Date()
         dismissedInsights = (defaults.dictionary(forKey: "dismissedInsights") as? [String: Date] ?? [:]).filter { $0.value > now }
         dismissals = defaults.dictionary(forKey: "dismissals") as? [String: [Date]] ?? [:]
-        // New and unset installs default to Slate with Iris (Runa's flagship look).
-        // Anyone who explicitly saved another look or accent in Settings keeps their choice.
+        // Runa starts in Eclipse since Dec 30. Somebody already using it who never tapped a theme
+        // was on Nightfall, and stays there: nobody's app changes colour because they updated.
+        if defaults.bool(forKey: "onboarded"), !Look.isSaved {
+            let mine = Accent.isSaved ? Accent.saved : Look.slate.accent
+            LookStore.shared.look = .slate
+            AccentStore.shared.accent = mine
+        }
         look = Look.current
         accent = Accent.current
         dayGraphic = DayGraphic.current

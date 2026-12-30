@@ -77,7 +77,11 @@ enum Look: String, CaseIterable, Identifiable {
     /// or 5 themes that just look pretty, all together, then we don't have to worry about
     /// having so many different choices"). Before, it was seven looks times sixteen accents,
     /// and most of those 112 had never been looked at by anyone.
-    static let themes: [Look] = [.slate, .tide, .grove, .ember, .midnight]
+    static let themes: [Look] = [.midnight, .slate, .tide, .grove, .ember]
+
+    /// Where Runa starts, until you pick: Eclipse (the owner, Dec 30: "I want eclipse to be the
+    /// default base theme as well it looks so clean"). Nightfall from Dec 18 until then.
+    static let start: Look = .midnight
 
     /// What the picker shows: the five, and an older look for whoever still has it.
     static func offered(keeping selected: Look?) -> [Look] {
@@ -186,8 +190,6 @@ enum Look: String, CaseIterable, Identifiable {
         case .volt: .volt
         case .carbon: .red
         case .clay: .moss
-        // Iris since Dec 18, when Slate with Iris became the default look: picking
-        // Slate in setup gives you what you saw before you picked.
         case .slate: .iris
         case .tide: .tide
         case .grove: .fern

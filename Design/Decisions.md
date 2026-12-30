@@ -10,6 +10,17 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa starts in Eclipse · Dec 30
+
+- **The owner:** "I want eclipse to be the default base theme as well it looks so clean."
+- **Decided:** somebody new sees Eclipse until they tap a theme, and it's the big one at the top of the themes in setup and in Settings. The screen while Runa opens is in its black and paper. Nightfall had that place from Dec 18.
+- **Nobody's app changes color because they updated.** A theme you picked stays. Somebody already using Runa who never picked one was on Nightfall, and stays there.
+- **Setup still asks.** Nothing is picked for you: people make things theirs partly to say who they are (Marathe & Sundar, 2011).
+- **Why it's a good start:** what you tap is black or white, so the only color on the screen is the kind that says something: on your feet, to get done, or somebody at the other end. What most people see first should be the one that explains itself.
+- **What it rests on:** the owner's taste. Most people never change what an app starts with, so this is the theme most will have.
+- **Would change our mind:** first testers finding it cold or hard to read, or most of them picking something else in setup.
+- **Left alone:** the purple app icon.
+
 ### "Call bank" and "Call the bank" are one to-do · Dec 30
 
 - **Why:** the owner's screenshots of build 37 had to-dos on the list nearly twice. Runa only noticed when the name was exactly the same.
@@ -1040,6 +1051,7 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 30 | Pictures | Said (the owner) | "I want eclipse to be the default base theme as well it looks so clean" | Runa starts in Eclipse |
 | Dec 30 | Pictures | Said (the owner) | "Should it be a sun during the day?" It already was a sun, and looked like a moon | Redrawn as a sun with rays, picked from four |
 | Dec 30 | Pictures | Said (the owner) | "Wow that moon you made that changes colors is awesome. The current design needs that and more color accents, just enough to add some depth." | Eclipse's three colors, one for each sort of to-do |
 | Dec 28 | Prototype | Said (the owner) | "This is much much better I also find myself using init.habits lately it's pretty good." | The opening gets built. What init.habits does well is in `Positioning.md` |

@@ -121,11 +121,11 @@ Five themes, picked in setup by seeing them (the screen changes as you tap) and 
 
 | Theme | Its picture | What you tap, by day and at night | Second colour |
 |---|---|---|---|
-| **Nightfall** (where Runa starts) | a sun low over hills | purple, lamplight | gold |
+| **Eclipse** (where Runa starts) | the moon crossing the sun | black, white | rose, with green and blue |
+| **Nightfall** | a sun low over hills | purple, lamplight | gold |
 | **Blue Hour** | a sun behind layers of waves | deep blue, sea blue | coral |
 | **Daybreak** | rows of seedlings running to the sun | green, spring green | yellow |
 | **Golden Hour** | a big low sun behind wheat | wine red, orange | gold |
-| **Eclipse** | the moon crossing the sun | black, white | rose, with green and blue |
 
 By day the page is tinted paper. At night it's dark, in the theme's own colour. The first colour is for what you can tap; the second is only for the picture, the icons and the day on your soonest to-do. In Eclipse the second colour is a red, which on a day would look late, so that day is on a small black or white tag instead. The sun or moon climbs as your next thing gets close; in Eclipse, the moon covers the sun, and the thin ring round it turns green, blue and red as Runa hears you talk. Eclipse also has a color for each sort of to-do: green for on your feet, blue for something to get done, rose for somebody at the other end. It's in the icons, the line under a name on Today, the rays of the small sun there, and what you've planned on Week. That sun has the moon in front of it, which moves off as you handle what needs you soon, and its rays grow. The icon says the same thing without the color. What Runa says is in a book face; your to-dos, times and buttons stay in Inter, which is quicker to scan.
 

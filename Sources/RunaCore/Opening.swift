@@ -343,7 +343,11 @@ public struct Opening: Equatable, Sendable {
         if let onNow { return onNow.start <= now ? "\(onNow.name) is on now, until \(time(onNow.end))." : "\(onNow.name) is next, at \(time(onNow.start))." }
         if let on = today.last(where: { $0.start <= now }) { return "\(title(on)) runs until \(time(on.end))." }
         if let next = today.first(where: { $0.start > now }) {
-            return next.start.timeIntervalSince(now) <= Agenda.soon ? "\(title(next)) is next, at \(time(next.start))." : "You're free until \(title(next)) at \(time(next.start))."
+            if next.start.timeIntervalSince(now) <= Agenda.soon { return "\(title(next)) is next, at \(time(next.start))." }
+            // A to-do's name is something to do, not somewhere to be: "You're free until Book a
+            // table for six at 5:30 PM" (Dec 30, on the test phone).
+            if next.title.hasPrefix(Agenda.planPrefix) { return "\(title(next)) is planned for \(time(next.start)). You're free until then." }
+            return "You're free until \(title(next)) at \(time(next.start))."
         }
         return "Nothing else on the calendar today."
     }

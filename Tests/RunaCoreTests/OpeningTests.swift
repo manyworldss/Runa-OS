@@ -54,6 +54,16 @@ final class OpeningTests: XCTestCase {
 
     private func lead(_ opening: Opening) -> String? { opening.things.first { $0.id == opening.plain.lead }?.name }
 
+    /// Once the present is ticked off, nothing asks about it again.
+    func testAFinishedGiftIsntAskedAbout() {
+        let gift = "Get a gift for Maya"
+        XCTAssertTrue(opening(4, 17.6).things.contains { $0.name == gift })
+        var bought = Todo(name: gift, difficulty: .medium, minutes: nil, due: at(4))
+        bought.done = true
+        let needs = EventNeeds.find(in: events, todos: [bought], now: at(4, 17.6), calendar: calendar)
+        XCTAssertFalse(needs.contains { $0.name == gift })
+    }
+
     // MARK: What it leads with
 
     func testItLeadsWithWhatMattersThen() {
@@ -72,6 +82,9 @@ final class OpeningTests: XCTestCase {
     }
 
     func testWhatItSays() {
+        let table = CalendarItem(title: "Focus · Book a table for six", start: at(3, 17.5), end: at(3, 18))
+        XCTAssertEqual(opening(3, 15, more: [table]).first, "Book a table for six is planned for 5:30 PM. You're free until then.", "a to-do's name isn't somewhere to be")
+        XCTAssertEqual(opening(3, 17.25, more: [table]).first, "Book a table for six is next, at 5:30 PM.")
         XCTAssertEqual(opening(1, 15.75).plain.text, "Call the bank is next, at 4 PM.")
         XCTAssertEqual(opening(1, 20.5).plain.text, "Nothing else on the calendar today. Call the bank was planned for 4 PM today and isn't ticked off. If it still needs doing, tomorrow at 4 PM is free.")
         XCTAssertEqual(opening(4, 7.5).plain.text, "You're free until Stats midterm at 9 AM. Study for the stats midterm is still open. Everything else can wait until it's over.")

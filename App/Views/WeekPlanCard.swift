@@ -41,6 +41,7 @@ struct WeekPlanCard: View {
     /// owner, Dec 22: "you just do it, and it goes quick").
     @Binding var landed: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var size
     /// The one-line offer in a card of its own (iPhone Week, where the week's hours are
     /// in the title). Without it, a row inside the Mac's week card, under a rule.
     var framed = false
@@ -64,9 +65,11 @@ struct WeekPlanCard: View {
         let open = model.weekPlanOpen
         let laid = laidCount
         let placed = "\(laid) to-dos have a time this week."
+        // Side by side, the largest text left the words one or two to a line.
+        let line = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m)) : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
         return VStack(alignment: .leading, spacing: Space.m) {
             if !framed { Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1) }
-            HStack(alignment: .center, spacing: Space.m) {
+            line {
                 VStack(alignment: .leading, spacing: Space.hair) {
                     Text("Find times for these").font(Theme.said(.headline))
                     Text(offers ? stillOpenLine ?? "Runa finds a time this week for \(open.count == 1 ? "your open to-do" : "your \(open.count) open to-dos")." : placed)
@@ -74,7 +77,7 @@ struct WeekPlanCard: View {
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: Space.s)
+                if !size.isAccessibilitySize { Spacer(minLength: Space.s) }
                 if offers {
                     PillButton(title: "Find times") { build() }
                         .accessibilityLabel("Find times for these")

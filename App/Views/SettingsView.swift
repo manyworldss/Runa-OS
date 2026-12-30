@@ -677,7 +677,7 @@ struct LookPicker: View {
         let looks = Look.offered(keeping: keeping ?? selection)
         VStack(alignment: .leading, spacing: Space.s) {
             if labeled { Theme.label("Theme") }
-            // Nightfall across the top, where Runa starts; the rest two by two.
+            // Eclipse across the top, where Runa starts; the rest two by two.
             if let first = looks.first { tile(first) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.s), GridItem(.flexible(), spacing: Space.s)],
                       alignment: .leading, spacing: Space.s) {

@@ -638,7 +638,7 @@ private struct DayStep: View {
 
 /// Make it yours. Runa asks for a theme instead of picking one: the screen changes as
 /// you tap, so you choose by seeing it, and Day or Night follows once you've picked (one
-/// choice at a time). Before you tap, setup shows Dusk, but nothing is selected.
+/// choice at a time). Before you tap, setup shows Eclipse, but nothing is selected.
 private struct LookStep: View {
     @Bindable var settings: RunaSettings
     @Binding var picked: Look?

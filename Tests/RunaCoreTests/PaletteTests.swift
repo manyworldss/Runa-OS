@@ -47,7 +47,7 @@ final class PaletteTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(ratio(ink.dark, look.cardSurface.dark), 4.5, "\(look.name) at night")
             }
         }
-        XCTAssertEqual(Look.themes.map(\.accent.picture), [.hills, .sea, .field, .sheaves, .moon])
+        XCTAssertEqual(Look.themes.map(\.accent.picture), [.moon, .hills, .sea, .field, .sheaves])
     }
 
     /// The most pressing to-do's day reads on every look's page and cards, and with Iris it
@@ -291,7 +291,8 @@ final class PaletteTests: XCTestCase {
 
     /// Five themes on offer, and an older look only for whoever still has it.
     func testTheFiveThemesAreOffered() {
-        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Nightfall", "Blue Hour", "Daybreak", "Golden Hour", "Eclipse"])
+        XCTAssertEqual(Look.offered(keeping: nil).map(\.name), ["Eclipse", "Nightfall", "Blue Hour", "Daybreak", "Golden Hour"])
+        XCTAssertEqual(Look.themes.first, .start, "where Runa starts is the big one in setup")
         XCTAssertEqual(Look.offered(keeping: .ember), Look.themes)
         XCTAssertEqual(Look.offered(keeping: .soft), Look.themes + [.soft])
     }

@@ -687,6 +687,37 @@ final class WalkTests: XCTestCase {
         }
     }
 
+    /// Not a check: Week in Eclipse from top to bottom, with one thing planned, to look at.
+    func testWeekToTheEnd() {
+        for way in ["dark", "light"] {
+            open(thursday + ["-dismissals", "none", "-dismissedInsights", "none", "-RunaLook", "midnight", "-appearance", way, "-RunaPlan", "Study for the stats midterm"])
+            sleep(6)
+            app.buttons["Week"].firstMatch.tap()
+            sleep(2)
+            for page in 1...4 {
+                shot("w-\(way)-\(page)")
+                app.swipeUp(velocity: .slow)
+                sleep(2)
+            }
+        }
+    }
+
+    /// What somebody new sees: nothing saved, so Runa's own starting theme.
+    func testWhereRunaStarts() {
+        app.launchArguments = ["-onboarded", "NO", "-look", "none", "-accent", "none", "-RunaQuiet", "YES"]
+        app.launch()
+        sleep(4)
+        shot("n1")
+        tap(app.buttons["Continue"].firstMatch, "Continue")
+        sleep(1)
+        shot("n2")
+        tap(app.buttons["Continue"].firstMatch, "Continue")
+        sleep(1)
+        shot("n3-theme")
+        XCTAssertFalse(app.buttons["Continue"].firstMatch.isEnabled, "it went on without a theme")
+        XCTAssertTrue(button("Eclipse:").isHittable, "Eclipse isn't the first one")
+    }
+
     /// Another time: a time on the sheet, half an hour, and one of your own.
     func testAnotherTime() {
         for choice in ["9:30 PM tonight", "Just 30 minutes", "Pick a time"] {

@@ -9,10 +9,9 @@ extension Accent {
     private static var defaults: UserDefaults? { UserDefaults(suiteName: RunaSnapshot.appGroup) }
 
     /// The choice as saved, read fresh. The widget uses this: its process can outlive
-    /// a change made in the app. Iris until you pick (Dec 18, the owner's call: Slate
-    /// with Iris is Runa's default look, by day and at night).
+    /// a change made in the app. Until you pick, the one that goes with the look.
     static var saved: Accent {
-        defaults?.string(forKey: key).flatMap(Accent.init(rawValue:)) ?? .iris
+        defaults?.string(forKey: key).flatMap(Accent.init(rawValue:)) ?? Look.saved.accent
     }
 
     /// Whether an accent has ever been saved on this device.
@@ -41,12 +40,10 @@ extension Look {
 
     private static var defaults: UserDefaults? { UserDefaults(suiteName: RunaSnapshot.appGroup) }
 
-    /// Slate until you pick: Runa's default look since Dec 18 (the owner's call, after
-    /// seeing the options side by side; the old default, Soft in terracotta, read as
-    /// brown by day). Anyone who set Runa up before looks were saved keeps Soft: see
-    /// `RunaSettings.init`.
+    /// `Look.start` until you pick. Whoever was already using Runa without having picked
+    /// keeps what they had: see `RunaSettings.init`.
     static var saved: Look {
-        defaults?.string(forKey: key).flatMap(Look.init(rawValue:)) ?? .slate
+        defaults?.string(forKey: key).flatMap(Look.init(rawValue:)) ?? .start
     }
 
     /// Whether a look has ever been saved on this device.
