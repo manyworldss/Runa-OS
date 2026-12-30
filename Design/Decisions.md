@@ -10,6 +10,19 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Eclipse's moon is a sun you can recognize · Dec 30
+
+- **The owner:** "Fix the moon then or let's decide what to do with it together." Then, after tapping through four versions side by side: "Sun."
+- **What was wrong:** the small picture at the top of Today was meant to be a sun with the moon sliding off it as you handle things. The owner read it as a moon. If the person who asked for it can't tell what it's saying, nobody can.
+- **Decided:** it has rays, in the color of what Runa is talking about. They grow as the moon moves off, and reach further for a moment when the last thing's handled. About half the sun shows even at the start, because a thin crescent is a moon again. By day the sun itself has the color: white doesn't show on paper, and black looked like a hole.
+- **The other versions:**
+  - *A moon that fills up.* The easiest to understand, but then it isn't an eclipse, and it wouldn't match the picture you see when you talk to Runa.
+  - *A ring with a piece for each thing.* Says how many and what kind, but it's a lot to read that small, and it looks like a score. Runa doesn't score days.
+  - *Leaving it as it was.*
+- **Only Eclipse.** The other four already have a sun that comes up as you handle things, so now all five say the same thing the same way.
+- **What it rests on:** the owner's reading of the old one, and their pick. One person.
+- **Would change our mind:** ask the first testers what the picture means, before telling them. If most don't know, it's only decoration and it goes.
+
 ### Eclipse gets three colors, and each says something · Dec 30
 
 - **The owner:** "For eclipse, more of those colored accents would be excellent. Also wow that moon you made that changes colors is awesome. The current design needs that and more color accents, just enough to add some depth to the design."
@@ -17,14 +30,13 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
   - **Green:** on your feet. Groceries, returning books, packing, the gym.
   - **Blue:** something to get done. Studying, bills, forms, and anything Runa can't place, since that's true of every to-do.
   - **Rose:** somebody at the other end. A call, an email, a gift.
-- **Where it shows:** inside the icons, in the line under a name in the sentence, in the ring round the moon, and on Week in what you've planned. The ring takes the color of what Runa is talking about, so the moon and the underlined word match. Nothing that needs you, and the ring is white. The moon is a little bigger, in every theme.
+- **Where it shows:** inside the icons, in the line under a name in the sentence, in the ring round the moon (its rays, since the entry above), and on Week in what you've planned. The ring takes the color of what Runa is talking about, so the moon and the underlined word match. Nothing that needs you, and the ring is white. The moon is a little bigger, in every theme.
 - **Where it doesn't:** words, buttons and dates stay black and white. If everything has a color, none of it stands out. The Settings icon and the bar keep their rose.
 - **Why by sort and not just spread around:** our test for motion is that it has to say something, or it goes. Color gets the same test.
 - **What it rests on:** the owner's taste, first. Then [Christ, 1975](https://scilit.com/publications/17ff1ae4b164881a6f549402f006c1b5), who went through 42 studies of color on displays: color helped people find things better than black-and-white cues did, and how much depended on the task. We read later papers' descriptions of it, not the paper.
 - **You never need the color:** the icon already says what the thing is ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG21/Understanding/use-of-color): color can't be the only way to tell). The three also differ in how light they are at night, for anyone who doesn't see red and green apart.
 - **The other four themes** keep their one light. They have color everywhere already.
 - **The moon doesn't follow the clock** (the owner asked: "Should it be a sun during the day?", and agreed to leave that out). It already shows how much of what needs you soon is handled, and the phone shows the time right above it. A picture that followed both couldn't tell you why it changed.
-- **Still open: what the moon should be** (the owner: "Fix the moon then or let's decide what to do with it together"). It was drawn as a sun with the moon sliding off it, and the owner read it as a moon, so it isn't saying what it's meant to. Four versions are side by side for the owner to pick from: as it is, a sun with rays that grow, a moon that fills up, and a ring with a piece for each thing.
 - **Would change our mind:** rose under something that slipped. A call you missed has a rose line, because it's a call. If that reads as "you're late", people get another color. Runa never uses red to say late.
 
 ### Today is the opening, on the screen · Dec 28
@@ -1019,6 +1031,7 @@ One row for each thing someone said or did. Their words, not a summary of them. 
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 30 | Pictures | Said (the owner) | "Should it be a sun during the day?" It already was a sun, and looked like a moon | Redrawn as a sun with rays, picked from four |
 | Dec 30 | Pictures | Said (the owner) | "Wow that moon you made that changes colors is awesome. The current design needs that and more color accents, just enough to add some depth." | Eclipse's three colors, one for each sort of to-do |
 | Dec 28 | Prototype | Said (the owner) | "This is much much better I also find myself using init.habits lately it's pretty good." | The opening gets built. What init.habits does well is in `Positioning.md` |
 | Dec 28 | 37 | Said (the owner) | "Why is labeling a workout as private? ... why even have private at all?" | The label is gone. Every event shows its name |
