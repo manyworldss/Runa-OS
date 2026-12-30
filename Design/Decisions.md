@@ -10,6 +10,12 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### "0 of 1 planned blocks" is gone · Dec 30
+
+- **What was wrong:** with every to-do ticked off, Your week still said "This week: 0 of 1 planned block ended with the to-do done." That's a score, and we said on Dec 15 that Runa doesn't keep one. It was left over from the scorecard, which went earlier.
+- **Decided:** the line looking back says what got done ("This week: 9 to-dos done"), or isn't there.
+- **Kept, unseen:** Runa still notices which part of the day your planned work tends to get done in, and suggests those times more. That helps it plan, and nobody has to read a grade.
+
 ### Runa starts in Eclipse · Dec 30
 
 - **The owner:** "I want eclipse to be the default base theme as well it looks so clean."

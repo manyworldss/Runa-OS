@@ -131,7 +131,7 @@ final class NoRushTests: XCTestCase {
     func testItIsNeverSaidOutLoudOrCounted() {
         let mic = todo("New microphone", noRush: true)
         XCTAssertEqual(LooseEnds.find(needs: [], todos: [mic], planned: [:], added: [mic.id: day(-60)], now: now, calendar: calendar), [])
-        let ahead = Wrap.weekAhead(finished: [], outcomes: [], days: [], upcomingHours: 0, usualHours: nil, change: nil,
+        let ahead = Wrap.weekAhead(finished: [], days: [], upcomingHours: 0, usualHours: nil, change: nil,
                                    todos: [mic, todo("Call the bank")], now: now, calendar: calendar)
         XCTAssertEqual(ahead.openTodos, 1)
     }

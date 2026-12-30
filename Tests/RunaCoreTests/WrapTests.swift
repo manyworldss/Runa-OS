@@ -81,27 +81,22 @@ final class WrapTests: XCTestCase {
         let finished: [Scorecard.Finished] = [
             .init(name: "A", doneAt: at(-1, 10)), .init(name: "B", doneAt: at(-6, 10)), .init(name: "C", doneAt: at(-9, 10)),
         ]
-        let outcomes = [
-            Scorecard.BlockOutcome(start: at(-2, 9), end: at(-2, 10), kept: true),
-            Scorecard.BlockOutcome(start: at(-3, 9), end: at(-3, 10), kept: false),
-            Scorecard.BlockOutcome(start: at(-10, 9), end: at(-10, 10), kept: true),
-        ]
         let days = [
             Wrap.DayLoad(day: at(0, 0), bookedMinutes: 120, level: .light),
             Wrap.DayLoad(day: at(3, 0), bookedMinutes: 510, level: .heavy),
         ]
-        let wrap = Wrap.weekAhead(finished: finished, outcomes: outcomes, days: days, upcomingHours: 14.5,
+        let wrap = Wrap.weekAhead(finished: finished, days: days, upcomingHours: 14.5,
                              usualHours: 11, change: 1.32, todos: [], now: at(0, 9), calendar: calendar)
-        XCTAssertEqual(wrap.lookingBack, "This week: 2 to-dos done, 1 of 2 planned blocks ended with the to-do done.")
+        XCTAssertEqual(wrap.lookingBack, "This week: 2 to-dos done.")
         XCTAssertEqual(wrap.ahead, "Next 7 days: 14.5h booked, most on Monday (8.5h). Heavier than your usual 11h.")
         XCTAssertNil(wrap.due)
     }
 
     func testNoComparisonWithoutHistory() {
-        let wrap = Wrap.weekAhead(finished: [], outcomes: [], days: [], upcomingHours: 6,
+        let wrap = Wrap.weekAhead(finished: [], days: [], upcomingHours: 6,
                              usualHours: nil, change: nil, todos: [], now: at(0, 9), calendar: calendar)
         XCTAssertEqual(wrap.ahead, "Next 7 days: 6h booked.")
-        XCTAssertNil(wrap.lookingBack, "nothing done and no blocks judged: no line, not \"0 to-dos done\"")
+        XCTAssertNil(wrap.lookingBack, "nothing done: no line, not \"0 to-dos done\"")
     }
 
     func testWhatsDueNamesTheFirstAndCountsTheRest() {
@@ -109,7 +104,7 @@ final class WrapTests: XCTestCase {
             todo("Slides", due: at(3, 9)), todo("Groceries", due: at(-2, 12)),
             todo("Thesis", due: at(20, 9)), todo("Done", due: at(1, 9), done: true),
         ]
-        let wrap = Wrap.weekAhead(finished: [], outcomes: [], days: [], upcomingHours: 0,
+        let wrap = Wrap.weekAhead(finished: [], days: [], upcomingHours: 0,
                              usualHours: nil, change: nil, todos: todos, now: at(0, 9), calendar: calendar)
         XCTAssertEqual(wrap.due, "First up: “Groceries” (from Wed), then 1 more in the next 7 days.")
         XCTAssertEqual(wrap.openTodos, 3)

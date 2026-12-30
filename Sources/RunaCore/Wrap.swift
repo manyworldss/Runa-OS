@@ -92,12 +92,8 @@ public enum Wrap {
     public struct WeekAhead: Equatable, Sendable {
         /// To-dos ticked off in the last 7 days.
         public let doneCount: Int
-        /// Focus blocks that ended in the last 7 days, and how many ended with the to-do
-        /// done (`Scorecard`). Both 0 when none were judged.
-        public let blocksKept: Int
-        public let blocksJudged: Int
-        /// "This week: 9 to-dos done, 4 of 6 planned blocks ended with the to-do done."
-        /// Nil when there's nothing to report.
+        /// "This week: 9 to-dos done." Nil when there's nothing to report. What didn't get done in
+        /// its time isn't counted here: that's a score, and Runa doesn't keep one (Dec 15).
         public let lookingBack: String?
         /// "Next 7 days: 14.5h booked, most on Thursday (8.5h)." with the comparison with
         /// your usual week only when there's history behind it.
@@ -115,21 +111,13 @@ public enum Wrap {
         calendar.component(.weekday, from: now) == calendar.firstWeekday
     }
 
-    public static func weekAhead(finished: [Scorecard.Finished], outcomes: [Scorecard.BlockOutcome],
+    public static func weekAhead(finished: [Scorecard.Finished],
                             days: [DayLoad], upcomingHours: Double, usualHours: Double?, change: Double?,
                             todos: [Todo], now: Date, calendar: Calendar) -> WeekAhead {
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: now) ?? now
         let doneCount = finished.filter { ($0.doneAt.map { $0 >= weekAgo && $0 <= now }) ?? false }.count
-        let recent = outcomes.filter { $0.end >= weekAgo && $0.end <= now }
-        let kept = recent.filter(\.kept).count
-
         // Only what there is to say: "0 to-dos done" is a verdict, not news.
-        var parts: [String] = []
-        if doneCount > 0 { parts.append("\(count(doneCount)) done") }
-        if !recent.isEmpty {
-            parts.append("\(kept) of \(recent.count) planned block\(recent.count == 1 ? "" : "s") ended with the to-do done")
-        }
-        let back = parts.isEmpty ? nil : "This week: " + parts.joined(separator: ", ") + "."
+        let back = doneCount > 0 ? "This week: \(count(doneCount)) done." : nil
 
         var ahead = "Next 7 days: " + Insights.hours(upcomingHours) + " booked"
         if let busiest = days.max(by: { $0.bookedMinutes < $1.bookedMinutes }), busiest.bookedMinutes >= 60,
@@ -154,7 +142,7 @@ public enum Wrap {
             let more = dueSoon.count - 1
             due = "First up: “\(first.name)” (\(when))" + (more > 0 ? ", then \(more) more in the next 7 days." : ".")
         }
-        return WeekAhead(doneCount: doneCount, blocksKept: kept, blocksJudged: recent.count,
+        return WeekAhead(doneCount: doneCount,
                     lookingBack: back, ahead: ahead, due: due, openTodos: open.count)
     }
 

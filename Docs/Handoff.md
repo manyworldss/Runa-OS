@@ -1,6 +1,6 @@
 # Picking up Runa on the Mac
 
-For a new Claude session in Terminal on the owner's Mac. Until Dec 30 the work was done in a cloud session, which can't build an Apple app. From here on it's done on the Mac. Update this file when something in it stops being true.
+For a new Claude session in Terminal on the owner's Mac. The work is usually done in a cloud session that reaches this Mac when it's awake. This is for when it can't. Update this file when something in it stops being true.
 
 ## Read first
 
@@ -30,26 +30,24 @@ For a new Claude session in Terminal on the owner's Mac. Until Dec 30 the work w
 ## Where things stand (Dec 30)
 
 - **On the owner's phone:** build 37.
-- **Built and tested in the simulator:** everything up to `274f701`. That includes the new Today, which opens with a few sentences on where you are and what matters now.
-- **Written, and its core tests pass, but not yet known to build in Xcode:**
-  - Eclipse's three colors: green on your feet, blue to get done, rose for somebody.
-  - The small sun at the top of Today in Eclipse, picked by the owner from four. Its rays grow as you handle things (`SkyMark` in `App/Views/OpeningView.swift`).
+- **Built and tested in the simulator:** everything pushed so far, for build 38. `Testing/Plan.md`, row 38, says what's in it:
+  - Today opens with a few sentences on where you are and what matters now.
+  - Runa starts in Eclipse, with its three colors and the small sun whose rays grow as you handle things (`SkyMark` in `App/Views/OpeningView.swift`).
   - "Call bank" and "Call the bank" count as one to-do (`Todo.repeated`).
-- The owner started `Testing/MacCheck.md` in another Terminal chat on Dec 30. Ask what it found before building again, and make sure it's finished.
+- **Not tested:** a real phone, VoiceOver, Reduce Motion, and what Gemini writes with the owner's key.
 - **Saved data:** no field was added or removed since build 37, so iCloud needs nothing.
 
 ## Next, in this order
 
-1. Get it to build, look at the sun day and night, and run the walks in `Testing/MacCheck.md`.
-2. The empty space at the bottom of Worth knowing (Week). The owner saw it on build 37; look at it in the simulator first.
-3. Fix what's broken. No build goes out with something we know is broken.
-4. Ask for a yes to set build 38 and upload it, for the owner only.
-5. They use it for a week and write down each time Today leads with the wrong thing. **Don't add features before that.** After it: nudges you can answer from the Lock Screen.
+1. Fix what's broken. No build goes out with something we know is broken.
+2. Ask for a yes to set build 38 and upload it, for the owner only.
+3. They use it for a week and write down each time Today leads with the wrong thing. **Don't add features before that.** After it: nudges you can answer from the Lock Screen.
 
 Before anybody else gets a build: take the Gemini trial out (`OutsideTrial.isIncluded`), and add one screen that says who your data goes to and asks first.
 
 ## Waiting on the owner
 
+- By day in Eclipse, the sun is rose once everything's handled, and rose also means somebody's at the other end. Keep it, or make it black?
 - Does a rose line under something you missed feel like being told off?
 - Does voice work in build 37?
 - Sparemind as a name. No rush.

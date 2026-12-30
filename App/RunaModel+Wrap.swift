@@ -50,7 +50,7 @@ extension RunaModel {
         #endif
         if weekStart {
             let days = week.days.map { Wrap.DayLoad(day: $0.day, bookedMinutes: $0.bookedMinutes, level: $0.level) }
-            weekly = Wrap.weekAhead(finished: finished, outcomes: blockOutcomes(), days: days,
+            weekly = Wrap.weekAhead(finished: finished, days: days,
                                upcomingHours: week.upcomingHours, usualHours: week.usualHours, change: week.change,
                                todos: todos, now: now, calendar: calendar)
         }

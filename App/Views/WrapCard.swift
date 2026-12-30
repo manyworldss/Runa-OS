@@ -19,7 +19,7 @@ struct WrapCard: View {
                 if let day {
                     // From the evening the day card already describes tomorrow, so the
                     // line here only when that card is switched off.
-                    WrapDayPart(model: model, wrap: day, showsTomorrow: !model.settings.shows(.card), openWeek: openWeek)
+                    WrapDayPart(model: model, wrap: day, showsTomorrow: !model.settings.shows(.card), last: week == nil, openWeek: openWeek)
                 }
                 if let week {
                     WrapWeekPart(wrap: week, labelled: day != nil, openWeek: openWeek)
@@ -36,6 +36,8 @@ private struct WrapDayPart: View {
     let model: RunaModel
     let wrap: Wrap.Tonight
     var showsTomorrow = true
+    /// Nothing under it: the card's own edge is the gap.
+    var last = false
     var openWeek: (() -> Void)?
     @State private var expanded = false
     private static let limit = 3
@@ -107,7 +109,8 @@ private struct WrapDayPart: View {
                 .padding(.top, Space.xs)
             }
         }
-        .padding(.vertical, Space.m)
+        .padding(.top, Space.m)
+        .padding(.bottom, last ? 0 : Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .hairlineAbove()
     }
@@ -168,7 +171,7 @@ private struct WrapWeekPart: View {
                 .padding(.top, Space.xs)
             }
         }
-        .padding(.vertical, Space.m)
+        .padding(.top, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .hairlineAbove()
     }
