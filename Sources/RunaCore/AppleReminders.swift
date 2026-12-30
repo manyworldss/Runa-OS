@@ -79,7 +79,8 @@ public enum AppleReminders {
     // MARK: The same thing in both places
 
     /// Whether a reminder and a to-do are one thing: the same name, unless each has its own
-    /// day (`Todo.repeated`, the same rule as saying a to-do twice). One that repeats has to
+    /// day. Stricter than saying a to-do twice (`Todo.repeated`), because finishing one here
+    /// finishes the other. One that repeats has to
     /// have come round: finishing "Take out the trash" today isn't finishing next week's.
     public static func same(_ reminder: AppleReminder, _ todo: Todo, now: Date, calendar: Calendar) -> Bool {
         guard plain(reminder.name) == plain(todo.name) else { return false }

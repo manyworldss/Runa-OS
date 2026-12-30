@@ -81,6 +81,31 @@ final class OpenHoursTests: XCTestCase {
         XCTAssertEqual(leg?.slot.start, at(0, 18))
     }
 
+    func testALittleWordDoesntMakeASecondTodo() {
+        let open = [todo("Call the bank"), todo("Pick up Maya's gift"), todo("Email my advisor", due: 4), todo("Follow-up with Sam")]
+        func again(_ name: String, _ due: Int? = nil) -> String? {
+            Todo.repeated(name, due: due.map { at($0, 9) }, in: open, calendar: calendar)?.name
+        }
+        for name in ["Call bank", "call my bank", "Call a bank.", "Call the bank!"] { XCTAssertEqual(again(name), "Call the bank", name) }
+        XCTAssertEqual(again("pick up Mayas gift"), "Pick up Maya's gift")
+        XCTAssertEqual(again("Pick up Maya’s gift"), "Pick up Maya's gift")
+        XCTAssertEqual(again("Email advisor"), "Email my advisor")
+        XCTAssertNil(again("Email advisor", 11), "another day is another one")
+        XCTAssertEqual(again("Follow up with Sam"), "Follow-up with Sam")
+        for name in ["Call the bank about the card", "Call the dentist", "Bank", "Call"] { XCTAssertNil(again(name), name) }
+    }
+
+    /// Losing one is worse than having it twice.
+    func testDifferentThingsStayApart() {
+        for (one, other) in [("Essay 1", "Essay 2"), ("Buy vitamin a", "Buy vitamin"), ("Review plan A", "Review plan"), ("C++ homework", "C homework"),
+                             ("C# homework", "C homework"), ("Plan A review", "Plan review"), ("Watch The A Team", "Watch Team"), ("Pay $40", "Pay 40"), ("The", "My")] {
+            XCTAssertNil(Todo.repeated(other, due: nil, in: [todo(one)], calendar: calendar), "\(one) and \(other)")
+            XCTAssertNil(Todo.repeated(one, due: nil, in: [todo(other)], calendar: calendar), "\(other) and \(one)")
+        }
+        let both = [todo("Call bank"), todo("Call the bank")]
+        XCTAssertEqual(Todo.repeated("call the bank", due: nil, in: both, calendar: calendar)?.name, "Call the bank", "the very same name first")
+    }
+
     func testSayingATodoAgainIsTheSameTodo() {
         let open = [todo("Groceries"), todo("Essay", due: 4), todo("Laundry", due: 2)]
         func again(_ name: String, _ due: Int? = nil) -> String? {

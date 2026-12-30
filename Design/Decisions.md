@@ -10,6 +10,15 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### "Call bank" and "Call the bank" are one to-do · Dec 30
+
+- **Why:** the owner's screenshots of build 37 had to-dos on the list nearly twice. Runa only noticed when the name was exactly the same.
+- **Decided:** a small word ("the", "my", "a"), a hyphen, an apostrophe or a full stop doesn't make a second to-do. Runa keeps the one you have and says it's already on your list.
+- **Every other word, number and sign counts.** "Essay 1" and "Essay 2" stay two. Runa is for not forgetting: losing a to-do is worse than having it twice, so it doesn't guess that two names mean the same thing.
+- **Not for Apple's Reminders.** There, finishing one finishes the other, so the names still have to match exactly.
+- **Doesn't fix:** doubles already on somebody's list, or the same thing in different words ("Email Sam" and "Write to Sam").
+- **Would change our mind:** anybody saying Runa told them something was on their list when it wasn't.
+
 ### Eclipse's moon is a sun you can recognize · Dec 30
 
 - **The owner:** "Fix the moon then or let's decide what to do with it together." Then, after tapping through four versions side by side: "Sun."

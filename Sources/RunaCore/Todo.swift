@@ -97,14 +97,33 @@ public struct Todo: Equatable, Sendable, Identifiable {
     /// has its own due day (two essays due on two Fridays are two to-dos).
     ///
     /// Until Dec 22 saying "groceries" again made a second one, and since a block on the
-    /// calendar is matched by name, planning either marked both as planned.
+    /// calendar is matched by name, planning either marked both as planned. Until Dec 30 "Call
+    /// bank" was a second one beside "Call the bank" (`sameWords`).
     public static func repeated(_ name: String, due: Date?, in open: [Todo], calendar: Calendar) -> Todo? {
         func plain(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        return open.first { todo in
-            guard !todo.done, plain(todo.name) == plain(name) else { return false }
+        let fits = open.filter { todo in
+            guard !todo.done else { return false }
             guard let due, let known = todo.due else { return true }
             return calendar.isDate(due, inSameDayAs: known)
         }
+        // One with the very same name first, when there's also one that only reads the same.
+        return fits.first { plain($0.name) == plain(name) } ?? fits.first { sameWords($0.name) == sameWords(name) }
+    }
+
+    /// A name with only what tells it apart: no "the", "my" or "a", hyphens, apostrophes or full
+    /// stop at the end. Nothing cleverer than that. Taking two different things for one loses a
+    /// to-do, which is worse than having one twice, so every other word, number and sign counts:
+    /// "Essay 1" and "Essay 2", "Vitamin A" and "Vitamin", "C++" and "C" all stay apart.
+    static func sameWords(_ name: String) -> [String] {
+        let words = name.replacingOccurrences(of: "[’']", with: "", options: .regularExpression)
+            .split { $0.isWhitespace || $0 == "-" || $0 == "," }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".!?")) }.filter { !$0.isEmpty }
+        let kept = words.enumerated().filter { place, word in
+            // "A" on its own at the end, or as a capital further in, is a name: "Plan A".
+            if word == "a" || word == "an" || (place == 0 && ["A", "An"].contains(word)) { return place == words.count - 1 }
+            return !["the", "my"].contains(word.lowercased())
+        }.map { $0.element.lowercased() }
+        return kept.isEmpty ? words.map { $0.lowercased() } : kept
     }
 
     /// The title of the calendar block Runa adds when you protect time for a to-do.
