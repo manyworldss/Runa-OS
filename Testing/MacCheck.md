@@ -1,6 +1,6 @@
 # Building and testing on the Mac
 
-For the Claude session that runs on the owner's Mac. The cloud session writes the code but can't build an Apple app, so this part happens here. It's a build and a look: **don't change any code.** If something's broken, say so, and it gets fixed in the cloud and pushed.
+For the Claude session that runs on the owner's Mac. The cloud session writes the code but can't build an Apple app, so this part happens here. It's a build and a look: **don't change any code.** If something's broken, say so, and it gets fixed in the cloud and pushed. (A session that has taken over the work reads `Docs/Handoff.md` first.)
 
 ## Limits
 
