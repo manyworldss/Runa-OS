@@ -708,7 +708,7 @@ final class WalkTests: XCTestCase {
         app.launch()
         sleep(4)
         shot("n1")
-        tap(app.buttons["Continue"].firstMatch, "Continue")
+        tap(app.buttons["Get started"].firstMatch, "Get started")
         sleep(1)
         shot("n2")
         tap(app.buttons["Continue"].firstMatch, "Continue")

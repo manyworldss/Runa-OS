@@ -713,8 +713,6 @@ struct InsightList: View {
     let insights: [Insight]
     let title: String
     var empty = "Nothing stands out this week."
-    /// False when something else fills the section (a question), so it doesn't also
-    /// say there's nothing.
     /// Adds the stretch you picked to the calendar. Rows with options show them as
     /// choices ("Tue 14:00"); with a single option, "Block it".
     var onBlock: (@MainActor (Insight, DateInterval) -> Void)?
@@ -734,7 +732,7 @@ struct InsightList: View {
             if insights.isEmpty {
                 Text(empty)
                     .foregroundStyle(Theme.muted)
-                    .padding(.vertical, Space.m)
+                    .padding(.top, Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                     .transition(.opacity)
@@ -797,7 +795,9 @@ struct InsightList: View {
                         .padding(.top, Space.xs)
                     }
                 }
-                .padding(.vertical, Space.m)
+                .padding(.top, Space.m)
+                // The card has its own edge under the last one. With both, the bottom looked empty.
+                .padding(.bottom, insight.id == insights.last?.id ? 0 : Space.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .top) { Rectangle().fill(Theme.muted.opacity(0.35)).frame(height: 1) }
                 .accessibilityElement(children: .contain)
