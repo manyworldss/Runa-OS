@@ -682,7 +682,9 @@ extension Dictation {
             let quiet = 1.5, lastWord = quiet + Double(words.count - 1) * 2.5
             while state == .listening {
                 let t = Date().timeIntervalSince(start)
-                if t > lastWord + 3 + 2 {
+                // Not before it's said everything: when the Mac froze as Runa opened, the time was
+                // up before the first word (Dec 30).
+                if t > lastWord + 3 + 2, transcript == words.joined() {
                     deliver()
                     return
                 }

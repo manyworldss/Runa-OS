@@ -815,6 +815,8 @@ final class WalkTests: XCTestCase {
             open()
             guard tap(app.buttons["Add"].firstMatch, "the mic"), tap(app.buttons["Type"].firstMatch, "Type") else { continue }
             let there = app.textFields.firstMatch.waitForExistence(timeout: 6)
+            // In a hurry: every other time, a tap where the line first comes up. It has moved by then.
+            if n % 2 == 0 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.44, dy: 0.917)).tap() }
             sleep(2)
             let stayed = app.textFields.firstMatch.exists
             print("WALK type \(n): there \(there), stayed \(stayed), keyboard \(app.keyboards.firstMatch.exists)")

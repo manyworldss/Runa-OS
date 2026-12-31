@@ -39,6 +39,10 @@ struct QuickAddOverlay: View {
     let dismiss: () -> Void
 
     @Environment(\.colorScheme) private var scheme
+    /// Until then a tap on the dim doesn't close it. The line to type in starts at the bottom and
+    /// rides up with the keyboard, so tapping the line straight away landed where it had just
+    /// been, and the panel shut on you (Dec 30, seen in a recording of the tap-through).
+    @State private var holdUntil = Date.distantPast
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -46,14 +50,21 @@ struct QuickAddOverlay: View {
             // every frame of the voice orb over it.
             Color.black.opacity(scheme == .dark ? 0.6 : 0.36)
                 .ignoresSafeArea()
-                .onTapGesture(perform: dismiss)
+                .onTapGesture { if Date() > holdUntil { dismiss() } }
                 .accessibilityLabel("Close")
                 .accessibilityAddTraits(.isButton)
 
-            Composer(model: model, initialText: initialText, startVoice: startVoice, autoFocus: !startVoice, onDismiss: dismiss)
+            Composer(model: model, initialText: initialText, startVoice: startVoice, autoFocus: !startVoice, onDismiss: dismiss,
+                     lineOpened: { holdUntil = Date().addingTimeInterval(3) })
                 .padding(.bottom, Space.s)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+        #if os(iOS)
+        // It's up, so the line is where you see it. A tap from just before can still be on its way.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+            holdUntil = min(holdUntil, Date().addingTimeInterval(0.4))
+        }
+        #endif
         .onKeyPress(.escape) {
             dismiss()
             return .handled
@@ -67,6 +78,8 @@ struct Composer: View {
     var startVoice: Bool = false
     var autoFocus: Bool = false
     var onDismiss: (() -> Void)? = nil
+    /// The line to type in came up, and the keyboard's on its way.
+    var lineOpened: () -> Void = {}
 
     @State private var line = ""
     /// The on-device model's reading, and the line it read.
@@ -223,6 +236,7 @@ struct Composer: View {
             }
             if autoFocus {
                 typing = true
+                lineOpened()
                 // Bringing up Apple's keyboard holds the screen for about 0.1 s (measured
                 // Dec 22). At 120 ms that landed halfway through the card's 0.24 s slide;
                 // now the slide ends first and nothing is moving when it happens.
@@ -535,6 +549,7 @@ struct Composer: View {
         typing = true
         leaving = false
         triesForKeyboard = 0
+        lineOpened()
         Task { @MainActor in
             // Once the line is on screen, so it can take the keyboard.
             try? await Task.sleep(for: .milliseconds(60))
