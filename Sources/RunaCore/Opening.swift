@@ -441,7 +441,9 @@ public struct Opening: Equatable, Sendable {
 
     private func isSoon(_ thing: Thing) -> Bool {
         guard thing.pull != .over, !skipped.contains(thing.id) else { return false }
-        if case .went = thing.keeping { return true }
+        // Only here when it's about today: a free time tonight, or something to ask. On a full day it
+        // doesn't lead, and under "Can wait" nobody would see it.
+        if thing.keeping != nil { return true }
         if thing.pull <= .week { return true }
         return thing.by.map { (calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: $0)).day ?? 0) <= 3 } ?? false
     }

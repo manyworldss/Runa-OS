@@ -273,7 +273,7 @@ final class MakeTimeTests: XCTestCase {
     }
 
     /// A free evening goes to what has a day first. Once that's done, it's for this.
-    func testAFreeEveningGoesToWhatHasADayFirst() {
+    func testAFreeEveningGoesToWhatHasADayFirst() throws {
         let now = at(3, 18.1)
         let events = [(4, 9.0, 11.0, "Team planning"), (4, 13.5, 17.0, "Release day"), (5, 11.0, 13.0, "Brunch with Maya")]
         let items = events.map { CalendarItem(title: $0.3, start: at($0.0, $0.1), end: at($0.0, $0.2)) }
@@ -287,7 +287,10 @@ final class MakeTimeTests: XCTestCase {
         let busy = evening([books])
         XCTAssertEqual(busy.opening.things.first?.name, books.name)
         XCTAssertFalse(words(busy.opening.plain).contains("free to paint"), words(busy.opening.plain))
-        XCTAssertNotNil(busy.slot, "it still gets a time")
+        // It still gets a time. If that's tonight, it's in the list you see, after what has a day.
+        let slot = try XCTUnwrap(busy.slot)
+        XCTAssertEqual(busy.opening.also(besides: busy.opening.plain.lead).contains { $0.name == "Painting" }, calendar.isDate(slot.start, inSameDayAs: now))
+        XCTAssertTrue(calendar.isDate(slot.start, inSameDayAs: now))
         let free = evening([])
         XCTAssertTrue(words(free.opening.plain).contains("free to paint"), words(free.opening.plain))
     }

@@ -279,13 +279,14 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
-    /// Something to keep doing: said, its two questions, its page, and its place on Week.
+    /// Something to keep doing: said, its two questions, its page, and its place on Week. The day is
+    /// full, so Today leads with what has a day and lists this under it.
     func testMakingTime() {
-        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-14 18:05", "-RunaKeeping", "none"])
+        open(keeping("none"))
         add("I want to get back into painting")
         sleep(2)
         shot("k1-card")
-        XCTAssertTrue(has("Painting"), "its name isn't on the card: \(onScreen)")
+        XCTAssertTrue(button("Painting").exists, "its name isn't on the card: \(onScreen)")
         XCTAssertTrue(app.buttons["Once a week"].firstMatch.isSelected, "once a week isn't picked to start with")
         XCTAssertTrue(app.buttons["Evenings"].firstMatch.isSelected, "evenings isn't picked to start with")
         XCTAssertTrue(app.buttons["Just a to-do"].exists, "no way to make it a to-do")
@@ -311,39 +312,72 @@ final class WalkTests: XCTestCase {
         tap(app.buttons["Done"].firstMatch, "Done")
         sleep(1)
 
-        // Today says there's room. Doing it is noted, and it stays on Week.
         shot("k4-today")
-        XCTAssertTrue(has("free to paint") || button("paint").exists, "Today doesn't say there's room: \(onScreen)")
+        XCTAssertFalse(says.contains("paint"), "it goes ahead of something with a day: \(says)")
+        XCTAssertTrue(button("Painting, 9 PM").exists, "tonight's time for it isn't on Today: \(onScreen)")
         openTodos()
         XCTAssertTrue(find(text("Making time for")), "nothing on Week")
+        app.swipeUp()
+        sleep(1)
         shot("k5-week")
+        tap(button("Painting"), "its row on Week")
+        sleep(1)
+        XCTAssertTrue(app.buttons["Painted today"].exists, "its row didn't open its page: \(onScreen)")
+    }
+
+    private func keeping(_ how: String, at time: String = "18:05") -> [String] {
+        ["-RunaPictures", "YES", "-RunaNow", "2027-01-14 \(time)", "-RunaKeeping", how, "-RunaLook", "midnight", "-appearance", "dark"]
+    }
+
+    /// A light evening: Today is about it. Doing it keeps it on the list.
+    func testMakingTimeLeads() {
+        open(keeping("room"))
+        XCTAssertTrue(planIt.waitForExistence(timeout: 20), "nothing to plan: \(onScreen)")
+        sleep(2)
+        shot("k6-room")
+        let before = says
+        XCTAssertTrue(before.contains("is free to paint"), "it says: \(before)")
+        for (name, expected) in [("Did it", "You painted today"), ("Not now", "that can wait"), ("Plan it", "is set for")] {
+            let button = name == "Plan it" ? planIt : app.buttons[name].firstMatch
+            guard button.waitForExistence(timeout: 6), button.isHittable else { shot("k6-\(name)"); XCTFail("couldn't tap \(name)"); continue }
+            button.tap()
+            let changed = has(expected, 3)
+            shot("k6-after-\(name)")
+            XCTAssertTrue(changed, "after \(name) it says: \(says)")
+            let undo = app.buttons["Undo"].firstMatch
+            guard undo.waitForExistence(timeout: 2) else { XCTFail("\(name) gave no way back"); continue }
+            undo.tap()
+            sleep(2)
+            XCTAssertEqual(says, before, "Undo after \(name) didn't put it back")
+        }
     }
 
     /// The other two things it says, and letting it go.
     func testMakingTimeAsks() {
-        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-14 09:30", "-RunaKeeping", "went"])
-        XCTAssertTrue(has("Did you get to it?"), "a time that went by isn't asked about: \(onScreen)")
-        shot("k6-went")
+        open(keeping("went", at: "09:30"))
+        XCTAssertTrue(has("Did you get to it?", 20), "a time that went by isn't asked about: \(says)")
+        shot("k7-went")
         tap(app.buttons["Not this time"].firstMatch, "Not this time")
-        sleep(1)
+        sleep(2)
         shot("k7-passed")
-        XCTAssertFalse(text("Did you get to it?").exists, "it asks again")
+        XCTAssertFalse(says.contains("Did you get to it?"), "it asks again")
 
-        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-14 18:05", "-RunaKeeping", "asks"])
-        XCTAssertTrue(has("Do you still want time for it?"), "it doesn't ask: \(onScreen)")
+        open(keeping("asks"))
+        XCTAssertTrue(has("Do you still want time for it?", 20), "it doesn't ask: \(says)")
         shot("k8-asks")
         tap(app.buttons["Less often"].firstMatch, "Less often")
-        sleep(1)
-        XCTAssertFalse(text("Do you still want time for it?").exists, "it asks again")
+        sleep(2)
+        shot("k8-less")
+        XCTAssertFalse(says.contains("Do you still want time for it?"), "it asks again")
         if app.buttons["Undo"].firstMatch.waitForExistence(timeout: 2) {
             app.buttons["Undo"].firstMatch.tap()
-            sleep(1)
-            XCTAssertTrue(has("Do you still want time for it?"), "Undo didn't bring the question back")
+            sleep(2)
+            XCTAssertTrue(says.contains("Do you still want time for it?"), "Undo didn't bring the question back: \(says)")
         } else { XCTFail("no Undo after Less often") }
         tap(app.buttons["Let it go"].firstMatch, "Let it go")
-        sleep(1)
+        sleep(2)
         shot("k9-gone")
-        XCTAssertFalse(text("Painting").exists, "it's still there: \(onScreen)")
+        XCTAssertFalse(says.contains("Painting") || button("Painting").exists, "it's still there: \(says) \(onScreen)")
     }
 
     /// Today and Week are both kept, one of them parked off the side, so there can be two gears.

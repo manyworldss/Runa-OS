@@ -17,7 +17,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **Decided:** something you want to keep doing, like a hobby you want to pick back up, is its own kind of thing in Runa. You say it once ("get back into painting"), pick how often and the best time, and Runa offers it when there's room. It was parked first; it's built now because it can't be judged from a drawing.
 - **Goals and habits are two things here.** A goal with a finish and a date is already a runway. This is for what you want to keep doing.
 - **How it works:**
-  - It comes up in the same place as everything else, with a time, and never ahead of something with a day that could be done today. Those get their free time first, too, so on a full list it can take a few days to come up.
+  - It comes up in the same place as everything else, with a time, and never ahead of something with a day that could be done today. Those get their free time first, too, so on a full day it isn't what Today leads with. It's in **Also open** with its time, or its question.
   - Doing it notes the day and leaves it on the list. Its page has the last time, the next time and the dates. No streak, count or score.
   - A time that went by is a question: "Did you get to it?" **Not this time** is a full answer, and Runa looks again the next day.
   - After about four times as long as you asked for, with nothing noted, it asks once whether you still want time for it: keep looking, less often, or let it go.

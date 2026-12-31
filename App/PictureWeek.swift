@@ -43,7 +43,7 @@ enum PictureWeek {
         ]
         return timed.filter { keeping == nil || $0.3 != "Stats midterm" }.map { entry in
             (title: entry.3, start: day(entry.0).addingTimeInterval(entry.1 * 3600), end: day(entry.0).addingTimeInterval(entry.2 * 3600), allDay: false)
-        } + [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)] + holidays
+        } + (isLight ? [] : [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)]) + holidays
     }()
 
     /// `-RunaHolidays YES`: one holiday, from four calendars that each spell it their own way.
@@ -54,9 +54,10 @@ enum PictureWeek {
             } : []
 
     /// `-RunaKeeping room|went|asks|none`: painting, to make time for. Its evening is free, or it had a
-    /// time on Wednesday that went by, or it hasn't fit in a long while. No midterm that week, and `none`
-    /// is only that.
+    /// time on Wednesday that went by, or it hasn't fit in a long while. The week is light, so it
+    /// can be what Today is about. `none` is the full week without the midterm, to add it to.
     private static let keeping = UserDefaults.standard.string(forKey: "RunaKeeping")
+    private static let isLight = keeping != nil && keeping != "none"
 
     @MainActor private static func keep(_ model: RunaModel, _ how: String) {
         var kept = MakeTime(since: day(-60), calendar: .current)
@@ -67,7 +68,13 @@ enum PictureWeek {
 
     @MainActor static func fill(_ model: RunaModel) {
         guard model.todos.isEmpty else { return }
-        if let keeping { if keeping != "none" { keep(model, keeping) } } else { model.addTodo(name: "Study for the stats midterm", due: day(3)) }
+        if let keeping, isLight {
+            keep(model, keeping)
+            model.addTodo(name: "Renew my passport", due: day(11))
+            model.recentTodo = nil
+            return model.clearReceipt()
+        }
+        if keeping == nil { model.addTodo(name: "Study for the stats midterm", due: day(3)) }
         model.addTodo(name: "Groceries", due: day(2))
         model.addTodo(name: "Return the library books", due: day(4))
         model.addTodo(name: "Renew my passport", due: day(8))
