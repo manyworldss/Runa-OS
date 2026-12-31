@@ -139,6 +139,15 @@ The owner keeps going back to it: "I also find myself using init.habits lately i
 
 It isn't a rival. It's for what you already mean to do every day, and Runa is for what you'd forget.
 
+# Google Calendar Goals (Dec 31, 2026)
+
+You named a goal, how often and what time of day, and Google put it on your calendar. [Google took it out in 2022](https://9to5google.com/2022/11/03/google-calendar-goals-official/) and pointed people to repeating events. Read through search summaries, and we don't know why it ended.
+
+| It did | For Runa |
+|---|---|
+| Found the time for you, from how often and when | The same two questions, no more |
+| Put it on your calendar by itself | **Not taken.** Runa offers a time, and it's yours when you say so |
+
 # What gets people to pay (Dec 24, 2026)
 
 The owner: "marketing and functionality and taste are the three pillars of what makes somebody want to pay for an app," and "I want something that's going to be worth paying for." Numbers are from press, store pages and the makers' own posts, read through search summaries.
