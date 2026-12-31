@@ -59,6 +59,66 @@ final class MakeTimeTests: XCTestCase {
         }
     }
 
+    /// It isn't only for the hobbies Runa knows by name.
+    func testAnythingYouWantToDo() {
+        for (line, name) in [
+            ("gaming once a week", "Gaming"),
+            ("I want to start gaming again", "Gaming"),
+            ("video games twice a week", "Video games"),
+            ("play more video games", "Playing video games"),
+            ("play Zelda once a week", "Playing Zelda"),
+            ("make time for my side project", "Side project"),
+            ("work on my car once a week", "Working on my car"),
+            ("watch anime once a week", "Watching anime"),
+            ("take more photos", "Taking photos"),
+            ("start making music again", "Making music"),
+            ("make beats again", "Making beats"),
+            ("Dungeons and Dragons once a week", "Dungeons and Dragons"),
+            ("get back into 3D printing", "3D printing"),
+            ("bird watching on weekends", "Bird watching"),
+            ("go bowling more", "Bowling"),
+            ("go to the movies once a month", "Movies"),
+            ("ride my bike on weekends", "Riding my bike"),
+            ("see my friends more often", "Seeing my friends"),
+            ("spend more time with my family", "Time with my family"),
+            ("learn Blender", "Learning Blender"),
+            ("movie night once a week", "Movie night"),
+            ("make time for whittling", "Whittling"),
+            ("get back into falconry", "Falconry"),
+            ("whittle spoons once a week", "Whittling spoons"),
+            ("make time for traveling", "Traveling"),
+            ("get outside more", "Getting outside"),
+            ("study Japanese twice a week", "Studying Japanese"),
+        ] {
+            let read = parse(line)
+            XCTAssertEqual(read.name, name, line)
+            XCTAssertNotNil(read.makeTime, line)
+        }
+    }
+
+    /// Runa doesn't repeat things, so it's the next one, by its name.
+    func testEverySundayIsTheNextOne() {
+        for line in ["call Mom every Sunday", "call Mom on Sunday"] {
+            XCTAssertEqual(parse(line).name, "call Mom", line)
+            XCTAssertEqual(parse(line).due, parse("call Mom Sunday").due, line)
+        }
+    }
+
+    /// Something that comes round isn't a hobby, and something with its own time isn't Runa's to place.
+    func testAChoreThatComesRoundIsNotOne() {
+        for line in [
+            "take out the trash every week", "pay rent every month", "do laundry every week", "team meeting every week", "take my meds every day", "weekly report", "monthly newsletter",
+            "back up my laptop every month", "call Mom every Sunday", "text Dad once a week", "feed the cat every day", "walk the dog every night", "drink more water", "drink water every day",
+            "gym this week", "she calls me every night", "the kids have practice twice a week", "go to work every day", "go to church every week", "take a dance class once a week",
+            "book club once a month", "meal prep every week", "make dinner every night", "go grocery shopping every week", "go to Costco every week", "study every night", "work every weekend",
+            "meet with Sam every week", "check in with my boss every week", "apply to jobs every day", "brush my teeth every night", "quit smoking again", "save more money", "write more emails",
+            "try the printer again", "find out more", "make room for the couch", "make time for my dentist appointment", "call back Sam after work", "learn the new system for work",
+            "see the doctor more regularly", "buy more milk", "finish the slides this week", "sleep more", "go to bed earlier every night", "wake up early every day", "change the oil every month",
+        ] {
+            XCTAssertNil(parse(line).makeTime, line)
+        }
+    }
+
     func testHowOftenAndWhen() {
         for (line, often, best) in [
             ("get back into painting", MakeTime.Often.week, MakeTime.Best.evenings),
@@ -139,6 +199,15 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(Pastime.did("Working out"), "Worked out")
         XCTAssertNil(Pastime.did("Guitar"))
         XCTAssertNil(Pastime.did("Painting and drawing"))
+        XCTAssertEqual(Pastime.toDo("Video games").words, "video games")
+        XCTAssertEqual(Pastime.toDo("Time with my family").words, "time with my family")
+        XCTAssertEqual(Pastime.toDo("Spanish").words, "Spanish")
+        XCTAssertEqual(Pastime.toDo("Dungeons and Dragons").words, "Dungeons and Dragons")
+        XCTAssertEqual(Pastime.toDo("Playing video games").words, "play video games")
+        XCTAssertEqual(Pastime.toDo("Gaming").words, "gaming")
+        XCTAssertEqual(Pastime.toDo("Bowling").words, "go bowling")
+        XCTAssertEqual(Pastime.did("Bowling"), "Went bowling")
+        XCTAssertEqual(Pastime.titled("Work on my car", isWanted: true), "Working on my car")
     }
 
     func testSayingWhen() {
@@ -260,7 +329,7 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(opening.things.first?.keeping, .room)
         XCTAssertNil(opening.note(opening.things[0]))
         let guitar = Todo(name: "Guitar", difficulty: .medium, due: nil, makeTime: MakeTime(since: at(0), calendar: calendar))
-        XCTAssertTrue(words(self.opening([guitar], 3, 18).plain).contains("is free for Guitar."))
+        XCTAssertTrue(words(self.opening([guitar], 3, 18).plain).contains("is free for guitar."))
     }
 
     func testSomethingWithADayTodayComesFirst() {

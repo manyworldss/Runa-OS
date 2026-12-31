@@ -248,13 +248,20 @@ public enum Pastime {
         ("baking", "bake", "baked"), ("gardening", "garden", "gardened"), ("knitting", "knit", "knitted"), ("crocheting", "crochet", "crocheted"),
         ("sewing", "sew", "sewed"), ("quilting", "quilt", "quilted"), ("embroidering", "embroider", "embroidered"), ("woodworking", "do woodworking", "did woodworking"),
         ("coding", "code", "coded"), ("playing", "play", "played"), ("practicing", "practice", "practiced"), ("practising", "practise", "practised"),
-        ("walking", "walk", "walked"),
+        ("walking", "walk", "walked"), ("bowling", "go bowling", "went bowling"), ("camping", "go camping", "went camping"),
+        ("kayaking", "go kayaking", "went kayaking"), ("golfing", "golf", "golfed"), ("thrifting", "go thrifting", "went thrifting"), ("birdwatching", "go birdwatching", "went birdwatching"),
+        ("blogging", "blog", "blogged"), ("volunteering", "volunteer", "volunteered"), ("scrapbooking", "scrapbook", "scrapbooked"), ("whittling", "whittle", "whittled"),
     ]
     /// The same for words that say nothing by themselves about whether it's something to keep up.
     private static let plain: [(doing: String, base: String, did: String)] = [
         ("working", "work", "worked"), ("learning", "learn", "learned"), ("studying", "study", "studied"), ("doing", "do", "did"),
         ("going", "go", "went"), ("making", "make", "made"), ("building", "build", "built"), ("taking", "take", "took"),
         ("photographing", "photograph", "photographed"), ("calling", "call", "called"), ("seeing", "see", "saw"), ("visiting", "visit", "visited"),
+        ("watching", "watch", "watched"), ("getting", "get", "got"), ("shooting", "shoot", "shot"), ("hanging", "hang", "hung"),
+        ("producing", "produce", "produced"), ("recording", "record", "recorded"), ("filming", "film", "filmed"), ("editing", "edit", "edited"),
+        ("trying", "try", "tried"), ("eating", "eat", "ate"), ("exploring", "explore", "explored"), ("having", "have", "had"), ("riding", "ride", "rode"),
+        ("designing", "design", "designed"), ("carving", "carve", "carved"), ("collecting", "collect", "collected"), ("restoring", "restore", "restored"),
+        ("talking", "talk", "talked"), ("texting", "text", "texted"), ("spending", "spend", "spent"), ("traveling", "travel", "traveled"),
     ]
     /// Things you keep up that aren't something you "do" by name.
     private static let things: Set<String> = [
@@ -262,9 +269,13 @@ public enum Pastime {
         "photography", "pottery", "ceramics", "art", "calligraphy", "origami", "woodwork", "crafts", "crafting", "meditation", "exercise", "cardio",
         "chess", "tennis", "golf", "basketball", "soccer", "football", "volleyball", "pickleball", "squash", "badminton", "karate", "judo", "jiu-jitsu",
         "ballet", "choir", "poetry", "origami", "spanish", "french", "italian", "german", "portuguese", "japanese", "korean", "chinese", "mandarin",
+        "gaming", "video games", "board games", "card games", "games", "puzzles", "legos", "lego", "beats", "anime", "movies", "3d printing", "dungeons and dragons", "d and d",
         "arabic", "hindi", "russian", "turkish", "greek", "latin", "polish", "dutch", "swedish", "vietnamese", "tagalog", "swahili",
     ]
-    static let languagesAndInstruments = things.subtracting(["gym", "yoga", "pilates", "exercise", "cardio", "art", "crafts", "meditation"])
+    static let languagesAndInstruments = things.subtracting(["gym", "yoga", "pilates", "exercise", "cardio", "art", "crafts", "meditation", "gaming", "games", "movies", "anime"])
+
+    /// "Make music", "watch anime", "study Japanese": these need the thing after them.
+    private static let withAThing: Set<String> = ["make", "making", "build", "building", "watch", "watching", "study", "studying", "produce", "producing", "record", "recording", "learn", "learning", "shoot", "shooting"]
 
     private static let determiners: Set<String> = ["the", "my", "a", "an", "this", "that", "these", "those", "his", "her", "our", "their"]
 
@@ -284,19 +295,90 @@ public enum Pastime {
     /// Whether every piece of it is something people keep up: "painting and drawing", "play guitar",
     /// "yoga". "Painting the fence" and "run errands" are jobs.
     static func isOne(_ text: String) -> Bool {
+        // "Dungeons and Dragons" is one thing.
+        if things.contains(words(text).joined(separator: " ")) { return true }
         let all = pieces(text)
         return !all.isEmpty && all.allSatisfy { piece in
             let said = words(piece)
             guard let first = said.first else { return false }
             if things.contains(said.joined(separator: " ")) { return true }
             if ["work out", "working out", "play music"].contains(said.joined(separator: " ")) { return true }
-            guard known(first) != nil else { return false }
             let rest = said.dropFirst()
+            if withAThing.contains(first), rest.count == 1, let what = rest.first, things.contains(what) { return true }
+            guard known(first) != nil else { return false }
             if let last = rest.last, things.contains(last), rest.count <= 2 { return true }
             return rest.isEmpty || (rest.count <= 2 && !rest.contains { word in
                 determiners.contains(word) || aJob.contains(word) || word.contains(where: \.isNumber)
             })
         }
+    }
+
+    /// What gets done because it has to: upkeep, money, medicine, work and school. Said with how often,
+    /// it's a chore that comes round, and not something somebody wants more time for.
+    private static let upkeep: Set<String> = [
+        "trash", "garbage", "recycling", "bins", "rent", "bill", "bills", "mortgage", "payment", "payments", "taxes", "insurance", "budget", "bank", "laundry", "dishes", "dishwasher",
+        "bathroom", "kitchen", "toilet", "vacuum", "vacuuming", "mop", "mopping", "sweep", "sweeping", "dust", "dusting", "clean", "cleaning", "wash", "washing", "iron", "ironing",
+        "lawn", "mow", "mowing", "plants", "groceries", "grocery", "shopping", "sheets", "litter", "filter", "filters", "oil", "tires", "gas", "chores", "errands", "lease", "printer",
+        "prep", "breakfast", "lunch", "lunches", "dinner", "dinners", "water", "vitamin", "vitamins", "shower", "teeth", "floss", "shave", "skincare", "sleep", "bed", "wake",
+        "meds", "medicine", "medication", "medications", "pill", "pills", "insulin", "prescription", "dose", "inhaler", "shot", "shots",
+        "doctor", "dentist", "therapy", "therapist", "checkup", "appointment", "appointments", "boss", "manager", "client", "clients", "team", "customer", "customers",
+        "meeting", "meetings", "standup", "sync", "report", "reports", "timesheet", "timesheets", "invoice", "invoices", "payroll", "backup", "backups", "shift", "shifts", "newsletter",
+        "interview", "interviews", "presentation", "email", "emails", "inbox", "homework", "assignment", "assignments", "quiz", "quizzes", "exam", "exams", "essay", "thesis",
+        "dissertation", "lecture", "lectures", "job", "jobs", "application", "applications", "parking", "overtime", "commute", "commuting",
+    ]
+    /// Somebody else picks when these are, so Runa has no time to find: they belong on the calendar.
+    private static let hasItsTime: Set<String> = [
+        "church", "mass", "mosque", "temple", "synagogue", "service", "class", "classes", "lesson", "lessons", "practice", "rehearsal", "rehearsals", "club", "league", "tournament", "concert", "concerts",
+    ]
+    private static let jobs: Set<String> = [
+        "send", "pay", "submit", "buy", "order", "pick", "drop", "return", "renew", "file", "print", "fix", "replace", "change", "check", "schedule", "book", "call", "text", "phone", "meet",
+        "cancel", "remind", "update", "charge", "refill", "feed", "empty", "sign", "upload", "download", "confirm", "review", "turn", "put", "bring", "tell", "ask", "back", "apply", "study",
+        "studying", "eat", "drink", "save", "lose", "quit", "stop", "avoid", "cut", "reply", "follow", "drive", "pack", "groom", "bathe",
+    ]
+    /// Somebody telling you about their week, and not what they want to do: "she calls me every night".
+    private static let telling: Set<String> = [
+        "i", "he", "she", "they", "we", "you", "it", "me", "him", "them", "us", "is", "are", "was", "were", "be", "has", "had", "does", "did", "needs", "that", "this",
+        "there", "who", "which", "not", "don't", "can't", "if", "when", "about", "so", "but", "i'm", "it's", "he's", "she's", "they're", "we're",
+    ]
+
+    /// Anything somebody could want to keep doing: a hobby, a game, a side project, their friends.
+    /// It isn't a list of hobbies. It says no to a chore, a job for once, or a sentence, and it's
+    /// only for a line that already says they want it: "make time for", "start … again".
+    static func isWanted(_ text: String) -> Bool {
+        if isOne(text) { return true }
+        let said = words(text)
+        guard let first = said.first, (1...7).contains(said.count), !jobs.contains(first), first != "and",
+              upkeep.isDisjoint(with: said), telling.isDisjoint(with: said), hasItsTime.isDisjoint(with: said),
+              !said.contains(where: { $0.contains(where: \.isNumber) && $0 != "3d" }) else { return false }
+        // "Traveling" is one; "work" and "getting" aren't anything yet.
+        if said.count == 1, notHobbies.contains(first) || plain.contains(where: { $0.base == first }) { return false }
+        if ["walk", "walking"].contains(first), !said.isEmpty, said.contains("dog") || said.contains("dogs") { return false }
+        // Where you have to be anyway.
+        return !zip(said, said.dropFirst()).contains { $0 == "to" && ["work", "school", "bed", "sleep"].contains($1) }
+    }
+
+    /// First words that are a good time by themselves: "watch anime", "ride my bike".
+    private static let pleasures: Set<String> = ["watch", "play", "ride", "hang", "explore", "visit", "build", "shoot", "carve", "collect", "restore", "film", "record", "produce", "design", "volunteer", "travel"]
+    private static let places: Set<String> = ["movies", "beach", "park", "museum", "museums", "library", "gym", "pool", "lake", "mountains", "theater", "theatre", "sauna", "spa", "arcade", "range", "trails", "woods", "courts"]
+    /// Words that end the way hobbies do, and aren't one.
+    private static let notHobbies: Set<String> = [
+        "morning", "evening", "something", "anything", "everything", "nothing", "during", "string", "ring", "king", "spring", "wedding", "building", "going", "doing", "getting", "having",
+        "working", "making", "taking", "seeing", "trying", "calling", "paying", "sending", "checking", "filing", "grading", "driving", "planning", "scheduling", "budgeting", "banking", "billing", "eating", "spending", "talking", "texting", "studying", "learning",
+    ]
+
+    /// Said with only how often ("gaming once a week"), it has to sound like a hobby by itself. When
+    /// it doesn't, it's a to-do, and its menu can make time for it.
+    static func isClearlyOne(_ text: String) -> Bool {
+        if isOne(text) { return true }
+        guard isWanted(text) else { return false }
+        var said = words(text)
+        if ["go", "going", "do", "doing"].contains(said[0]) { said.removeFirst() }
+        guard let first = said.first, let last = said.last else { return false }
+        if let verb = plain.first(where: { $0.base == first || $0.doing == first }), pleasures.contains(verb.base), said.count > 1 { return true }
+        if said.starts(with: ["work", "on", "my"]) || said.starts(with: ["working", "on", "my"]) || said.starts(with: ["have", "friends"]) || said.contains("friends") { return true }
+        if said.first == "to" || ["for", "on"].contains(first) { return places.contains(last) || ["walk", "walks", "run", "runs", "hike", "hikes", "drives", "swim"].contains(last) }
+        if said.count > 1, ["night", "nights"].contains(last) || things.contains(said.suffix(2).joined(separator: " ")) { return true }
+        return [first, last].contains { $0.count > 4 && $0.hasSuffix("ing") && !notHobbies.contains($0) }
     }
 
     /// Whether a to-do could be one, by its name: "Paint", "Go to the gym".
@@ -307,8 +389,10 @@ public enum Pastime {
 
     /// What to call it: "paint" and "going painting" are "Painting", "play the guitar" is "Playing
     /// the guitar", "the gym" is "Gym".
-    public static func titled(_ text: String) -> String {
-        guard couldBe(text) || !["go", "going", "do", "doing"].contains(words(text).first ?? "") else { return Todo.titled(text) }
+    /// - Parameter isWanted: it's known to be something to keep up, so "see my friends" is "Seeing my
+    ///   friends".
+    public static func titled(_ text: String, isWanted: Bool = false) -> String {
+        guard isWanted || couldBe(text) || !["go", "going", "do", "doing"].contains(words(text).first ?? "") else { return Todo.titled(text) }
         let named = pieces(text).map { piece -> String in
             var said = piece.split(separator: " ").map(String.init)
             func first() -> String { said.first?.lowercased() ?? "" }
@@ -317,7 +401,9 @@ public enum Pastime {
             if first() == "going" || first() == "go", said.count > 2, said[1].lowercased() == "to" { said.removeFirst(2) }
             if said.count > 1, ["the", "my", "some", "more"].contains(first()) { said.removeFirst() }
             if first() == "work", said.count == 2, said[1].lowercased() == "out" { return "working out" }
-            if let one = known(first()), one.doing != first() { said[0] = one.doing }
+            // "Film photography" is a hobby's name, and not something to film.
+            let isName = first() == "film" && things.contains(said.last?.lowercased() ?? "")
+            if let one = known(first()) ?? (isWanted && !isName ? plain.first { $0.base == first() } : nil), one.doing != first() { said[0] = one.doing }
             return said.joined(separator: " ")
         }
         return Todo.titled(named.enumerated().map { place, piece in
@@ -325,6 +411,12 @@ public enum Pastime {
             place > 0 && known(piece.split(separator: " ").first.map { $0.lowercased() } ?? "") != nil ? piece.prefix(1).lowercased() + piece.dropFirst() : piece
         }.joined(separator: " and "))
     }
+
+    /// First words that aren't a name, so they're small in the middle of a sentence.
+    private static let inASentence: Set<String> = things.filter { !$0.contains(" ") }.subtracting([
+        "spanish", "french", "italian", "german", "portuguese", "japanese", "korean", "chinese", "mandarin", "arabic", "hindi", "russian", "turkish", "greek", "latin", "polish", "dutch",
+        "swedish", "vietnamese", "tagalog", "swahili", "legos", "lego",
+    ]).union(["video", "board", "card", "side", "movie", "game", "date", "time", "bird", "model", "film", "street", "digital", "wood", "leather", "friends", "family"])
 
     /// What free time is for: "paint", or the name as it is when that isn't something to do.
     /// "Tonight is free **to paint**" and "tonight is free **for Yoga**".
@@ -335,7 +427,11 @@ public enum Pastime {
             said[0] = one.base
             return said.joined(separator: " ")
         }
-        guard !made.isEmpty, made.allSatisfy({ $0 != nil }) else { return (name, false) }
+        guard !made.isEmpty, made.allSatisfy({ $0 != nil }) else {
+            // "Free for video games". A name keeps its capital: "Spanish", "Dungeons and Dragons".
+            let first = words(name).first ?? ""
+            return (inASentence.contains(first) && words(name) != ["dungeons", "and", "dragons"] ? name.prefix(1).lowercased() + name.dropFirst() : name, false)
+        }
         return (made.compactMap { $0 }.joined(separator: " and "), true)
     }
 
@@ -396,14 +492,16 @@ extension QuickAdd {
         let (rest, minutes, due) = phrases(in: timeless, today: calendar.startOfDay(for: now), calendar: calendar)
         guard due == nil else { return nil }
         let read = words(in: rest, today: calendar.startOfDay(for: now), calendar: calendar)
-        guard read.due == nil, let object = kept(in: withoutTalk(read.name), saidHowOften: often != nil) else { return nil }
-        let name = Pastime.titled(object)
-        guard !name.isEmpty, name.split(separator: " ").count <= 6 else { return nil }
+        // "On weekends" and "in the evenings" say it's regular, the way "once a week" does.
+        let isRegular = often != nil || plain.range(of: #"(?i)\b(?:weekends|saturdays|sundays|evenings|week\s?nights)\b"#, options: .regularExpression) != nil
+        guard read.due == nil, let object = kept(in: withoutTalk(read.name), isRegular: isRegular) else { return nil }
+        let name = Pastime.titled(object, isWanted: true)
+        guard !name.isEmpty, name.split(separator: " ").count <= 7 else { return nil }
         return QuickAdd(name: name, minutes: read.minutes ?? minutes, makeTime: MakeTime(often: often ?? .week, best: best ?? .evenings, since: now, calendar: calendar))
     }
 
     /// A line without one of these is never it. Checked first, since a line is read on every key.
-    private static let hints = ["back", "more", "time", "again", "take up", "taking up", "learn", "regular", "habit", "week", "daily", "every ", "now and then", "once in a while", "start", "get into"]
+    private static let hints = ["saturdays", "sundays", "evenings", "month", "back", "more", "time", "again", "take up", "taking up", "learn", "regular", "habit", "week", "daily", "every ", "now and then", "once in a while", "start", "get into"]
 
     private static let howOftenRules: [(String, MakeTime.Often)] = [
         (#"(?:(?:about|around|at\s+least|maybe)\s+)?(?:twice|two\s+times|2\s+times|2x|three\s+times|3\s+times|3x|a\s+(?:couple|few)(?:\s+of)?\s+(?:times|days|nights|evenings)|two\s+(?:days|nights|evenings))\s+(?:a|per|each|every)\s+week|every\s+(?:single\s+)?(?:day|night|morning|evening)|daily"#, .twice),
@@ -447,7 +545,7 @@ extension QuickAdd {
     ]
 
     /// What they want to keep doing, from a line that says so.
-    private static func kept(in line: String, saidHowOften: Bool) -> String? {
+    private static func kept(in line: String, isRegular: Bool) -> String? {
         let talk = #"(?i)^(?:(?:i|we)(?:'d|\s+would)\s+(?:really\s+)?(?:like|love)\s+to|i(?:'ve|\s+have)\s+been\s+(?:wanting|meaning)\s+to|i(?:'m|\s+am)\s+(?:trying|hoping)\s+to|(?:try|trying)\s+to|my\s+goal\s+is\s+to|help\s+me(?:\s+to)?|really|finally)\s+"#
         var said = line.replacingOccurrences(of: talk, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"\s*[/&+]\s*"#, with: " and ", options: .regularExpression)
@@ -466,8 +564,13 @@ extension QuickAdd {
         func anything(_ text: String?) -> String? {
             guard let text, activity(text) == nil else { return text }
             let words = text.lowercased().split(separator: " ").map(String.init)
-            guard (1...5).contains(words.count), notOne.isDisjoint(with: words), !["my", "the", "our", "your", "his", "her", "their", "a", "an"].contains(words[0]),
+            guard Pastime.isWanted(text), notOne.isDisjoint(with: words), !["my", "the", "our", "your", "his", "her", "their", "a", "an"].contains(words[0]),
                   OpenHours.needed(for: text) == nil else { return nil }
+            return text
+        }
+        /// Anything they'd want to do, their own things too: "my side project", "see my friends".
+        func wanted(_ text: String?) -> String? {
+            guard let text, Pastime.isWanted(text), !["the", "a", "an"].contains(text.lowercased().prefix { $0 != " " }) || activity(text) != nil else { return nil }
             return text
         }
 
@@ -475,19 +578,36 @@ extension QuickAdd {
         if let found = activity(object(#"(?:get(?:ting)?|go(?:ing)?)\s+back\s+to\s+(.+)"#)) { return found }
         if let found = activity(object(#"(?:get|getting)\s+into\s+(?:the\s+habit\s+of\s+)?(.+)"#)) { return found }
         if let found = anything(object(#"(?:get|getting)\s+in(?:to)?\s+the\s+habit\s+of\s+(.+)"#)) { return found }
-        if let found = anything(object(#"(?:make|making|set\s+aside)\s+(?:(?:some|more|a\s+little)\s+)*(?:time|room)\s+for\s+(.+)"#)) { return found }
-        if let found = activity(object(#"(?:make|find|set\s+aside)\s+(?:(?:some|more|a\s+little|the)\s+)*time\s+to\s+(.+)"#)) { return found }
-        if let found = activity(object(#"spend\s+(?:(?:some|more|a\s+little)\s+)*time\s+(?:on\s+)?(.+)"#)) { return found }
+        if let found = wanted(object(#"(?:make|making|set\s+aside)\s+(?:(?:some|more|a\s+little)\s+)*time\s+for\s+(.+)"#)) { return found }
+        if let found = anything(object(#"(?:make|making)\s+(?:(?:some|more|a\s+little)\s+)*room\s+for\s+(.+)"#)) { return found }
+        if let found = wanted(object(#"(?:make|find|set\s+aside)\s+(?:(?:some|more|a\s+little|the)\s+)*time\s+to\s+(.+)"#)) { return found }
+        if let found = wanted(object(#"spend\s+(?:(?:some|more|a\s+little)\s+)*time\s+((?:with|outside|outdoors)\b.*)"#)) { return "time " + found }
+        if let found = wanted(object(#"spend\s+(?:(?:some|more|a\s+little)\s+)*time\s+(?:on\s+)?(.+)"#)) { return found }
         if let found = anything(object(#"(?:take|taking)\s+up\s+(.+?)(?:\s+again)?"#)) { return found }
         if let found = activity(object(#"(?:pick(?:ing)?\s+)(?:back\s+up\s+|up\s+)?(.+?)\s+(?:back\s+up|again)"#)) { return found }
         if let found = activity(object(#"(?:start|starting|begin)\s+(?:back\s+)?(?:up\s+)?(?:to\s+)?(.+?)(?:\s+(?:again|back\s+up|back|more))?"#)) { return found }
         if let found = object(#"learn(?:ing)?\s+(?:how\s+)?to\s+(.+)"#), Pastime.isOne(found) { return found }
         if let found = object(#"learn(?:ing)?\s+(?:(?:the|some|to\s+speak|to\s+play|to\s+play\s+the|how\s+to\s+play)\s+)*(\S+)"#),
            Pastime.languagesAndInstruments.contains(found.lowercased()) { return "learning " + found }
+        if let found = anything(object(#"learn(?:ing)?\s+(?!more\b|how\b|to\b|what\b|why\b)(.+)"#)), !found.lowercased().contains(" for ") { return "learning " + found }
+        // "Start gaming again": doing it is what they stopped.
+        if let found = wanted(object(#"(?:start|starting|begin)\s+(\S+ing(?:\s+.+?)?)\s+(?:again|more|regularly)"#)) { return found }
+        // "Play more video games". Not "buy more milk".
+        if let regex = Patterns.regex(#"(?i)^(play|read|watch|see|draw|paint|sing|practice|do|take)(?:ing)?\s+more\s+(?!of\b|about\b|often\b|regularly\b|consistently\b)(.+)$"#),
+           let match = regex.firstMatch(in: said, range: NSRange(said.startIndex..., in: said)), let verb = Range(match.range(at: 1), in: said), let what = Range(match.range(at: 2), in: said) {
+            let (verb, what) = (said[verb].lowercased(), String(said[what]))
+            // "Do more" and "take more" are a hobby only with a hobby after them.
+            let isOne = verb == "do" ? activity(what) != nil : verb == "take" ? ["photos", "pictures", "walks", "hikes"].contains(what.lowercased()) : Pastime.isWanted(what)
+            if isOne { return verb + " " + what }
+        }
+        if let found = wanted(object(#"(.+?)\s+(?:more\s+often|more\s+regularly|more\s+consistently|regularly|consistently)"#)) { return found }
+        if let found = wanted(object(#"((?:go|get|see|visit|watch|play|hang\s+out|travel)\s+.+?)\s+more"#)), !found.lowercased().hasSuffix(" and") { return found }
         if let found = activity(object(#"(.+?)\s+(?:more\s+often|more\s+regularly|more\s+consistently|regularly|consistently|more|again)"#)) { return found }
         if let found = object(#"(read|reading)\s+more\s+books"#) { return found }
-        if let found = object(#"(?:keep|keep\s+up|keep\s+up\s+with)\s+(.+)"#), saidHowOften, activity(found) != nil { return found }
-        said = said.replacingOccurrences(of: #"(?i)^(?:start|go)\s+"#, with: "", options: .regularExpression)
-        return saidHowOften ? activity(said) : nil
+        guard isRegular else { return nil }
+        func clearly(_ text: String?) -> String? { wanted(text).flatMap { Pastime.isClearlyOne($0) ? $0 : nil } }
+        if let found = clearly(object(#"(?:keep\s+up\s+with|keep\s+up|keep)\s+(.+)"#)) { return found }
+        said = said.replacingOccurrences(of: #"(?i)^start\s+"#, with: "", options: .regularExpression)
+        return clearly(said)
     }
 }

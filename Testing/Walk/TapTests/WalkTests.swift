@@ -325,6 +325,37 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(app.buttons["Painted today"].exists, "its row didn't open its page: \(onScreen)")
     }
 
+    /// Not only the hobbies Runa knows: said another way, a chore left alone, and one turned on by hand.
+    func testMakingTimeForAnything() {
+        open(keeping("none"))
+        add("gaming once a week")
+        sleep(2)
+        shot("k10-gaming")
+        XCTAssertTrue(button("Gaming").exists, "its name isn't on the card: \(onScreen)")
+        tap(app.buttons["Make time for it"].firstMatch, "Make time for it")
+        sleep(2)
+        XCTAssertTrue(has("Runa is holding this"), "no time held for it: \(onScreen)")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        sleep(1)
+
+        open(keeping("none"))
+        add("Restore the old radio")
+        sleep(2)
+        XCTAssertFalse(app.buttons["Make time for it"].exists, "a to-do was taken for a hobby")
+        openTodos()
+        let row = button("Restore the old radio")
+        XCTAssertTrue(find(row), "it isn't on the list: \(onScreen)")
+        row.press(forDuration: 1.2)
+        sleep(1)
+        shot("k11-menu")
+        tap(app.buttons["Make time for it"].firstMatch, "Make time for it in the menu")
+        sleep(2)
+        app.swipeUp()
+        sleep(1)
+        shot("k12-by-hand")
+        XCTAssertTrue(find(text("Making time for")), "it isn't under Making time for: \(onScreen)")
+    }
+
     private func keeping(_ how: String, at time: String = "18:05") -> [String] {
         ["-RunaPictures", "YES", "-RunaNow", "2027-01-14 \(time)", "-RunaKeeping", how, "-RunaLook", "midnight", "-appearance", "dark"]
     }

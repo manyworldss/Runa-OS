@@ -70,7 +70,7 @@ public struct QuickAdd: Equatable, Sendable {
     }
 
     /// Words that only introduce a date: dropped when a date follows.
-    static let dateLeadIns: Set<String> = ["due", "by", "on", "for", "before", "this"]
+    static let dateLeadIns: Set<String> = ["every", "each", "due", "by", "on", "for", "before", "this"]
 
     public static func parse(_ line: String, now: Date, calendar: Calendar) -> QuickAdd {
         let today = calendar.startOfDay(for: now)
@@ -386,7 +386,7 @@ public struct QuickAdd: Equatable, Sendable {
         var text = line
         var length: Int?
         var due: Date?
-        let lead = #"(?:(?:due|by|on|for|before)\s+)?"#
+        let lead = #"(?:(?:due|by|on|for|before|every|each)\s+)?"#
         let weekday = #"(sunday|monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)"#
 
         func take(_ pattern: String, _ apply: ([String]) -> Void) {
@@ -409,7 +409,7 @@ public struct QuickAdd: Equatable, Sendable {
         take(lead + #"(?:the\s+)?day\s+after\s+tomorrow"#) { _ in due = days(2) }
         take(lead + #"tomorrow\s+(?:morning|afternoon|evening|night)"#) { _ in due = due ?? days(1) }
         take(lead + #"this\s+(?:morning|afternoon|evening)"#) { _ in due = due ?? today }
-        take(#"(?:(?:due|by|on|for|before|this)\s+)?(?<!next\s)"# + weekday + #"\s+(?:morning|afternoon|evening|night)"#) { groups in
+        take(#"(?:(?:due|by|on|for|before|this|every|each)\s+)?(?<!next\s)"# + weekday + #"\s+(?:morning|afternoon|evening|night)"#) { groups in
             guard due == nil, let target = weekdayNumber(groups[1]) else { return }
             due = coming(target)
         }

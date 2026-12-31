@@ -27,7 +27,7 @@ extension RunaModel {
     func makeTime(for todo: Todo, _ wanted: MakeTime) -> Todo? {
         if let other = keptTodo, other.id != todo.id { setNoRush(other) }
         // "Go to the gym" was something to do. Something to keep doing is "Gym".
-        let name = Pastime.titled(todo.name)
+        let name = Pastime.titled(todo.name, isWanted: true)
         if name != todo.name {
             var renamed = todo
             renamed.name = name

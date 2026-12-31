@@ -30,6 +30,11 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
   - A time that went by is a question: "Did you get to it?" **Not this time** is a full answer, and Runa looks again the next day.
   - After about four times as long as you asked for, with nothing noted, it asks once whether you still want time for it: keep looking, less often, or let it go.
   - One at a time. A second one sends the first to No rush with its dates kept, and the card says so before you add it.
+- **It's for anything, and Runa works out which:** a hobby, a game, a side project, time with friends. It isn't a list of hobbies we thought of.
+  - A line that says so plainly ("make time for", "get back into", "start … again") counts whatever comes after, as long as it isn't a chore.
+  - A line that only says how often ("gaming once a week") has to sound like a hobby by itself. A chore taken for a hobby would never say it's late, which is the worse mistake.
+  - Chores that come round (rent, laundry, medicine) and things with their own set time (a class, church, a club) stay as they were.
+  - For everything else, **Make time for it** is in the menu when you hold a to-do that has no day.
 - **Found by reading two months of it** (`swift run RunaAudit keeping`): when you ignored it, Today said the same line every free evening. Now it rests after it's been brought up: two days for once a week, one for twice, a week for now and then.
 - **What it rests on:**
   - A plan with a time and a place helped people get to their goals, across 94 tests ([Gollwitzer & Sheeran, 2006](https://kops.uni-konstanz.de/entities/publication/2e749bfb-8533-437c-8203-7e788c910c5f)).

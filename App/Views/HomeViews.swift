@@ -574,6 +574,13 @@ struct TodoCard: View {
             if !todo.done, !todo.noRush, todo.due == nil {
                 Button("No rush", systemImage: "tortoise") { Haptic.success.play(); model.setNoRush(todo) }
             }
+            // Runa can't know every hobby, so anything without a day can be one.
+            if !todo.done, todo.due == nil, todo.makeTime == nil, !todo.isList, todo.runway == nil {
+                Button("Make time for it", systemImage: "repeat") {
+                    Haptic.success.play()
+                    model.makeTime(for: todo, MakeTime(since: model.now, calendar: .current))
+                }
+            }
             #if os(iOS)
             Button("Rename", systemImage: "pencil") { HoldTodoTip().invalidate(reason: .actionPerformed); openPage(renaming: true) }
             #endif
