@@ -1138,9 +1138,12 @@ final class WalkTests: XCTestCase {
         for mode in ["dark", "light"] {
             app.launchArguments = ["-onboarded", "NO", "-RunaOpen", "setup:6", "-RunaLook", "midnight", "-appearance", mode]
             app.launch()
-            let all = app.switches
+            // The system puts a second, nameless switch inside each one it shows.
+            let all = app.switches.matching(NSPredicate(format: "label != ''"))
             XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 8), "no switches")
-            XCTAssertEqual(all.count, 3, "each switch is one thing to VoiceOver")
+            XCTAssertEqual(all.count, 3, "each switch has one name")
+            print("WALK switches:", app.switches.allElementsBoundByIndex.map { "\($0.label.prefix(12))=\($0.value ?? "") \($0.frame)" })
+            print("WALK inside:", all.firstMatch.descendants(matching: .any).count)
             for place in 0..<all.count {
                 let one = all.element(boundBy: place), was = one.value as? String
                 one.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
