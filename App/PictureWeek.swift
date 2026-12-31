@@ -43,8 +43,15 @@ enum PictureWeek {
         ]
         return timed.map { entry in
             (title: entry.3, start: day(entry.0).addingTimeInterval(entry.1 * 3600), end: day(entry.0).addingTimeInterval(entry.2 * 3600), allDay: false)
-        } + [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)]
+        } + [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)] + holidays
     }()
+
+    /// `-RunaHolidays YES`: one holiday, from four calendars that each spell it their own way.
+    private static let holidays: [(title: String, start: Date, end: Date, allDay: Bool)] =
+        UserDefaults.standard.bool(forKey: "RunaHolidays")
+            ? ["Martin Luther King Jr. Day", "Martin Luther King, Jr. Day (Regional Holiday)", "MLK Day", "Martin Luther King Day"].enumerated().map { index, title in
+                (title: title, start: day(7), end: index % 2 == 0 ? day(8) : day(8).addingTimeInterval(-1), allDay: true)
+            } : []
 
     @MainActor static func fill(_ model: RunaModel) {
         guard model.todos.isEmpty else { return }

@@ -24,6 +24,9 @@ public struct SaidList: Equatable, Sendable {
     /// less, said out loud, is one thing to do: "get wrapping paper and tape" (the owner, Dec 26:
     /// "it's always looking for a list… not everything is a list"). Typed, it's still offered.
     public var isClear = true
+    /// They called it quick: it's for right now, so it goes on the Lock Screen as soon as it's
+    /// made (`LockScreenList`).
+    public var isQuick = false
 
     // MARK: Reading
 
@@ -35,6 +38,7 @@ public struct SaidList: Equatable, Sendable {
         for start in starts {
             guard var list = opening(String(said[start...]), now: now, calendar: calendar) else { continue }
             list.before = String(said[..<start]).trimmingCharacters(in: .whitespacesAndNewlines)
+            list.isQuick = isQuick(String(said[start...]))
             return list
         }
         return nil
@@ -42,10 +46,17 @@ public struct SaidList: Equatable, Sendable {
 
     private static let need = #"(?:(?:we|i|you|they|he|she)(?:'ll|'re|'m)?\s+)?(?:still\s+|also\s+|just\s+|really\s+)?(?:gonna\s+|going\s+to\s+|have\s+to\s+|got\s+to\s+|gotta\s+)?(?:need|needs|want|should|have|gotta|got)(?:\s+to)?(?:\s+(?:get|buy|grab|pick\s+up|bring|pack|remember))?"#
     private static let getting = #"(?:get|buy|grab|pick\s+up)"#
-    private static let ask = #"^(?:(?:hey|ok|okay|so|and|also|oh|please|can\s+you|could\s+you|i\s+need\s+to|i\s+want\s+to|i\s+have\s+to|let's|let\s+me|here's|here\s+is|this\s+is|it's|i've\s+got|i\s+have|i\s+got|start\s+with)[\s,]+)*"#
+    private static let ask = #"^(?:(?:hey|ok|okay|so|and|also|oh|please|can\s+you|could\s+you|i\s+need\s+to|i\s+want\s+to|i\s+have\s+to|let's|let\s+me|here's|here\s+is|this\s+is|it's|i've\s+got|i\s+have|i\s+got|i'm\s+(?:doing|making)|start\s+with)[\s,]+)*"#
     /// Between what it's for and what's on it.
     private static let gap = #"(?:\s*[:,.;–-]+\s*(?:"# + need + #"\s+)?|\s+(?:"# + need + #"|with|like)\s+)"#
     private static let shops = #"(?:the\s+)?(?:grocery\s+store|grocery|supermarket|groceries)"#
+
+    /// "Quick grocery list", "make a quick list", "quick groceries". Only where a list or a
+    /// sentence starts, so quick oats on it don't count.
+    public static func isQuick(_ text: String) -> Bool {
+        let quick = #"(?i)(?:^|[.!?\n]\s+)"# + ask.dropFirst() + #"(?:make|start|create|write|do|add|new)?\s*(?:me\s+)?(?:a|an|my|the|one)?\s*(?:new\s+|little\s+|short\s+)*quick\s+(?:new\s+|little\s+|short\s+)*(?:[\w']+\s+)?(?:list|groceries|grocery|shopping|packing)\b"#
+        return !matches(quick, in: text).isEmpty
+    }
 
     private static func opening(_ whole: String, now: Date, calendar: Calendar) -> SaidList? {
         // "At some point I need to get batteries, light bulbs and a mop."
@@ -68,7 +79,7 @@ public struct SaidList: Equatable, Sendable {
             // "Pack a charger, headphones and shoes for Miami."
             (ask + #"(?:"# + need + #"\s+)?(pack|packing|to\s+pack)\s*[:,]?\s+(.+?)(?:\s+for\s+([^,]{2,40}?))?[.!]?$"#, { ("packing", $0[3], $0[2]) }),
             // "Groceries: milk, eggs."
-            (ask + #"(groceries|grocery\s+(?:run|shopping|store)|shopping)"# + gap + #"(.+)$"#, { ($0[1], nil, $0[2]) }),
+            (ask + #"(?:(?:a|an|my)\s+)?(?:quick\s+|little\s+|short\s+)*(groceries|grocery\s+(?:run|shopping|store)|shopping)"# + gap + #"(.+)$"#, { ($0[1], nil, $0[2]) }),
             // "I need milk, eggs and bread from the store", "Get ice and plates for the party."
             (ask + #"(?:"# + need + #"|"# + getting + #")\s+(.+?)\s+(from|at|for)\s+((?!me\b|us\b|him\b|her\b|them\b)[^,]{2,40}?)[.!]?$"#,
              { ($0[2]?.lowercased() == "for" ? nil : "shop", $0[3], $0[1]) }),

@@ -6,8 +6,9 @@ import Foundation
 /// phone. Apple's Live Activities are for something with a beginning and an end, like a trip
 /// to the shop, and iOS takes one down after eight hours by itself.
 ///
-/// It only starts when you tap "Keep on the Lock Screen", one at a time. It names what you
-/// wrote on the list and nothing from your calendar.
+/// It only starts when you ask, one at a time: you called the list quick (`SaidList.isQuick`) or
+/// turned on "Keep on the Lock Screen". It names what you wrote on the list and nothing from
+/// your calendar.
 @MainActor
 enum LockScreenList {
     static var isAllowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }

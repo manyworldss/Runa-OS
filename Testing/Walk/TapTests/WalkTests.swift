@@ -494,6 +494,53 @@ final class WalkTests: XCTestCase {
         XCTAssertFalse(phone.staticTexts["1 left"].exists, "it stayed after the list was done")
     }
 
+    /// Called quick, it's on the Lock Screen as soon as it's made. Any other list has the switch.
+    func testQuickList() {
+        func say(_ words: String) -> XCUIElement {
+            app.launchArguments = ["-RunaPictures", "YES", "-RunaOpen", "voice", "-RunaSay", words]
+            app.launch()
+            XCTAssertTrue(app.buttons["Make a list"].firstMatch.waitForExistence(timeout: 80), "no list came up: \(onScreen)")
+            sleep(1)
+            return app.switches["Keep on the Lock Screen"].firstMatch
+        }
+        let usual = say("Grocery list. Milk, eggs, and bread.")
+        XCTAssertEqual(usual.value as? String, "0", "a list that isn't quick starts off the Lock Screen")
+        shot("quick-1-usual")
+        let quick = say("Quick grocery list. Milk, eggs, and bread.")
+        XCTAssertEqual(quick.value as? String, "1", "quick didn't turn it on")
+        shot("quick-2-card")
+        app.buttons["Make a list"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Take off the Lock Screen"].waitForExistence(timeout: 6), "it isn't on the Lock Screen: \(onScreen)")
+        shot("quick-3-page")
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.0)).press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        sleep(2)
+        shot("quick-4-lock")
+        XCTAssertTrue(phone.descendants(matching: .any)["Tick off Milk"].firstMatch.waitForExistence(timeout: 4), "what was said isn't there to tick")
+        app.activate()
+        tap(app.buttons["Take off the Lock Screen"].firstMatch, "Take off the Lock Screen")
+    }
+
+    /// One holiday on four calendars is there once, on its own day.
+    func testHolidaysShowOnce() {
+        func holidays() -> [String] {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'King' OR label CONTAINS 'MLK'")).allElementsBoundByIndex.map(\.label)
+        }
+        // The evening before, with a day that ends at 2 AM.
+        for (name, now) in [("before", "2027-01-17 19:30"), ("day", "2027-01-18 09:00")] {
+            open(["-RunaPictures", "YES", "-RunaHolidays", "YES", "-RunaNow", now, "-dayEndHour", "26"])
+            sleep(2)
+            shot("holiday-\(name)-today")
+            XCTAssertLessThan(holidays().count, 2, "Today, \(name): \(holidays())")
+            app.buttons["Week"].firstMatch.tap()
+            sleep(2)
+            shot("holiday-\(name)-week")
+            XCTAssertLessThan(holidays().count, 2, "Week, \(name): \(holidays())")
+        }
+    }
+
     /// Five taps on the version open the trial and go to it; five more put it away. Both of
     /// its switches are off until someone turns one on, and it says what's sent.
     func testTrial() {

@@ -161,14 +161,82 @@ public struct CalendarItem: Equatable, Sendable {
     /// "Quarterly planning review" twice and counted it twice under Events, and Week drew
     /// it in two columns side by side. Same title (ignoring case and outer spaces), same
     /// start and end. Booked time was never doubled (overlaps are merged), only the lists.
-    public static func unique(_ items: [CalendarItem]) -> [CalendarItem] {
-        var seen = Set<String>()
-        return items.filter { item in
-            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let key = "\(title)|\(item.start.timeIntervalSinceReferenceDate)|\(item.end.timeIntervalSinceReferenceDate)|\(item.isAllDay)"
-            return seen.insert(key).inserted
+    ///
+    /// All day, it's the same days and the same name for them (`dayName`). Each account brings
+    /// its own holiday calendar and spells the days its own way, so New Year's Day was there
+    /// four times.
+    public static func unique(_ items: [CalendarItem], calendar: Calendar = .current) -> [CalendarItem] {
+        var found: [CalendarItem] = [], places: [String: Int] = [:]
+        for item in items {
+            let key: String
+            if item.isAllDay {
+                // It ends at the last second of its last day, or at the midnight after.
+                let last = max(item.start, item.end.addingTimeInterval(-1))
+                key = "\(dayName(item.title))|\(calendar.startOfDay(for: item.start).timeIntervalSinceReferenceDate)|\(calendar.startOfDay(for: last).timeIntervalSinceReferenceDate)"
+            } else {
+                let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                key = "\(title)|\(item.start.timeIntervalSinceReferenceDate)|\(item.end.timeIntervalSinceReferenceDate)"
+            }
+            if let place = places[key] {
+                // "New Year's Day" reads better than "New Year's Day (Regional Holiday)".
+                if item.isAllDay, found[place].title.contains("("), !item.title.contains("(") { found[place] = item }
+            } else {
+                places[key] = found.count
+                found.append(item)
+            }
         }
+        return found
     }
+
+    // MARK: The name of a day
+
+    /// Whether you hid events with this name. A holiday is hidden however another calendar spells
+    /// it: hiding one copy brought up the next one.
+    /// - Parameter kinds: the `kindKey` of each event you hid.
+    public func isHidden(by kinds: Set<String>) -> Bool {
+        if kinds.isEmpty { return false }
+        if kinds.contains(kindKey) { return true }
+        guard isAllDay else { return false }
+        let name = Self.dayName(title)
+        return kinds.contains { Self.dayName($0) == name }
+    }
+
+    /// What an all-day event is called, without the ways calendars spell it differently:
+    /// "New Year\u{2019}s Day", "New Years Day" and "New Year's Day (Regional Holiday)" are one day.
+    /// Only for comparing two events on the same date.
+    static func dayName(_ title: String) -> String {
+        var text = title.lowercased()
+        // "(observed)", "(Regional Holiday)": the kind of day off. "(at Mom's)" stays.
+        while let open = text.firstIndex(of: "("), let close = text[open...].firstIndex(of: ")") {
+            let inside = text[text.index(after: open)..<close]
+            let isKind = inside.split { !$0.isLetter }.contains { dayKinds.contains(String($0)) }
+            text.replaceSubrange(open...close, with: isKind ? " " : " \(inside) ")
+        }
+        text.removeAll { "'\u{2019}\u{2018}\u{02BC}`.".contains($0) }
+        var words: [String] = []
+        for word in text.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init) {
+            // "new year s day", from a `kindKey`.
+            if word == "s", let last = words.popLast() { words.append(last + "s") } else { words.append(word) }
+        }
+        words = words.map { $0 == "st" ? "saint" : $0 }
+        // "Maya's 30th birthday" and "Maya's birthday".
+        if let birthday = words.firstIndex(of: "birthday"), birthday > 0, words[birthday - 1].first?.isNumber == true { words.remove(at: birthday - 1) }
+        while words.count > 1, let last = words.last, last == "day" || dayKinds.contains(last) { words.removeLast() }
+        guard !words.isEmpty else { return title.lowercased() }
+        let name = words.joined(separator: " ")
+        return otherNames[name] ?? name
+    }
+
+    private static let dayKinds: Set<String> = ["observed", "observance", "holiday", "substitute", "regional", "federal", "public", "bank", "national"]
+
+    /// Days that calendars call by different names altogether.
+    private static let otherNames = [
+        "new year": "new years", "mlk": "martin luther king", "mlk jr": "martin luther king", "martin luther king jr": "martin luther king",
+        "dr martin luther king jr": "martin luther king", "birthday of martin luther king jr": "martin luther king",
+        "washingtons birthday": "presidents", "george washingtons birthday": "presidents", "president": "presidents",
+        "saint valentines": "valentines", "easter sunday": "easter", "juneteenth national independence": "juneteenth",
+        "fourth of july": "independence", "4th of july": "independence",
+    ]
 }
 
 /// What the word lists make of a title, worked out once per title and kept. Every card

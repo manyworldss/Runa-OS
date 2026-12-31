@@ -51,6 +51,26 @@ final class OneThingOrAListTests: XCTestCase {
         XCTAssertEqual(SaidList.read("Here's a list of things to pack. A charger, a towel and sunscreen.", now: now, calendar: calendar)?.items, ["Charger", "Towel", "Sunscreen"])
     }
 
+    /// "Quick" puts it on the Lock Screen. It's not part of its name or of what's on it.
+    func testAQuickListIsForTheLockScreen() {
+        for said in ["Quick grocery list. Milk, eggs, bread.", "quick grocery list: milk, eggs, bread", "Okay, make me a quick grocery list, milk, eggs and bread",
+                     "Quick groceries: milk, eggs, bread", "Let's do a quick list of groceries. Milk, eggs, bread.", "I'm doing a quick grocery list. Milk, eggs and bread.",
+                     "Hey can you make a quick little grocery list with milk, eggs and bread", "Call the bank. Quick grocery list. Milk, eggs, bread."] {
+            let list = SaidList.read(said, now: now, calendar: calendar)
+            XCTAssertEqual(list?.name, "Groceries", said)
+            XCTAssertEqual(list?.items, ["Milk", "Eggs", "Bread"], said)
+            XCTAssertEqual(list?.isQuick, true, said)
+        }
+        let party = SaidList.read("Quick list for the party: ice, plates, candles", now: now, calendar: calendar)
+        XCTAssertEqual(party?.isQuick, true)
+        XCTAssertEqual(party?.items, ["Ice", "Plates", "Candles"])
+        for said in ["Grocery list. Milk, eggs, bread.", "Grocery list: quick oats, milk, bread", "For the party we need ice, plates and candles",
+                     "Packing list. A charger, a towel, a quick dry shirt."] {
+            XCTAssertEqual(SaidList.read(said, now: now, calendar: calendar)?.isQuick, false, said)
+        }
+        XCTAssertNil(SaidList.read("Quick call with Sam tomorrow", now: now, calendar: calendar))
+    }
+
     /// Things to do are to-dos of their own, and saying "list" isn't one of them.
     func testHereIsMyListOfThingsToDo() {
         for said in ["Here's my list. Call the bank, get the oil changed and email my advisor.", "List: call the bank, get the oil changed, email my advisor",

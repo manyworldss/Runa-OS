@@ -531,7 +531,8 @@ struct Composer: View {
                 return HeardItem(add: read, source: piece, isOutside: isOutside, kind: read.time != nil ? .event : .todo)
             }
         }
-        let row = HeardItem(add: QuickAdd(name: list.name, due: list.due, noRush: list.noRush), source: list.name, isOutside: isOutside, things: list.items)
+        let row = HeardItem(add: QuickAdd(name: list.name, due: list.due, noRush: list.noRush), source: list.name, isOutside: isOutside, things: list.items,
+                            onLockScreen: list.isQuick)
         guard let others else { return todos(list.before) + [row] + todos(list.after) }
         // The AI's own to-dos, without the ones that are the list again.
         let onIt = list.items + [list.name]
@@ -660,7 +661,11 @@ struct Composer: View {
         let events = heard.filter { $0.kind == .event }
         let before = Set(model.todos.map(\.id))
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            let made = lists.compactMap { model.addList(SaidList(name: $0.add.name, items: $0.things, due: $0.add.due, noRush: $0.add.noRush)) }
+            let made = lists.compactMap { (item: HeardItem) -> RunaModel.MadeList? in
+                let one = model.addList(SaidList(name: item.add.name, items: item.things, due: item.add.due, noRush: item.add.noRush))
+                if let one, item.onLockScreen { model.keepOnLockScreen(one.todo) }
+                return one
+            }
             listUndos = made.filter { !$0.isNew }.map(\.undo)
             placing = made.map(\.todo) + model.addTodos(todos)
             already = before.intersection(placing.map(\.id))
@@ -691,6 +696,7 @@ struct Composer: View {
     private func makeList(_ item: HeardItem) {
         guard let made = model.addList(SaidList(name: item.add.name, items: item.things, due: item.add.due, noRush: item.add.noRush)) else { return }
         let count = item.things.count
+        if item.onLockScreen { model.keepOnLockScreen(made.todo) }
         heard = []
         onDismiss?()
         if made.isNew {
@@ -793,6 +799,8 @@ struct HeardItem: Identifiable, Equatable {
     var kind: EntryKind = .todo
     /// What's on it, if it's a list.
     var things: [String] = []
+    /// It goes on the Lock Screen when it's made. On from the start if you called it quick.
+    var onLockScreen = false
     /// You fixed the name yourself, so the model's later reading keeps it.
     var renamed = false
 }
@@ -1238,6 +1246,7 @@ private struct HeardList: View {
     }
     /// What the list was called before it came apart, for putting it back.
     @State private var listName = "List"
+    @State private var listOnLockScreen = false
 
     /// The whole of what you said was one list: its name on top, and what's on it under that.
     private var isList: Bool { items.count == 1 && !items[0].things.isEmpty }
@@ -1293,6 +1302,21 @@ private struct HeardList: View {
             .frame(maxHeight: 400)
             .fixedSize(horizontal: false, vertical: true)
             .scrollBounceBehavior(.basedOnSize)
+            #if os(iOS)
+            // Said back before it happens, and there for a list you didn't call quick: one word
+            // to know is a word to forget (Furnas and others, 1987).
+            if let list = items.first(where: { !$0.things.isEmpty }), LockScreenList.isAllowed {
+                Toggle(isOn: own(list).onLockScreen) {
+                    HStack(spacing: Space.s) {
+                        LandingIcon(glyph: .phone, size: 18, picked: list.onLockScreen)
+                        Text("Keep on the Lock Screen").font(Theme.sans(.subheadline, .medium))
+                    }
+                }
+                .tint(Theme.accent)
+                .frame(minHeight: Metrics.target)
+                .hairlineAbove()
+            }
+            #endif
             // The other way to take it, when Runa read it the wrong way.
             if isList {
                 other("Add as \(items[0].things.count) to-dos instead", splitUp)
@@ -1403,11 +1427,13 @@ private struct HeardList: View {
     private func splitUp() {
         guard let list = items.first else { return }
         listName = list.add.name
+        listOnLockScreen = list.onLockScreen
         items = list.things.map { HeardItem(add: QuickAdd(name: $0, due: list.add.due, noRush: list.add.noRush), source: $0) }
     }
 
     private func putTogether() {
-        items = [HeardItem(add: QuickAdd(name: listName, noRush: items.allSatisfy(\.add.noRush)), source: listName, things: items.map { Composer.thing($0.add.name) })]
+        items = [HeardItem(add: QuickAdd(name: listName, noRush: items.allSatisfy(\.add.noRush)), source: listName, things: items.map { Composer.thing($0.add.name) },
+                            onLockScreen: listOnLockScreen)]
     }
 }
 

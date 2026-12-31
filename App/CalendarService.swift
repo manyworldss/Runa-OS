@@ -141,12 +141,15 @@ final class CalendarService {
     ///
     /// `dayEndHour` past 24 (a day that ends at 1 or 2 AM) reaches into the night after,
     /// so a 12:30 AM event counts on the evening it belongs to. Without it the card said
-    /// "free 11:30 PM–2 AM" over a 12:30 AM plan.
+    /// "free 11:30 PM–2 AM" over a 12:30 AM plan. Tomorrow's all-day events start at midnight
+    /// too, and they stay tomorrow's.
     func items(on day: Date, excluding excluded: Set<String>, dayEndHour: Int = 24, includingMedicine: Bool = false) -> [CalendarItem] {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: day)
-        guard let end = calendar.date(byAdding: .hour, value: max(24, dayEndHour), to: start) else { return [] }
+        guard let end = calendar.date(byAdding: .hour, value: max(24, dayEndHour), to: start),
+              let midnight = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
         return items(from: start, to: end, excluding: excluded, includingMedicine: includingMedicine)
+            .filter { !$0.isAllDay || $0.start < midnight }
     }
 
     /// Events between two dates (for the week ahead and the past month), from every
@@ -166,7 +169,7 @@ final class CalendarService {
         // go to hid every time you gave a to-do.
         let rows = rows(from: start, to: end).filter { $0.isPlan || !excluded.contains($0.calendarID) }
         let found = CalendarItem.unique(rows.map(item(from:))
-            .filter { !hiddenKinds.contains($0.kindKey) && (includingMedicine || !$0.isMedicine) })
+            .filter { !$0.isHidden(by: hiddenKinds) && (includingMedicine || !$0.isMedicine) })
         slices[slice] = found
         return found
     }
@@ -228,10 +231,18 @@ final class CalendarService {
 
     nonisolated private static func read(_ store: EKEventStore, _ range: DateInterval) -> [Row] {
         let predicate = store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
-        return store.events(matching: predicate).map { event in
+        return store.events(matching: predicate).filter(isOn).map { event in
             Row(id: event.eventIdentifier, title: event.title ?? "", start: event.startDate, end: event.endDate,
                 isAllDay: event.isAllDay, calendarID: event.calendar?.calendarIdentifier ?? "")
         }.sorted(by: Row.inOrder)
+    }
+
+    /// Not called off, and not an invitation you said no to. Calendar keeps both, and they
+    /// counted as busy time.
+    nonisolated private static func isOn(_ event: EKEvent) -> Bool {
+        guard event.status != .canceled else { return false }
+        guard event.hasAttendees, let you = event.attendees?.first(where: \.isCurrentUser) else { return true }
+        return you.participantStatus != .declined
     }
 
     /// How far ahead Runa knows about the times it has put on your calendar.

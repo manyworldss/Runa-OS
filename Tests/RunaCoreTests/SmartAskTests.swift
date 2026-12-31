@@ -59,6 +59,13 @@ final class SmartAskTests: XCTestCase {
         XCTAssertEqual(odd?.list?.name, "List")
     }
 
+    /// "Quick" counts whichever of them split the list, and only if it was said.
+    func testQuickIsKept() {
+        XCTAssertEqual(hear("quick grocery list milk eggs bread", list: ("Groceries", ["milk", "eggs", "bread"]))?.list?.isQuick, true)
+        XCTAssertEqual(hear("quick target list towels soap lamp", list: ("Target", ["towels", "soap", "lamp"]))?.list?.isQuick, true)
+        XCTAssertEqual(hear("grocery list milk eggs bread", list: ("Quick groceries", ["milk", "eggs", "bread"]))?.list?.isQuick, false)
+    }
+
     private func asks(_ question: String, _ choices: [String] = [], said: String = "call the guy about the thing", things: [(String, String)] = [("Call the guy about the thing", "")],
                       answers: [HeardAsk.Answer] = []) -> Understood? {
         HeardAsk.make(said: said, answers: answers)?.understood(json(["heard": said, "things": things.map { ["name": $0.0, "when": $0.1] },

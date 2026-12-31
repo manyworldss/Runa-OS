@@ -171,7 +171,8 @@ public struct HeardAsk: Equatable, Sendable {
         let small: Set<String> = ["for", "the", "a", "my", "run", "list", "pack", "groceries", "shopping", "to", "store"]
         let said = (found?["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let isTheirs = !said.isEmpty && said.count < 40 && plain(said).allSatisfy { small.contains($0) || words.contains($0) }
-        return SaidList(name: rules?.name ?? (isTheirs ? Todo.titled(said) : "List"), items: items, due: rules?.due, before: rules?.before ?? "", after: rules?.after ?? "")
+        return SaidList(name: rules?.name ?? (isTheirs ? Todo.titled(said) : "List"), items: items, due: rules?.due, before: rules?.before ?? "", after: rules?.after ?? "",
+                        isQuick: SaidList.isQuick(heard))
     }
 
     private static func plain(_ text: String) -> [String] {

@@ -12,6 +12,25 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### "Quick" puts a list on the Lock Screen · Dec 31
+
+- **Decided:** a list you call quick ("quick grocery list: milk, eggs, bread") goes on the Lock Screen as soon as it's made. Every other list has a **Keep on the Lock Screen** switch on the card, before you add it.
+- **Why not every list:** the Lock Screen is for what you're doing now, and iOS takes a list down after eight hours. A packing list for next week would be gone before the trip.
+- **Why a switch as well as the word:** two people pick the same word for the same thing less than one time in five (Furnas and others, 1987). A word you have to know can't be the only way. The switch also shows what "quick" did, before it happens.
+- **What stays:** one list at a time, only when you ask, and nothing from your calendar on it. A new quick list takes the place of the one that's there.
+- **How we'll know:** quick lists get ticked off from the Lock Screen, and nobody has to take one off that they didn't want there.
+- **What would change our mind:** people turning the switch on for nearly every list. Then it should start on.
+
+### The same holiday shows once · Dec 31
+
+- **What was wrong:** each account brings its own holiday calendar, and each spells the days its own way. Events were only matched by exact name and exact start and end, so one holiday showed once for each calendar.
+- **Decided:** all-day events on the same days are one event if their names match without the spelling differences: the apostrophe, "Day", "(observed)", "(Regional Holiday)", and a few days with two names ("MLK Day"). Events with a time still have to match exactly, since two meetings can have close names.
+- **Found while checking for more like it:**
+  - Hiding a holiday brought up the next calendar's copy. Now it hides them all.
+  - With a day that ends after midnight, tomorrow's all-day events showed today too.
+  - Meetings that were called off, or declined, counted as busy time.
+- **Known limit:** the list of days with two names is short and American. Two names that aren't on it still show as two.
+
 ### Setup teaches voice · Dec 30
 
 - **Decided:** before anybody new gets a build, setup shows how to use voice. It's the button in the middle of the bar, on every page, and nothing explains it.
@@ -1074,6 +1093,9 @@ One row for each thing someone said or did, in short. Nothing personal. "Seen" i
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 31 | 38 | Used it | Voice works well on a real phone | Nothing to change |
+| Dec 31 | 38 | Seen | One holiday showed four times, once for each connected calendar | Shows once. Three more calendar problems fixed (*The same holiday shows once*) |
+| Dec 31 | 38 | Asked for | A quick list that lands on the Lock Screen by itself, to tick off in the store | Built (*"Quick" puts a list on the Lock Screen*) |
 | Dec 30 | Pictures | Said (the owner) | "I want eclipse to be the default base theme as well it looks so clean" | Runa starts in Eclipse |
 | Dec 30 | Pictures | Said (the owner) | "Should it be a sun during the day?" It already was a sun, and looked like a moon | Redrawn as a sun with rays, picked from four |
 | Dec 30 | Pictures | Said (the owner) | "Wow that moon you made that changes colors is awesome. The current design needs that and more color accents, just enough to add some depth." | Eclipse's three colors, one for each sort of to-do |

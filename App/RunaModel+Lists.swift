@@ -72,6 +72,15 @@ extension RunaModel {
         return MadeList(todo: todos.first { $0.id == made.id } ?? made, isNew: known == nil, undo: undo)
     }
 
+    /// Puts it on the Lock Screen. Right away, while Runa is open: iOS doesn't let an app start
+    /// one from the background.
+    func keepOnLockScreen(_ todo: Todo) {
+        #if os(iOS)
+        // One that's there already says what was just added by itself.
+        if lockScreenList != todo.id { LockScreenList.start(todo, self) }
+        #endif
+    }
+
     /// "Pack", with one trip coming up, is packing for that trip.
     private func named(_ said: SaidList) -> String {
         let name = Todo.titled(said.name.trimmingCharacters(in: .whitespacesAndNewlines))
