@@ -342,6 +342,7 @@ final class WalkTests: XCTestCase {
         add("Restore the old radio")
         sleep(2)
         XCTAssertFalse(app.buttons["Make time for it"].exists, "a to-do was taken for a hobby")
+        closeAdding()
         openTodos()
         let row = button("Restore the old radio")
         XCTAssertTrue(find(row), "it isn't on the list: \(onScreen)")
