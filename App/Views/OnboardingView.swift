@@ -7,8 +7,8 @@ import SwiftUI
 /// into the app).
 ///
 /// What changed, and why:
-/// - It shows instead of tells. "How it works" is a short example that plays itself: a day
-///   draws in, Runa says it in a sentence, and a to-do gets a time. People learn software
+/// - It shows instead of tells. "How it works" is a short example that plays itself: three
+///   things Runa noticed, each said in a sentence and given a time. People learn software
 ///   from real tasks, not from reading about it (Carroll, 1990), and the old wall of text
 ///   asked them to imagine the app before they'd seen it.
 /// - Privacy comes first and twice: one line on the welcome screen, then a step of its own
@@ -277,37 +277,31 @@ private struct StepTitle: View {
     }
 }
 
-/// What Runa does, shown working. A short example plays by itself: a day draws in (it
-/// reads your calendar), Runa says it in one sentence (it says what's coming), and a typed
-/// to-do gets a time in the gap the sentence named (it finds time for the rest). The three
-/// lines under it light up as each happens. People learn software by doing real tasks,
-/// not by reading about it (Carroll, 1990); a worked example is the next best thing
-/// before there's any data of their own.
+/// What Runa does, shown working. A short example plays by itself (`SetupExample`): three things
+/// Runa noticed, one after another, each said the way Today says it and then given a time. The
+/// sun turns to the colour of what it's about, and clears as they're handled. The three lines
+/// under it light up in turn. People learn software by doing real tasks, not by reading about it
+/// (Carroll, 1990); a worked example is the next best thing before there's any data of their own.
 ///
 /// Also shown in Settings → How Runa works, with the privacy promises under it.
 struct IntroStep: View {
     var withPromises = false
-    /// 0 nothing yet; 1 the day draws in; 2 the sentence; 3 a to-do is typed; 4 it gets a time.
-    @State private var beat = 0
+    @State private var beat = ExampleCard.Beat(count: 0)
     @State private var run = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             StepTitle(text: "Runa reads your day and finds time for the rest.")
 
-            ExampleCard(beat: beat, replay: reduceMotion ? nil : {
-                beat = 0
+            ExampleCard(beat: beat) {
+                beat.count = 0
                 run += 1
-            })
+            }
 
             VStack(alignment: .leading, spacing: Space.s) {
-                BeatRow(number: 1, title: "It reads your calendar",
-                        reached: beat >= 1, active: beat == 1)
-                BeatRow(number: 2, title: "It says what's coming",
-                        reached: beat >= 2, active: beat == 2)
-                BeatRow(number: 3, title: "It finds time for the rest",
-                        reached: beat >= 3, active: beat >= 3)
+                ForEach(Array(["It reads your calendar", "It says what's coming", "It finds time for the rest"].enumerated()), id: \.offset) { index, title in
+                    BeatRow(number: index + 1, title: title, reached: beat.reached(index), active: beat.index == index)
+                }
             }
 
             Text("Nothing goes on your calendar until you tap.")
@@ -330,100 +324,68 @@ struct IntroStep: View {
         .task(id: run) { await play() }
     }
 
+    /// About three seconds for each: long enough to read it, then its time lands. With Reduce
+    /// Motion it's the same steps, and they fade.
     private func play() async {
-        if reduceMotion {
-            beat = 4
-            return
-        }
-        let pauses = [600, 1500, 1700, 900, 0]
-        try? await Task.sleep(for: .milliseconds(pauses[0]))
-        for next in 1...4 {
+        while !beat.isOver {
+            try? await Task.sleep(for: .milliseconds(beat.count == 0 ? 700 : beat.isPlaced ? 1500 : 1800))
             if Task.isCancelled { return }
-            withAnimation(.easeInOut(duration: 0.5)) { beat = next }
-            if next == 4 { Haptic.soft.play() }
-            try? await Task.sleep(for: .milliseconds(pauses[next]))
+            withAnimation(.easeInOut(duration: 0.5)) { beat.count += 1 }
         }
+        Haptic.soft.play()
     }
 }
 
-/// The example: a sample day in the form you picked, its sentence, and a to-do finding
-/// its time. Space for each part is held from the start, so the card doesn't jump as
-/// things arrive.
+/// The example. Space for each part is held from the start, so the card doesn't jump as things
+/// arrive.
 private struct ExampleCard: View {
-    let beat: Int
-    var replay: (() -> Void)?
+    /// How far along it is: nothing yet, then each thing said and then given its time, then done.
+    struct Beat {
+        var count: Int
 
-    private let sentence = "Lab after lunch, open late afternoon."
+        private static let things = SetupExample.things
+        /// Which thing it's about now, if any.
+        var index: Int? { count == 0 || isOver ? nil : (count - 1) / 2 }
+        var thing: SetupExample.Thing? { index.map { Self.things[$0] } }
+        /// The one on the last line, which stays once it's done.
+        var shown: SetupExample.Thing? { isOver ? Self.things.last : thing }
+        var isPlaced: Bool { count > 0 && count % 2 == 0 || isOver }
+        var isOver: Bool { count > Self.things.count * 2 }
+        var handled: Double { Double(min(count / 2, Self.things.count)) / Double(Self.things.count) }
+        func reached(_ index: Int) -> Bool { count > index * 2 }
+        var says: [Opening.Part] { isOver ? [.words(SetupExample.closing)] : thing?.says ?? [] }
+    }
+
+    let beat: Beat
+    let replay: () -> Void
 
     var body: some View {
-        #if os(iOS)
-        let graphic = DayGraphic.arc
-        #else
-        let graphic = Theme.graphic
-        #endif
         VStack(alignment: .leading, spacing: Space.m) {
-            Theme.label("Example · today")
+            Theme.label("Example")
 
-            // The day draws in from the left. When the to-do gets its time, its block
-            // fades onto the day.
-            ZStack {
-                SampleDay(graphic: graphic, detailed: true, planned: false)
-                    .opacity(beat >= 4 ? 0 : 1)
-                SampleDay(graphic: graphic, detailed: true, planned: true)
-                    .opacity(beat >= 4 ? 1 : 0)
-            }
-            .frame(height: SampleLine.height(graphic))
-            .mask {
-                Rectangle().scaleEffect(x: beat >= 1 ? 1 : 0.001, anchor: .leading)
-            }
-            .animation(.easeInOut(duration: 1.1), value: beat >= 1)
-            .animation(.easeInOut(duration: 0.6), value: beat >= 4)
+            // The sun at the top of Today, large.
+            SkyMark(share: beat.handled, says: beat.says.map(\.text).joined(), isWriting: beat.count == 0, about: beat.thing?.kind)
+                .frame(width: 148, height: 148)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, Space.s)
 
-            ZStack(alignment: .topLeading) {
-                // Holds the space for the longest version, so nothing below moves.
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text(sentence).font(Theme.said(.title3)).tracking(Theme.titleTracking / 2)
-                    figures(planned: true)
-                }
-                .hidden()
-
-                if beat >= 2 {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        WordReveal(text: sentence, font: Theme.said(.title3), tracking: Theme.titleTracking / 2, spacing: 5)
-                        figures(planned: beat >= 4)
-                            .animation(.snappy(duration: 0.45), value: beat >= 4)
-                    }
-                    .transition(.opacity)
-                }
-            }
+            words
 
             Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
 
-            HStack(spacing: Space.s) {
-                RunaIcon(.mic, size: 17)
-                    .foregroundStyle(Theme.muted)
-                Text("“essay by friday”")
-                    .font(Theme.sans(.subheadline, .medium))
-                    .lineLimit(1)
-                Spacer(minLength: Space.s)
-                Text("Today 4 PM")
-                    .font(Theme.instrument(.footnote, .medium))
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, Space.m)
-                    .padding(.vertical, Space.xs)
-                    .background(Capsule().fill(Theme.accentFill))
-                    .opacity(beat >= 4 ? 1 : 0)
-                    .offset(x: beat >= 4 ? 0 : 24)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.78), value: beat >= 4)
+            ZStack {
+                ForEach(SetupExample.things, id: \.name) { thing in
+                    if beat.shown == thing { row(thing).transition(.opacity) }
+                }
+                // Holds the line's height until there's something on it.
+                if let first = SetupExample.things.first { row(first).hidden() }
             }
-            .opacity(beat >= 3 ? 1 : 0)
-            .offset(y: beat >= 3 ? 0 : 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example: a day with a lecture, a lab after lunch and a call at 7 PM. Runa says: \(sentence) Steady, 4 hours 30 minutes booked. You say “essay by friday”, and Runa finds 4 PM today.")
+        .accessibilityLabel(spoken)
         .cardFrame()
         .overlay(alignment: .topTrailing) {
-            if let replay, beat >= 4 {
+            if beat.isOver {
                 Button {
                     Haptic.choice.play()
                     replay()
@@ -439,29 +401,44 @@ private struct ExampleCard: View {
                 .transition(.opacity)
             }
         }
-        // The light behind the card grows as the example goes on.
-        .background {
-            SetupLight(on: beat >= 1, strength: 0.06 + 0.035 * Double(beat), center: .center)
-                .padding(-48)
+    }
+
+    private var words: some View {
+        ZStack(alignment: .topLeading) {
+            // As tall as the longest, so nothing under it moves.
+            ForEach(SetupExample.things, id: \.name) { Text($0.text).hidden() }
+            SayingWords(beat.says, line: { _ in beat.thing.map { Theme.line(for: $0.kind) } ?? Theme.accent }, tap: { _ in })
+        }
+        .font(Theme.said(.title3))
+        .tracking(Theme.titleTracking / 2)
+        .allowsHitTesting(false)
+    }
+
+    /// What it's about, and the time it gets.
+    private func row(_ thing: SetupExample.Thing) -> some View {
+        HStack(spacing: Space.s) {
+            RunaIcon(thing.kind == .pack ? .pack : thing.kind == .gift ? .gift : .mic, size: 20, kind: thing.kind)
+                .foregroundStyle(Theme.text)
+            Text(thing.name)
+                .font(Theme.sans(.subheadline, .medium))
+                .lineLimit(1)
+            Spacer(minLength: Space.s)
+            Text(thing.time)
+                .font(Theme.instrument(.footnote, .medium))
+                .foregroundStyle(Theme.onAccent)
+                .lineLimit(1)
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.xs)
+                .background(Capsule().fill(Theme.accentFill))
+                .opacity(beat.isPlaced ? 1 : 0)
+                .offset(x: beat.isPlaced ? 0 : 24)
+                .animation(.spring(response: 0.5, dampingFraction: 0.78), value: beat.isPlaced)
         }
     }
-}
 
-private extension ExampleCard {
-    /// "●●○ Steady · 4h 30m booked", and the to-do once it's planned. The line changes as
-    /// it does on Today.
-    func figures(planned: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            LoadDots(level: .steady)
-                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
-            Text("Steady")
-                .font(Theme.sans(.subheadline, .semibold))
-            Text("·")
-                .font(Theme.sans(.subheadline))
-                .foregroundStyle(Theme.muted)
-            FigureLine(text: planned ? "4h 30m booked, plus to-dos" : "4h 30m booked")
-                .contentTransition(.numericText())
-        }
+    private var spoken: String {
+        let things = SetupExample.things.map { "\($0.text) \($0.name) gets \($0.time)." }
+        return "Example. " + (things + [SetupExample.closing]).joined(separator: " ")
     }
 }
 
@@ -484,14 +461,6 @@ private struct BeatRow: View {
         .animation(.easeInOut(duration: 0.45), value: reached)
         .animation(.easeInOut(duration: 0.3), value: active)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A sample day (a lecture, a lab, a planned to-do, an evening call, with now
-/// early in the afternoon) in the form currently picked.
-struct SampleLine {
-    static func height(_ graphic: DayGraphic) -> CGFloat {
-        graphic == .ring ? 168 : graphic == .arc ? 148 : graphic == .bar ? 52 : 64
     }
 }
 

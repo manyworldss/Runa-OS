@@ -1356,7 +1356,6 @@ private struct HeardList: View {
                         Text("Keep on the Lock Screen").font(Theme.sans(.subheadline, .medium))
                     }
                 }
-                .tint(Theme.accent)
                 .frame(minHeight: Metrics.target)
                 .hairlineAbove()
             }

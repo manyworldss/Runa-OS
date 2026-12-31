@@ -44,6 +44,7 @@ struct PhoneView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: model.settings.onboarded)
         .tint(Theme.accent)
+        .toggleStyle(RunaSwitch())
         // Text grows with the Text Size setting, up to a point where the chip rows still fit.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: scenePhase) { _, phase in

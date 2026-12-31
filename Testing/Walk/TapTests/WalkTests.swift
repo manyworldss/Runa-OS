@@ -1116,6 +1116,44 @@ final class WalkTests: XCTestCase {
         app.buttons["Add it"].firstMatch.tap()
     }
 
+    /// Setup's example, one picture for each thing it says, and the end of it.
+    func testSetupExample() {
+        for (look, mode) in [("midnight", "dark"), ("midnight", "light"), ("slate", "dark")] {
+            app.launchArguments = ["-onboarded", "NO", "-RunaOpen", "setup:1", "-RunaLook", look, "-appearance", mode, "-RunaPictures", "YES"]
+            app.launch()
+            for step in 1...6 {
+                usleep(1_500_000)
+                shot("example-\(look)-\(mode)-\(step)")
+            }
+            let again = app.buttons["Play the example again"].firstMatch
+            XCTAssertTrue(again.waitForExistence(timeout: 20), "the example didn't end")
+            shot("example-\(look)-\(mode)-end")
+            again.tap()
+            XCTAssertTrue(again.waitForNonExistence(timeout: 4), "it didn't start over")
+        }
+    }
+
+    /// Every switch flips when it's tapped, and on and off can be told apart by day and at night.
+    func testSwitches() {
+        for mode in ["dark", "light"] {
+            app.launchArguments = ["-onboarded", "NO", "-RunaOpen", "setup:6", "-RunaLook", "midnight", "-appearance", mode]
+            app.launch()
+            let all = app.switches
+            XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 8), "no switches")
+            XCTAssertEqual(all.count, 3, "each switch is one thing to VoiceOver")
+            for place in 0..<all.count {
+                let one = all.element(boundBy: place), was = one.value as? String
+                one.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+                usleep(600_000)
+                XCTAssertNotEqual(one.value as? String, was, "\(one.label) didn't change")
+                shot("switches-\(mode)-\(place)")
+                one.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+                usleep(600_000)
+                XCTAssertEqual(one.value as? String, was, "\(one.label) didn't change back")
+            }
+        }
+    }
+
     /// Setup from the start, to the end.
     func testSetup() {
         app.launchArguments = ["-onboarded", "NO"]

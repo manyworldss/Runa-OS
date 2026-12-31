@@ -598,59 +598,38 @@ enum DayDrawing {
 }
 
 /// A made-up day in any of the four forms: a lecture, a lab, a planned to-do and
-/// an evening call, with now early in the afternoon. For setup, look tiles and the graphic picker.
+/// an evening call, with now early in the afternoon. For the graphic picker.
 struct SampleDay: View {
     var graphic: DayGraphic = Theme.graphic
     var ink: DayInk = .current
-    /// Hour labels and center readouts: on in setup examples, off in compact tiles.
-    var detailed = false
-    /// Whether the planned to-do (Focus · Essay, 4 PM) is on the day. Setup's example
-    /// starts without it and adds it, to show a to-do getting a time.
-    var planned = true
 
-    static func day(planned: Bool = true) -> (line: DayWindow, now: Date) {
+    private static func day() -> (line: DayWindow, now: Date) {
         let start = Calendar.current.startOfDay(for: Date())
         let at = { (hour: Double) in start.addingTimeInterval(hour * 3600) }
-        var items: [DayLine.Event] = [
+        let events = DayLine.arrange([
             .init(start: at(9), end: at(10.5), difficulty: 3, title: "Lecture"),
             .init(start: at(13), end: at(15), difficulty: 3, title: "Lab"),
+            .init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"),
             .init(start: at(19), end: at(20), difficulty: 3, title: "Call"),
-        ]
-        if planned { items.insert(.init(start: at(16), end: at(17.5), difficulty: 3, title: "Focus · Essay"), at: 2) }
-        let events = DayLine.arrange(items, from: at(8), to: at(23))
+        ], from: at(8), to: at(23))
         return (line: (events: events, start: at(8), end: at(23), closed: []), now: at(14))
     }
 
     var body: some View {
-        let (line, now) = Self.day(planned: planned)
-        let arcData = DayArc.make(events: line.events, from: line.start, to: line.end, now: now, calendar: .current)
+        let (line, now) = Self.day()
         Canvas { canvas, size in
+            let rect = CGRect(origin: .zero, size: size)
             switch graphic {
             case .arc:
-                DayDrawing.arc(arcData, in: &canvas, rect: CGRect(origin: .zero, size: size), ink: ink, compact: !detailed)
+                let arc = DayArc.make(events: line.events, from: line.start, to: line.end, now: now, calendar: .current)
+                DayDrawing.arc(arc, in: &canvas, rect: rect, ink: ink, compact: true)
             case .bar:
-                if detailed {
-                    let track = DayDrawing.barTrack(width: size.width, y: 12)
-                    DayDrawing.bar(line, in: &canvas, track: track, now: now, done: [], ink: ink, open: true)
-                    DayDrawing.hours(line, in: &canvas, track: track, y: track.maxY + 16, ink: ink)
-                } else {
-                    let track = CGRect(x: 2, y: size.height / 2 - 3.5, width: size.width - 4, height: min(7, size.height * 0.28))
-                    DayDrawing.bar(line, in: &canvas, track: track, now: now, done: [], ink: ink, compact: true)
-                }
+                let track = CGRect(x: 2, y: size.height / 2 - 3.5, width: size.width - 4, height: min(7, size.height * 0.28))
+                DayDrawing.bar(line, in: &canvas, track: track, now: now, done: [], ink: ink, compact: true)
             case .ring:
-                let rect = CGRect(origin: .zero, size: size)
-                DayDrawing.ring(line, in: &canvas, rect: rect, now: now, done: [], ink: ink, labels: detailed)
+                DayDrawing.ring(line, in: &canvas, rect: rect, now: now, done: [], ink: ink, labels: false)
             case .line:
-                DayDrawing.line(line, in: &canvas, size: size, now: now, done: [], ink: ink,
-                                inset: detailed ? 8 : 4, thin: !detailed)
-            }
-        }
-        .overlay(alignment: graphic == .arc ? .bottom : .center) {
-            if detailed && graphic == .arc {
-                ArcCentre(big: arcData.primaryFigure, small: arcData.primaryLabel, note: arcData.statusLine)
-                    .padding(.bottom, Space.s)
-            } else if detailed && graphic == .ring {
-                RingCentre(big: arcData.primaryFigure, small: arcData.primaryLabel, note: arcData.statusLine)
+                DayDrawing.line(line, in: &canvas, size: size, now: now, done: [], ink: ink, inset: 4, thin: true)
             }
         }
         .accessibilityHidden(true)

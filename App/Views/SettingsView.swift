@@ -356,7 +356,6 @@ private struct SettingsGroup<Content: View>: View {
             VStack(alignment: .leading, spacing: Space.m) {
                 content
             }
-            // Switches in the accent itself. Tinted like words, they were black in Gold and Volt.
             .tint(Theme.accentFill)
             .cardFrame()
         }
@@ -531,7 +530,6 @@ struct WorkHoursSetting: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .tint(Theme.accent)
             if let work = settings.workHours {
                 HStack(spacing: Space.xs) {
                     ForEach(weekdays(calendar), id: \.self) { day in dayButton(day, work: work, calendar: calendar) }
@@ -542,7 +540,6 @@ struct WorkHoursSetting: View {
                     Text("I can fit things in at work")
                         .font(Theme.sans(.body))
                 }
-                .tint(Theme.accent)
             }
         }
         .padding(.vertical, Space.xs)

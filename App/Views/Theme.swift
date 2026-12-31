@@ -320,6 +320,7 @@ private struct RunaSurfaceModifier: ViewModifier {
             .font(Theme.sans())
             .foregroundStyle(Theme.text)
             .tint(Theme.accentText)
+            .toggleStyle(RunaSwitch())
             .background {
                 Theme.background
                     .ignoresSafeArea()
