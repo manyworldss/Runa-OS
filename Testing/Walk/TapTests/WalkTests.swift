@@ -366,14 +366,19 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(has("Do you still want time for it?", 20), "it doesn't ask: \(says)")
         shot("k8-asks")
         tap(app.buttons["Less often"].firstMatch, "Less often")
-        sleep(2)
-        shot("k8-less")
-        XCTAssertFalse(says.contains("Do you still want time for it?"), "it asks again")
-        if app.buttons["Undo"].firstMatch.waitForExistence(timeout: 2) {
+        // Undo first: it's only there for a few seconds.
+        if app.buttons["Undo"].firstMatch.waitForExistence(timeout: 3) {
             app.buttons["Undo"].firstMatch.tap()
             sleep(2)
             XCTAssertTrue(says.contains("Do you still want time for it?"), "Undo didn't bring the question back: \(says)")
         } else { XCTFail("no Undo after Less often") }
+        tap(app.buttons["Less often"].firstMatch, "Less often again")
+        sleep(2)
+        shot("k8-less")
+        XCTAssertFalse(says.contains("Do you still want time for it?"), "it asks again")
+
+        open(keeping("asks"))
+        XCTAssertTrue(has("Do you still want time for it?", 20), "it doesn't ask: \(says)")
         tap(app.buttons["Let it go"].firstMatch, "Let it go")
         sleep(2)
         shot("k9-gone")
@@ -611,6 +616,8 @@ final class WalkTests: XCTestCase {
         XCTAssertEqual(quick.value as? String, "1", "quick didn't turn it on")
         shot("quick-2-card")
         app.buttons["Make a list"].firstMatch.tap()
+        // The week has Groceries already, so what's said goes on that and no page opens by itself.
+        tap(app.buttons["3 things"].firstMatch, "3 things")
         XCTAssertTrue(app.buttons["Take off the Lock Screen"].waitForExistence(timeout: 6), "it isn't on the Lock Screen: \(onScreen)")
         shot("quick-3-page")
         let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
