@@ -216,13 +216,14 @@ struct MakeTimePage: View {
     }
 }
 
-/// On a to-do's page, when it's something people keep up ("Go for a run") or was one before.
+/// On a to-do's page, when it's something people keep up ("Go for a run") or was one before. Not
+/// on one with a day: that day would be lost.
 struct MakeTimeOffer: View {
     let model: RunaModel
     let todo: Todo
 
     var body: some View {
-        if todo.makeTime != nil || Pastime.couldBe(todo.name) {
+        if todo.due == nil, todo.makeTime != nil || Pastime.couldBe(todo.name) {
             Button {
                 Haptic.choice.play()
                 model.makeTime(for: todo, todo.makeTime ?? MakeTime(since: model.now, calendar: .current))

@@ -505,7 +505,7 @@ extension RunaModel {
     func toggleDone(_ todo: Todo, last: ListItem? = nil) {
         guard let entry = todoEntry(todo.id) else { return }
         // Painting isn't finished because you painted today.
-        if entry.todo.isKept { return note(entry.todo, on: Date()) }
+        if entry.todo.isKept { return note(entry.todo, on: now) }
         let block = blockAhead(for: todo)  // before the recompute drops it from the plan
         entry.done.toggle()
         entry.doneAt = entry.done ? Date() : nil
@@ -518,7 +518,7 @@ extension RunaModel {
     func markDone(_ finished: [Todo]) {
         for todo in finished {
             guard let entry = todoEntry(todo.id) else { continue }
-            if entry.todo.isKept { note(entry.todo, on: Date()); continue }
+            if entry.todo.isKept { note(entry.todo, on: now); continue }
             entry.done = true
             entry.doneAt = Date()
         }

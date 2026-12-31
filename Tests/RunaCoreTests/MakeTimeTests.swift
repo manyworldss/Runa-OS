@@ -272,6 +272,26 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertTrue(words(after.plain).contains("free to paint"), words(after.plain))
     }
 
+    /// A free evening goes to what has a day first. Once that's done, it's for this.
+    func testAFreeEveningGoesToWhatHasADayFirst() {
+        let now = at(3, 18.1)
+        let events = [(4, 9.0, 11.0, "Team planning"), (4, 13.5, 17.0, "Release day"), (5, 11.0, 13.0, "Brunch with Maya")]
+        let items = events.map { CalendarItem(title: $0.3, start: at($0.0, $0.1), end: at($0.0, $0.2)) }
+        func evening(_ dated: [Todo]) -> (opening: Opening, slot: DateInterval?) {
+            let todo = painting(did: [-4]), todos = [todo] + dated
+            let week = Insights.week(upcoming: items, past: [], now: now, window: .init(dayStartHour: 8, dayEndHour: 22), todos: todos, calendar: calendar)
+            let held = WeekPlan.held(week: week, todos: todos, planned: [], now: now, calendar: calendar)
+            return (Opening.make(week: week, items: items, todos: todos, planned: [], needs: [], held: held, now: now, calendar: calendar), held.todos[todo.id])
+        }
+        let books = Todo(name: "Return the library books", difficulty: .medium, due: at(4))
+        let busy = evening([books])
+        XCTAssertEqual(busy.opening.things.first?.name, books.name)
+        XCTAssertFalse(words(busy.opening.plain).contains("free to paint"), words(busy.opening.plain))
+        XCTAssertNotNil(busy.slot, "it still gets a time")
+        let free = evening([])
+        XCTAssertTrue(words(free.opening.plain).contains("free to paint"), words(free.opening.plain))
+    }
+
     func testNothingIsSaidOnADayWithNoRoom() {
         let full = opening([painting()], 3, 16, events: [(3, 16, 22, "Rehearsal")])
         XCTAssertTrue(full.things.isEmpty)

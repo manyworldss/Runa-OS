@@ -180,7 +180,7 @@ extension RunaModel {
         switch thing.source {
         case .todo(let todo) where todo.isKept:
             // The time it had, if that's what was asked about.
-            let day = if case .went(let start) = thing.keeping { start } else { Date() }
+            let day = if case .went(let start) = thing.keeping { start } else { now }
             note(todo, on: day)
             return did(thing.id, .noted(todo.name, day))
         case .todo(let todo):
