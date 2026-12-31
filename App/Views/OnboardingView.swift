@@ -373,12 +373,12 @@ private struct ExampleCard: View {
 
             Rectangle().fill(Theme.muted.opacity(0.2)).frame(height: 1)
 
-            ZStack {
+            ZStack(alignment: .topLeading) {
                 ForEach(SetupExample.things, id: \.name) { thing in
+                    // Holds the line's height until there's something on it.
+                    row(thing).hidden()
                     if beat.shown == thing { row(thing).transition(.opacity) }
                 }
-                // Holds the line's height until there's something on it.
-                if let first = SetupExample.things.first { row(first).hidden() }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -414,26 +414,40 @@ private struct ExampleCard: View {
         .allowsHitTesting(false)
     }
 
-    /// What it's about, and the time it gets.
+    /// What it's about, and the time it gets: beside it, or under it when the words are large.
     private func row(_ thing: SetupExample.Thing) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s) {
+                name(thing)
+                Spacer(minLength: Space.s)
+                time(thing)
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                name(thing)
+                time(thing)
+            }
+        }
+        .lineLimit(1)
+    }
+
+    private func name(_ thing: SetupExample.Thing) -> some View {
         HStack(spacing: Space.s) {
             RunaIcon(thing.kind == .pack ? .pack : thing.kind == .gift ? .gift : .mic, size: 20, kind: thing.kind)
                 .foregroundStyle(Theme.text)
-            Text(thing.name)
-                .font(Theme.sans(.subheadline, .medium))
-                .lineLimit(1)
-            Spacer(minLength: Space.s)
-            Text(thing.time)
-                .font(Theme.instrument(.footnote, .medium))
-                .foregroundStyle(Theme.onAccent)
-                .lineLimit(1)
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, Space.xs)
-                .background(Capsule().fill(Theme.accentFill))
-                .opacity(beat.isPlaced ? 1 : 0)
-                .offset(x: beat.isPlaced ? 0 : 24)
-                .animation(.spring(response: 0.5, dampingFraction: 0.78), value: beat.isPlaced)
+            Text(thing.name).font(Theme.sans(.subheadline, .medium))
         }
+    }
+
+    private func time(_ thing: SetupExample.Thing) -> some View {
+        Text(thing.time)
+            .font(Theme.instrument(.footnote, .medium))
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.xs)
+            .background(Capsule().fill(Theme.accentFill))
+            .opacity(beat.isPlaced ? 1 : 0)
+            .offset(x: beat.isPlaced ? 0 : 24)
+            .animation(.spring(response: 0.5, dampingFraction: 0.78), value: beat.isPlaced)
     }
 
     private var spoken: String {

@@ -12,6 +12,23 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Setup's example uses Today's sun · Dec 31
+
+- **Decided:** "How it works" shows the sun from the top of Today, large, instead of the day arc. It goes through three things: packing for a trip (green), a gift for a birthday (rose) and an essay (blue). Each is said, then gets a time. Once all three have one, the sun is clear and has no color: "That's everything for now."
+- **Why:** the arc left Today on Dec 28, so setup was teaching a picture people wouldn't see again. An example only helps if it looks like the real thing (Carroll, 1990).
+- **The colors mean what they mean on Today.** There's no legend. The icon and the line under the name have the same color as the sun, so it can be picked up by watching. Nothing depends on it: the words say everything (WCAG 1.4.1).
+- **It says what Today would say.** The three lines are in `SetupExample`, and a test asks `Opening` for the same week and compares. If Today's wording changes, the test fails until the example does too.
+- **In the other themes** it's that theme's own sun, as on Today.
+- **What it rests on:** Carroll for the example. That people pick up the colors from it is a guess.
+- **How we'll know:** the first testers are asked what the sun's color means, after a day with it. If most don't know, the colors aren't being learned here.
+
+### A switch you can read in every theme · Dec 31
+
+- **What was wrong:** the system's switch always has a white knob. Eclipse's accent at night is white, so a switch that was on was white on white. Nightfall's pale accent had a milder version of it.
+- **Decided:** one switch for the whole app (`RunaSwitch`). Once it's on, the knob takes the color of the words on a filled button, which is already checked at 4.5:1 against the accent in every theme. Off is the system's own look.
+- **What else was on the table:** a color for "on", like green. In Eclipse green means on your feet, and what you tap has no color.
+- **What stays:** it's still the system's switch underneath, so sliding it, the tap you feel and the On/Off Labels setting work as people expect.
+
 ### No email for now · Dec 31
 
 - **Decided:** Runa doesn't connect to email yet. It goes on the calendar, what you tell it, and Apple's Reminders once you turn that on.
@@ -1128,6 +1145,8 @@ One row for each thing someone said or did, in short. Nothing personal. "Seen" i
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Dec 31 | 39 | Seen | In Eclipse, a switch that's on is white on white, so on and off look the same | Fixed for every switch (*A switch you can read in every theme*) |
+| Dec 31 | 39 | Seen | Setup still shows the old day arc | Today's sun, changing color (*Setup's example uses Today's sun*) |
 | Dec 31 | 38 | Used it | Voice works well on a real phone | Nothing to change |
 | Dec 31 | 38 | Seen | One holiday showed four times, once for each connected calendar | Shows once. Three more calendar problems fixed (*The same holiday shows once*) |
 | Dec 31 | 38 | Asked for | A quick list that lands on the Lock Screen by itself, to tick off in the store | Built (*"Quick" puts a list on the Lock Screen*) |
