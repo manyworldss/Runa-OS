@@ -78,6 +78,11 @@ extension QuickAdd {
             // "Here's my list." says what's coming. It isn't on the list.
             said = said.replacingOccurrences(of: opener, with: "", options: .regularExpression)
             guard !said.isEmpty else { continue }
+            if let last = found.last, isOnlyHowOften(said), parse(last.name + ", " + said, now: now, calendar: calendar).makeTime != nil {
+                found[found.count - 1].name += ", " + said
+                found[found.count - 1].said += ", " + said
+                continue
+            }
             if isOnlyWaiting(said) {
                 if found.isEmpty { waitsNext = true } else { found[found.count - 1].waits = true; found[found.count - 1].said += ", " + said }
                 continue
@@ -92,7 +97,7 @@ extension QuickAdd {
                 if !found.isEmpty { found[found.count - 1].name += ", " + piece; found[found.count - 1].said += ", " + said }
                 continue
             }
-            let core = keys(read.name), acts = isAction(core) || owes(said)
+            let core = keys(read.name), acts = isAction(core) || owes(said) || read.makeTime != nil
             if let last = found.last {
                 switch place(said, piece: piece, core: core, acts: acts, hasDay: read.due != nil || read.time != nil, after: last, joint) {
                 case .own: break

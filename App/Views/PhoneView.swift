@@ -147,6 +147,9 @@ struct PhoneView: View {
                 } else if DebugTour.open == "list" {
                     try? await Task.sleep(for: .seconds(2))
                     if let made = model.addList(SaidList(name: "For the party", items: ["Ice", "Paper plates", "Candles"])) { model.openTodo = OpenTodo(todo: made.todo) }
+                } else if DebugTour.open == "keeping" {
+                    try? await Task.sleep(for: .seconds(2))
+                    if let kept = model.keptTodo { model.openTodo = OpenTodo(todo: kept) }
                 } else if DebugTour.opensWeek {
                     tab = .week
                 } else if DebugTour.open == "settings" || DebugTour.argument("settings") != nil {

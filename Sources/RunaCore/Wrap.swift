@@ -54,7 +54,7 @@ public enum Wrap {
             .compactMap { item in item.doneAt.flatMap { calendar.isDate($0, inSameDayAs: now) ? (item.name, $0) : nil } }
             .sorted { $0.1 < $1.1 }
             .map(\.0)
-        let open = todos.filter { !$0.done }
+        let open = todos.filter { !$0.done && !$0.isKept }
         let endOfToday = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
         let leftOver = open.filter { todo in todo.due.map { $0 < endOfToday } ?? false }
         let leftNames = Set(leftOver.map(\.name))

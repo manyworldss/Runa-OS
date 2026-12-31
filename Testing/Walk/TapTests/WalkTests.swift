@@ -279,6 +279,73 @@ final class WalkTests: XCTestCase {
         delete(name)
     }
 
+    /// Something to keep doing: said, its two questions, its page, and its place on Week.
+    func testMakingTime() {
+        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-14 18:05", "-RunaKeeping", "none"])
+        add("I want to get back into painting")
+        sleep(2)
+        shot("k1-card")
+        XCTAssertTrue(has("Painting"), "its name isn't on the card: \(onScreen)")
+        XCTAssertTrue(app.buttons["Once a week"].firstMatch.isSelected, "once a week isn't picked to start with")
+        XCTAssertTrue(app.buttons["Evenings"].firstMatch.isSelected, "evenings isn't picked to start with")
+        XCTAssertTrue(app.buttons["Just a to-do"].exists, "no way to make it a to-do")
+        tap(app.buttons["Make time for it"].firstMatch, "Make time for it")
+        sleep(2)
+
+        // Its page, with a time held for it.
+        shot("k2-page")
+        XCTAssertTrue(has("Runa is holding this"), "no time held for it: \(onScreen)")
+        tap(app.buttons["Weekends"].firstMatch, "Weekends")
+        sleep(1)
+        XCTAssertTrue(has("aturday") || has("unday"), "the time didn't follow to the weekend: \(onScreen)")
+        tap(app.buttons["Evenings"].firstMatch, "Evenings")
+        sleep(1)
+        tap(app.buttons["Painted today"].firstMatch, "Painted today")
+        sleep(1)
+        shot("k3-noted")
+        XCTAssertTrue(has("Last time was today"), "the day isn't on its page: \(onScreen)")
+        XCTAssertFalse(app.buttons["Painted today"].exists, "it still asks for today")
+        tap(app.buttons["Take today off"].firstMatch, "Undo")
+        sleep(1)
+        XCTAssertFalse(text("Last time was").exists, "Undo left the day there")
+        tap(app.buttons["Done"].firstMatch, "Done")
+        sleep(1)
+
+        // Today says there's room. Doing it is noted, and it stays on Week.
+        shot("k4-today")
+        XCTAssertTrue(has("free to paint") || button("paint").exists, "Today doesn't say there's room: \(onScreen)")
+        openTodos()
+        XCTAssertTrue(find(text("Making time for")), "nothing on Week")
+        shot("k5-week")
+    }
+
+    /// The other two things it says, and letting it go.
+    func testMakingTimeAsks() {
+        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-14 09:30", "-RunaKeeping", "went"])
+        XCTAssertTrue(has("Did you get to it?"), "a time that went by isn't asked about: \(onScreen)")
+        shot("k6-went")
+        tap(app.buttons["Not this time"].firstMatch, "Not this time")
+        sleep(1)
+        shot("k7-passed")
+        XCTAssertFalse(text("Did you get to it?").exists, "it asks again")
+
+        open(["-RunaPictures", "YES", "-RunaNow", "2027-01-14 18:05", "-RunaKeeping", "asks"])
+        XCTAssertTrue(has("Do you still want time for it?"), "it doesn't ask: \(onScreen)")
+        shot("k8-asks")
+        tap(app.buttons["Less often"].firstMatch, "Less often")
+        sleep(1)
+        XCTAssertFalse(text("Do you still want time for it?").exists, "it asks again")
+        if app.buttons["Undo"].firstMatch.waitForExistence(timeout: 2) {
+            app.buttons["Undo"].firstMatch.tap()
+            sleep(1)
+            XCTAssertTrue(has("Do you still want time for it?"), "Undo didn't bring the question back")
+        } else { XCTFail("no Undo after Less often") }
+        tap(app.buttons["Let it go"].firstMatch, "Let it go")
+        sleep(1)
+        shot("k9-gone")
+        XCTAssertFalse(text("Painting").exists, "it's still there: \(onScreen)")
+    }
+
     /// Today and Week are both kept, one of them parked off the side, so there can be two gears.
     /// The walk sees both however they're hidden; whether VoiceOver does needs a real phone.
     var settingsButton: XCUIElement {

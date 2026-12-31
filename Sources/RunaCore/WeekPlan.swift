@@ -310,6 +310,12 @@ public enum WeekPlan {
             times[todo.id] = slot
             taken.append(slot)
         }
+        // What you're making time for comes last: it goes where nothing else does.
+        for todo in todos where todo.isKept && !planned.contains(todo.name) {
+            guard let slot = MakeTime.slot(for: todo, in: week, avoiding: taken, now: now, calendar: calendar) else { continue }
+            times[todo.id] = slot
+            taken.append(slot)
+        }
         let coming = Dictionary(draft.legs.compactMap { leg in leg.need.map { ($0.id, leg.slot) } }, uniquingKeysWith: { first, _ in first })
         // What's coming up has a to-do of its own only once you say yes.
         let own = Set(todos.map(\.id))

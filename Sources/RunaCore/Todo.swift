@@ -64,9 +64,12 @@ public struct Todo: Equatable, Sendable, Identifiable {
     ///
     /// It takes the place of a day, so a to-do never has both (`RunaModel.setNoRush`).
     public var noRush: Bool
+    /// Something you want to keep doing (`MakeTime`): how often, the best time, and when you did
+    /// it. Kept when it gets a day or can wait, so going back to it loses nothing (`isKept`).
+    public var makeTime: MakeTime?
 
     public init(id: UUID = UUID(), name: String, difficulty: Difficulty, minutes: Int? = nil, due: Date?, done: Bool = false,
-                items: [ListItem] = [], runway: Runway.Tag? = nil, noRush: Bool = false) {
+                items: [ListItem] = [], runway: Runway.Tag? = nil, noRush: Bool = false, makeTime: MakeTime? = nil) {
         self.id = id
         self.name = name
         self.difficulty = difficulty
@@ -76,11 +79,16 @@ public struct Todo: Equatable, Sendable, Identifiable {
         self.items = items
         self.runway = runway
         self.noRush = noRush && due == nil
+        self.makeTime = makeTime
     }
 
     /// Open, and Runa may bring it up: on Today, on the card, in a summary, out loud. Every rule
-    /// that picks something to mention asks this, not only whether it's done.
-    public var comesUp: Bool { !done && !noRush }
+    /// that picks something to mention asks this, not only whether it's done. Something you're
+    /// making time for isn't waiting to be finished, so only the top of Today brings it up.
+    public var comesUp: Bool { !done && !noRush && !isKept }
+
+    /// Runa is looking for time for it. One that has a day, or can wait, is a to-do like any other.
+    public var isKept: Bool { makeTime != nil && !done && !noRush && due == nil }
 
     public var isList: Bool { !items.isEmpty }
 

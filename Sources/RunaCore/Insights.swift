@@ -547,7 +547,8 @@ public enum Insights {
                               minimum: TimeInterval, anyTime: Bool = false) -> [DateInterval] {
         let start = calendar.date(byAdding: .hour, value: week.window?.dayStartHour ?? 0, to: day.day) ?? day.day
         let end = calendar.date(byAdding: .hour, value: week.window?.dayEndHour ?? 24, to: day.day) ?? day.day
-        let free = OpenHours.needed(for: todo.name)?.within(day.freeBlocks, on: day.day, calendar: calendar) ?? day.freeBlocks
+        var free = OpenHours.needed(for: todo.name)?.within(day.freeBlocks, on: day.day, calendar: calendar) ?? day.freeBlocks
+        if todo.isKept, let kept = todo.makeTime { free = kept.within(free, on: day.day, calendar: calendar) }
         return PlanTime.stretches(free, dayStart: start, dayEnd: end, now: now, hard: todo.difficulty == .hard,
                                   urgent: anyTime || week.window == nil || PlanTime.isUrgent(todo, now: now, calendar: calendar),
                                   minimum: minimum)

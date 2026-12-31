@@ -74,7 +74,7 @@ struct RunwayPage: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         // A step's own page, over this one (`TodoPage` leaves it to the page on top).
-        .sheet(item: $model.openTodo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
+        .sheet(item: $model.openTodo) { open in TodoSheet(model: model, open: open) }
         .task {
             model.lookAhead(for: runway)
             try? await Task.sleep(for: .milliseconds(700))

@@ -8,7 +8,11 @@ extension RunaModel {
         let calendar = Calendar.current
         let entries = (try? context.fetch(FetchDescriptor<TodoEntry>())) ?? []
         let finished = entries.sorted { $0.createdAt < $1.createdAt }
-            .map { Scorecard.Finished(name: $0.name, doneAt: $0.done ? $0.doneAt : nil) }
+            .map { entry in
+                // Something you're making time for counts as done on a day you did it.
+                let noted = !entry.done && entry.todo.makeTime?.did(on: now, calendar: calendar) == true
+                return Scorecard.Finished(name: entry.name, doneAt: noted ? now : entry.done ? entry.doneAt : nil)
+            }
 
         var day: Wrap.Tonight?
         #if DEBUG && targetEnvironment(simulator)

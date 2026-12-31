@@ -38,6 +38,16 @@ public struct Opening: Equatable, Sendable {
             public static func < (a: Pull, b: Pull) -> Bool { a.rawValue < b.rawValue }
         }
 
+        /// Something you're making time for (`MakeTime`), and what there is to say about it.
+        public enum Keeping: Equatable, Sendable {
+            /// Its best time is free today.
+            case room
+            /// It had a time, and that's over with nothing noted.
+            case went(Date)
+            /// It hasn't been done in a long while.
+            case stillWanted
+        }
+
         public let source: Source
         /// The free time held for it, which nothing else is offered.
         public let slot: DateInterval?
@@ -50,6 +60,7 @@ public struct Opening: Equatable, Sendable {
         /// No other free time is left before what it's for.
         public let isLast: Bool
         public let pull: Pull
+        public var keeping: Keeping?
 
         public var id: String {
             switch source {
@@ -105,6 +116,8 @@ public struct Opening: Equatable, Sendable {
         case done(String)
         case set(String, Date)
         case later(String)
+        /// Something you're making time for, on the day you did it.
+        case noted(String, Date)
     }
 
     /// A piece of a sentence. A thing's name can be tapped.
@@ -185,7 +198,7 @@ public struct Opening: Equatable, Sendable {
     ///   - keptBack: events you've said not to send. Still yours to see, and left out of what's sent.
     public static func make(week: Insights.Week, items: [CalendarItem], todos: [Todo], planned: Set<String>, needs: [EventNeed],
                             missed: [String: Date] = [:], held: WeekPlan.Held, later: Set<String> = [], did: Did? = nil,
-                            keptBack: Set<String> = [], now: Date, calendar: Calendar) -> Opening {
+                            broughtUp: [String: Date] = [:], keptBack: Set<String> = [], now: Date, calendar: Calendar) -> Opening {
         let events = items.filter { !$0.isMedicine && !$0.title.hasPrefix(Agenda.planPrefix) }.sorted { $0.start < $1.start }
         // Something that happens every week isn't what a to-do is for.
         let times = Dictionary(events.map { (name($0), 1) }, uniquingKeysWith: +)
@@ -238,8 +251,9 @@ public struct Opening: Equatable, Sendable {
             if skippedA != skippedB { return !skippedA }
             return x != y ? x.lexicographicallyPrecedes(y) : a.offset < b.offset
         }.map(\.element)
-
         let today = calendar.startOfDay(for: now)
+        let kept = todos.filter { $0.isKept && !planned.contains($0.name) }.compactMap { keeping($0, items: items, held: held, broughtUp: broughtUp[$0.id.uuidString], now: now, calendar: calendar) }
+
         let days = (0..<7).compactMap { ahead -> (day: Date, items: [CalendarItem])? in
             guard let day = calendar.date(byAdding: .day, value: ahead, to: today),
                   let next = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
@@ -255,7 +269,36 @@ public struct Opening: Equatable, Sendable {
         case .next(let row) where row.todo != nil && row.start.timeIntervalSince(now) <= Agenda.soon: row
         default: nil
         }
-        return Opening(things: things, skipped: later, days: days, did: did, onNow: onNow, keptBack: keptBack, now: now, calendar: calendar)
+        return Opening(things: placed(kept, among: things, skipping: later, now: now, calendar: calendar), skipped: later, days: days, did: did, onNow: onNow, keptBack: keptBack, now: now, calendar: calendar)
+    }
+
+    /// Something you're making time for, if there's anything to say about it today. What it waits
+    /// for isn't said: a week with no free evening isn't something you did.
+    private static func keeping(_ todo: Todo, items: [CalendarItem], held: WeekPlan.Held, broughtUp: Date?, now: Date, calendar: Calendar) -> Thing? {
+        guard let kept = todo.makeTime else { return nil }
+        func thing(_ keeping: Thing.Keeping, slot: DateInterval? = nil) -> Thing {
+            Thing(source: .todo(todo), slot: slot, by: nil, event: nil, missed: nil, isLast: false, pull: .someday, keeping: keeping)
+        }
+        // The time it had, today or yesterday. Asked, since only you know whether you did it.
+        let since = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now)) ?? now
+        let title = Todo.blockTitle(for: todo.name)
+        if let went = items.filter({ $0.title == title && $0.end <= now && $0.start >= since }).map(\.start).max(),
+           !kept.did(on: went, calendar: calendar), !kept.isAnswered(for: went, calendar: calendar) { return thing(.went(went)) }
+        if kept.isWorthAsking(now: now, calendar: calendar) { return thing(.stillWanted) }
+        guard let slot = held.todos[todo.id], calendar.isDate(slot.start, inSameDayAs: now), !kept.isResting(after: broughtUp, now: now, calendar: calendar) else { return nil }
+        return thing(.room, slot: slot)
+    }
+
+    /// In among the rest: after whatever needs you now, and after anything with a day that could be
+    /// done today, and before what can wait.
+    private static func placed(_ kept: [Thing], among things: [Thing], skipping later: Set<String>, now: Date, calendar: Calendar) -> [Thing] {
+        let (shown, putOff) = (kept.filter { !later.contains($0.id) }, kept.filter { later.contains($0.id) })
+        let after = things.lastIndex { thing in
+            guard !later.contains(thing.id) else { return false }
+            let isToday = thing.slot.map { calendar.isDate($0.start, inSameDayAs: now) } ?? false
+            return thing.pull <= .soon || (thing.pull <= .dated && isToday)
+        }.map { $0 + 1 } ?? 0
+        return Array(things[..<after]) + shown + Array(things[after...]) + putOff
     }
 
     /// What a need is for, by name: "Maya's birthday", "Miami", "Google interview".
@@ -308,7 +351,9 @@ public struct Opening: Equatable, Sendable {
 
     /// What an AI may lead with: when something needs you now, only what does.
     var choices: [Thing] {
-        let open = things.filter { !skipped.contains($0.id) && $0.pull != .over }
+        // Something you're making time for only when the rules would lead with it too: an AI can't
+        // put it before something with a day.
+        let open = things.filter { !skipped.contains($0.id) && $0.pull != .over && ($0.keeping == nil || $0.id == plainLead?.id) }
         if let big { return open.filter { isFor($0, big) } }
         let pressing = open.filter { $0.pull <= .soon }
         return pressing.isEmpty ? open : pressing
@@ -330,6 +375,7 @@ public struct Opening: Equatable, Sendable {
         switch did {
         case .done(let name): return "\(name), done."
         case .set(let name, let start): return "\(name) is set for \(spoken(start))."
+        case .noted(let name, let day): return Pastime.said(name, on: day, now: now, calendar: calendar) + "."
         case .later: return "Okay, that can wait."
         case nil: break
         }
@@ -370,7 +416,9 @@ public struct Opening: Equatable, Sendable {
         guard let thing = things.first(where: { $0.id == id }) else { return nil }
         let said: [Part]
         let free = thing.slot.map { "\(spoken($0.start)) is free" }
-        if case .todo = thing.source, thing.missed == nil, (thing.event?.start ?? .distantPast) <= now {
+        if thing.keeping != nil {
+            said = opening(for: thing)
+        } else if case .todo = thing.source, thing.missed == nil, (thing.event?.start ?? .distantPast) <= now {
             let name = Part.thing(thing.name, id: thing.id)
             if let event = thing.event {
                 said = [.words("\(event.title) is over, and "), name, .words(" is still open.\(free.map { " \($0.capitalizedFirst)." } ?? "")")]
@@ -393,12 +441,15 @@ public struct Opening: Equatable, Sendable {
 
     private func isSoon(_ thing: Thing) -> Bool {
         guard thing.pull != .over, !skipped.contains(thing.id) else { return false }
+        if case .went = thing.keeping { return true }
         if thing.pull <= .week { return true }
         return thing.by.map { (calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: $0)).day ?? 0) <= 3 } ?? false
     }
 
     /// Under its name in a list: "By Thu", "Was 4 PM", "From Wed".
     public func note(_ thing: Thing) -> String? {
+        if thing.keeping == .stillWanted { return "Still want time for it?" }
+        if case .went(let start) = thing.keeping { return "Was \(Self.short(start, now: now, calendar: calendar))" }
         if let missed = thing.missed {
             return calendar.isDate(missed, inSameDayAs: now) ? "Was \(time(missed))" : "Was \(TodoLoad.dayText(missed, now: now, calendar: calendar).replacingOccurrences(of: "from ", with: "")) \(time(missed))"
         }
@@ -453,6 +504,14 @@ public struct Opening: Equatable, Sendable {
             }
         }
         let name = Part.thing(thing.name, id: thing.id)
+        switch thing.keeping {
+        case .room:
+            let what = Pastime.toDo(thing.name)
+            return [.words("\(free ?? "There's room") \(what.isDoing ? "to" : "for") "), .thing(what.words, id: thing.id), .words(".")]
+        case .went(let start): return [name, .words(" was planned for \(spokenPast(start)). Did you get to it?")]
+        case .stillWanted: return [name, .words(" hasn't fit in a while. Do you still want time for it?")]
+        case nil: break
+        }
         let also = free.map { " \($0)." } ?? ""
         if let missed = thing.missed {
             return [name, .words(" was planned for \(spokenPast(missed)) and isn't ticked off.\(thing.slot.map { " If it still needs doing, \(spoken($0.start)) is free." } ?? "")")]
@@ -560,6 +619,7 @@ extension Opening {
             }
             if let missed = thing.missed { line += " Was planned for \(dayAndTime(missed)), still open." }
             if let by = thing.by { line += by < calendar.startOfDay(for: now) ? " Was for \(day(by))." : " By \(day(by))." }
+            if thing.keeping != nil { line += " Something they want to make time for, with no day it has to be done by." }
             line += thing.slot.map { " Free time for it: \(dayAndTime($0.start))\(thing.isLast ? ", the last one before that" : "")." } ?? " No free time for it."
             return line
         }
@@ -578,7 +638,7 @@ extension Opening {
     /// What's put to the AI, by the number it answers with.
     var listed: [Thing] {
         Array(things.filter { thing in
-            guard !skipped.contains(thing.id), thing.pull != .over else { return false }
+            guard !skipped.contains(thing.id), thing.pull != .over, thing.keeping == nil || thing.keeping == .room else { return false }
             // What an event calls for says which event it is.
             guard case .need(let need) = thing.source, !keptBack.isEmpty else { return true }
             return !days.flatMap(\.items).contains { keptBack.contains(Self.name($0)) && $0.start == need.event }
@@ -625,6 +685,8 @@ extension Opening {
     /// Nil when there's nothing to weigh: you're in the middle of what you planned, or nothing's open.
     public var call: OutsideCall? {
         guard onNow == nil || did != nil, !choices.isEmpty else { return nil }
+        // A question with its own answers under it stays in the rules' words.
+        if let lead = plainLead, lead.keeping != nil, lead.keeping != .room { return nil }
         return OutsideCall(job: .opening, instructions: Self.instructions, text: facts, shape: Self.shape)
     }
 

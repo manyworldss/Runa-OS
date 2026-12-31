@@ -134,7 +134,7 @@ struct Composer: View {
                 }
                     .transition(startVoice ? .outOfTheMic : .move(edge: .bottom).combined(with: .opacity))
             } else if !heard.isEmpty {
-                HeardList(items: $heard, fixed: fixed, asking: asking, answer: answer,
+                HeardList(items: $heard, fixed: fixed, asking: asking, keptNow: model.keptTodo?.name, answer: answer,
                           start: { eventTime(for: $0) }, add: addHeard,
                           cancel: {
                               asking = nil
@@ -358,6 +358,8 @@ struct Composer: View {
     /// "read chapter then summarise" stays one to-do; the preview only offers to split it.
     private func submit() {
         guard !trimmed.isEmpty else { return putAway() }
+        // "Get back into painting": how often and when are asked on its card.
+        if kind == nil, current.makeTime != nil { return keepLine() }
         // "Party: ice, plates" and "list for the party…" say it's a list. "Get milk and eggs"
         // is added as it is, and only offers to be one.
         if kind == nil, typedList != nil, trimmed.contains(":") || trimmed.range(of: #"(?i)\blist\b"#, options: .regularExpression) != nil {
@@ -430,6 +432,19 @@ struct Composer: View {
         spokenList = false
         reviewTask?.cancel()
         heard = rows(for: list, others: nil, isOutside: false)
+    }
+
+    /// The line as something to make time for, to check like a spoken one.
+    private func keepLine() {
+        let draft = current
+        Haptic.choice.play()
+        focused = false
+        heard = [HeardItem(add: draft, source: trimmed)]
+        line = ""
+        refined = nil
+        fixed = []
+        spokenList = false
+        reviewTask?.cancel()
     }
 
     /// Saved: the line is done. Cancelled: it stays, to edit or add as a to-do.
@@ -656,6 +671,7 @@ struct Composer: View {
         reviewTask = nil
         Haptic.success.play()
         if heard.count == 1, !heard[0].things.isEmpty { return makeList(heard[0]) }
+        if heard.count == 1, heard[0].kind == .todo, heard[0].add.makeTime != nil { return makeTime(heard[0].add) }
         let lists = heard.filter { $0.kind == .todo && !$0.things.isEmpty }
         let todos = heard.filter { $0.kind == .todo && $0.things.isEmpty }.map(\.add)
         let events = heard.filter { $0.kind == .event }
@@ -708,6 +724,20 @@ struct Composer: View {
             }
         } else {
             model.say("Added \(count) thing\(count == 1 ? "" : "s") to “\(made.todo.name)”", undo: made.undo)
+        }
+    }
+
+    /// Its page opens, where you see the time Runa found for it.
+    private func makeTime(_ draft: QuickAdd) {
+        let made = model.startMakingTime(draft)
+        heard = []
+        onDismiss?()
+        guard let made else { return }
+        let model = model
+        Task { @MainActor in
+            // Once the panel is away, so two things don't move at once.
+            try? await Task.sleep(for: .milliseconds(280))
+            model.openTodo = OpenTodo(todo: made)
         }
     }
 
@@ -1154,7 +1184,7 @@ private struct VoiceControl: View {
 /// A name you can fix where it is: tap it, or hold it, and type. Return or tapping
 /// elsewhere keeps the change; an empty name keeps the old one. Used where things have
 /// just been heard or added, the moment a wrong name is most likely to be noticed.
-private struct EditableName: View {
+struct EditableName: View {
     let name: String
     var font: Font = Theme.sans(.body, .medium)
     /// Words in it that were misheard and put right, so they're the ones to check.
@@ -1227,6 +1257,8 @@ private struct HeardList: View {
     var fixed: Set<String> = []
     /// Runa's question, when what you said doesn't make sense yet.
     var asking: Asking? = nil
+    /// What Runa is making time for already.
+    var keptNow: String? = nil
     var answer: (String) -> Void = { _ in }
     /// When an event would start (the time said, or the next hour).
     let start: (QuickAdd) -> Date
@@ -1251,6 +1283,18 @@ private struct HeardList: View {
     /// The whole of what you said was one list: its name on top, and what's on it under that.
     private var isList: Bool { items.count == 1 && !items[0].things.isEmpty }
 
+    /// All of it was one thing you want to keep doing.
+    private var isKeeping: Bool { items.count == 1 && items[0].kind == .todo && items[0].add.makeTime != nil }
+
+    /// What there is to know before you add it.
+    private var aside: String {
+        if asking != nil { return "Or add it the way you said it." }
+        if isKeeping, let keptNow, keptNow.lowercased() != items[0].add.name.lowercased() { return "Runa makes time for one thing at a time, so \(keptNow) would go to No rush." }
+        return [isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
+                fixed.isEmpty ? nil : "Gemini fixed a misheard word.", isKeeping ? "Something you want to keep doing." : "Tap a name to fix it."]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
     /// Several things to get with no day of their own: they could have been one list.
     private var couldBeList: Bool {
         items.count > 1 && items.allSatisfy { $0.kind == .todo && $0.things.isEmpty && $0.add.due == nil && $0.add.minutes == nil }
@@ -1264,7 +1308,7 @@ private struct HeardList: View {
                         .font(Theme.said(.title3))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                } else if isList {
+                } else if isList || isKeeping {
                     EditableName(name: Todo.titled(items[0].add.name), font: Theme.said(.title3), marked: marked(items[0].add.name), asYouType: true) { name in
                         if !items.isEmpty { items[0].add.name = name }
                     }
@@ -1276,8 +1320,7 @@ private struct HeardList: View {
                 }
                 // Showing it back is half of understanding each other; the other half
                 // is a way to fix what was misheard (Clark & Brennan, 1991).
-                Text(asking != nil ? "Or add it the way you said it." : [isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
-                      fixed.isEmpty ? nil : "Gemini fixed a misheard word.", "Tap a name to fix it."].compactMap { $0 }.joined(separator: " "))
+                Text(aside)
                     .font(Theme.sans(.subheadline))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1289,6 +1332,7 @@ private struct HeardList: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if isList { things }
+                    else if isKeeping { MakeTimeChoices(kept: keeping).padding(.top, Space.s) }
                     else { ForEach(items) { item in
                         HeardRow(item: own(item), start: start(item.add), marked: marked(item.add.name)) {
                             withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
@@ -1320,6 +1364,8 @@ private struct HeardList: View {
             // The other way to take it, when Runa read it the wrong way.
             if isList {
                 other("Add as \(items[0].things.count) to-dos instead", splitUp)
+            } else if isKeeping {
+                other("Just a to-do", onlyOnce)
             } else if items.count == 2, items.allSatisfy({ $0.kind == .todo && $0.things.isEmpty }) {
                 other("It's one thing", makeOne)
             } else if couldBeList {
@@ -1336,7 +1382,7 @@ private struct HeardList: View {
                 }
                 .buttonStyle(.press)
                 Spacer()
-                PillButton(title: isList ? "Make a list" : count == 1 ? "Add it" : "Add all \(count)") {
+                PillButton(title: isList ? "Make a list" : isKeeping ? "Make time for it" : count == 1 ? "Add it" : "Add all \(count)") {
                     // A thing on the list that's still open closes first, so it's added as typed.
                     #if os(iOS)
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -1407,6 +1453,18 @@ private struct HeardList: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press)
+    }
+
+    private var keeping: Binding<MakeTime> {
+        Binding(get: { items.first?.add.makeTime ?? MakeTime(since: Date(), calendar: .current) },
+                set: { new in if !items.isEmpty { items[0].add.makeTime = new } })
+    }
+
+    /// Something to do and be done with. "Painting" is what you'd keep doing, so it's "Paint" again.
+    private func onlyOnce() {
+        guard !items.isEmpty else { return }
+        items[0].add.makeTime = nil
+        items[0].add.name = Todo.titled(Pastime.toDo(items[0].add.name).words)
     }
 
     /// Runa cut one thing in two.
@@ -1487,7 +1545,7 @@ private struct HeardRow: View {
         let calendar = Calendar.current
         let details = item.kind == .event
             ? "\(TodoLoad.dayText(start, now: Date(), calendar: calendar).capitalizedFirst), \(Formats.time(start, calendar: calendar)) · on your calendar"
-            : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? (item.add.noRush ? "No rush" : nil), item.add.minutes.map { DayForecast.duration($0) }]
+            : [item.things.isEmpty ? nil : item.things.joined(separator: ", "), item.add.due.map { TodoLoad.dayText($0, now: Date(), calendar: calendar).capitalizedFirst } ?? (item.add.noRush ? "No rush" : item.add.makeTime?.summary), item.add.minutes.map { DayForecast.duration($0) }]
                 .compactMap { $0 }.joined(separator: " · ")
         HStack(alignment: .center, spacing: Space.s) {
             EditableName(name: Todo.titled(item.add.name), marked: marked, asYouType: true) { name in
@@ -1731,7 +1789,7 @@ private struct PlaceRow: View {
         // Something that can wait isn't asked for a time. Its page has them.
         let open = placement == nil && before == nil && model.week != nil && !todo.noRush
         let facts = [already ? "already on your list" : nil,
-                     todo.noRush ? "no rush, on Week" : nil,
+                     todo.noRush ? "no rush, on Week" : todo.isKept ? todo.makeTime?.summary.lowercased() : nil,
                      before == nil || !already ? todo.due.map { TodoLoad.duePhrase($0, now: model.now, calendar: .current) } : nil,
                      before.map { (already ? "" : "one is planned ") + PlanTap.when($0, now: model.now) }]
             .compactMap { $0 }.joined(separator: " · ")

@@ -76,8 +76,16 @@ public enum SpokenList {
         if !leads { kept = together(kept, thoughts: thoughts, heard: heard, now: now, calendar: calendar) }
 
         let waiting = QuickAdd.waitingWords(in: said)
+        // The same for something to keep doing: "Paint" on its own doesn't say it any more.
+        let keeping = zip(rules, thoughts).compactMap { rule, thought in
+            QuickAdd.keeping(thought.name, now: now, calendar: calendar).map { (rule: rule, add: $0) }
+        }
         var list: [(item: Item, add: QuickAdd)] = []
         for (index, item) in kept.enumerated() {
+            if let same = keeping.first(where: { $0.rule.shares(item) }) {
+                if !list.contains(where: { $0.add.name == same.add.name }) { list.append((item, same.add)) }
+                continue
+            }
             var add = QuickAdd.parse(item.name, now: now, calendar: calendar)
             let others = kept.enumerated().filter { $0.offset != index }.map(\.element.place)
             let when = belongs(item.when, to: item.place, others: others, heard: heard)

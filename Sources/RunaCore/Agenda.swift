@@ -89,7 +89,8 @@ public enum Agenda {
             .sorted { $0.start != $1.start ? $0.start < $1.start : $0.end < $1.end }
             .compactMap { item -> Row? in
                 let isPlan = item.title.hasPrefix(planPrefix)
-                let todo = isPlan ? open.first { Todo.blockTitle(for: $0.name) == item.title } : nil
+                // One you're making time for stays on your list after you've done it that day.
+                let todo = isPlan ? open.first { Todo.blockTitle(for: $0.name) == item.title && $0.makeTime?.did(on: item.start, calendar: calendar) != true } : nil
                 let state: Row.State = item.end <= now ? .past : item.start <= now ? .now : .ahead
                 // Time set aside for a to-do that's since been ticked off or deleted isn't
                 // something to do any more.

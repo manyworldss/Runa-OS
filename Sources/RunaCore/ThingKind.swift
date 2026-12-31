@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Only the icon, its colour and the words on its button go by this. Nothing's ordered or timed by it.
 public enum ThingKind: String, Sendable, CaseIterable {
-    case call, shopping, gift, pack, study, books, papers, mail, pay, travel, exercise, write, clean, other
+    case call, shopping, gift, pack, study, books, papers, mail, pay, travel, exercise, write, clean, making, other
 
     /// What it takes of you, in three. Eclipse has a colour for each (the owner, Dec 30), in the
     /// order its ring turns through them. Three, because that's as many as you can learn without
@@ -25,7 +25,7 @@ public enum ThingKind: String, Sendable, CaseIterable {
         switch self {
         case .shopping, .books, .pack, .travel, .exercise, .clean: .moving
         case .call, .gift, .mail: .people
-        case .study, .papers, .pay, .write, .other: .doing
+        case .study, .papers, .pay, .write, .making, .other: .doing
         }
     }
 
@@ -43,6 +43,10 @@ public enum ThingKind: String, Sendable, CaseIterable {
         case "study", "revise": return .study
         case "write", "draft", "edit", "proofread": return .write
         case "clean", "wash", "vacuum", "tidy", "mop": return .clean
+        // The names of things people keep up. "Paint the fence" is a job, and gets a plain tick.
+        case "painting", "drawing", "sketching", "calligraphy": return .making
+        case "running", "jogging", "swimming", "cycling", "biking", "lifting", "stretching", "climbing", "boxing", "pilates": return .exercise
+        case "working" where words.dropFirst().first == "out": return .exercise
         default: break
         }
         if has(["gift", "gifts", "present"]) { return .gift }

@@ -24,6 +24,9 @@ final class TodoEntry {
     var runwayTag: String?
     /// It can wait (`Todo.noRush`). Dec 27.
     var noRush: Bool = false
+    /// Something you want to keep doing: how often, the best time, and when you did it
+    /// (`MakeTime.data`). In one field, like a list. Dec 31.
+    var makeTimeData: Data?
 
     init(_ todo: Todo) {
         uuid = todo.id
@@ -34,6 +37,7 @@ final class TodoEntry {
         listData = Lists.data(todo.items)
         runwayTag = todo.runway?.text
         noRush = todo.noRush
+        makeTimeData = MakeTime.data(todo.makeTime)
     }
 
     /// The day it's needed by, still the same day in another time zone.
@@ -52,7 +56,8 @@ final class TodoEntry {
             done: done,
             items: Lists.items(listData),
             runway: runwayTag.flatMap(Runway.Tag.init),
-            noRush: noRush
+            noRush: noRush,
+            makeTime: MakeTime.read(makeTimeData)
         )
     }
 }
@@ -116,6 +121,7 @@ extension RunaModel {
     /// word would look like it wasn't saved.
     private func addedLine(_ added: [Todo]) -> String {
         let waits = added.allSatisfy(\.noRush)
+        if added.count == 1, added[0].isKept { return "Making time for “\(added[0].name)”" }
         if added.count == 1 { return "Added “\(added[0].name)”" + (waits ? " to No rush, on Week" : "") }
         return "Added \(added.count) to-dos" + (waits ? " to No rush, on Week" : "")
     }
@@ -124,6 +130,9 @@ extension RunaModel {
     /// it's getting you ready for. That it can wait is kept too, unless it has a day or a time.
     private func keep(_ known: Todo, due: Date?, runway: Runway.Tag? = nil, noRush: Bool = false) -> Todo {
         var changed = known
+        // "Paint on Saturday", about something you're making time for: a day would turn it into a
+        // to-do that's over once it's done. It's offered a time like the others.
+        if known.isKept { return known }
         if known.due == nil, let due {
             todoEntry(known.id)?.day = due
             todoEntry(known.id)?.noRush = false
@@ -138,6 +147,14 @@ extension RunaModel {
             changed.runway = runway
         }
         return changed
+    }
+
+    /// Something new you're making time for (`RunaModel+MakeTime`).
+    func insert(_ todo: Todo) {
+        isFreshInstall = false
+        context.insert(TodoEntry(todo))
+        saveTodos()
+        recentTodo = nil
     }
 
     /// What's on a list, changed (`RunaModel+Lists`).
@@ -276,7 +293,9 @@ extension RunaModel {
                 if !(added + known).contains(where: { $0.id == again.id }) { known.append(keep(again, due: draft.due, noRush: draft.noRush)) }
                 continue
             }
-            let todo = Todo(name: trimmed, difficulty: .medium, minutes: draft.minutes, due: draft.due, noRush: draft.noRush)
+            // One thing at a time to make time for. Another, said in a list, waits under No rush.
+            let isAnother = draft.makeTime != nil && (todos + added).contains(where: \.isKept)
+            let todo = Todo(name: trimmed, difficulty: .medium, minutes: draft.minutes, due: draft.due, noRush: draft.noRush || isAnother, makeTime: draft.makeTime)
             context.insert(TodoEntry(todo))
             added.append(todo)
         }
@@ -397,7 +416,7 @@ extension RunaModel {
     }
 
     /// A to-do's focus block still ahead, to offer freeing up once it's done or gone.
-    private func blockAhead(for todo: Todo) -> FreeUp? {
+    func blockAhead(for todo: Todo) -> FreeUp? {
         guard let start = plannedTodos[todo.name], start > now else { return nil }
         return FreeUp(title: Todo.blockTitle(for: todo.name), start: start)
     }
@@ -425,6 +444,7 @@ extension RunaModel {
                     set(last, done: false, on: entry.todo)
                 }
             }
+        case .noted(let id, let before): todoEntry(id)?.makeTimeData = before
         case .freed(let title, let interval):
             do { try calendarService.protect(interval, title: title) } catch {
                 noteError("Couldn't put it back: \(error.localizedDescription)")
@@ -484,6 +504,8 @@ extension RunaModel {
     /// - Parameter last: the last thing on its list, if ticking that is what finished it.
     func toggleDone(_ todo: Todo, last: ListItem? = nil) {
         guard let entry = todoEntry(todo.id) else { return }
+        // Painting isn't finished because you painted today.
+        if entry.todo.isKept { return note(entry.todo, on: Date()) }
         let block = blockAhead(for: todo)  // before the recompute drops it from the plan
         entry.done.toggle()
         entry.doneAt = entry.done ? Date() : nil
@@ -496,6 +518,7 @@ extension RunaModel {
     func markDone(_ finished: [Todo]) {
         for todo in finished {
             guard let entry = todoEntry(todo.id) else { continue }
+            if entry.todo.isKept { note(entry.todo, on: Date()); continue }
             entry.done = true
             entry.doneAt = Date()
         }
@@ -504,13 +527,13 @@ extension RunaModel {
 
     /// Deletes without asking, then offers Undo for a few seconds: a confirm dialog
     /// on every delete costs more than the rare mistake (Norman, 2013).
-    func deleteTodo(_ todo: Todo, offeringUndo: Bool = true) {
+    func deleteTodo(_ todo: Todo, offeringUndo: Bool = true, saying words: String? = nil) {
         guard let entry = todoEntry(todo.id) else { return }
         let removed = entry.todo
         let block = blockAhead(for: todo)
         context.delete(entry)
         saveTodos()
-        if offeringUndo { showReceipt(RecentTodo(change: .deleted([removed]), summary: "Deleted “\(todo.name)”", freeUp: block)) }
+        if offeringUndo { showReceipt(RecentTodo(change: .deleted([removed]), summary: words ?? "Deleted “\(todo.name)”", freeUp: block)) }
     }
 
     /// Adds the stretch you picked to your calendar. Undoable for a few seconds, like
@@ -592,7 +615,7 @@ extension RunaModel {
         updateInsights()
     }
 
-    private func todoEntry(_ id: UUID) -> TodoEntry? {
+    func todoEntry(_ id: UUID) -> TodoEntry? {
         let target = id
         var descriptor = FetchDescriptor<TodoEntry>(predicate: #Predicate { $0.uuid == target })
         descriptor.fetchLimit = 1
@@ -603,7 +626,7 @@ extension RunaModel {
     /// owner: "you make a decision and it doesn't reflect across the different parts of
     /// the application, so it doesn't feel alive"). Until then the week waited half a
     /// second, because working it out took a tenth of one.
-    private func saveTodos() {
+    func saveTodos() {
         do { try context.save() } catch { noteError("Couldn't save the to-do: \(error.localizedDescription)") }
         loadTodos()
         updateInsights()
@@ -636,6 +659,8 @@ struct RecentTodo: Equatable {
         case added([UUID])
         case deleted([Todo])
         case done(UUID, last: ListItem?)
+        /// A day noted on something you're making time for, and what was saved before.
+        case noted(UUID, before: Data?)
         /// A finished to-do's block, taken off the calendar.
         case freed(title: String, interval: DateInterval)
     }

@@ -261,6 +261,7 @@ struct OpeningCard: View {
         .padding(.bottom, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Motion.slide, value: now.statement)
+        .onChange(of: lead?.id, initial: true) { if let lead, lead.keeping == .room { model.openingWords.bringUp(lead.id, at: model.now) } }
         .sheet(item: $ways) { about in WaysSheet(model: model, about: about) }
         #if DEBUG && targetEnvironment(simulator)
         // `-RunaOpen opening:plan|done|later|ways|undo|2`: what a tap would do, a moment after it opens.
@@ -297,6 +298,10 @@ struct OpeningCard: View {
     }
 
     @ViewBuilder private func actions(for lead: Opening.Thing) -> some View {
+        if let keeping = lead.keeping, keeping != .room { answers(for: lead, keeping) } else { usual(for: lead) }
+    }
+
+    @ViewBuilder private func usual(for lead: Opening.Thing) -> some View {
         // Several things to do for it: its page has them all. One thing is just planned.
         let runway: RunaModel.RunwayNow? = if case .need(let need) = lead.source { model.runway(for: need) } else { nil }
         let isBig = runway.map { !$0.isStarted && $0.missing.count + model.smartSteps(for: $0).count > 1 } ?? false
@@ -316,6 +321,28 @@ struct OpeningCard: View {
             HStack(spacing: Space.xl) {
                 quiet("Another time") { Haptic.choice.play(); ways = .thing(lead) }
                 quiet("Not now") { Haptic.soft.play(); act { model.putOff(lead) } }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    /// What Today asks about something you're making time for has its own answers. None of them says
+    /// you missed anything, and letting it go is there with the rest.
+    @ViewBuilder private func answers(for lead: Opening.Thing, _ keeping: Opening.Thing.Keeping) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if case .went(let start) = keeping {
+                pair {
+                    solid("Did it") { Haptic.success.play(); act { model.finish(lead) } }
+                    outlined("Not this time") { Haptic.soft.play(); act { model.passOver(lead, start) } }
+                }
+            } else if case .todo(let todo) = lead.source {
+                pair {
+                    solid("Keep looking") { Haptic.success.play(); act { model.keepLooking(lead) } }
+                    if let less = todo.makeTime?.often.less {
+                        outlined("Less often") { Haptic.choice.play(); act { model.keepLooking(lead, less) } }
+                    }
+                }
+                quiet("Let it go") { Haptic.soft.play(); act { model.letGo(todo) } }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -708,6 +735,7 @@ extension ThingKind {
         case .exercise: .barbell
         case .write: .write
         case .clean: .broom
+        case .making: .palette
         case .other: .todo
         }
     }

@@ -12,6 +12,28 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Making time for something · Dec 31
+
+- **Decided:** something you want to keep doing, like a hobby you want to pick back up, is its own kind of thing in Runa. You say it once ("get back into painting"), pick how often and the best time, and Runa offers it when there's room. It was parked first; it's built now because it can't be judged from a drawing.
+- **Goals and habits are two things here.** A goal with a finish and a date is already a runway. This is for what you want to keep doing.
+- **How it works:**
+  - It comes up in the same place as everything else, with a time, and never ahead of something with a day that could be done today. Those get their free time first, too.
+  - Doing it notes the day and leaves it on the list. Its page has the last time, the next time and the dates. No streak, count or score.
+  - A time that went by is a question: "Did you get to it?" **Not this time** is a full answer, and Runa looks again the next day.
+  - After about four times as long as you asked for, with nothing noted, it asks once whether you still want time for it: keep looking, less often, or let it go.
+  - One at a time. A second one sends the first to No rush with its dates kept, and the card says so before you add it.
+- **Found by reading two months of it** (`swift run RunaAudit keeping`): when you ignored it, Today said the same line every free evening. Now it rests after it's been brought up: two days for once a week, one for twice, a week for now and then.
+- **What it rests on:**
+  - A plan with a time and a place helped people get to their goals, across 94 tests ([Gollwitzer & Sheeran, 2006](https://kops.uni-konstanz.de/entities/publication/2e749bfb-8533-437c-8203-7e788c910c5f)).
+  - The help mostly goes away when people plan several goals at once ([Dalton & Spiller, 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)).
+  - Missing one time didn't hurt a habit that was forming (Lally and others, 2010; [summary](https://www.ucl.ac.uk/epidemiology-health-care/research/behavioural-science-health/research/healthy-habits/science-of-habits)).
+  - People who had their coloring counted colored more and enjoyed it less ([Etkin, 2016](https://www.fuqua.duke.edu/duke-fuqua-insights/etkin-counting-steps)).
+  - We read summaries of these, not the whole papers. How many days it waits, and that an evening starts at five, are ours.
+- **What it costs:** one new synced field, `makeTimeData`. Nothing new leaves the phone, and no new permission.
+- **How we'll know:** something that kept getting put off gets done at least a few times in the first month, and nobody says it feels like a chore.
+- **What would change our mind:** it gets "Not now" nearly every time. Then a free evening isn't what was missing.
+- **Still to decide:** what it's called, whether it gets its own color, and whether the page can hold a picture of what you made.
+
 ### "Quick" puts a list on the Lock Screen · Dec 31
 
 - **Decided:** a list you call quick ("quick grocery list: milk, eggs, bread") goes on the Lock Screen as soon as it's made. Every other list has a **Keep on the Lock Screen** switch on the card, before you add it.
@@ -932,26 +954,6 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ## Parked
 
 Good ideas for later, with what we know so far. Not promises.
-
-### Making time for something (goals and habits) · Dec 31
-
-- **What it is:** a hobby you want to pick back up has no date, so nothing in Runa brings it up. You say it once, pick how often and what part of the day, and Runa offers it when there's room.
-- **Goals and habits are two things here.** A goal with a finish and a date is already a runway. This is for what you want to keep doing.
-- **How it would work (proposed):**
-  - It comes up in the same place as everything else, with a time, and never ahead of something with a date.
-  - Its page shows the last time, the next time, and the days you did it. No streak, count or score.
-  - After a few times it didn't fit, Runa asks once: keep looking, less often, or let it go. It never says you missed.
-  - One at a time to start.
-- **What it rests on:**
-  - A plan with a time and a place helped people get to their goals, across 94 tests ([Gollwitzer & Sheeran, 2006](https://kops.uni-konstanz.de/entities/publication/2e749bfb-8533-437c-8203-7e788c910c5f)).
-  - The help mostly goes away when people plan several goals at once ([Dalton & Spiller, 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)).
-  - Missing one time didn't hurt a habit that was forming (Lally and others, 2010; [summary](https://www.ucl.ac.uk/epidemiology-health-care/research/behavioural-science-health/research/healthy-habits/science-of-habits)).
-  - People who had their coloring counted colored more and enjoyed it less ([Etkin, 2016](https://www.fuqua.duke.edu/duke-fuqua-insights/etkin-counting-steps)).
-  - We read summaries of these, not the whole papers.
-- **What it costs:** Runa's to-dos don't repeat yet, so that comes first. No new permission, and nothing new leaves the phone.
-- **Try it by hand first:** put it on the list with a time for two weeks. If it gets done or moved, build it. If it gets ignored, a nudge isn't what's missing.
-- **Still to decide:** what it's called, whether it gets its own color, and whether the page can hold a picture of what you made.
-- **Where it stands:** a drawing of four screens. No code changed.
 
 ### Booking links
 

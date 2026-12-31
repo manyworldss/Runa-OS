@@ -41,7 +41,7 @@ enum PictureWeek {
             (8, 10, 11, "Team standup"), (8, 15, 16, "Project check-in"),
             (11, 18, 20.5, "Flight to Chicago"), (14, 15, 17.5, "Flight home"),
         ]
-        return timed.map { entry in
+        return timed.filter { keeping == nil || $0.3 != "Stats midterm" }.map { entry in
             (title: entry.3, start: day(entry.0).addingTimeInterval(entry.1 * 3600), end: day(entry.0).addingTimeInterval(entry.2 * 3600), allDay: false)
         } + [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)] + holidays
     }()
@@ -53,9 +53,21 @@ enum PictureWeek {
                 (title: title, start: day(7), end: index % 2 == 0 ? day(8) : day(8).addingTimeInterval(-1), allDay: true)
             } : []
 
+    /// `-RunaKeeping room|went|asks|none`: painting, to make time for. Its evening is free, or it had a
+    /// time on Wednesday that went by, or it hasn't fit in a long while. No midterm that week, and `none`
+    /// is only that.
+    private static let keeping = UserDefaults.standard.string(forKey: "RunaKeeping")
+
+    @MainActor private static func keep(_ model: RunaModel, _ how: String) {
+        var kept = MakeTime(since: day(-60), calendar: .current)
+        for past in how == "asks" ? [-39, -46] : [-4, -11, -18] { kept.note(day(past), calendar: .current) }
+        guard let todo = model.startMakingTime(QuickAdd(name: "Painting", makeTime: kept)), how == "went" else { return }
+        _ = model.place(todo, at: DateInterval(start: day(2).addingTimeInterval(20 * 3600), duration: 3600))
+    }
+
     @MainActor static func fill(_ model: RunaModel) {
         guard model.todos.isEmpty else { return }
-        model.addTodo(name: "Study for the stats midterm", due: day(3))
+        if let keeping { if keeping != "none" { keep(model, keeping) } } else { model.addTodo(name: "Study for the stats midterm", due: day(3)) }
         model.addTodo(name: "Groceries", due: day(2))
         model.addTodo(name: "Return the library books", due: day(4))
         model.addTodo(name: "Renew my passport", due: day(8))

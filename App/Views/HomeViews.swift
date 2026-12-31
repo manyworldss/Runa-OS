@@ -421,8 +421,9 @@ private struct TodoGroups {
         }
         let soon = todos.filter { (gap($0) ?? 99) <= 1 }
         let week = todos.filter { (2...6).contains(gap($0) ?? 99) }
-        let later = todos.filter { !$0.noRush && (gap($0) ?? 99) >= 7 }
+        let later = todos.filter { !$0.noRush && !$0.isKept && (gap($0) ?? 99) >= 7 }
         sections = [Section(title: "DUE SOON", todos: soon), Section(title: "THIS WEEK", todos: week), Section(title: "LATER", todos: later),
+                    Section(title: "MAKING TIME FOR", todos: todos.filter(\.isKept)),
                     Section(title: "NO RUSH", todos: todos.filter(\.noRush))]
             .filter { !$0.todos.isEmpty }
     }
@@ -971,7 +972,11 @@ private struct QuickAddField: View {
                     if let confirmed {
                         Haptic.firm.play()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                            model.addTodo(name: confirmed.name, minutes: confirmed.minutes, due: confirmed.due, noRush: confirmed.due == nil && confirmed.noRush)
+                            if confirmed.makeTime != nil, confirmed.due == nil, !confirmed.noRush {
+                                model.startMakingTime(confirmed)
+                            } else {
+                                model.addTodo(name: confirmed.name, minutes: confirmed.minutes, due: confirmed.due, noRush: confirmed.due == nil && confirmed.noRush)
+                            }
                         }
                         line = ""
                     }
@@ -1094,7 +1099,7 @@ struct TodoPage: ViewModifier {
         // iOS shows one sheet at a time, so a step tapped on a runway's page opens from there.
         let todo = Binding(get: { model.openRunway == nil ? model.openTodo : nil }, set: { model.openTodo = $0 })
         content
-            .sheet(item: todo) { open in TodoEditor(model: model, todo: open.todo, focusName: open.renaming) }
+            .sheet(item: todo) { open in TodoSheet(model: model, open: open) }
             .sheet(item: $model.openRunway) { open in RunwayPage(model: model, runway: open.runway) }
     }
 }
@@ -1173,6 +1178,7 @@ struct TodoEditor: View {
                         }
                     }
                     if model.week != nil { times(todo, planned) }
+                    if !todo.isList, todo.runway == nil { MakeTimeOffer(model: model, todo: todo) }
                 }
                 // Apart from Done, on the other side: a thumb reaches for the right one. No "are
                 // you sure?": the receipt after deleting has Undo.
@@ -1334,7 +1340,7 @@ struct TodoEditor: View {
 }
 #endif
 
-private struct ChoiceRow<Content: View>: View {
+struct ChoiceRow<Content: View>: View {
     let label: String
     @ViewBuilder let content: Content
 

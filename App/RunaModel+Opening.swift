@@ -22,7 +22,9 @@ final class OpeningWords {
     private var written: [String: Opening.Statement] = [:]
     /// Asked, and nothing usable came back: the rules' words are shown.
     private var failed: Set<String> = []
-    private static let place = "openingLater"
+    private static let place = "openingLater", broughtUpPlace = "openingBroughtUp"
+    /// The last day each thing you're making time for led Today, by its id. Only on this phone.
+    private(set) var broughtUp: [String: Date] = [:]
 
     init() {
         later = ("", [])
@@ -32,6 +34,16 @@ final class OpeningWords {
         if let kept = UserDefaults.standard.dictionary(forKey: Self.place), let day = kept["day"] as? String, let ids = kept["ids"] as? [String] {
             later = (day, Set(ids))
         }
+        broughtUp = UserDefaults.standard.dictionary(forKey: Self.broughtUpPlace) as? [String: Date] ?? [:]
+    }
+
+    func bringUp(_ id: String, at now: Date) {
+        if let last = broughtUp[id], Calendar.current.isDate(last, inSameDayAs: now) { return }
+        broughtUp[id] = now
+        #if DEBUG && targetEnvironment(simulator)
+        if PictureWeek.isOn { return }
+        #endif
+        UserDefaults.standard.set(broughtUp, forKey: Self.broughtUpPlace)
     }
 
     func later(on day: String) -> Set<String> { later.day == day ? later.ids : [] }
@@ -89,6 +101,7 @@ extension RunaModel {
         switch act.did {
         case .done: return todos.contains { $0.id.uuidString == act.id && $0.done } || dismissedInsightIDs.contains(act.id) ? act.did : nil
         case .set(let name, let start): return plannedTodos[name] == start ? act.did : nil
+        case .noted(_, let day): return todos.contains { $0.id.uuidString == act.id && $0.makeTime?.did(on: day, calendar: .current) == true } ? act.did : nil
         case .later: return openingWords.later(on: todayKey).contains(act.id) ? act.did : nil
         }
     }
@@ -105,6 +118,7 @@ extension RunaModel {
             let keptBack = Set(calendarService.readings.filter { $0.value.userPrivate == true }.keys)
             return Opening.make(week: week, items: calendarService.items(from: from, to: to, excluding: settings.excludedCalendarIDs), todos: todos,
                                 planned: Set(plannedTodos.keys), needs: needs, missed: missed, held: heldTimes, later: later, did: did,
+                                broughtUp: openingWords.broughtUp,
                                 keptBack: keptBack, now: now, calendar: calendar)
         }
     }
@@ -164,6 +178,11 @@ extension RunaModel {
 
     func finish(_ thing: Opening.Thing) {
         switch thing.source {
+        case .todo(let todo) where todo.isKept:
+            // The time it had, if that's what was asked about.
+            let day = if case .went(let start) = thing.keeping { start } else { Date() }
+            note(todo, on: day)
+            return did(thing.id, .noted(todo.name, day))
         case .todo(let todo):
             toggleDone(todo)
         case .need(let need):
@@ -175,10 +194,44 @@ extension RunaModel {
 
     /// Not today. It stays on your list, and tomorrow it can come up again.
     func putOff(_ thing: Opening.Thing) {
-        did(thing.id, .later(thing.name))
         let day = todayKey, id = thing.id
+        if case .todo(let todo) = thing.source, todo.isKept, let kept = todo.makeTime { return putOff(todo, kept, id) }
+        did(thing.id, .later(thing.name))
         let isOnList = if case .todo = thing.source { true } else { false }
         say(isOnList ? "Still on your list" : "Back tomorrow", undo: { [weak self] in self?.openingWords.setLater(id, false, on: day) })
+    }
+
+    /// "Not now", to something you're making time for. It has no day to come back by, so it says which
+    /// one Runa looks from next.
+    private func putOff(_ todo: Todo, _ kept: MakeTime, _ id: String) {
+        let day = todayKey, calendar = Calendar.current, from = now
+        var rested = kept
+        rested.putOff(now: from, calendar: calendar)
+        did(id, .later(todo.name))
+        changeMakeTime(todo, saying: "Back \(TodoLoad.dayText(rested.earliest(now: from, calendar: calendar), now: from, calendar: calendar))") {
+            $0 = rested
+        } undoing: { [weak self] in
+            self?.openingWords.setLater(id, false, on: day)
+        }
+    }
+
+    /// "Not this time", about one that had a time. Nothing's noted, and Runa looks for the next.
+    func passOver(_ thing: Opening.Thing, _ start: Date) {
+        guard case .todo(let todo) = thing.source else { return }
+        openingWords.chosen = nil
+        openingWords.act = nil
+        changeMakeTime(todo, saying: "Looking for another time") { $0.passed(start, calendar: .current) }
+    }
+
+    /// Yes, you still want time for it, as often or less.
+    func keepLooking(_ thing: Opening.Thing, _ often: MakeTime.Often? = nil) {
+        guard case .todo(let todo) = thing.source else { return }
+        openingWords.chosen = nil
+        openingWords.act = nil
+        let from = now
+        changeMakeTime(todo, saying: often.map { "\(todo.name) · \($0.label.lowercased())" } ?? "Still looking") { kept in
+            if let often { kept.easeOff(to: often, now: from, calendar: .current) } else { kept.keepLooking(now: from, calendar: .current) }
+        }
     }
 
     /// Up to the top, with its buttons.

@@ -23,6 +23,9 @@ public struct QuickAdd: Equatable, Sendable {
     /// They said it can wait: "at some point", "no rush", "it's not that important"
     /// (`Todo.noRush`). Never with a day or a time.
     public var noRush: Bool
+    /// They said it's something to keep doing: "get back into painting", "paint more"
+    /// (`Todo.makeTime`). Never with a day or a time, or when it can wait.
+    public var makeTime: MakeTime?
 
     public struct Clock: Equatable, Sendable {
         public var hour: Int
@@ -33,12 +36,13 @@ public struct QuickAdd: Equatable, Sendable {
         }
     }
 
-    public init(name: String, minutes: Int? = nil, due: Date? = nil, time: Clock? = nil, noRush: Bool = false) {
+    public init(name: String, minutes: Int? = nil, due: Date? = nil, time: Clock? = nil, noRush: Bool = false, makeTime: MakeTime? = nil) {
         self.name = name
         self.minutes = minutes
         self.due = due
         self.time = time
         self.noRush = noRush && due == nil && time == nil
+        self.makeTime = due == nil && time == nil && !noRush ? makeTime : nil
     }
 
     /// When it would start as an event: the day said (today if none) at the time said.
@@ -74,6 +78,7 @@ public struct QuickAdd: Equatable, Sendable {
         // ("end of the week", "a couple hours", "next friday"), then single words, then
         // Apple's date reader for anything else that looks like a date.
         let (awake, waits) = resting(line)
+        if !waits, let kept = keeping(withoutAsides(awake), now: now, calendar: calendar) { return kept }
         let (timeless, time) = clock(in: withoutAsides(awake))
         let (rest, phraseMinutes, phraseDue) = phrases(in: timeless, today: today, calendar: calendar)
         var result = words(in: rest, today: today, calendar: calendar)
@@ -127,7 +132,7 @@ public struct QuickAdd: Equatable, Sendable {
         return pattern.matches(in: said, range: NSRange(said.startIndex..., in: said)).compactMap { Range($0.range, in: said).map { String(said[$0]) } }
     }
 
-    private static func words(in line: String, today: Date, calendar: Calendar) -> QuickAdd {
+    static func words(in line: String, today: Date, calendar: Calendar) -> QuickAdd {
         // Keep the original words for the name; match on lowercased, punctuation-free ones.
         // A comma stays with the word before it: "put the new filter in, the one under the sink"
         // means something else without it.

@@ -226,6 +226,8 @@ final class Intelligence {
         let calendar = Calendar.current
         let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
         var result = QuickAdd.parse(trimmed, now: now, calendar: calendar)
+        // Read whole by the rules already, and a shorter name would lose it.
+        if result.makeTime != nil { return result }
         // Skip the model for tiny 1-2 word lines ("Buy milk", "Call mom") where rules already got the whole thing.
         let wordCount = trimmed.split(whereSeparator: \.isWhitespace).count
         guard isAvailable, wordCount >= 3,

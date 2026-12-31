@@ -25,7 +25,8 @@ struct WeekPlanner: View {
     var body: some View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: model.now)
-        let open = model.todos.filter { !$0.done && !$0.noRush }
+        let open = model.todos.filter { !$0.done && !$0.noRush && !$0.isKept }
+        let kept = model.todos.filter(\.isKept)
         let waiting = model.todos.filter { !$0.done && $0.noRush }
         let sortedOpen = open.sorted { (model.todoSlack[$0.id] ?? .infinity) < (model.todoSlack[$1.id] ?? .infinity) }
         let groups: [(title: String, todos: [Todo])] = [
@@ -35,7 +36,7 @@ struct WeekPlanner: View {
         ].filter { !$0.todos.isEmpty }
         // The same block and the same rows as Today: when it's due, the name, the tick.
         VStack(alignment: .leading, spacing: Space.m) {
-            if groups.isEmpty, waiting.isEmpty {
+            if groups.isEmpty, waiting.isEmpty, kept.isEmpty {
                 Text("Nothing to plan. Tap the mic and say what you need to do.")
                     .font(Theme.sans(.subheadline)).foregroundStyle(Theme.muted)
                     .padding(Space.inside)
@@ -54,9 +55,10 @@ struct WeekPlanner: View {
                 .padding(.bottom, Space.s)
                 .dayBlock()
             }
+            if !kept.isEmpty { MakingTimeFor(model: model, todos: kept) }
             if !waiting.isEmpty { noRush(waiting) }
         }
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: sortedOpen + waiting)
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: sortedOpen + kept + waiting)
     }
 
     /// What can wait, last and folded away. The owner, Dec 27: "It's not that important, but at
