@@ -47,8 +47,8 @@ struct OpeningTop: View {
 ///
 /// In Eclipse it's a sun with the moon moving off it. Its rays grow as it clears, and reach
 /// further for a moment when the last thing's handled. They take the colour of what the words are
-/// about, the same as the line under its name. It was a bright disc in a thin ring until Dec 30,
-/// and the owner took it for a moon, so nobody would have known it was saying anything.
+/// about, the same as the line under its name. The rays are what make it a sun: as a bright disc
+/// in a thin ring it was taken for a moon.
 struct SkyMark: View {
     let share: Double
     let says: String
@@ -120,8 +120,7 @@ struct SkyMark: View {
                             .stroke(style: StrokeStyle(lineWidth: 2.4 * unit, lineCap: .round))
                             .rotationEffect(.degrees(turn))
                         Circle().stroke(lineWidth: 2.4 * unit).frame(width: 61 * unit, height: 61 * unit)
-                        // White wouldn't show on paper, and black looks like a hole, so by day the
-                        // sun has the colour too.
+                        // White wouldn't show on paper, so by day the sun has the colour too.
                         if scheme == .light { Circle().frame(width: disc, height: disc) }
                     }
                     .frame(width: side, height: side)
@@ -136,9 +135,9 @@ struct SkyMark: View {
     }
 
     /// The colour of what it's about. It runs through the other two as it turns, and lands on the
-    /// new one. With nothing that needs you, white at night and the theme's rose by day.
+    /// new one. With nothing that needs you it has no colour: white at night, black by day.
     @ViewBuilder private var hue: some View {
-        let rest = about.map(Theme.iconGlow(for:)) ?? (scheme == .light ? Theme.iconGlow : Theme.accent)
+        let rest = about.map(Theme.iconGlow(for:)) ?? (scheme == .light ? Theme.text : Theme.accent)
         if reduceMotion {
             Rectangle().fill(rest)
         } else {

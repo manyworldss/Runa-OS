@@ -4,11 +4,28 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 **Adding one:** write it the day it's decided, in the same commit as the change. If a person's feedback caused it, put the feedback in the table at the bottom and link the two. No names, emails or anything else that says who someone is: this file is public.
 
-**Say what each one rests on** (the owner, Dec 22: "I want it to be based in research that I can defend when I'm interviewing"): a study, feedback, the owner's own life, or a guess of ours. All four are allowed. Passing one off as another isn't.
+**Say what each one rests on:** a study, feedback, our own use, or a guess. All four are allowed. Passing one off as another isn't.
 
-**Ideas aren't orders.** "Just because I say something does not mean we need to do it." New ones go under *Parked* until there's a reason to build them.
+**Keep it to the change.** What changed, why, and what helps somebody maintain it. No quotes, nothing personal.
+
+**New ideas** go under *Parked* until there's a reason to build them.
 
 ## Decisions
+
+### Setup teaches voice · Dec 30
+
+- **Decided:** before anybody new gets a build, setup shows how to use voice. It's the button in the middle of the bar, on every page, and nothing explains it.
+- **What's missing:** setup has a small mic beside its example. Nothing says to tap it, that you end with Done, or that you can say a list.
+- **How (proposed):** one step where you do it once. Tap the mic, say something you need to do, tap Done, and see it on your list. One line under it says how to ask for a list. The microphone is asked for there, where the reason is on the screen. It can be skipped, and typing is always there.
+- **What it rests on:** people learn software by doing something real with it, more than by reading about it (Carroll, 1990). Setup's example already leans on that.
+- **When:** after a week of using voice on a real phone, so it teaches how voice ends up working.
+- **How we'll know:** new people add something by voice on their first day without being told how.
+
+### Nothing left, no color · Dec 30
+
+- **What was wrong:** by day, Eclipse's sun turned rose once everything was handled. Rose means somebody's at the other end, so it said the opposite of done.
+- **Decided:** it's black by day when nothing needs you. At night it was already white.
+- **Checked:** black had looked like a hole when the sun was a plain disc. With its rays out it doesn't.
 
 ### "0 of 1 planned blocks" is gone · Dec 30
 
@@ -704,9 +721,9 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 - **Why:** the owner: "It doesn't need to be perfect right now. We can build and add stuff later. I think we have enough now."
 - **How (proposed):** 10 to 15 people for a week, then the rest. If something is broken, a hundred people would all meet it on their first day, and a first try only happens once.
 
-### The owner's own life is part of the research · Dec 22
+### Our own use is part of the research · Dec 22
 
-- **Decided:** what the owner runs into while working, studying and interviewing counts as evidence, and gets written down as it happens.
+- **Decided:** what comes up while using Runa day to day counts as evidence, and gets written down as it happens.
 - **Why it's defensible:** designing something you truly need, and using it for a long time yourself, is a known method in HCI: autobiographical design (Neustaedter & Sengers, 2012). It shows you details a short test never would.
 - **Its limit:** one person. It says what to build first, not whether it works for others. The testers are for that.
 
@@ -729,7 +746,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ### Runway plans a real week · Dec 22
 
 - **Decided:** a big to-do gets several shorter sittings on different days. Getting ready for an interview, packing and gifts are in the plan too. A day at work counts as load, and its evening isn't filled past about two and a half hours.
-- **Why:** the owner gave a real week: full-time work, six assignments, two interviews, groceries, a postcard, a trip. The old Runway gave the research paper two of its five hours and forgot both interviews. That week is now one of the automatic tests.
+- **Why:** a realistic full week has a job, six assignments, two interviews, groceries, a postcard and a trip in it. The old Runway gave the research paper two of its five hours and forgot both interviews. That week is now one of the automatic tests.
 - **Rests on:** spreading study over days helps people remember it (Cepeda and others, 2006, a review of 317 experiments). That's strongest for facts and words. For a paper or a problem set it's mainly a way to make things fit.
 - **How it looks:** the plan lands on your week one piece at a time, in under a second. The owner: "you just do it, and it goes quick."
 - **Our guesses:** two hours a sitting, two and a half hours an evening, a work day counting for a quarter of its length.
@@ -765,7 +782,7 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 ### What Runa notices next comes from what people really forget · Dec 22
 
 - **Decided:** two more things to notice. An interview on your calendar gets an hour to prepare, offered from five days before. A to-do with no day that has sat for over a week gets mentioned when you ask what you're forgetting.
-- **Why:** the owner's own list of what gets lost: birthdays, meal prep, a package, the mail, and getting ready for internship interviews while assignments are due ("it's really easy to get your dates and times mixed up"). So an interview is always said with its day and time. Meal prep showed a gap: nothing in Runa brought up a to-do with no day.
+- **Why:** things that tend to get lost: birthdays, meal prep, a package, the mail, and getting ready for an interview while assignments are due, when dates and times are easy to mix up. So an interview is always said with its day and time. Meal prep showed a gap: nothing in Runa brought up a to-do with no day.
 - **One a day, taking turns:** reading out every someday would be a telling-off, and always the oldest would bury the rest.
 - **Small fixes from the same list:** the mail and a package take half an hour, not two, and aren't offered late at night.
 - **What Runa can't notice:** a package or the mail, unless you add it. That lives in email, which is for later. It also can't repeat a to-do yet, and meal prep and the mail are both things people do again and again.
@@ -1053,7 +1070,7 @@ The owner, Dec 22: look at "what other apps or services Apple has" that could he
 
 ## What people told us
 
-One row for each thing someone said or did. Their words, not a summary of them. "Seen" is for something you watched happen, which counts for more than an opinion (Nielsen, 2001).
+One row for each thing someone said or did, in short. Nothing personal. "Seen" is for something you watched happen, which counts for more than an opinion (Nielsen, 2001).
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
