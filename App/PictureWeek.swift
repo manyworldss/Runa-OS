@@ -54,8 +54,8 @@ enum PictureWeek {
             } : []
 
     /// `-RunaKeeping room|went|asks|none`: painting, to make time for. Its evening is free, or it had a
-    /// time on Wednesday that went by, or it hasn't fit in a long while. The week is light, so it
-    /// can be what Today is about. `none` is the full week without the midterm, to add it to.
+    /// time on Wednesday that went by, or it hasn't fit in a long while. Nothing else is on the
+    /// list, since anything with a day goes first. `none` is the full week without the midterm, to add it to.
     private static let keeping = UserDefaults.standard.string(forKey: "RunaKeeping")
     private static let isLight = keeping != nil && keeping != "none"
 
@@ -70,7 +70,6 @@ enum PictureWeek {
         guard model.todos.isEmpty else { return }
         if let keeping, isLight {
             keep(model, keeping)
-            model.addTodo(name: "Renew my passport", due: day(11))
             model.recentTodo = nil
             return model.clearReceipt()
         }
