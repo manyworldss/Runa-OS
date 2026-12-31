@@ -12,6 +12,14 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### No email for now · Dec 31
+
+- **Decided:** Runa doesn't connect to email yet. It goes on the calendar, what you tell it, and Apple's Reminders once you turn that on.
+- **Is the calendar enough:** for when you're free and what an event calls for (a gift, packing, getting ready), yes. For what people forget, no: most of that was never on a calendar. That part comes from saying it, so saying it has to stay quick.
+- **How we'll pick the next source:** a diary study, which is writing something down when it happens instead of remembering it later. Each time something gets forgotten and Runa didn't bring it up: what it was, and where it was (the calendar, a text, an email, a letter, nowhere). Two weeks of that says what's worth connecting.
+- **What's first in line:** Share to Runa, under *Parked*. You hand over one text or email yourself, so it needs no permission and covers part of what email would. After that, travel time for events with an address.
+- **What would change our mind:** most of what's forgotten turns out to be in email.
+
 ### Making time for something · Dec 31
 
 - **Decided:** something you want to keep doing, like a hobby you want to pick back up, is its own kind of thing in Runa. You say it once ("get back into painting"), pick how often and the best time, and Runa offers it when there's room. It was parked first; it's built now because it can't be judged from a drawing.
