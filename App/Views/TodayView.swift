@@ -17,7 +17,11 @@ struct TodayView: View {
     let openSettings: () -> Void
     let openWeek: () -> Void
     let openTodos: () -> Void
+    /// Week, with a draft of times for what's open.
+    let planWeek: () -> Void
 
+    /// The sun is open.
+    @State private var sunIsOpen = false
     @Environment(\.scenePhase) private var scenePhase
     private let remindersTip = RemindersTip()
 
@@ -31,7 +35,7 @@ struct TodayView: View {
     var body: some View {
         let now = model.calendarService.hasAccess ? model.openingNow : nil
         VStack(spacing: 0) {
-            OpeningTop(model: model, says: now?.statement.text ?? "", isWriting: now?.isWriting ?? false, about: now.flatMap(about), openSettings: openSettings)
+            OpeningTop(model: model, says: now?.statement.text ?? "", isWriting: now?.isWriting ?? false, about: now.flatMap(about), isOpen: $sunIsOpen, openSettings: openSettings)
             ScrollViewReader { proxy in
                 VerticalPage {
                     VStack(spacing: Space.m) {
@@ -70,10 +74,24 @@ struct TodayView: View {
                     }
                 }
                 #if DEBUG && targetEnvironment(simulator)
-                .defaultScrollAnchor(DebugTour.open == "bottom" || DebugTour.argument("outside") != nil ? .bottom : .top)
+                .defaultScrollAnchor(DebugTour.open == "bottom" ? .bottom : .top)
                 #endif
             }
+            // Under the top, so the sun you opened is still there to close it.
+            .opensUnderTheSun(isOpen: $sunIsOpen) { room in
+                SunPanel(model: model, room: room, openWeek: openWeek, planWeek: planWeek) { sunIsOpen = false }
+            }
         }
+        .onChange(of: sunIsOpen) { _, open in if open { model.notice(asked: true) } }
+        .onChange(of: home) { sunIsOpen = false }
+        #if DEBUG && targetEnvironment(simulator)
+        // `-RunaOpen sun`
+        .task {
+            guard DebugTour.open == "sun" else { return }
+            try? await Task.sleep(for: .seconds(3))
+            sunIsOpen = true
+        }
+        #endif
         .runaSurface()
         // Coming back is asking again: what matters now, not what you tapped an hour ago.
         .onChange(of: scenePhase) { _, phase in if phase == .background { model.openingWords.chosen = nil } }
@@ -125,7 +143,6 @@ struct TodayView: View {
     /// Below the lists: only what you've left switched on (Settings → Home).
     @ViewBuilder private var more: some View {
         let settings = model.settings
-        if model.outside.isReady { OutsideCard(model: model) }
         // The week ahead, on the day it starts. What's still open tonight is at the top.
         if settings.shows(.wrap) { WrapCard(model: model, showsTonight: false, openWeek: openWeek) }
         if settings.shows(.worth) {
@@ -285,36 +302,6 @@ extension View {
             if Theme.look.card.fill == 0 { Rectangle().fill(Theme.text.opacity(0.35)).frame(height: 1) }
         }
         .zIndex(1)
-    }
-}
-
-/// The circle that ticks a planned to-do off, filling as it lands.
-struct Tick: View {
-    let name: String
-    let act: () -> Void
-    @State private var filled = false
-
-    var body: some View {
-        Button {
-            guard !filled else { return }
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { filled = true }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(220))
-                Haptic.success.play()
-                act()
-                filled = false
-            }
-        } label: {
-            ZStack {
-                ControlShape.tick.strokeBorder(filled ? Theme.accent : Theme.muted.opacity(0.7), lineWidth: 1.2 * Theme.lineScale)
-                ControlShape.tick.fill(Theme.accent).padding(4).scaleEffect(filled ? 1 : 0.01)
-            }
-            .frame(width: 22, height: 22)
-            .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.press)
-        .accessibilityLabel("Mark \(name) done")
     }
 }
 #endif

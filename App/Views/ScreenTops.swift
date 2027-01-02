@@ -20,16 +20,20 @@ struct FigureLine: View {
 }
 
 #if os(iOS)
-/// The gear at the top right of Today and Week.
+/// The gear at the top right of Today and Week. It turns as Settings opens, which doesn't wait for it.
 struct SettingsButton: View {
     let action: () -> Void
+    @State private var turn = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
             Haptic.choice.play()
+            if !reduceMotion { withAnimation(.spring(response: 0.7, dampingFraction: 0.5)) { turn += 120 } }
             action()
         } label: {
             RunaIcon(.settings, size: 23)
+                .rotationEffect(.degrees(turn))
                 .foregroundStyle(Theme.text)
                 .frame(width: Metrics.target, height: Metrics.target)
                 .background(Circle().fill(Theme.text.opacity(0.055)))

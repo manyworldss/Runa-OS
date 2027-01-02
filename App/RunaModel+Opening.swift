@@ -108,7 +108,7 @@ extension RunaModel {
 
     var opening: Opening? {
         guard let week else { return nil }
-        let needs = waitingNeeds, later = openingWords.later(on: todayKey), did = didNow, missed = stillOpenTodos
+        let needs = needsForToday, later = openingWords.later(on: todayKey), did = didNow, missed = stillOpenTodos
         let name = "opening|\(needs.map(\.id))|\(later.sorted())|\(String(describing: did))|\(missed.hashValue)"
         return kept(name) {
             let calendar = Calendar.current, today = calendar.startOfDay(for: now)

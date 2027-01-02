@@ -283,6 +283,36 @@ final class CalendarService {
         reload()
     }
 
+    // MARK: Further ahead
+
+    /// What's past the four weeks Runa keeps, for the one thing that looks that far: flights are
+    /// booked weeks before (`OutsideAsk`). Read in the background, and only while that's on.
+    private(set) var further: [CalendarItem] = []
+    @ObservationIgnored private var furtherRead: Slice?
+    @ObservationIgnored private var furtherVersion = -1
+
+    func readFurther(to end: Date, excluding excluded: Set<String>) async {
+        let range = Self.keptRange(around: Date())
+        guard hasAccess, end > range.end else { return }
+        let slice = Slice(start: range.end, end: end, excluded: excluded, medicine: false)
+        guard slice != furtherRead || furtherVersion != version else { return }
+        (furtherRead, furtherVersion) = (slice, version)
+        let store = store, rows: [Row]
+        #if DEBUG && targetEnvironment(simulator)
+        let pretend = PictureWeek.isOn ? PictureWeek.events.filter { $0.start >= range.end && $0.start < end }.map {
+            Row(id: "", title: $0.title, start: $0.start, end: $0.end, isAllDay: $0.allDay, calendarID: "")
+        } : nil
+        #else
+        let pretend: [Row]? = nil
+        #endif
+        if let pretend { rows = pretend } else {
+            rows = await Task.detached(priority: .utility) { Self.read(store, DateInterval(start: slice.start, end: slice.end)) }.value
+        }
+        let found = CalendarItem.unique(rows.filter { !$0.isPlan && $0.start >= range.end && !excluded.contains($0.calendarID) }.map(item(from:))
+            .filter { !$0.isHidden(by: hiddenKinds) && !$0.isMedicine })
+        if found != further { further = found }
+    }
+
     private func rows(from start: Date, to end: Date) -> [Row] {
         loadIfNeeded()
         guard let loaded, start >= loaded.range.start, end <= loaded.range.end else {

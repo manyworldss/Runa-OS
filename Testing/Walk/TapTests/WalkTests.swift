@@ -516,7 +516,7 @@ final class WalkTests: XCTestCase {
         if tap(placed, "one that has a time") {
             sleep(1)
             shot("r3-day")
-            tap(app.buttons["Done"].firstMatch, "Done on the day")
+            tap(app.buttons["Close"].firstMatch, "Close on the day")
         }
         let undo = app.buttons["Undo, take them all off your calendar"].firstMatch
         find(undo)
@@ -681,8 +681,8 @@ final class WalkTests: XCTestCase {
         }
     }
 
-    /// Five taps on the version open the trial and go to it; five more put it away. Both of
-    /// its switches are off until someone turns one on, and it says what's sent.
+    /// Five taps on the version open the trial and go to it; five more put it away. Its switch is
+    /// off until someone turns it on, and it says what's sent.
     func testTrial() {
         open(["-outsideTrialRevealed", "NO", "-outsideTrialOn", "NO", "-outsideTrialHelps", "NO"])
         tap(settingsButton, "Settings")
@@ -930,7 +930,8 @@ final class WalkTests: XCTestCase {
         }
     }
 
-    /// Tapping something further down brings it to the top. Tapping its name there opens it.
+    /// Tapping something further down brings it to the top. Tapping its name there opens its card,
+    /// and its page from that.
     func testBringingOneUp() {
         open(thursday)
         guard planIt.waitForExistence(timeout: 20) else { shot("u0-none"); return XCTFail("nothing at the top") }
@@ -942,7 +943,11 @@ final class WalkTests: XCTestCase {
         let sentence = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Groceries.'")).firstMatch
         let word = sentence.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
         word.tap()
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5), "its name didn't open it")
+        let openIt = app.buttons["Open it"].firstMatch
+        XCTAssertTrue(openIt.waitForExistence(timeout: 5), "its name didn't open its card")
+        shot("u2-card")
+        openIt.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5), "the card didn't open its page")
         shot("u2-page")
         app.buttons["Done"].firstMatch.tap()
         sleep(2)
@@ -955,6 +960,114 @@ final class WalkTests: XCTestCase {
         shot("u3-menu")
         if called.exists { called.tap(); XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 4), "ticking it off gave no way back") }
         if app.buttons["Undo"].firstMatch.exists { app.buttons["Undo"].firstMatch.tap(); sleep(1) }
+    }
+
+    /// A day in Week: one list in order, ticked off, put back, and planned into.
+    func testDayPullUp() {
+        open(thursday + ["-RunaOpen", "peek"])
+        let plan = button("Plan something")
+        guard plan.waitForExistence(timeout: 20) else { shot("day-none"); return XCTFail("no free time to plan in: \(onScreen)") }
+        sleep(1)
+        shot("day-1")
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        shot("day-2-all")
+        // Lowest first: the one in view when the page is open all the way.
+        guard let free = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Plan something'")).allElementsBoundByIndex.last(where: \.isHittable) else { return XCTFail("none in view") }
+        free.tap()
+        let bank = app.buttons["Call the bank"].firstMatch
+        guard bank.waitForExistence(timeout: 4) else { shot("day-menu"); return XCTFail("nothing to put in it") }
+        bank.tap()
+        let tick = app.buttons["Mark Call the bank done"].firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5), "it isn't on the day")
+        sleep(1)
+        shot("day-3-planned")
+        if tick.exists, find(tick) { tick.tap() }
+        sleep(1)
+        shot("day-4-done")
+        XCTAssertFalse(tick.exists, "it's still open after its tick")
+        tap(app.buttons["Undo"].firstMatch, "Undo")
+        XCTAssertTrue(tick.waitForExistence(timeout: 4), "Undo didn't put it back")
+        tap(app.buttons["Close"].firstMatch, "Close")
+    }
+
+    /// The cards out of the sentence: something to do, and something on the calendar.
+    func testNameCards() {
+        open(thursday + ["-RunaOpen", "opening:card"])
+        let other = app.buttons["Open it"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 25), "no card: \(onScreen)")
+        sleep(1)
+        shot("card-1-thing")
+        app.terminate()
+        open(thursday + ["-RunaOpen", "opening:event"])
+        let day = app.buttons["See the day"].firstMatch
+        guard day.waitForExistence(timeout: 25) else { shot("card-none"); return XCTFail("no card for an event. It said: \(says)") }
+        sleep(1)
+        shot("card-2-event")
+        day.tap()
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 5), "the day didn't open")
+        sleep(1)
+        shot("card-3-day")
+        app.buttons["Close"].firstMatch.tap()
+    }
+
+    /// The sun opens and closes, what it noticed can be answered, and the quick things go where they say.
+    func testSun() {
+        open(thursday + ["-RunaGemini", "sample", "-dismissals", "none", "-dismissedInsights", "none"])
+        let sun = app.buttons["sun"].firstMatch
+        guard sun.waitForExistence(timeout: 20) else { shot("sun-none"); return XCTFail("no sun to tap") }
+        sleep(4)
+        shot("sun-0-closed")
+        sun.tap()
+        XCTAssertTrue(app.staticTexts["In case you forgot"].waitForExistence(timeout: 5), "it didn't open")
+        sleep(4)
+        shot("sun-1-open")
+        let crosses = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Not needed'")), count = crosses.count
+        print("WALK it noticed:", crosses.allElementsBoundByIndex.map(\.label))
+        XCTAssertGreaterThan(count, 0, "it noticed nothing")
+        if tap(app.buttons["All set"].firstMatch, "All set") {
+            XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 4), "All set gave no way back")
+            sleep(1)
+            shot("sun-2-answered")
+            app.buttons["Undo"].firstMatch.tap()
+            sleep(2)
+            XCTAssertEqual(crosses.count, count, "Undo didn't put it back")
+        }
+        sun.tap()
+        XCTAssertTrue(app.staticTexts["In case you forgot"].waitForNonExistence(timeout: 4), "the sun didn't close it")
+        sun.tap()
+        let times = button("Find times for")
+        guard tap(times, "Find times") else { return }
+        XCTAssertTrue(app.staticTexts["draft"].waitForExistence(timeout: 6), "Week didn't open with a draft")
+        sleep(1)
+        shot("sun-3-times")
+    }
+
+    /// Something said about a to-do that's there already: done, and Undo brings it back. Then the
+    /// same with something new beside it.
+    func testVoiceChanges() {
+        app.launchArguments = thursday + ["-RunaQuiet", "YES", "-RunaOpen", "voice", "-RunaSay", "I called the bank"]
+        app.launch()
+        let done = app.buttons["Mark it done"].firstMatch
+        guard done.waitForExistence(timeout: 80) else { shot("changes-none"); return XCTFail("it didn't know it's on the list: \(onScreen)") }
+        sleep(1)
+        shot("changes-1")
+        done.tap()
+        XCTAssertTrue(has("Done: “Call the bank”", 5), "it doesn't say it's done")
+        shot("changes-2-done")
+        tap(app.buttons["Undo"].firstMatch, "Undo")
+        app.terminate()
+
+        app.launchArguments = thursday + ["-RunaQuiet", "YES", "-RunaGemini", "sample", "-RunaOpen", "voice", "-RunaSay", "I called the bank and I need to buy stamps"]
+        app.launch()
+        let both = app.buttons["Do all 2"].firstMatch
+        guard both.waitForExistence(timeout: 80) else { shot("changes-both-none"); return XCTFail("not both of them: \(onScreen)") }
+        sleep(1)
+        shot("changes-3-both")
+        both.tap()
+        sleep(1)
+        shot("changes-4-after")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 4), "no way back from both")
     }
 
     /// Not a check: the taps for the moving picture on GitHub (Tools/Pictures/film.sh records it).

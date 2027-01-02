@@ -16,6 +16,8 @@ struct WeekView: View {
     var isShown = true
     /// Goes up when you tap Week while you're on it, or come from Today: back to the top.
     var again = 0
+    /// Goes up when Today asks for times for what's open.
+    var planAsked = 0
     #if os(iOS)
     /// By time or To-dos. The phone holds it, so Today can open Week on your to-dos.
     @Binding var plannerMode: WeekPlanner.Mode
@@ -149,6 +151,11 @@ struct WeekView: View {
             lookAround()
         }
         .onChange(of: isShown) { _, shown in if shown { lookAround() } }
+        .onChange(of: planAsked, initial: true) { _, asked in
+            guard asked > 0, weekPlanTaken == nil else { return }
+            weekPlanLanded = Int.max
+            weekPlan = model.weekPlanDraft()
+        }
         #if DEBUG && targetEnvironment(simulator)
         .task {
             if DebugTour.open == "peek", let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: model.now)) {

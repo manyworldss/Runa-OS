@@ -173,7 +173,7 @@ struct SettingsView: View {
                 }
 
                 SettingsGroup("About", .info) {
-                    Text(model.outside.isReady || model.outside.isHelping
+                    Text(model.outside.isHelping
                          ? "What Trial says it sends goes to Google. Nothing else leaves your devices except iCloud sync to your own account."
                          : "Nothing leaves your devices except iCloud sync to your own account.")
                         .font(Theme.sans(.caption)).foregroundStyle(Theme.muted)

@@ -8,6 +8,8 @@ public struct Understood: Equatable, Sendable {
     public var things: [QuickAdd]?
     /// One list, if that's what it was.
     public var list: SaidList?
+    /// What you said about to-dos you already have: done, another day, or not needed.
+    public var changes: [TodoChange]
     /// It was the AI off the phone that read it, which the screen says.
     public var isOutside: Bool
     /// What it needs to know before it makes sense. Almost always nil.
@@ -31,8 +33,9 @@ public struct Understood: Equatable, Sendable {
         return words(text).subtracting(words(said))
     }
 
-    public init(text: String, things: [QuickAdd]? = nil, list: SaidList? = nil, isOutside: Bool = false, question: Question? = nil) {
+    public init(text: String, things: [QuickAdd]? = nil, list: SaidList? = nil, changes: [TodoChange] = [], isOutside: Bool = false, question: Question? = nil) {
         self.question = question
+        self.changes = changes
         self.text = text
         self.things = things
         self.list = list
@@ -54,6 +57,8 @@ public struct HeardAsk: Equatable, Sendable {
     public let said: String
     /// What it asked about this already, and what you told it.
     public let answers: [Answer]
+    /// Your open to-dos, by the number they're sent with (the first is 1).
+    public let todos: [Todo]
     /// Two questions at most, then it does what it can with what it has.
     public static let most = 2
 
@@ -67,18 +72,21 @@ public struct HeardAsk: Equatable, Sendable {
     /// Nil if it has to stay on the phone (something private or medical in it), or is too
     /// short to get wrong.
     /// - Parameter names: from your calendar and lists, with the private ones left out already.
+    /// - Parameter todos: what's on your list, the same way. So you can say you did one.
     /// - Parameter answers: what it asked before, and what you said to that.
-    public static func make(said: String, names: [String] = [], answers: [Answer] = []) -> HeardAsk? {
+    public static func make(said: String, names: [String] = [], todos: [Todo] = [], answers: [Answer] = []) -> HeardAsk? {
         let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
         func canGo(_ text: String) -> Bool {
             let words = TitleWords.reading(text)
             return !words.personal && !words.medicine && OutsideAsk.sendable(text, longest: 1500) == text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
         guard said.split(separator: " ").count > 2, said.count < 1500, canGo(said), answers.allSatisfy({ canGo($0.words) }) else { return nil }
-        let known = names.map { OutsideAsk.sendable($0) }.filter { !$0.isEmpty }.prefix(40)
+        let open = Array(todos.filter { !$0.done && !OutsideAsk.sendable($0.name).isEmpty }.prefix(40))
+        let listed = open.enumerated().map { "\n\($0.offset + 1). \(OutsideAsk.sendable($0.element.name))" }.joined()
+        let known = names.map { OutsideAsk.sendable($0) }.filter { name in !name.isEmpty && !open.contains { $0.name == name } }.prefix(40)
         let asked = answers.map { "\nYou asked: \($0.question)\nThey answered: \($0.words)" }.joined()
-        return HeardAsk(said: said, answers: answers, text: ("What the phone wrote down:\n" + said + (asked.isEmpty ? "" : "\n" + asked)
-            + (known.isEmpty ? "" : "\n\nNames in my calendar and lists: " + known.joined(separator: ", "))))
+        return HeardAsk(said: said, answers: answers, todos: open, text: ("What the phone wrote down:\n" + said + (asked.isEmpty ? "" : "\n" + asked)
+            + (open.isEmpty ? "" : "\n\nAlready on my list:" + listed) + (known.isEmpty ? "" : "\n\nNames in my calendar and lists: " + known.joined(separator: ", "))))
     }
 
     public static let instructions = """
@@ -92,6 +100,10 @@ public struct HeardAsk: Equatable, Sendable {
     list: only when they name several things to get, bring or pack for one errand or event. Otherwise leave the name and items empty.
       name: what it's for, like For the party, Groceries, or Pack for Miami. Say what they said it was for; don't guess.
       items: the things, in their words. Things on the list don't go in things too.
+    changes: only when they talk about something already on their list and say they did it, want it on another day, or don't need it any more. Otherwise empty. It can't go in things too.
+      todo: its number on their list.
+      what: done, move or drop. Still having to do it is none of these.
+      when: with move, their words for the new day or time, copied exactly. Otherwise empty.
     question: almost always empty. Ask one short question only when you can't tell what they need to do, so that reading it tomorrow they wouldn't know either. Never ask which day, what time, how long, or whether you got it right.
     choices: with a question, two or three short answers they might give, if there are likely ones. Otherwise empty.
     If they answered a question of yours, use the answer in the name.
@@ -108,10 +120,15 @@ public struct HeardAsk: Equatable, Sendable {
                 "heard": words,
                 "things": ["type": "array", "items": ["type": "object", "properties": ["name": words, "when": words], "required": ["name", "when"]] as [String: Any]] as [String: Any],
                 "list": ["type": "object", "properties": ["name": words, "items": ["type": "array", "items": words] as [String: Any]], "required": ["name", "items"]] as [String: Any],
+                "changes": ["type": "array", "items": [
+                    "type": "object",
+                    "properties": ["todo": ["type": "integer"], "what": ["type": "string", "enum": TodoChange.Kind.allCases.map(\.rawValue)] as [String: Any], "when": words] as [String: Any],
+                    "required": ["todo", "what", "when"],
+                ] as [String: Any]] as [String: Any],
                 "question": words,
                 "choices": ["type": "array", "items": words] as [String: Any],
             ] as [String: Any],
-            "required": ["heard", "things", "list", "question", "choices"],
+            "required": ["heard", "things", "list", "changes", "question", "choices"],
         ]
     }
 
@@ -128,13 +145,18 @@ public struct HeardAsk: Equatable, Sendable {
         }
         // What you told it counts as said.
         let all = ([heard] + answers.map(\.words)).joined(separator: ". ")
-        let checked = SpokenList.checked(things, said: all, leads: true, now: now, calendar: calendar)
+        let changes = TodoChange.checked(whole["changes"] as? [[String: Any]] ?? [], said: all, todos: todos, now: now, calendar: calendar)
+        var checked = SpokenList.checked(things, said: all, leads: true, now: now, calendar: calendar)
+        if !changes.isEmpty {
+            // "I called the bank" is the one on your list, and not a new one.
+            checked = (checked ?? []).filter { thing in !changes.contains { TodoChange.isAbout($0.name, thing.name) } }
+        }
         var list = Self.list(whole["list"] as? [String: Any], heard: all, now: now, calendar: calendar)
         // It read things to do and no list, so there isn't one, whatever the rules see in it.
         if checked != nil, ((whole["list"] as? [String: Any])?["items"] as? [String] ?? []).count < 2 { list = nil }
         let question = answers.count < Self.most ? Self.question(whole) : nil
         guard list != nil || checked != nil || question != nil else { return heard == said ? nil : Understood(text: heard, isOutside: true) }
-        return Understood(text: heard, things: checked, list: list, isOutside: true, question: question)
+        return Understood(text: heard, things: checked, list: list, changes: changes, isOutside: true, question: changes.isEmpty ? question : nil)
     }
 
     /// Its question, if it's a short one worth stopping for. Never about a day or a time: "Not

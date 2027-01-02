@@ -13,6 +13,8 @@ import Foundation
 public struct EventNeed: Equatable, Sendable, Identifiable {
     public enum Kind: String, Sendable, CaseIterable {
         case pack, gift, prepare
+        /// Something an AI noticed (`OutsideAsk`): flights to book, a passport to check, a thank-you to send.
+        case idea
         /// The switch in Settings (`Insight.groups`).
         public var group: String { rawValue }
     }
@@ -38,6 +40,10 @@ public struct EventNeed: Equatable, Sendable, Identifiable {
     /// "$20", if the event says so.
     public var budget: String? = nil
     public var isWedding = false
+    /// What to ask about it, so that yes means there's nothing left to do (`OutsideAsk`).
+    public var question: String? = nil
+    /// It's for something that has happened already.
+    public var isOver = false
 
     public var id: String { "need|\(kind.rawValue)|\(name.lowercased())|\(Int(event.timeIntervalSince1970))" }
 
@@ -133,6 +139,7 @@ public enum EventNeeds {
         let words = Set(plain(title).split { !$0.isLetter }.map(String.init))
         let doing: Set<String>
         switch need.kind {
+        case .idea: return OutsideAsk.isSame(need.name, title)
         case .pack: doing = packing
         case .gift: doing = ["gift", "gifts", "present", "presents"]
         case .prepare: doing = ["prep", "prepare", "preparing", "preparation", "practice", "practise", "practicing", "rehearse", "mock"]
@@ -466,7 +473,7 @@ public enum EventNeeds {
                     return stretch.end.timeIntervalSince(start) >= length ? start : nil
                 }.first
                 if let start = late ?? room.last?.start { return DateInterval(start: start, duration: length) }
-            case .prepare:
+            case .prepare, .idea:
                 // Not first thing, if the day has room later.
                 let morning = calendar.date(byAdding: .hour, value: 10, to: day) ?? day
                 let later = room.compactMap { stretch -> Date? in
@@ -506,6 +513,7 @@ public enum EventNeeds {
             let who = need.about ?? "Someone"
             return "\(who)\(who.hasSuffix("s") ? "'" : "'s") birthday is \(when)"
         case .prepare: return "\((need.about ?? "Interview").capitalizedFirst) \(when)"
+        case .idea: return need.isOver ? need.title ?? need.name : "\(need.title ?? need.name) \(when)"
         }
     }
 
@@ -517,6 +525,7 @@ public enum EventNeeds {
         case .pack: return "Started packing?"
         case .gift: return "Got a gift yet?"
         case .prepare: return "Had a chance to prepare?"
+        case .idea: return need.question ?? "Already taken care of?"
         }
     }
 

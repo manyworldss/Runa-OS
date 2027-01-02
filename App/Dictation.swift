@@ -44,6 +44,8 @@ final class Dictation {
         var things: [QuickAdd]? = nil
         /// It was one list.
         var list: SaidList? = nil
+        /// What you said about to-dos you already have.
+        var changes: [TodoChange] = []
         /// The misheard words that were put right.
         var fixed: Set<String> = []
         /// Read by the AI off the phone.
@@ -438,7 +440,7 @@ final class Dictation {
             guard !Task.isCancelled, let self, self.state == .finishing else { return }
             self.sorting = nil
             self.state = .idle
-            self.heard = Heard(text: found.text, things: found.things, list: found.list, fixed: found.changed(from: text), isOutside: found.isOutside, question: found.question)
+            self.heard = Heard(text: found.text, things: found.things, list: found.list, changes: found.changes, fixed: found.changed(from: text), isOutside: found.isOutside, question: found.question)
         }
     }
 

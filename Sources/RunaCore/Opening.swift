@@ -84,6 +84,7 @@ public struct Opening: Equatable, Sendable {
                 case .gift: "Got one"
                 case .pack: "Packed"
                 case .prepare: "Did it"
+                case .idea: "All set"
                 }
             case .todo(let todo): Self.didTitle(todo.name)
             }
@@ -105,6 +106,7 @@ public struct Opening: Equatable, Sendable {
                 case .gift: .gift
                 case .pack: .pack
                 case .prepare: .study
+                case .idea: .of(need.name)
                 }
             case .todo(let todo): .of(todo.name)
             }
@@ -243,7 +245,8 @@ public struct Opening: Equatable, Sendable {
             let allDay = need.event == calendar.startOfDay(for: need.event)
             let event = CalendarItem(title: occasion(need), start: need.event, end: need.event.addingTimeInterval(allDay ? 86_400 : 3600), isAllDay: allDay)
             return Thing(source: .need(need), slot: slot, by: by, event: event, missed: nil, isLast: false,
-                         pull: pull(slot: slot, by: by, event: event, missed: nil, now: now, calendar: calendar))
+                         pull: need.kind == .idea ? pull(of: need, now: now)
+                             : pull(slot: slot, by: by, event: event, missed: nil, now: now, calendar: calendar))
         }
         let things = (fromTodos + fromNeeds).enumerated().sorted { a, b in
             let (x, y) = (order(a.element, now: now, calendar: calendar), order(b.element, now: now, calendar: calendar))
@@ -308,7 +311,16 @@ public struct Opening: Equatable, Sendable {
         case .gift: return "\(need.about.map { $0 + ($0.hasSuffix("s") ? "'" : "'s") } ?? "Someone's") birthday"
         case .pack: return need.about ?? "Your trip"
         case .prepare: return (need.about ?? "Your interview").capitalizedFirst
+        case .idea: return need.name
         }
+    }
+
+    /// Something an AI noticed goes by how close what it's for is, never by the day it suggested:
+    /// flights for next month don't come before a to-do for tomorrow.
+    private static func pull(of idea: EventNeed, now: Date) -> Thing.Pull {
+        let away = idea.event.timeIntervalSince(now)
+        if idea.isOver { return .soon }
+        return away <= near ? .next : away <= 7 * 86_400 ? .week : .dated
     }
 
     private static func name(_ item: CalendarItem) -> String { item.kindKey.isEmpty ? item.title : item.kindKey }
@@ -474,6 +486,46 @@ public struct Opening: Equatable, Sendable {
         return parts.map { part in if case .thing(let name, let id) = part { .thing(whole(name), id: id) } else { .words(whole(part.text)) } }
     }
 
+    // MARK: What's on the calendar, tapped
+
+    static let eventPrefix = "event|"
+
+    /// The same words, with the events they name told apart from the rest, so those can be tapped
+    /// too. Each one once, by its own name as it's written.
+    public func linking(_ parts: [Part]) -> [Part] {
+        let named = nameable.sorted { $0.name.count > $1.name.count }
+        var used = Set<String>()
+        func link(_ text: String) -> [Part] {
+            for one in named where !used.contains(one.id) {
+                guard let found = text.range(of: #"(?<![\p{L}\p{N}])"# + NSRegularExpression.escapedPattern(for: one.name) + #"(?![\p{L}\p{N}])"#, options: .regularExpression) else { continue }
+                used.insert(one.id)
+                let (before, after) = (String(text[..<found.lowerBound]), String(text[found.upperBound...]))
+                return (before.isEmpty ? [] : link(before)) + [.thing(one.name, id: one.id)] + (after.isEmpty ? [] : link(after))
+            }
+            return [.words(text)]
+        }
+        return parts.flatMap { part in if case .words(let text) = part { link(text) } else { [part] } }
+    }
+
+    /// The event a tapped name is, or a time set aside for something of yours.
+    public func event(for id: String) -> CalendarItem? { id.hasPrefix(Self.eventPrefix) ? nameable.first { $0.id == id }?.item : nil }
+
+    private var nameable: [(name: String, id: String, item: CalendarItem)] {
+        let there = days.flatMap(\.items)
+        var names = Set<String>()
+        func one(_ name: String, _ item: CalendarItem) -> (name: String, id: String, item: CalendarItem)? {
+            guard name.count > 2, names.insert(name).inserted else { return nil }
+            return (name, "\(Self.eventPrefix)\(Int(item.start.timeIntervalSince1970))|\(name)", item)
+        }
+        let booked = there.compactMap { item in
+            one(item.title.hasPrefix(Agenda.planPrefix) ? Todo.shownName(String(item.title.dropFirst(Agenda.planPrefix.count))) : OutsideAsk.sendable(item.title, longest: 60), item)
+        }
+        // "Miami", when what's on the calendar is "Flight to Miami".
+        return booked + things.compactMap(\.event).compactMap { event in
+            one(event.title, there.first { $0.start == event.start && !$0.title.hasPrefix(Agenda.planPrefix) } ?? event)
+        }
+    }
+
     /// Nothing left to bring up.
     var closing: String {
         things.contains { $0.pull != .over } ? "That's everything for now." : "Nothing on your list is waiting for a time."
@@ -497,12 +549,21 @@ public struct Opening: Equatable, Sendable {
                 return [.words(what + " If there's no "), .thing("gift", id: thing.id), .words(" yet, \(spoken(slot.start)) is free.")]
             case .pack:
                 let what = "You leave\(need.about.map { " for \($0)" } ?? "") \(when)."
+                // This close, most of it may be done already, so it's asked.
+                if need.event.timeIntervalSince(now) <= Self.near {
+                    return [.words(what + " Are you "), .thing("packed", id: thing.id), .words("?" + (thing.slot.map { " If not, \(spoken($0.start)) is free." } ?? ""))]
+                }
                 guard let free else { return [.words(what + " Nothing's down for "), .thing("packing", id: thing.id), .words(" yet.")] }
                 return [.words("\(what) \(free) for "), .thing("packing", id: thing.id), .words(".")]
             case .prepare:
                 let what = "\(Self.occasion(need)) is \(when)\(EventNeeds.clock(need, calendar: calendar))."
                 guard let free else { return [.words(what + " No time is down to "), .thing("prepare", id: thing.id), .words(".")] }
                 return [.words("\(what) \(free) to "), .thing("prepare", id: thing.id), .words(".")]
+            case .idea:
+                let what = Self.occasion(need)
+                let said = !need.isOver ? "\(what) is \(when)."
+                    : calendar.isDate(need.event, inSameDayAs: now) ? "\(what) is over." : "\(what) was \(EventNeeds.pastDay(need.event, now: now, calendar: calendar))."
+                return [.words(said + " ")] + Self.asked(need, id: thing.id)
             }
         }
         let name = Part.thing(thing.name, id: thing.id)
@@ -534,6 +595,28 @@ public struct Opening: Equatable, Sendable {
         let day = EventNeeds.spokenDay(by, now: now, calendar: calendar, bare: true)
         if thing.pull == .soon { return [.words("Still open for \(day): "), name, .words("." + also)] }
         return [.words("Nothing on your list is for today. The soonest is "), name, .words(", by \(day)\(thing.slot.map { ", and \(spoken($0.start)) is free" } ?? "").")]
+    }
+
+    /// An AI's question about something it noticed, with the word for it underlined. Without a
+    /// question it says what isn't on your list.
+    static func asked(_ need: EventNeed, id: String) -> [Part] {
+        let own = OutsideAsk.telling(need.name)
+        if let question = need.question {
+            // The last word it shares with the to-do's name: "Have you booked your flights?"
+            let words = question.components(separatedBy: " ")
+            let place = words.indices.last { place in
+                OutsideAsk.telling(words[place]).contains { word in word.count > 2 && own.contains { OutsideAsk.isForm($0, of: word) } }
+            }
+            if let place {
+                let word = words[place], name = word.trimmingCharacters(in: .punctuationCharacters)
+                if let found = word.range(of: name), !name.isEmpty {
+                    let before = words[..<place].map { $0 + " " }.joined() + word[..<found.lowerBound]
+                    let after = word[found.upperBound...] + words[(place + 1)...].map { " " + $0 }.joined()
+                    return [.words(before), .thing(name, id: id), .words(String(after))].filter { !$0.text.isEmpty }
+                }
+            }
+        }
+        return [.words("Not on your list yet: "), .thing(need.name.prefix(1).lowercased() + need.name.dropFirst(), id: id), .words(".")]
     }
 
     /// "Study for the stats midterm" is only "study" right after "Stats midterm is tomorrow at 9 AM."
@@ -615,8 +698,13 @@ extension Opening {
         }
         let open = listed.enumerated().map { place, thing -> String in
             var line = "\(place + 1). \(OutsideAsk.sendable(thing.name))."
-            if case .need = thing.source { line += " Not on their list. Nobody has written it down." }
-            if let event = thing.event, event.start > now || thing.pull != .over, !keptBack.contains(Self.name(event)) {
+            if case .need(let need) = thing.source {
+                line += " Not on their list. Nobody has written it down."
+                if let question = need.question { line += " Worth asking: \(question)" }
+            }
+            if case .need(let need) = thing.source, need.isOver, let event = thing.event, !keptBack.contains(Self.name(event)) {
+                line += " For \(OutsideAsk.sendable(event.title)), which is over."
+            } else if let event = thing.event, event.start > now || thing.pull != .over, !keptBack.contains(Self.name(event)) {
                 line += " For \(OutsideAsk.sendable(event.title)), \(event.isAllDay || event.start == calendar.startOfDay(for: event.start) ? day(event.start) : dayAndTime(event.start))."
             }
             if let missed = thing.missed { line += " Was planned for \(dayAndTime(missed)), still open." }
@@ -656,6 +744,7 @@ extension Opening {
     First decide which one open thing matters most right now. Think about what cannot be done later, what something big depends on, what was planned and slipped, and what can safely wait. A thing they wrote down is not more important than one nobody wrote down.
     line: one or two short sentences, under 30 words. What matters now, why, and when it fits. Put the words for the thing in square brackets with its number, like [2: the bank call]. Use the thing's own words inside the brackets, and make them fit the sentence.
     wait: one short sentence, under 15 words, on what can wait and until when. Brackets here too when you name a thing. Leave it empty if nothing else is open.
+    When the thing isn't on their list, ask whether it's done instead of telling them to do it. They may have done it and not written it down.
     Continue from what was already said, and do not say it again.
     Write the way a thoughtful friend who knows their week would. Plain, short words, with contractions. The point first. It is a nudge, never an order.
     Give every time in full, like 6 PM, with its day. Only the names, days and times you were given. The free time to give for a thing is the one listed for it.
@@ -666,7 +755,7 @@ extension Opening {
     An example. They get: Now: Sunday, 4 PM. Tomorrow: 8 AM to 11 AM: Flight to Boston. Open: 1. Dentist forms. By Thursday. Free time for it: Wednesday at 7 PM. 2. Pack for Boston. Not on their list. For Boston, tomorrow at 8 AM. Free time for it: today at 6 PM, the last one before that.
     why: The flight is tomorrow morning, so packing can only happen tonight.
     pick: 2
-    line: You fly tomorrow at 8 AM, and nothing's down for [2: packing] yet. Today at 6 PM is the last free time for it.
+    line: You fly tomorrow at 8 AM. Are you [2: packed]? If not, today at 6 PM is the last free time.
     wait: The [1: dentist forms] can wait until Wednesday.
     """
 
@@ -728,7 +817,7 @@ extension Opening {
     static func names(_ words: String, _ thing: Thing) -> Bool {
         let said = OutsideAsk.telling(words), own = OutsideAsk.telling(thing.name)
         guard !said.isEmpty, said.count <= 6 else { return false }
-        return said.contains { a in own.contains { b in a == b || (min(a.count, b.count) >= 4 && (a.hasPrefix(b.prefix(max(4, b.count - 2))) || b.hasPrefix(a.prefix(max(4, a.count - 2))))) } }
+        return said.contains { a in own.contains { OutsideAsk.isForm(a, of: $0) } }
     }
 
     /// Whether what it says can wait really can.

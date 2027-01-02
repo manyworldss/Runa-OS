@@ -6,7 +6,8 @@ import SwiftUI
 
 // MARK: - The top
 
-/// The date and the light, with Settings. It stays put while the page scrolls under it.
+/// The date and the light, with Settings. It stays put while the page scrolls under it. Tap the
+/// light and it opens (`SunPanel`).
 struct OpeningTop: View {
     let model: RunaModel
     /// What's being said, and whether more of it is on its way.
@@ -14,6 +15,7 @@ struct OpeningTop: View {
     let isWriting: Bool
     /// What it's about, for the colour of Eclipse's sun.
     let about: ThingKind?
+    @Binding var isOpen: Bool
     let openSettings: () -> Void
     @Environment(\.dynamicTypeSize) private var size
 
@@ -21,19 +23,49 @@ struct OpeningTop: View {
         let day = model.now.formatted(.dateTime.weekday(.wide).month(.wide).day())
         // The largest text cut it off at "Wednesday, Dece…".
         let shown = size.isAccessibilitySize ? model.now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) : day
+        let waiting = min(model.waitingNeeds.count, SunPanel.most)
         HStack(spacing: Space.m) {
-            SkyMark(share: model.settledShare, says: says, isWriting: isWriting, about: about)
-                .frame(width: 60, height: 60)
-            ChangingWords(shown)
-                .font(Theme.sans(.subheadline, .medium))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .accessibilityLabel(day)
-                .accessibilityAddTraits(.isHeader)
+            Button {
+                Haptic.choice.play()
+                isOpen.toggle()
+            } label: {
+                HStack(spacing: Space.m) {
+                    // Opening it turns it, and it keeps turning while Runa looks.
+                    SkyMark(share: model.settledShare, says: says + (isOpen ? " " : ""), isWriting: isWriting || (isOpen && model.smart.isLooking), about: about)
+                        .frame(width: 60, height: 60)
+                    VStack(alignment: .leading, spacing: Space.hair) {
+                        HStack(spacing: Space.s) {
+                            ChangingWords(shown)
+                                .font(Theme.sans(.subheadline, .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 10, weight: .bold))
+                                .rotationEffect(.degrees(isOpen ? 180 : 0))
+                        }
+                        if waiting > 0 {
+                            Text("\(waiting) thing\(waiting == 1 ? "" : "s") to check")
+                                .font(Theme.sans(.footnote))
+                                .contentTransition(.numericText())
+                                .transition(.opacity)
+                        }
+                    }
+                    .foregroundStyle(Theme.muted)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.press)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(day)
+            .accessibilityValue(waiting > 0 ? "\(waiting) to check" : "")
+            .accessibilityHint(isOpen ? "Closes it" : "Opens your week, and what you may have forgotten")
+            .accessibilityAddTraits([.isButton, .isHeader])
+            .accessibilityIdentifier("sun")
             Spacer(minLength: Space.s)
             SettingsButton(action: openSettings)
         }
+        .animation(.snappy(duration: 0.3), value: waiting)
+        .animation(.snappy(duration: 0.3), value: isOpen)
         .padding(.horizontal, Space.words)
         .padding(.bottom, Space.s)
         .background(Theme.background.ignoresSafeArea(edges: .top))
@@ -48,12 +80,17 @@ struct OpeningCard: View {
     let model: RunaModel
     let now: RunaModel.OpeningNow
     @State private var ways: WaysSheet.About?
+    /// The name you tapped, whose card is open.
+    @State private var named: String?
+    @State private var peek: PeekDay?
     @ScaledMetric(relativeTo: .title) private var lineHeight: CGFloat = 34
 
     var body: some View {
         let lead = now.lead
         VStack(alignment: .leading, spacing: Space.l) {
-            SayingWords(Opening.keepingTimesWhole(now.statement.parts), line: line(under:), tap: tapped)
+            SayingWords(now.opening.linking(Opening.keepingTimesWhole(now.statement.parts)), line: line(under:), tap: tapped, open: $named) { id in
+                NameCard(model: model, opening: now.opening, id: id, close: close)
+            }
                 .font(Theme.daySentence)
                 .tracking(Theme.titleTracking)
                 .foregroundStyle(Theme.text)
@@ -82,6 +119,7 @@ struct OpeningCard: View {
         .animation(Motion.slide, value: now.statement)
         .onChange(of: lead?.id, initial: true) { if let lead, lead.keeping == .room { model.openingWords.bringUp(lead.id, at: model.now) } }
         .sheet(item: $ways) { about in WaysSheet(model: model, about: about) }
+        .sheet(item: $peek) { peek in DayPeek(model: model, day: peek.day) }
         #if DEBUG && targetEnvironment(simulator)
         // `-RunaOpen opening:plan|done|later|ways|undo|2`: what a tap would do, a moment after it opens.
         .task {
@@ -93,6 +131,10 @@ struct OpeningCard: View {
             case "done": model.finish(lead)
             case "later": model.putOff(lead)
             case "ways": ways = .thing(lead)
+            case "card": named = lead.id
+            case "event": named = now.opening.linking(now.statement.parts).compactMap { part in
+                if case .thing(_, let id) = part, now.opening.event(for: id) != nil { id } else { nil }
+            }.first
             default: if let place = Int(step), let other = model.opening?.things.dropFirst(place).first { model.choose(other.id) }
             }
             guard step == "undo" else { return }
@@ -103,16 +145,28 @@ struct OpeningCard: View {
     }
 
     private func line(under id: String) -> Color {
-        now.opening.things.first { $0.id == id }.map { Theme.line(for: $0.kind) } ?? Theme.accent
+        now.opening.things.first { $0.id == id }.map { Theme.line(for: $0.kind) } ?? now.opening.event(for: id).map { Theme.line(for: $0.picture.kind) } ?? Theme.accent
     }
 
-    /// A name in the sentence: that's what it's about now. The one it's already about opens.
+    /// A name in the sentence opens its card, where you are.
     private func tapped(_ id: String) {
         Haptic.choice.play()
-        if let lead = now.lead, lead.id == id {
-            if case .todo(let todo) = lead.source { model.openTodo = OpenTodo(todo: todo) } else { ways = .thing(lead) }
-        } else {
-            withAnimation(Motion.slide) { model.choose(id) }
+        named = id
+    }
+
+    /// Closes it, and goes on to what you chose there.
+    private func close(_ next: NameCard.Next?) {
+        named = nil
+        guard let next else { return }
+        Task { @MainActor in
+            // Once the card is away: iOS shows one thing over the page at a time.
+            try? await Task.sleep(for: .milliseconds(380))
+            switch next {
+            case .open(let todo): model.openTodo = OpenTodo(todo: todo)
+            case .ways(let about): ways = about
+            case .runway(let runway): model.openRunway = OpenRunway(runway: runway)
+            case .day(let day): peek = PeekDay(day: day)
+            }
         }
     }
 
@@ -535,28 +589,6 @@ struct WaysSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.press)
-    }
-}
-
-extension ThingKind {
-    var glyph: Glyph {
-        switch self {
-        case .call: .call
-        case .shopping: .cart
-        case .gift: .gift
-        case .pack: .pack
-        case .study: .study
-        case .books: .books
-        case .papers: .papers
-        case .mail: .mail
-        case .pay: .card
-        case .travel: .plane
-        case .exercise: .barbell
-        case .write: .write
-        case .clean: .broom
-        case .making: .palette
-        case .other: .todo
-        }
     }
 }
 #endif

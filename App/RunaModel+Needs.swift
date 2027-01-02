@@ -32,9 +32,22 @@ extension RunaModel {
 
     private var foundNeeds: [EventNeed] {
         guard calendarService.hasAccess else { return [] }
-        return kept("needs") {
-            EventNeeds.find(in: runwayItems, todos: todos, now: now, calendar: .current, isPlace: PlaceNames.contains)
+        // What the AI noticed, for as long as it holds: once it's on your list, or the event has
+        // gone, so has the idea.
+        let noticed = outside.isHelping ? smart.noticed?.ideas ?? [] : [], further = noticed.isEmpty ? [] : calendarService.further
+        return kept("needs|\(noticed.map(\.id))|\(further.count)|\(finishedTodos.count)|\(dismissedInsightIDs.count)") {
+            let found = EventNeeds.find(in: runwayItems, todos: todos, now: now, calendar: .current, isPlace: PlaceNames.contains)
+            guard !noticed.isEmpty else { return found }
+            return found + EventNeeds.ideas(noticed, items: runwayItems + further, known: (todos + finishedTodos).map(\.name) + reminders.open.map(\.name) + found.map(\.name),
+                                            answered: dismissedInsightIDs, now: now, calendar: .current)
         }
+    }
+
+    /// The same, for the top of Today: the two soonest of what the AI noticed. All of them are
+    /// behind the sun.
+    var needsForToday: [EventNeed] {
+        let all = waitingNeeds, ideas = Set(all.filter { $0.kind == .idea }.prefix(2).map(\.id))
+        return all.filter { $0.kind != .idea || ideas.contains($0.id) }
     }
 
     /// Yes: it becomes a to-do, with time on your calendar. One Undo takes back both.

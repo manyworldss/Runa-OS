@@ -476,12 +476,20 @@ struct Composer: View {
         var lines = QuickAdd.split(said.text, now: model.now, calendar: .current)
         // Nothing in it to do yet, but it asked: what you said is there to add as it is.
         if lines.isEmpty, said.question != nil { lines = [said.text] }
-        guard !lines.isEmpty || said.things != nil || said.list != nil else { return }
+        guard !lines.isEmpty || said.things != nil || said.list != nil || !said.changes.isEmpty else { return }
         typing = false
         focused = false
         fixed = said.fixed
         asking = said.question.map { Asking(question: $0, said: said.text, answers: said.answers) }
-        if let list = list(in: said) {
+        if !said.changes.isEmpty {
+            // What you have comes first, then anything new.
+            reviewTask?.cancel()
+            spokenList = true
+            let new = said.list.map { rows(for: $0, others: said.things ?? [], isOutside: said.isOutside) } ?? (said.things ?? []).map { thing in
+                HeardItem(add: thing, source: thing.name, byModel: true, isOutside: said.isOutside, kind: thing.time != nil ? .event : .todo)
+            }
+            heard = said.changes.map { HeardItem(add: QuickAdd(name: $0.name), source: $0.name, isOutside: said.isOutside, change: $0) } + new
+        } else if let list = list(in: said) {
             reviewTask?.cancel()
             spokenList = true
             heard = rows(for: list, others: said.list == nil ? nil : said.things, isOutside: said.isOutside)
@@ -518,7 +526,7 @@ struct Composer: View {
             guard !Task.isCancelled, asking != nil else { return }
             withAnimation(.snappy) {
                 if found.isOutside {
-                    received(Dictation.Heard(text: found.text, things: found.things, list: found.list, fixed: found.changed(from: ask.said),
+                    received(Dictation.Heard(text: found.text, things: found.things, list: found.list, changes: found.changes, fixed: found.changed(from: ask.said),
                                              isOutside: true, question: found.question, answers: ask.answers))
                 } else {
                     asking = nil
@@ -627,7 +635,8 @@ struct Composer: View {
     /// What Runa heard, in one sentence, for VoiceOver.
     private var readback: String {
         (asking.map { $0.question.text + " " } ?? "") + Readback.sentence(heard.map { (item: HeardItem) -> Readback.Item in
-            Readback.Item(name: ([item.add.name] + (item.things.isEmpty ? [] : [item.things.joined(separator: ", ")])).joined(separator: ": "), isEvent: item.kind == .event, due: item.add.due,
+            if let change = item.change { return Readback.Item(name: "\(change.name), \(change.words(now: model.now))", isEvent: false, due: nil, start: nil) }
+            return Readback.Item(name: ([item.add.name] + (item.things.isEmpty ? [] : [item.things.joined(separator: ", ")])).joined(separator: ": "), isEvent: item.kind == .event, due: item.add.due,
                           start: item.kind == .event ? eventTime(for: item.add) : nil)
         }, now: model.now, calendar: .current)
     }
@@ -670,6 +679,16 @@ struct Composer: View {
         reviewTask?.cancel()
         reviewTask = nil
         Haptic.success.play()
+        // What you said about to-dos you have. With nothing new, that's all of it.
+        let changes = heard.compactMap(\.change), undoChanges = changes.isEmpty ? nil : model.make(changes)
+        if !changes.isEmpty {
+            heard.removeAll { $0.change != nil }
+            guard !heard.isEmpty else {
+                asking = nil
+                onDismiss?()
+                return
+            }
+        }
         if heard.count == 1, !heard[0].things.isEmpty { return makeList(heard[0]) }
         if heard.count == 1, heard[0].kind == .todo, heard[0].add.makeTime != nil { return makeTime(heard[0].add) }
         let lists = heard.filter { $0.kind == .todo && !$0.things.isEmpty }
@@ -704,6 +723,9 @@ struct Composer: View {
             placing = []; already = []
             onDismiss?()
             if known { model.say("Already on your list") }
+            if let undoChanges { model.alsoUndo(undoChanges) }
+        } else if let undoChanges {
+            listUndos.append(undoChanges)
         }
     }
 
@@ -833,6 +855,8 @@ struct HeardItem: Identifiable, Equatable {
     var onLockScreen = false
     /// You fixed the name yourself, so the model's later reading keeps it.
     var renamed = false
+    /// It's about a to-do you already have: done, another day, or off the list.
+    var change: TodoChange? = nil
 }
 
 /// Something to do (Runa finds time for it) or somewhere to be (at a set time, on your
@@ -1286,9 +1310,20 @@ private struct HeardList: View {
     /// All of it was one thing you want to keep doing.
     private var isKeeping: Bool { items.count == 1 && items[0].kind == .todo && items[0].add.makeTime != nil }
 
+    /// Nothing new: all of it is about to-dos you have.
+    private var changesOnly: Bool { !items.isEmpty && items.allSatisfy { $0.change != nil } }
+
+    private var buttonTitle: String {
+        if isList { return "Make a list" }
+        if isKeeping { return "Make time for it" }
+        if items.contains(where: { $0.change != nil }) { return items.count == 1 ? items[0].change?.button ?? "Done" : "Do all \(count)" }
+        return count == 1 ? "Add it" : "Add all \(count)"
+    }
+
     /// What there is to know before you add it.
     private var aside: String {
         if asking != nil { return "Or add it the way you said it." }
+        if changesOnly { return "From your list." }
         if isKeeping, let keptNow, keptNow.lowercased() != items[0].add.name.lowercased() { return "Runa makes time for one thing at a time, so \(keptNow) would go to No rush." }
         return [isList ? items[0].add.due.map { TodoLoad.duePhrase($0, now: Date(), calendar: .current).capitalizedFirst + "." } : nil,
                 fixed.isEmpty ? nil : "Gemini fixed a misheard word.", isKeeping ? "Something you want to keep doing." : "Tap a name to fix it."]
@@ -1297,7 +1332,7 @@ private struct HeardList: View {
 
     /// Several things to get with no day of their own: they could have been one list.
     private var couldBeList: Bool {
-        items.count > 1 && items.allSatisfy { $0.kind == .todo && $0.things.isEmpty && $0.add.due == nil && $0.add.minutes == nil }
+        items.count > 1 && items.allSatisfy { $0.change == nil && $0.kind == .todo && $0.things.isEmpty && $0.add.due == nil && $0.add.minutes == nil }
     }
 
     var body: some View {
@@ -1334,8 +1369,14 @@ private struct HeardList: View {
                     if isList { things }
                     else if isKeeping { MakeTimeChoices(kept: keeping).padding(.top, Space.s) }
                     else { ForEach(items) { item in
-                        HeardRow(item: own(item), start: start(item.add), marked: marked(item.add.name)) {
-                            withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+                        Group {
+                            if let change = item.change {
+                                ChangeRow(change: change) { withAnimation(.snappy) { items.removeAll { $0.id == item.id } } }
+                            } else {
+                                HeardRow(item: own(item), start: start(item.add), marked: marked(item.add.name)) {
+                                    withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+                                }
+                            }
                         }
                         .glides(Composer.thing(item.add.name), in: places)
                         .lands(items.firstIndex { $0.id == item.id } ?? 0, when: !settled)
@@ -1365,7 +1406,7 @@ private struct HeardList: View {
                 other("Add as \(items[0].things.count) to-dos instead", splitUp)
             } else if isKeeping {
                 other("Just a to-do", onlyOnce)
-            } else if items.count == 2, items.allSatisfy({ $0.kind == .todo && $0.things.isEmpty }) {
+            } else if items.count == 2, items.allSatisfy({ $0.change == nil && $0.kind == .todo && $0.things.isEmpty }) {
                 other("It's one thing", makeOne)
             } else if couldBeList {
                 other("Make it one list", putTogether)
@@ -1381,7 +1422,7 @@ private struct HeardList: View {
                 }
                 .buttonStyle(.press)
                 Spacer()
-                PillButton(title: isList ? "Make a list" : isKeeping ? "Make time for it" : count == 1 ? "Add it" : "Add all \(count)") {
+                PillButton(title: buttonTitle) {
                     // A thing on the list that's still open closes first, so it's added as typed.
                     #if os(iOS)
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -1529,6 +1570,42 @@ private struct AskedBack: View {
         // Not `.disabled`, which would fade the one you tapped too.
         .allowsHitTesting(!asking.isThinking)
         .onChange(of: asking.question) { own = "" }
+    }
+}
+
+/// A to-do you already have, and what's about to happen to it.
+private struct ChangeRow: View {
+    let change: TodoChange
+    let remove: () -> Void
+
+    var body: some View {
+        let kind = ThingKind.of(change.name)
+        HStack(alignment: .center, spacing: Space.m) {
+            RunaIcon(kind.glyph, size: 20, kind: kind)
+                .foregroundStyle(Theme.text)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.iconGlow(for: kind).opacity(0.22)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.hair) {
+                Text(Todo.shownName(change.name))
+                    .font(Theme.sans(.body, .medium))
+                    .strikethrough(change.kind != .move, color: Theme.muted)
+                    .lineLimit(2)
+                Text(change.words(now: Date())).font(Theme.sans(.footnote, .medium)).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 0)
+            Button { Haptic.soft.play(); remove() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: Metrics.target, height: Metrics.target, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.press)
+            .accessibilityLabel("Leave \(change.name) as it is")
+        }
+        .padding(.vertical, Space.s)
+        .hairlineAbove()
     }
 }
 

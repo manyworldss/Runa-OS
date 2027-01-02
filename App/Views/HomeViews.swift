@@ -254,7 +254,7 @@ struct EventActions: View {
                     Button("Mark as a deadline", systemImage: "flag") { Haptic.firm.play(); intelligence.setDeadline(item, true, in: service) }
                 }
                 // Only where something can leave the phone at all.
-                if model.outside.isReady || model.outside.isHelping {
+                if model.outside.isHelping {
                     if item.isPrivate {
                         Button("Let Gemini see this", systemImage: "sparkles") { Haptic.firm.play(); intelligence.setPrivate(item, false, in: service) }
                     } else {

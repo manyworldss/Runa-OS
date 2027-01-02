@@ -125,7 +125,7 @@ struct WeekPlanCard: View {
 
     /// Worth offering with two or more open to-dos, or one still open after its block.
     private var offers: Bool {
-        model.week != nil && (model.weekPlanOpen.count + model.openNeeds.count >= 2 || !model.stillOpenTodos.isEmpty)
+        model.week != nil && (model.weekPlanOpen.count + model.openNeeds.count { $0.need.kind != .idea } >= 2 || !model.stillOpenTodos.isEmpty)
     }
 
     /// "“Essay” is still open after yesterday's block." The most recent one, and how

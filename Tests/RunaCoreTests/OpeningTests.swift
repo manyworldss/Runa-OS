@@ -64,6 +64,55 @@ final class OpeningTests: XCTestCase {
         XCTAssertFalse(needs.contains { $0.name == gift })
     }
 
+    // MARK: What an AI noticed, and what's tapped
+
+    private func noticed(_ name: String, _ question: String?, title: String, day: Int, hour: Double = 0, isOver: Bool = false, now: Date) -> Opening {
+        let item = CalendarItem(title: title, start: at(day, hour), end: at(day, hour + 2))
+        let idea = OutsideAsk.Idea(id: name, name: name, question: question, event: title, start: item.start, isOver: isOver, by: at(isOver ? day + 1 : max(0, day - 3)))
+        let needs = EventNeeds.ideas([idea], items: [item], known: [], answered: [], now: now, calendar: calendar)
+        XCTAssertEqual(needs.count, 1)
+        let week = Insights.week(upcoming: [item].filter { $0.end > now }, past: [], now: now, window: .init(dayStartHour: 8, dayEndHour: 22), todos: [], calendar: calendar)
+        let held = WeekPlan.held(week: week, todos: [], planned: [], needs: needs, stillOpen: [:], now: now, calendar: calendar)
+        return Opening.make(week: week, items: [item], todos: [], planned: [], needs: needs, missed: [:], held: held, later: [], did: nil, keptBack: [], now: now, calendar: calendar)
+    }
+
+    func testWhatAnAINoticedIsAsked() {
+        let soon = noticed("Check your passport", "Is your passport still good?", title: "Flight to Lisbon", day: 3, hour: 9, now: at(0, 9))
+        XCTAssertTrue(soon.plain.text.contains("Is your passport still good?"), soon.plain.text)
+        XCTAssertTrue(soon.plain.parts.contains { if case .thing("passport", _) = $0 { true } else { false } }, "\(soon.plain.parts)")
+        XCTAssertEqual(soon.things.first?.didTitle, "All set")
+        let over = noticed("Send a thank-you note", "Have you sent a thank-you note?", title: "Interview with Acme", day: 0, hour: 10, isOver: true, now: at(1, 9))
+        XCTAssertTrue(over.plain.text.contains("Have you sent a thank-you note?") && over.plain.text.contains("was yesterday"), over.plain.text)
+        let plain = noticed("Book a table", nil, title: "Dinner with Ana", day: 2, hour: 19, now: at(0, 9))
+        XCTAssertTrue(plain.plain.text.contains("Not on your list yet: book a table."), plain.plain.text)
+    }
+
+    /// Flights for next month wait behind what's for this week, and never push a to-do off its time.
+    func testWhatsFarOffComesLast() {
+        let far = noticed("Book flights", "Have you booked your flights?", title: "US Open", day: 40, now: at(0, 9))
+        XCTAssertEqual(far.things.first?.pull, .dated)
+    }
+
+    /// Close to a trip most of it may be packed, so it's asked.
+    func testPackingIsAskedWhenTheTripIsClose() {
+        let trip = [CalendarItem(title: "Flight to Chicago", start: at(1, 15), end: at(1, 17)), CalendarItem(title: "Flight home", start: at(4, 15), end: at(4, 17))]
+        let all = [Self.study, "Groceries", "Return the library books", "Renew my passport", "Call the bank"]
+        let close = opening(0, 20, without: all, more: trip), packing = close.things.first { $0.name.hasPrefix("Pack") }
+        XCTAssertNotNil(packing)
+        guard let packing else { return }
+        let said = close.about(packing.id)?.text ?? ""
+        XCTAssertTrue(said.contains("Are you packed?"), said)
+    }
+
+    func testEventsInTheSentenceCanBeTapped() {
+        let now = opening(3, 17)
+        let linked = now.linking([.words("The Stats midterm is tomorrow at 9 AM, then Team lunch. "), .thing("Study", id: "x"), .words(" for the Stats midterm.")])
+        let events = linked.compactMap { part -> String? in if case .thing(let name, let id) = part, id.hasPrefix("event|") { name } else { nil } }
+        XCTAssertEqual(events, ["Stats midterm", "Team lunch"])
+        XCTAssertEqual(linked.map(\.text).joined(), "The Stats midterm is tomorrow at 9 AM, then Team lunch. Study for the Stats midterm.")
+        for part in linked { if case .thing(let name, let id) = part, name != "Study" { XCTAssertEqual(now.event(for: id)?.title, name) } }
+    }
+
     // MARK: What it leads with
 
     func testItLeadsWithWhatMattersThen() {

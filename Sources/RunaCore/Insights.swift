@@ -61,6 +61,7 @@ public struct Insight: Equatable, Sendable, Identifiable {
         ("pack", "Packing for trips"),
         ("gift", "Gifts for birthdays"),
         ("prepare", "Getting ready for interviews"),
+        ("idea", "Things you might not have thought of"),
     ]
 
     /// Stable across refreshes (the wording can change, "tomorrow" becomes "today"),

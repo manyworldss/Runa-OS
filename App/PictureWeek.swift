@@ -43,7 +43,9 @@ enum PictureWeek {
         ]
         return timed.filter { keeping == nil || $0.3 != "Stats midterm" }.map { entry in
             (title: entry.3, start: day(entry.0).addingTimeInterval(entry.1 * 3600), end: day(entry.0).addingTimeInterval(entry.2 * 3600), allDay: false)
-        } + (isLight ? [] : [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)]) + holidays
+        } + (isLight ? [] : [(title: "Maya's birthday", start: day(5), end: day(6), allDay: true)])
+            // Far enough off that flights and a place to stay aren't booked yet.
+            + [(title: "Design conference, Austin", start: day(37), end: day(40), allDay: true)] + holidays
     }()
 
     /// `-RunaHolidays YES`: one holiday, from four calendars that each spell it their own way.

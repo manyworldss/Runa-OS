@@ -220,7 +220,7 @@ public enum WeekPlan {
             guard let slot, let index = week.days.firstIndex(where: { calendar.isDate($0.day, inSameDayAs: slot.start) }) else { return nil }
             return (slot, index)
         }
-        for need in needs.sorted(by: { $0.event < $1.event }) {
+        for need in needs.filter({ $0.kind != .idea }).sorted(by: { $0.event < $1.event }) {
             guard let place = own(need) else { continue }
             add(Leg(todo: need.todo(calendar: calendar), slot: place.slot, need: need), on: place.index)
         }
@@ -240,6 +240,12 @@ public enum WeekPlan {
                 continue
             }
             add(Leg(todo: todo, slot: place.slot, stillOpenSince: stillOpen[todo.name]), on: place.index)
+        }
+        // What an AI noticed takes what's left. It may be done already, so it never moves something
+        // you wrote down.
+        for need in needs.filter({ $0.kind == .idea }).sorted(by: { $0.event < $1.event }) {
+            guard let place = own(need) else { continue }
+            add(Leg(todo: need.todo(calendar: calendar), slot: place.slot, need: need), on: place.index)
         }
         // Then the rest of the big ones due this week, once everything has a first sitting.
         // Until Dec 22 a paper worth half a day got two hours, and nothing said so.

@@ -101,6 +101,9 @@ public enum LooseEnds {
                 case .prepare:
                     let what = need.about.map { $0.first?.isLowercase == true ? "Your \($0)" : $0 } ?? "Your interview"
                     coming.append("\(what) is \(when)\(EventNeeds.clock(need, calendar: calendar)). No time to prepare on your list yet.")
+                case .idea:
+                    let when = need.isOver ? "is over" : "is \(when)"
+                    coming.append("\(need.title ?? "Something coming up") \(when). \(need.question ?? "\(need.name) isn't on your list yet.")")
                 }
             case .groceries(let day):
                 coming.append("Groceries \(EventNeeds.spokenDay(day, now: now, calendar: calendar)), and your grocery list is empty.")

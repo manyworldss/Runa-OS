@@ -49,11 +49,14 @@ struct ChangingWords: View {
 /// What Runa says when you open it (`Opening`), with its things underlined: tap one and it's what
 /// this is about. When it changes, only the words that are different come and go. Longer than
 /// `ChangingWords` allows, so the new words come quicker, one right after another.
-struct SayingWords: View {
+struct SayingWords<Card: View>: View {
     let parts: [Opening.Part]
     /// The colour of the line under each thing.
     let line: (String) -> Color
     let tap: (String) -> Void
+    /// The one whose card is open, out of its own name.
+    @Binding var open: String?
+    @ViewBuilder let card: (String) -> Card
     @State private var said: Said
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var size
@@ -78,10 +81,13 @@ struct SayingWords: View {
         }
     }
 
-    init(_ parts: [Opening.Part], line: @escaping (String) -> Color, tap: @escaping (String) -> Void) {
+    init(_ parts: [Opening.Part], line: @escaping (String) -> Color, tap: @escaping (String) -> Void, open: Binding<String?>,
+         @ViewBuilder card: @escaping (String) -> Card) {
         self.parts = parts
         self.line = line
         self.tap = tap
+        _open = open
+        self.card = card
         _said = State(initialValue: Said(parts))
     }
 
@@ -98,6 +104,7 @@ struct SayingWords: View {
                         if let place = Int(url.lastPathComponent), things.indices.contains(place) { tap(things[place].id) }
                         return .handled
                     })
+                    .popover(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) { if let open { shown(open) } }
             } else {
                 WordLines {
                     Text("n n").hidden()
@@ -116,6 +123,12 @@ struct SayingWords: View {
                                 .position(x: one.rect.midX, y: one.rect.maxY - 1)
                                 .transition(.opacity)
                         }
+                        // Its card comes out of the name you tapped.
+                        ForEach(lines(under: named, in: space).filter { $0.id.hasSuffix("|0") }) { one in
+                            Color.clear.frame(width: one.rect.width, height: one.rect.height)
+                                .popover(isPresented: Binding(get: { open == one.thing }, set: { if !$0, open == one.thing { open = nil } })) { shown(one.thing) }
+                                .position(x: one.rect.midX, y: one.rect.midY)
+                        }
                     }
                     .allowsHitTesting(false)
                 }
@@ -132,9 +145,8 @@ struct SayingWords: View {
         }
     }
 
-    private struct NamedWords: PreferenceKey {
-        static let defaultValue: [(id: String, bounds: Anchor<CGRect>)] = []
-        static func reduce(value: inout [(id: String, bounds: Anchor<CGRect>)], nextValue: () -> [(id: String, bounds: Anchor<CGRect>)]) { value += nextValue() }
+    private func shown(_ id: String) -> some View {
+        card(id).presentationCompactAdaptation(.popover)
     }
 
     private struct Line: Identifiable {
@@ -184,6 +196,18 @@ struct SayingWords: View {
             all += piece
         }
     }
+}
+
+extension SayingWords where Card == EmptyView {
+    init(_ parts: [Opening.Part], line: @escaping (String) -> Color, tap: @escaping (String) -> Void) {
+        self.init(parts, line: line, tap: tap, open: .constant(nil)) { _ in EmptyView() }
+    }
+}
+
+/// Where each name in the sentence is.
+private struct NamedWords: PreferenceKey {
+    static let defaultValue: [(id: String, bounds: Anchor<CGRect>)] = []
+    static func reduce(value: inout [(id: String, bounds: Anchor<CGRect>)], nextValue: () -> [(id: String, bounds: Anchor<CGRect>)]) { value += nextValue() }
 }
 
 /// Words in lines, the way text sets them, but each word its own piece.

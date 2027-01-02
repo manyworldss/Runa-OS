@@ -123,3 +123,25 @@ struct LandingIcon: View {
     }
 }
 #endif
+
+extension ThingKind {
+    var glyph: Glyph {
+        switch self {
+        case .call: .call
+        case .shopping: .cart
+        case .gift: .gift
+        case .pack: .pack
+        case .study: .study
+        case .books: .books
+        case .papers: .papers
+        case .mail: .mail
+        case .pay: .card
+        case .travel: .plane
+        case .exercise: .barbell
+        case .write: .write
+        case .clean: .broom
+        case .making: .palette
+        case .other: .todo
+        }
+    }
+}

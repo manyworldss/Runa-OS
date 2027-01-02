@@ -4,12 +4,13 @@ import Security
 
 /// The trial of an AI that isn't on the phone (the owner, Dec 23: "Okay we will use Gemini").
 ///
-/// Off, hidden and useless without a key, and the key is the owner's own, typed in here. Two
-/// switches. One asks a single question, "What am I forgetting?", and only when you tap
-/// (`OutsideAsk`). The other lets it help by itself (the owner, Dec 26: "not just 1 or 2
-/// clicks… we're using it to make the app smarter"): with what you say (`HeardAsk`) and with
-/// the big things coming up (`RunwayAsk`). Those decide what's sent and which answers are fit
-/// to show, and Runa's rules answer whenever it doesn't.
+/// Off, hidden and useless without a key, and the key is the owner's own, typed in here. One
+/// switch lets it help by itself, in four places: what you might not have thought of
+/// (`OutsideAsk`), what you say (`HeardAsk`), the big things coming up (`RunwayAsk`) and the words
+/// at the top of Today (`Opening`). Those decide what's sent and which answers are fit to show,
+/// and Runa's rules answer whenever it doesn't.
+///
+/// Until Jan 2 a second switch put "What am I forgetting?" on Today, for you to ask.
 ///
 /// Apple's private model takes its place for everyone else when Apple says yes: that's a
 /// second `Asker`, and nothing around it changes.
@@ -20,44 +21,23 @@ final class OutsideTrial {
     /// Store (Docs/AppStore.md).
     static let isIncluded = true
 
-    enum State: Equatable {
-        case idle
-        case asking
-        /// What's left to answer, and how many things it was asked about.
-        case answered([OutsideAsk.Idea], at: Date)
-        case failed(String)
-    }
-
-    private(set) var state = State.idle
     /// Its settings are showing: five taps on the version, in Settings.
     private(set) var isRevealed: Bool { didSet { keep(isRevealed, "outsideTrialRevealed") } }
-    var isOn: Bool {
-        didSet {
-            keep(isOn, "outsideTrialOn")
-            if !isOn { stop() }
-        }
-    }
     /// It helps by itself as you use Runa. The switch says what that sends.
     var helps: Bool { didSet { keep(helps, "outsideTrialHelps") } }
     /// Why it isn't answering, if that's something only you can fix. Said in Settings; while
     /// you're adding something, the rules just answer.
     private(set) var trouble: String?
     private(set) var hasKey: Bool
-    /// You've seen the whole of what's sent, and said go ahead. Asked again after a new key.
-    private(set) var hasSeenWhatsSent: Bool { didSet { keep(hasSeenWhatsSent, "outsideTrialSeen") } }
-
     @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private var task: Task<Void, Never>?
 
     init() {
         isRevealed = defaults.bool(forKey: "outsideTrialRevealed")
-        isOn = defaults.bool(forKey: "outsideTrialOn")
         helps = defaults.bool(forKey: "outsideTrialHelps")
-        hasSeenWhatsSent = defaults.bool(forKey: "outsideTrialSeen")
         hasKey = Self.isIncluded && KeyStore.read() != nil
         #if DEBUG && targetEnvironment(simulator)
         // `-RunaGemini sample|badkey`: switched on for this launch only, with no key saved.
-        if Self.pretend != nil { (isRevealed, isOn, helps, hasKey) = (true, true, true, true) }
+        if Self.pretend != nil { (isRevealed, helps, hasKey) = (true, true, true) }
         #endif
     }
 
@@ -69,9 +49,6 @@ final class OutsideTrial {
         #endif
         defaults.set(value, forKey: name)
     }
-
-    /// The question is on Today.
-    var isReady: Bool { Self.isIncluded && isRevealed && isOn && hasKey }
 
     /// It may answer by itself.
     var isHelping: Bool { Self.isIncluded && isRevealed && helps && hasKey }
@@ -100,7 +77,7 @@ final class OutsideTrial {
     func reveal() {
         guard Self.isIncluded else { return }
         isRevealed.toggle()
-        if !isRevealed { (isOn, helps) = (false, false) }
+        if !isRevealed { helps = false }
     }
 
     /// False if the phone wouldn't keep it.
@@ -108,48 +85,13 @@ final class OutsideTrial {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, KeyStore.save(key) else { return false }
         hasKey = true
-        hasSeenWhatsSent = false
         trouble = nil
-        stop()
         return true
     }
 
     func removeKey() {
         KeyStore.remove()
         hasKey = false
-        hasSeenWhatsSent = false
-        stop()
-    }
-
-    func agree() { hasSeenWhatsSent = true }
-
-    func stop() {
-        task?.cancel()
-        task = nil
-        state = .idle
-    }
-
-    /// An answered idea leaves the list.
-    func settle(_ idea: OutsideAsk.Idea) {
-        guard case .answered(let ideas, let at) = state else { return }
-        state = .answered(ideas.filter { $0.id != idea.id }, at: at)
-    }
-
-    /// - Parameter read: turns the answer into ideas, once it's here.
-    func put(_ ask: OutsideAsk, read: @escaping @MainActor (String) -> [OutsideAsk.Idea]?) {
-        guard isReady, state != .asking, let asker = Self.asker() else { return }
-        state = .asking
-        task = Task { [weak self] in
-            let result = await asker.answer(ask.call)
-            guard let self, !Task.isCancelled else { return }
-            switch result {
-            case .success(let text):
-                state = read(text).map { .answered($0, at: Date()) } ?? .failed(GeminiCall.Trouble.unreadable.words)
-            case .failure(let trouble):
-                state = .failed(trouble.words)
-            }
-            task = nil
-        }
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -215,9 +157,15 @@ private struct SampleAsker: Asker {
         try? await Task.sleep(for: .seconds(1.5))
         switch call.job {
         case .forgetting:
-            let ideas = [("Book a table for six", 1), ("Print the handouts", 2)].filter { call.text.contains("\n\($0.1). ") }
-                .map { #"{"event":\#($0.1),"todo":"\#($0.0)","days_before":1}"# }
-            return .success(#"{"ideas":[\#(ideas.joined(separator: ","))]}"#)
+            let all: [(event: String, todo: String, question: String, before: Int)] = [
+                ("Dinner with Priya", "Book a table", "Have you booked a table?", 1), ("Flight to Chicago", "Check in for your flight", "Have you checked in for your flight?", 1),
+                ("Design conference", "Book flights", "Have you booked your flights?", 21), ("Design conference", "Book a hotel", "Have you booked a hotel?", 21),
+            ]
+            let ideas = all.compactMap { one -> [String: Any]? in
+                guard let line = call.text.split(separator: "\n").first(where: { $0.contains(": " + one.event) }), let number = Int(line.prefix { $0.isNumber }) else { return nil }
+                return ["event": number, "todo": one.todo, "question": one.question, "days_before": one.before]
+            }
+            return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: ["ideas": ideas])) ?? Data(), as: UTF8.self))
         case .heard:
             // Hears one word right, and leaves the rest to be read by the rules.
             let said = call.text.split(separator: "\n").dropFirst().first.map(String.init) ?? ""
@@ -227,6 +175,13 @@ private struct SampleAsker: Asker {
                 let name = told.map { "Call \($0.lowercased()) about the sink" } ?? "Call the guy about the sink"
                 let answer: [String: Any] = ["heard": said, "things": [["name": name, "when": ""]], "list": ["name": "", "items": [String]()] as [String: Any],
                                              "question": told == nil ? "Which guy?" : "", "choices": told == nil ? ["The plumber", "The landlord"] : []]
+                return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
+            }
+            // "I called the bank and I need stamps": one's on the list already, and one's new.
+            let listed = call.text.components(separatedBy: "Already on my list:").last?.split(separator: "\n").map(String.init) ?? []
+            if said.lowercased().contains("called the bank"), let bank = listed.first(where: { $0.contains("Call the bank") }).flatMap({ Int($0.prefix { $0.isNumber }) }) {
+                let answer: [String: Any] = ["heard": said, "things": [["name": "Buy stamps", "when": ""]], "list": ["name": "", "items": [String]()] as [String: Any],
+                                             "changes": [["todo": bank, "what": "done", "when": ""] as [String: Any]], "question": "", "choices": [String]()]
                 return .success(String(decoding: (try? JSONSerialization.data(withJSONObject: answer)) ?? Data(), as: UTF8.self))
             }
             let answer: [String: Any] = ["heard": said.replacingOccurrences(of: "my ami", with: "Miami", options: .caseInsensitive),
@@ -277,37 +232,4 @@ private enum KeyStore {
     }
 
     static func remove() { SecItemDelete(place as CFDictionary) }
-}
-
-extension RunaModel {
-    /// What would be sent right now, word for word.
-    var outsideAsk: OutsideAsk {
-        let calendar = Calendar.current
-        let end = calendar.date(byAdding: .day, value: OutsideAsk.daysAhead + 1, to: calendar.startOfDay(for: now)) ?? now
-        return OutsideAsk.make(
-            items: calendarService.items(from: calendar.startOfDay(for: now), to: end, excluding: settings.excludedCalendarIDs),
-            todos: todos, now: now, calendar: calendar, readsPrivate: readsPrivate)
-    }
-
-    func askOutside() {
-        let ask = outsideAsk
-        outside.put(ask) { [weak self] text in
-            guard let self else { return nil }
-            return ask.ideas(in: text, known: reminders.open.map(\.name) + openNeeds.map(\.need.name), answered: dismissedInsightIDs, now: now, calendar: .current)
-        }
-    }
-
-    /// Yes: it goes on your list for that day, with the usual Undo.
-    func accept(_ idea: OutsideAsk.Idea) {
-        remember(idea)
-        addTodo(name: idea.name, due: idea.by)
-    }
-
-    /// No: not for this event again.
-    func skip(_ idea: OutsideAsk.Idea) { remember(idea) }
-
-    private func remember(_ idea: OutsideAsk.Idea) {
-        settings.dismissedInsights[idea.id] = idea.eventDay.addingTimeInterval(2 * 86_400)
-        outside.settle(idea)
-    }
 }
