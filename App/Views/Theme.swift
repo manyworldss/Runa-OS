@@ -42,6 +42,14 @@ enum Theme {
         return tones.isEmpty ? accent : Color(tones[kind.sort.rawValue].line)
     }
 
+    /// Behind its icon (`DayTile`): a little of its colour in Eclipse. Amber or coral that thin
+    /// over a dark page turns brown, so the other themes have a plain one and the colour stays in
+    /// the icon.
+    static func tile(for kind: ThingKind?) -> Color {
+        guard let kind, !AccentStore.shared.accent.tones.isEmpty else { return text.opacity(0.08) }
+        return iconGlow(for: kind).opacity(0.2)
+    }
+
     /// The most pressing to-do's day (`Accent.soon`).
     static var soon: Color { Color(AccentStore.shared.accent.soon(on: look)) }
 

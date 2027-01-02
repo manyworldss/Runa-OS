@@ -174,7 +174,7 @@ private struct NeedRow: View {
                     .padding(.bottom, -Space.l)
                     .accessibilityLabel("Not needed: \(need.name)")
                 }
-                HStack(spacing: Space.s) {
+                side {
                     button("All set") {
                         model.settle(need)
                         model.say("All set", undo: { model.unsettle(need) })
@@ -195,6 +195,14 @@ private struct NeedRow: View {
         .hairlineAbove()
     }
 
+    /// One over the other when the words are large.
+    private func side(@ViewBuilder _ buttons: () -> some View) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s, content: buttons)
+            VStack(alignment: .leading, spacing: 0, content: buttons)
+        }
+    }
+
     /// None is filled: with three questions there's no one thing to do next.
     private func button(_ title: String, _ act: @escaping () -> Void) -> some View {
         Button {
@@ -204,7 +212,7 @@ private struct NeedRow: View {
             Text(title)
                 .font(Theme.sans(.subheadline, .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .fixedSize()
                 .foregroundStyle(Theme.text)
                 .padding(.horizontal, Space.m)
                 .frame(minHeight: 38)

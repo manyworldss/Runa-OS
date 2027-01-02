@@ -349,7 +349,7 @@ struct DayTile: View {
                 if isOpen {
                     shape.strokeBorder(Theme.text.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 } else {
-                    shape.fill(kind.map { Theme.iconGlow(for: $0).opacity(0.2) } ?? Theme.text.opacity(0.07))
+                    shape.fill(Theme.tile(for: kind))
                 }
             }
             .accessibilityHidden(true)

@@ -480,9 +480,9 @@ public enum EventNeeds {
                     let start = max(stretch.start, morning)
                     return stretch.end.timeIntervalSince(start) >= length ? start : nil
                 }.first
-                // Booking a flight isn't for ten at night while there's another day for it.
+                // Booking a table isn't for ten at night. With no other time it goes without one.
                 let late = calendar.date(byAdding: .hour, value: 21, to: day) ?? day
-                if need.kind == .idea, day != need.days.last, (later ?? room.first?.start ?? day) >= late { continue }
+                if need.kind == .idea, (later ?? room.first?.start ?? day) >= late { continue }
                 if let start = later ?? room.first?.start { return DateInterval(start: start, duration: length) }
             case .gift:
                 guard let open = OpenHours.shop.open(on: day, calendar: calendar) else { continue }

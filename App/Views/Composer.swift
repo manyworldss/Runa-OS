@@ -1581,11 +1581,7 @@ private struct ChangeRow: View {
     var body: some View {
         let kind = ThingKind.of(change.name)
         HStack(alignment: .center, spacing: Space.m) {
-            RunaIcon(kind.glyph, size: 20, kind: kind)
-                .foregroundStyle(Theme.text)
-                .frame(width: 34, height: 34)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.iconGlow(for: kind).opacity(0.22)))
-                .accessibilityHidden(true)
+            DayTile(glyph: kind.glyph, kind: kind)
             VStack(alignment: .leading, spacing: Space.hair) {
                 Text(Todo.shownName(change.name))
                     .font(Theme.sans(.body, .medium))

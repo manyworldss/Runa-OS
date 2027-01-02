@@ -38,7 +38,7 @@ struct NameCard: View {
         let todo: Todo? = if case .todo(let todo) = thing.source { todo } else { nil }
         head(thing.name, [line(thing), todo.flatMap(model.listLine(for:))].compactMap { $0 }.joined(separator: " · "), glyph: thing.kind.glyph, kind: thing.kind)
         if thing.keeping == nil || thing.keeping == .room {
-            HStack(spacing: Space.s) {
+            side {
                 if let slot = thing.slot {
                     solid("Plan it · \(Opening.short(slot.start, now: model.now, calendar: .current))") { act(.success) { model.plan(thing, at: slot) } }
                 }
@@ -109,8 +109,16 @@ struct NameCard: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// One over the other when the words are large.
+    private func side(@ViewBuilder _ buttons: () -> some View) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s, content: buttons)
+            VStack(alignment: .leading, spacing: Space.s, content: buttons)
+        }
+    }
+
     private func label(_ title: String) -> some View {
-        Text(title).font(Theme.sans(.subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        Text(title).font(Theme.sans(.subheadline, .semibold)).lineLimit(1).fixedSize()
             .padding(.horizontal, Space.m).frame(minHeight: Metrics.target)
     }
 

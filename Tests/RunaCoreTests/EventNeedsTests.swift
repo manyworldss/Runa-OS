@@ -323,4 +323,16 @@ final class EventNeedsTests: XCTestCase {
         XCTAssertNil(OpenHours.needed(for: "Order groceries"), "at any hour, which is the point")
         for name in ["Order groceries", "Grocery list", "Essay"] { XCTAssertNil(Todo.orderInstead(name), name) }
     }
+
+    // MARK: What the AI noticed
+
+    func testBookingSomethingIsntForLateAtNight() {
+        let need = EventNeed(kind: .idea, about: nil, name: "Book a table", event: at(2, 19), nights: nil, minutes: 30, from: at(0), days: [at(0), at(1)], latest: at(2),
+                             title: "Dinner", question: "Have you booked a table?")
+        func slot(from hour: Double) -> DateInterval? {
+            EventNeeds.slot(for: need, free: { [DateInterval(start: $0.addingTimeInterval(hour * 3600), end: $0.addingTimeInterval(23 * 3600))] }, now: at(0, 12), calendar: calendar)
+        }
+        XCTAssertEqual(slot(from: 17)?.start, at(0, 17))
+        XCTAssertNil(slot(from: 21.5), "no time is better than that one")
+    }
 }
