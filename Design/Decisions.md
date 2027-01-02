@@ -12,6 +12,47 @@ Why Runa is the way it is. Newest first. Each one says what was decided, why, wh
 
 ## Decisions
 
+### Runa brings it up, and nobody has to ask · Jan 2
+
+- **Decided:** the **What am I forgetting?** card is gone from Today. In the trial, the AI looks by itself: two days back, two weeks ahead, and one-off events up to two months out. What it finds comes up as a question with a reason, "Have you booked your flights? Design conference, Austin on Feb 17."
+- **Why:** you only ask what you've forgotten when you already suspect something. Remembering to do a thing later is easier when something brings it up at the right moment (McDaniel & Einstein, 2000), so the button had the work the wrong way round.
+- **Past, present and future:** just after an event there can be something to send back or say thank you for. The top of Today is now. Two months is there because travel is booked weeks before.
+- **Few, and only good ones.** Three at most, two on Today. Each has to pass five checks: an event calls for it, it isn't on your list or calendar, forgetting it costs something, there's still time, and you haven't answered it before. None is a good answer.
+- **Runa can't know if it's done,** so it asks. **All set** is the first button. Until you say yes, it isn't a to-do, and it never moves something you wrote down.
+- **No time after 9 PM** is offered for these. Without a better one, it goes on your list with no time.
+- **One switch.** It used to be one to ask and one to help. The switch's own text now says everything that's sent, and turning it on is the yes. **See what's sent** is only in Settings.
+- **What it rests on:** McDaniel & Einstein for the timing; feedback for taking the button away. That two months and three questions are the right numbers is a guess.
+- **How we'll know:** how many get **All set** or ×. If most do, it's asking about things people hadn't forgotten.
+
+### The sun opens a short menu · Jan 2
+
+- **Decided:** tapping the sun on Today opens a card under it with how your week looks, up to three questions, and quick things to do (times for your open to-dos, get ready for a trip). Nothing to type.
+- **Why:** the nudges come up by themselves, one at a time. The sun is for when you want to see the rest. Sunflower's flower does this for email; ours is filled by what's on your calendar, so what's in it changes.
+- **People have to know it's a button.** The sun and the date are one button with a small arrow, and the line under the date says what's inside ("3 things to check"). A picture alone doesn't look like something you tap (Norman, 2013).
+- **Three at most,** because that's about what people hold at once (Cowan, 2001). No filled buttons: three equal things shouldn't each look like the main one.
+- **What else was on the table:** the bottom right, by the thumb, like Sunflower. The microphone is already down there, and two round buttons side by side would compete.
+- **What would change it:** people not finding it, or reaching for the bottom.
+
+### An underlined name opens a card · Jan 2
+
+- **Decided:** every name in the sentences at the top of Today is underlined, events too, and a tap opens a small card out of the name with what you can do about it.
+- **Why:** an underline says "tap me". Until now a tap changed the sentence you were reading, which looked like nothing had opened.
+- **At very large text** it opens as a page from the bottom, since the words don't fit in a card.
+
+### One day is one list, with color · Jan 2
+
+- **Decided:** the page you get from tapping a day in Week is one list in time order: events, your to-dos, work and free time. Each row has a picture in the color of its kind, its name, and its hours under it. What you tap is on the right: a circle for your to-dos, **Plan** for free time. Everything else is in the row's menu.
+- **Why:** it was three lists with **Done** and **Take off** as plain words beside every row, so the buttons were louder than the names. Color helps people find something in a list when it means something (Christ, 1975). It's never the only sign: the picture and the words say the same (WCAG 1.4.1).
+- **Outside Eclipse** the tiles are plain and only the icon has color. Amber that thin over a dark page turns brown.
+- **Done became Close,** because Done is also what you say about a to-do.
+
+### Voice can change what's on your list · Jan 2
+
+- **Decided:** "I called the bank" ticks it off, "move the essay to Friday" moves it, and "take the gym off" removes it. New things and changes can be in one sentence.
+- **It shows what it understood first** (Clark & Brennan, 1991). The card strikes the name through, or says the new day, and the button says what it will do: **Mark it done**, **Move it**, **Do all 2**. One Undo takes it all back.
+- **Only when it's clear which one.** The AI picks from your list by number and the code checks the name was said. If it can't tell, it changes nothing.
+- **What it rests on:** Clark & Brennan for showing it back. That people will talk about finishing things, and not only about new ones, is a guess.
+
 ### Setup's example uses Today's sun · Dec 31
 
 - **Decided:** "How it works" shows the sun from the top of Today, large, instead of the day arc. It goes through three things: packing for a trip (green), a gift for a birthday (rose) and an essay (blue). Each is said, then gets a time. Once all three have one, the sun is clear and has no color: "That's everything for now."
@@ -1145,6 +1186,12 @@ One row for each thing someone said or did, in short. Nothing personal. "Seen" i
 
 | Date | Build | Said or seen | What they said or did | What we did |
 |---|---|---|---|---|
+| Jan 2 | 40 | Said | The page a day opens in Week is hard to read, and only black and white | One list with color (*One day is one list, with color*) |
+| Jan 2 | 40 | Said | Likes the underlined words, and expected a tap to open something | It opens a card (*An underlined name opens a card*) |
+| Jan 2 | 40 | Said | Shouldn't have to ask what they're forgetting, or see a button for what's sent | Runa looks by itself (*Runa brings it up, and nobody has to ask*) |
+| Jan 2 | 40 | Asked for | A smart button like Sunflower's, with the sun | Built (*The sun opens a short menu*) |
+| Jan 2 | 40 | Asked for | Settings' gear turning when it's tapped | Built |
+| Jan 2 | 40 | Used it | Voice works well, and could do more | Finishes, moves and removes to-dos (*Voice can change what's on your list*) |
 | Dec 31 | 39 | Seen | In Eclipse, a switch that's on is white on white, so on and off look the same | Fixed for every switch (*A switch you can read in every theme*) |
 | Dec 31 | 39 | Seen | Setup still shows the old day arc | Today's sun, changing color (*Setup's example uses Today's sun*) |
 | Dec 31 | 38 | Used it | Voice works well on a real phone | Nothing to change |

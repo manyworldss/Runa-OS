@@ -23,7 +23,7 @@ An iPhone app, in testing on TestFlight.
 | <img src="Docs/screenshots/week.png" width="240" alt="Week. The title says One heavy day: Friday. Each day is a line with its events, its hours and how full it is."> | <img src="Docs/screenshots/runway.png" width="240" alt="A draft of the week. Five to-dos over three days, each with a time, and a button to add them all."> | <img src="Docs/screenshots/not-now.png" width="240" alt="The choices under Not now: Just 30 minutes, Another time, Ask me tomorrow, I'm good, drop it."> |
 | Your to-dos count along with your calendar. | Every open to-do gets a time. It's a draft until you tap. | Half an hour, another time, tomorrow, or drop it. |
 
-Your calendar is read on your phone and isn't sent anywhere. There's no account, no ads and no tracking. (One trial is different: asking Google's Gemini for help. It's off, it only works with a key of your own, and it shows you what it sends. [How it works](Docs/Reference.md#trial-asking-gemini-what-youre-forgetting).)
+Your calendar is read on your phone and isn't sent anywhere. There's no account, no ads and no tracking. (One trial is different: asking Google's Gemini for help. It's off, it only works with a key of your own, and it shows you what it sends. [How it works](Docs/Reference.md#trial-asking-gemini-what-you-might-have-forgotten).)
 
 ## Five themes, day and night
 
