@@ -42,11 +42,11 @@ extension RunaModel {
         }
     }
 
-    /// The Undo that's showing takes this back too.
-    func alsoUndo(_ earlier: @escaping @MainActor () -> Void) {
+    /// The line that's showing says this was done too, and its Undo takes both back.
+    func alsoUndo(_ earlier: @escaping @MainActor () -> Void, updated: Int) {
         guard let shown = receipt else { return }
         let recent = recentTodo
-        say(shown.text, extra: shown.extra, keep: { recentTodo = recent }, undo: { [weak self] in
+        say("\(shown.text) · \(updated) updated", extra: shown.extra, keep: { recentTodo = recent }, undo: { [weak self] in
             self?.recentTodo = recent
             shown.undo?()
             earlier()

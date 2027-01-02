@@ -723,7 +723,7 @@ struct Composer: View {
             placing = []; already = []
             onDismiss?()
             if known { model.say("Already on your list") }
-            if let undoChanges { model.alsoUndo(undoChanges) }
+            if let undoChanges { model.alsoUndo(undoChanges, updated: changes.count) }
         } else if let undoChanges {
             listUndos.append(undoChanges)
         }
@@ -1371,7 +1371,7 @@ private struct HeardList: View {
                     else { ForEach(items) { item in
                         Group {
                             if let change = item.change {
-                                ChangeRow(change: change) { withAnimation(.snappy) { items.removeAll { $0.id == item.id } } }
+                                ChangeRow(change: change, hasIcon: items.allSatisfy { $0.change != nil }) { withAnimation(.snappy) { items.removeAll { $0.id == item.id } } }
                             } else {
                                 HeardRow(item: own(item), start: start(item.add), marked: marked(item.add.name)) {
                                     withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
@@ -1576,12 +1576,14 @@ private struct AskedBack: View {
 /// A to-do you already have, and what's about to happen to it.
 private struct ChangeRow: View {
     let change: TodoChange
+    /// Its icon, when every row has one. What's new has none, and the names should line up.
+    var hasIcon = true
     let remove: () -> Void
 
     var body: some View {
         let kind = ThingKind.of(change.name)
         HStack(alignment: .center, spacing: Space.m) {
-            DayTile(glyph: kind.glyph, kind: kind)
+            if hasIcon { DayTile(glyph: kind.glyph, kind: kind) }
             VStack(alignment: .leading, spacing: Space.hair) {
                 Text(Todo.shownName(change.name))
                     .font(Theme.sans(.body, .medium))

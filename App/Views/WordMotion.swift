@@ -146,7 +146,8 @@ struct SayingWords<Card: View>: View {
     }
 
     private func shown(_ id: String) -> some View {
-        card(id).presentationCompactAdaptation(.popover)
+        // Large words don't fit in a card beside the sentence.
+        card(id).presentationCompactAdaptation(size.isAccessibilitySize ? .sheet : .popover)
     }
 
     private struct Line: Identifiable {

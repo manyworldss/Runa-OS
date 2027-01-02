@@ -17,8 +17,20 @@ struct NameCard: View {
     let opening: Opening
     let id: String
     let close: (Next?) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView { card.frame(maxWidth: .infinity, alignment: .leading).padding(.top, Space.l) }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.cardBackground)
+        } else {
+            card.frame(width: 300, alignment: .leading).presentationBackground(Theme.cardBackground)
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             if let thing = opening.things.first(where: { $0.id == id }) {
                 about(thing)
@@ -27,9 +39,7 @@ struct NameCard: View {
             }
         }
         .padding(Space.inside)
-        .frame(width: 300, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .presentationBackground(Theme.cardBackground)
     }
 
     // MARK: Something to do
