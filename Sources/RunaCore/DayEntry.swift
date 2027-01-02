@@ -52,6 +52,12 @@ public enum DayEntry: Equatable, Identifiable, Sendable {
             .sorted { $0.start != $1.start ? $0.start < $1.start : order($0) < order($1) }
     }
 
+    /// "30 min", "2h", "1h 30m".
+    public static func length(_ time: TimeInterval) -> String {
+        let minutes = Int(time / 60)
+        return minutes < 60 ? "\(minutes) min" : DayForecast.duration(minutes)
+    }
+
     /// "4 events, 2 to-dos, 5h 30m free."
     public static func summary(_ rows: [DayEntry]) -> String {
         var events = 0, yours = 0, free = 0.0
@@ -65,7 +71,7 @@ public enum DayEntry: Equatable, Identifiable, Sendable {
         }
         func count(_ number: Int, _ name: String) -> String? { number == 0 ? nil : "\(number) \(name)\(number == 1 ? "" : "s")" }
         let booked = [count(events, "event"), count(yours, "to-do")].compactMap { $0 }
-        let all = (booked.isEmpty ? ["Nothing booked"] : booked) + (free >= 30 * 60 ? ["\(Insights.hours(free / 3600)) free"] : [])
+        let all = (booked.isEmpty ? ["Nothing booked"] : booked) + (free >= 30 * 60 ? ["\(length(free)) free"] : [])
         return all.joined(separator: ", ") + "."
     }
 }

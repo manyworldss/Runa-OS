@@ -14,14 +14,15 @@ struct SunPanel: View {
     let close: () -> Void
     @State private var peek: PeekDay?
 
-    /// Three or four things is what most people can hold at once (Cowan, 2001).
-    static let most = 4
+    /// How many questions at a time. One answered makes room for the next.
+    static let most = 3
 
     var body: some View {
         let needs = Array(model.openNeeds.prefix(Self.most)), quick = quick
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                week
+                // With three questions under it, the week is one line.
+                week(alone: needs.count == Self.most)
                 VStack(alignment: .leading, spacing: 0) {
                     title("In case you forgot")
                     ForEach(Array(needs.enumerated()), id: \.element.need.id) { index, found in
@@ -61,7 +62,7 @@ struct SunPanel: View {
 
     // MARK: Your week
 
-    @ViewBuilder private var week: some View {
+    @ViewBuilder private func week(alone: Bool) -> some View {
         if let week = model.week {
             let line = WeekSentence.make(week, now: model.now, calendar: .current)
             VStack(alignment: .leading, spacing: 0) {
@@ -69,7 +70,7 @@ struct SunPanel: View {
                     close()
                     openWeek()
                 }
-                if let known = model.homeInsights.first(where: { $0.kind.group != "todos" && $0.day != nil }), let day = known.day {
+                if !alone, let known = model.homeInsights.first(where: { $0.kind.group != "todos" && $0.day != nil }), let day = known.day {
                     row(known.title, known.detail, .watch, .call) { peek = PeekDay(day: day) }
                 }
             }
@@ -174,14 +175,18 @@ private struct NeedRow: View {
                     .accessibilityLabel("Not needed: \(need.name)")
                 }
                 HStack(spacing: Space.s) {
-                    if let slot {
-                        button("Plan it · \(Opening.short(slot.start, now: model.now, calendar: .current))", isSolid: true) {
-                            model.accept(RunaModel.FoundNeed(need: need, slot: slot), at: slot)
-                        }
-                    }
-                    button("All set", isSolid: slot == nil) {
+                    button("All set") {
                         model.settle(need)
                         model.say("All set", undo: { model.unsettle(need) })
+                    }
+                    // Packing takes an evening, so it gets a time. Booking a flight only has to be
+                    // somewhere you won't lose it.
+                    if need.kind != .idea, let slot {
+                        button("Plan it · \(Opening.short(slot.start, now: model.now, calendar: .current))") {
+                            model.accept(RunaModel.FoundNeed(need: need, slot: slot), at: slot)
+                        }
+                    } else {
+                        button("Add to my list") { model.list(need) }
                     }
                 }
             }
@@ -190,7 +195,8 @@ private struct NeedRow: View {
         .hairlineAbove()
     }
 
-    private func button(_ title: String, isSolid: Bool, _ act: @escaping () -> Void) -> some View {
+    /// None is filled: with three questions there's no one thing to do next.
+    private func button(_ title: String, _ act: @escaping () -> Void) -> some View {
         Button {
             Haptic.success.play()
             change(act)
@@ -199,10 +205,10 @@ private struct NeedRow: View {
                 .font(Theme.sans(.subheadline, .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .foregroundStyle(isSolid ? Theme.onAccent : Theme.text)
+                .foregroundStyle(Theme.text)
                 .padding(.horizontal, Space.m)
                 .frame(minHeight: 38)
-                .background { if isSolid { ControlShape().fill(Theme.accentFill) } else { ControlShape().strokeBorder(Theme.text.opacity(0.22), lineWidth: 1) } }
+                .overlay { ControlShape().strokeBorder(Theme.text.opacity(0.28), lineWidth: 1) }
                 .frame(minHeight: Metrics.target)
                 .contentShape(Rectangle())
         }

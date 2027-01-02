@@ -982,6 +982,8 @@ final class WalkTests: XCTestCase {
         XCTAssertTrue(tick.waitForExistence(timeout: 5), "it isn't on the day")
         sleep(1)
         shot("day-3-planned")
+        // The note that it's planned lies over the last row for a moment.
+        sleep(4)
         if tick.exists, find(tick) { tick.tap() }
         sleep(1)
         shot("day-4-done")
@@ -1046,7 +1048,8 @@ final class WalkTests: XCTestCase {
     /// Something said about a to-do that's there already: done, and Undo brings it back. Then the
     /// same with something new beside it.
     func testVoiceChanges() {
-        app.launchArguments = thursday + ["-RunaQuiet", "YES", "-RunaOpen", "voice", "-RunaSay", "I called the bank"]
+        // Not at a set time: the clock stands still then, and the pause after you speak never ends.
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaQuiet", "YES", "-RunaOpen", "voice", "-RunaSay", "I called the bank"]
         app.launch()
         let done = app.buttons["Mark it done"].firstMatch
         guard done.waitForExistence(timeout: 80) else { shot("changes-none"); return XCTFail("it didn't know it's on the list: \(onScreen)") }
@@ -1058,7 +1061,7 @@ final class WalkTests: XCTestCase {
         tap(app.buttons["Undo"].firstMatch, "Undo")
         app.terminate()
 
-        app.launchArguments = thursday + ["-RunaQuiet", "YES", "-RunaGemini", "sample", "-RunaOpen", "voice", "-RunaSay", "I called the bank and I need to buy stamps"]
+        app.launchArguments = ["-RunaPictures", "YES", "-RunaQuiet", "YES", "-RunaGemini", "sample", "-RunaOpen", "voice", "-RunaSay", "I called the bank and I need to buy stamps"]
         app.launch()
         let both = app.buttons["Do all 2"].firstMatch
         guard both.waitForExistence(timeout: 80) else { shot("changes-both-none"); return XCTFail("not both of them: \(onScreen)") }

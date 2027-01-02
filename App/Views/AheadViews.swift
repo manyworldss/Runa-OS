@@ -127,6 +127,8 @@ struct DayPeek: View {
                 .animation(.snappy, value: rows)
             }
             .padding(Space.words)
+            // So the last rows can come up over the receipt.
+            .padding(.bottom, Metrics.target)
         }
         // The sheet covers the page's own receipt, so it has one too.
         .overlay(alignment: .bottom) { ReceiptBar(model: model).padding(Space.m) }
@@ -203,16 +205,17 @@ struct DayPeek: View {
         let finished = todo == nil && model.finishedNames.contains(name)
         return HStack(spacing: 0) {
             Menu { choices(block, todo) } label: {
-                DayLineRow(name: Todo.shownName(name), time: Formats.range(block.start, block.end, calendar: .current), isOn: isOn && !finished, isDone: finished) {
+                DayLineRow(name: Todo.shownName(name), time: Formats.range(block.start, block.end, calendar: .current), isOn: isOn && !finished, isDone: finished, hasLine: false) {
                     DayTile(glyph: kind.glyph, kind: kind)
                 } trailing: { EmptyView() }
             }
             .menuStyle(.button)
             .buttonStyle(.press)
             if let todo {
-                Tick(name: todo.name, color: Theme.line(for: kind)) { model.toggleDone(todo) }.hairlineAbove()
+                Tick(name: todo.name, color: Theme.line(for: kind)) { model.toggleDone(todo) }
             }
         }
+        .hairlineAbove()
     }
 
     @ViewBuilder private func choices(_ block: CalendarItem, _ todo: Todo?) -> some View {
@@ -244,7 +247,7 @@ struct DayPeek: View {
     }
 
     private func free(_ stretch: DateInterval) -> some View {
-        DayLineRow(name: "\(Insights.hours(stretch.duration / 3600)) free", time: Formats.range(stretch.start, stretch.end, calendar: .current), isQuiet: true) {
+        DayLineRow(name: "\(DayEntry.length(stretch.duration)) free", time: Formats.range(stretch.start, stretch.end, calendar: .current), isQuiet: true) {
             DayTile(glyph: .plan, kind: nil, isOpen: true)
         } trailing: {
             let open = fitting(stretch)
@@ -296,6 +299,8 @@ private struct DayLineRow<Tile: View, Trailing: View>: View {
     var isDone = false
     /// Work, and time that's free: there to read past.
     var isQuiet = false
+    /// Off when there's something beside it that the line goes over too.
+    var hasLine = true
     @ViewBuilder let tile: Tile
     @ViewBuilder let trailing: Trailing
 
@@ -320,7 +325,7 @@ private struct DayLineRow<Tile: View, Trailing: View>: View {
         }
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-        .hairlineAbove()
+        .overlay(alignment: .top) { if hasLine { Color.clear.frame(height: 1).hairlineAbove() } }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

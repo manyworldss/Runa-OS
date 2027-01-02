@@ -132,9 +132,11 @@ struct OpeningCard: View {
             case "later": model.putOff(lead)
             case "ways": ways = .thing(lead)
             case "card": named = lead.id
-            case "event": named = now.opening.linking(now.statement.parts).compactMap { part in
-                if case .thing(_, let id) = part, now.opening.event(for: id) != nil { id } else { nil }
-            }.first
+            case "event":
+                guard let now = model.openingNow else { return }
+                named = now.opening.linking(Opening.keepingTimesWhole(now.statement.parts)).compactMap { part in
+                    if case .thing(_, let id) = part, now.opening.event(for: id) != nil { id } else { nil }
+                }.first
             default: if let place = Int(step), let other = model.opening?.things.dropFirst(place).first { model.choose(other.id) }
             }
             guard step == "undo" else { return }

@@ -71,6 +71,23 @@ extension RunaModel {
         })
     }
 
+    /// Not yet, and it doesn't need a time: on your list, by its last day.
+    func list(_ need: EventNeed) {
+        let new = need.todo(calendar: .current)
+        var made: Todo?
+        together {
+            made = addTodo(name: new.name, minutes: new.minutes, due: new.due, runway: runway(for: need)?.runway.tag)
+            settle(need)
+        }
+        guard let made else { return }
+        say("\(made.name) · on your list", undo: { [weak self] in
+            self?.together {
+                self?.deleteTodo(made, offeringUndo: false)
+                self?.unsettle(need)
+            }
+        })
+    }
+
     /// No: not for this trip or birthday again. The third no to one kind within two weeks
     /// also offers to stop them, the same as "Got it" on an insight: Runa asks, you decide.
     func skip(_ found: FoundNeed) {

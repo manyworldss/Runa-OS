@@ -101,6 +101,9 @@ struct TodayView: View {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             await model.writeOpening()
+            // On a cold start the calendar was read before the app was in front, so this is the
+            // first chance to look. It looks once an hour at most (`Smart.isDue`).
+            model.lookAhead()
         }
     }
 

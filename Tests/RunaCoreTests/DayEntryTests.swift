@@ -26,6 +26,8 @@ final class DayEntryTests: XCTestCase {
 
     func testAnEmptyDay() {
         XCTAssertEqual(DayEntry.summary([]), "Nothing booked.")
+        XCTAssertEqual(DayEntry.length(30 * 60), "30 min")
+        XCTAssertEqual(DayEntry.length(90 * 60), "1h 30m")
         XCTAssertEqual(DayEntry.summary([.free(free(8, 22))]), "Nothing booked, 14h free.")
     }
 }

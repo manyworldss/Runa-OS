@@ -72,9 +72,9 @@ final class Smart {
     /// - Parameter read: turns the answer into ideas.
     func notice(_ ask: OutsideAsk, asked: Bool, with trial: OutsideTrial, read: @escaping @MainActor (String) -> [OutsideAsk.Idea]?) async {
         guard isDue(asked: asked), trial.isHelping else { return }
-        lastChecked = Date()
-        // Nothing on the calendar calls for nothing.
+        // Nothing on the calendar calls for nothing. It may only be that it hasn't been read yet.
         guard !ask.events.isEmpty else { return }
+        lastChecked = Date()
         if let noticed, noticed.about == ask.about, Calendar.current.isDate(noticed.at, inSameDayAs: Date()) { return }
         isLooking = true
         defer { isLooking = false }
