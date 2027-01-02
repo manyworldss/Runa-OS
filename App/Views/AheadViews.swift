@@ -78,7 +78,7 @@ private struct DueRow: View {
     }
 }
 
-/// One day from the week, as one list in the order it happens (`DayRow`): what's on, what you gave a
+/// One day from the week, as one list in the order it happens (`DayEntry`): what's on, what you gave a
 /// time, and the free stretches between, each to plan into. What you read is on the left and what
 /// you tap is on the right. Each has its picture in its own colour, so you can find the flight
 /// without reading the list. The receipt says what went where, with Undo.
@@ -94,13 +94,13 @@ struct DayPeek: View {
     private var isToday: Bool { Calendar.current.isDate(day, inSameDayAs: model.now) }
     private var open: [Todo] { model.todos.filter { !$0.done && !$0.noRush && model.plannedTodos[$0.name] == nil } }
 
-    private var rows: [DayRow] {
+    private var rows: [DayEntry] {
         // Read so the sheet redraws the moment the calendar changes (a block freed up).
         _ = model.calendarService.version
         // Medicine is listed here, though the line leaves it out: it takes no time.
         let items = model.calendarService.items(on: day, excluding: model.settings.excludedCalendarIDs,
                                                 dayEndHour: model.settings.dayEndHour, includingMedicine: true).filter { !$0.isAllDay }
-        return DayRow.make(items: items, work: model.workKeptClear(on: day), free: model.freeStretches(on: day), now: isToday ? model.now : day)
+        return DayEntry.make(items: items, work: model.workKeptClear(on: day), free: model.freeStretches(on: day), now: isToday ? model.now : day)
     }
 
     private var allDay: [CalendarItem] {
@@ -153,14 +153,14 @@ struct DayPeek: View {
 
     // MARK: The top
 
-    private func top(_ rows: [DayRow]) -> some View {
+    private func top(_ rows: [DayEntry]) -> some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                     .font(Theme.said(.title2))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                FigureLine(text: isToday ? "Still to come: " + DayRow.summary(rows).prefix(1).lowercased() + DayRow.summary(rows).dropFirst() : DayRow.summary(rows))
+                FigureLine(text: isToday ? "Still to come: " + DayEntry.summary(rows).prefix(1).lowercased() + DayEntry.summary(rows).dropFirst() : DayEntry.summary(rows))
             }
             Spacer(minLength: Space.m)
             Button("Close") { dismiss() }
@@ -172,7 +172,7 @@ struct DayPeek: View {
 
     // MARK: Rows
 
-    @ViewBuilder private func row(_ row: DayRow) -> some View {
+    @ViewBuilder private func row(_ row: DayEntry) -> some View {
         switch row {
         case .event(let item):
             event(item, time: time(row), isOn: isToday && row.isOn(at: model.now))
@@ -185,7 +185,7 @@ struct DayPeek: View {
         }
     }
 
-    private func time(_ row: DayRow) -> String { Formats.range(row.start, row.end, calendar: .current) }
+    private func time(_ row: DayEntry) -> String { Formats.range(row.start, row.end, calendar: .current) }
 
     private func event(_ item: CalendarItem, time: String, isOn: Bool) -> some View {
         let picture = item.picture
